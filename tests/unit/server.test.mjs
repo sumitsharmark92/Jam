@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { answerParts, clean, isCorrectGuess, maskTitle } from '../../server/text.js';
 import { readLink } from '../../server/sources/index.js';
 import { isoToSeconds, playlistId } from '../../server/sources/youtube.js';
+import { looksCopied } from '../../server/sources/audius.js';
 import { bucket, windowLimit } from '../../server/limits.js';
 import { cleanLibrary, securityHeaders } from '../../server/http.js';
 
@@ -11,6 +12,16 @@ test('guesses: spelling slips are fine, wrong songs are not', () => {
   const parts = answerParts('Tum Hi Ho (Official Video) | Aashiqui 2', 'Arijit Singh');
   for (const ok of ['tum hi ho', 'Tum hi hoo', 'aashiqui 2', 'arijit singh', 'TUM HI HO!']) assert.ok(isCorrectGuess(ok, parts), ok);
   for (const bad of ['kesariya', 'hi', 'tum', 'x']) assert.ok(!isCorrectGuess(bad, parts), bad);
+});
+test('copied uploads are left out, artists’ own songs stay', () => {
+  for (const [title, by] of [
+    ['Yasir Hussain Parmish Verma Latest Punjabi Songs New Punjabi Songs (mp3cut.net)', 'YKK'], ['Bollywood_Mashup___Hindi_Mashup__Best_Of_2022_Mashup', 'NFThunk'],
+    ['295 - Sidhu Moose Wala', 'Punjabi Songs'], ['Tum Hi Ho 320Kbps', 'x'], ['Kesariya (Full Video)', 'x'], ['Song - PagalWorld.com', 'x'], ['Zee Music Company presents', 'x'], ['Anything', 'Best Hindi Songs'],
+  ]) assert.ok(looksCopied(title, by), title);
+  for (const [title, by] of [
+    ['Bombay Tu Hi Re x ATTLAS (Bollywood Mashup)', 'PARTYPREET'], ['punjabi_lover', 'thegabrutracks'], ['Shayad | Arijit Singh song Cover | Daksh Kalra', 'Daksh Kalra'], ['Mr. Brightside (edit)', 'DJ In'],
+    ['Punjabi MC - Beware Of The Boys [BERGE Remix]', 'BERGE'], ['Love For The Game (Short Mix)', 'Crypto Ravers'], ['Best Of Me', 'Hindi Zahra'], ['Vol. 2', 'Indian Ocean'],
+  ]) assert.ok(!looksCopied(title, by), title);
 });
 test('clues show only first letters', () => assert.equal(maskTitle('Tum Hi Ho (Official Video)'), 'T__  H_  H_'));
 test('names can’t smuggle control or direction characters', () => assert.equal(clean('  Ra\u202Ehul\n\u0007 S ', 24), 'Ra hul S'));

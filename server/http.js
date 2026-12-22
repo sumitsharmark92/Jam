@@ -190,6 +190,8 @@ export async function readyHandler(req, res) {
   const ok = await store.healthy();
   json(res, ok ? 200 : 503, { ok, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
 }
+/** /api/sources: can this server reach real music, and can browsers load it early? Open it after a deploy. */
+export const sourcesHandler = async (req, res) => json(res, 200, await sources.check().catch(e => ({ error: e.message })));
 /** Prometheus metrics. Off until METRICS_TOKEN is set; then send it as a Bearer token. */
 export function metricsHandler(req, res) {
   if (!config.metricsToken || req.headers.authorization !== `Bearer ${config.metricsToken}`) return json(res, 404, { ok: false });

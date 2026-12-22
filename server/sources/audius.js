@@ -5,9 +5,12 @@ import { config } from '../config.js';
 import { clean, httpsUrl } from '../text.js';
 import { APP, cached, fetchJson, remember, recall } from './util.js';
 
-// People sometimes upload other artists' recordings there. Titles copied from file-sharing sites
-// and film labels are the usual sign, so those are left out.
-const LOOKS_COPIED = /\b(?:64|96|128|160|192|256|320)\s?k(?:bps)?\b|mp3[_ -]?\d+ ?k|\bfull (?:video|song|audio)\b|\blyrical\b|official (?:video|audio|music video)|pagal ?world|dj ?punjab|mr-?jatt|dj ?maza|webmusic|jukebox|\bt-?series\b|zee music|sony music|\byrf\b|\bvevo\b/i;
+// People sometimes upload other artists' recordings there. Titles copied from file-sharing sites and film
+// labels are the usual sign: bitrates, website names, file names full of underscores, "latest Hindi songs".
+const LOOKS_COPIED = /\b(?:64|96|128|160|192|256|320)\s?k(?:bps)?\b|mp3[_ -]?\d+ ?k|\bfull (?:video|song|audio|album)\b|\blyrical\b|official (?:video|audio|music video)|pagal ?world|dj ?punjab|mr-?jatt|dj ?maza|webmusic|mp3 ?(?:cut|juice|skull|direct)|jukebox|\bt-?series\b|zee music|sony music|\byrf\b|\bvevo\b|\b[\w-]{2,}\.(?:net|com|org|info|xyz|in)\b|\b(?:latest|new|top|best|old) (?:hindi|punjabi|bollywood|tamil|telugu|indian|urdu|english) (?:songs?|hits)\b|(?:[^\W_]+_+){3}/i;
+// Accounts named after a whole genre collect songs; they don't make them.
+const COLLECTOR = /^(?:latest |new |best |top |all )?(?:hindi|punjabi|bollywood|tamil|telugu|indian|desi|urdu|haryanvi|bhojpuri)[ _-]?(?:songs?|hits|music|gaane|mp3)(?: \w+)?$/i;
+export const looksCopied = (title, uploader = '') => LOOKS_COPIED.test(title) || COLLECTOR.test(uploader.trim());
 const NOT_MUSIC = new Set(['Podcasts', 'Audiobooks', 'Comedy', 'Spoken Word']);
 
 async function get(path, params = {}) {
@@ -26,7 +29,7 @@ function toTrack(t, host) {
   if (!t?.id || !/^[A-Za-z0-9]{3,20}$/.test(t.id)) return null;
   if (t.is_delete || t.is_unlisted || t.is_available === false || t.is_streamable === false || t.is_stream_gated || t.access?.stream === false) return null;
   const title = clean(t.title, 200);
-  if (!title || NOT_MUSIC.has(t.genre) || LOOKS_COPIED.test(title)) return null;
+  if (!title || NOT_MUSIC.has(t.genre) || looksCopied(title, t.user?.name)) return null;
   const others = config.audiusHosts.filter(h => h !== host);
   const stream = h => `${h}/v1/tracks/${t.id}/stream?app_name=${APP}`;
   return {
@@ -34,10 +37,15 @@ function toTrack(t, host) {
     author: clean(t.user?.name || t.user?.handle, 100), duration: Math.max(0, Number(t.duration) || 0),
     art: httpsUrl(t.artwork?.['480x480'] || t.artwork?.['150x150']), artBig: httpsUrl(t.artwork?.['1000x1000'] || t.artwork?.['480x480']),
     url: stream(host), alt: others.map(stream), page: t.permalink ? `https://audius.co${t.permalink}` : 'https://audius.co',
-    genre: clean(t.genre, 40), mood: clean(t.mood, 40), bpm: Math.round(Number(t.bpm) || 0),
+    genre: clean(t.genre, 40), mood: clean(t.mood, 40), tags: clean(t.tags, 200), bpm: Math.round(Number(t.bpm) || 0),
   };
 }
-const toTracks = ({ data, host }) => remember((Array.isArray(data) ? data : []).map(t => toTrack(t, host)).filter(Boolean));
+function toTracks({ data, host }) {
+  const list = Array.isArray(data) ? data : [];
+  // One copied song in the list, and nothing else by that account is trusted either.
+  const copiers = new Set(list.filter(t => looksCopied(clean(t?.title, 200), t?.user?.name)).map(t => t?.user?.id).filter(Boolean));
+  return remember(list.filter(t => !copiers.has(t?.user?.id)).map(t => toTrack(t, host)).filter(Boolean));
+}
 
 export const search = (q, limit = 14) => cached(`audius:s:${q.toLowerCase()}`, 10 * 60000,
   async () => toTracks(await get('/tracks/search', { query: q, limit: 30 }))).then(list => list.slice(0, limit));

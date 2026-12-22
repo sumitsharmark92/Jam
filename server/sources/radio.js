@@ -31,7 +31,7 @@ function toStation(s) {
     src: 'radio', ref: s.stationuuid, type: 'audio', bg: true, live: true, duration: 0, title,
     author: [language && language[0].toUpperCase() + language.slice(1), place].filter(Boolean).join(', ') || 'Live radio',
     art: httpsUrl(s.favicon), artBig: httpsUrl(s.favicon), url, alt: [], page: httpsUrl(s.homepage),
-    genre: tags[0] || '', tags, bitrate: Number(s.bitrate) || 0,
+    genre: tags[0] || '', tags, country: clean(s.countrycode, 2), bitrate: Number(s.bitrate) || 0,
   };
 }
 function toStations(list, { music = true } = {}) {

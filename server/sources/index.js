@@ -41,16 +41,23 @@ const MOODS = {
 const GENRES = { electronic: 'Electronic', hiphop: 'Hip-Hop/Rap', lofi: 'Lo-Fi', pop: 'Pop', rock: 'Rock', house: 'House', rnb: 'R&B/Soul', ambient: 'Ambient', world: 'World', jazz: 'Jazz', acoustic: 'Acoustic', techno: 'Techno', latin: 'Latin', classical: 'Classical' };
 const LANGS = ['hindi', 'punjabi', 'tamil', 'telugu', 'bengali', 'marathi', 'malayalam', 'kannada', 'gujarati', 'english', 'urdu', 'spanish'];
 const songLength = t => t.duration >= 60 && t.duration <= 900;
+// Audius search matches parts of words, so "desi" finds "Desire" and "hindi" finds the band Hindia. Whole words only.
+const DESI = ['bollywood', 'hindi', 'punjabi', 'bhangra', 'desi', 'sitar', 'tabla', 'tamil'];
+const IS_DESI = /\b(?:bollywood|hindi|punjabi|bhangra|desi|sitar|tabla|tamil|telugu|marathi|haryanvi|rajasthani|urdu|qawwali|ghazal|indian|hindustani|carnatic|raag|raga|dhol)\b/i;
 
 export async function browse(shelf) {
   const [kind, name = ''] = String(shelf).toLowerCase().split(':');
   if (config.fakeMusic) return kind === 'radio' ? fake.allRadio() : fake.allSongs();
   if (kind === 'trending') return (await audius.trending()).filter(songLength).slice(0, 40);
   if (kind === 'desi') {
-    const lists = await Promise.all(['bollywood', 'hindi', 'punjabi', 'desi'].map(q => quiet(audius.search(q, 20), 'audius')));
-    const seen = new Set();
-    const mixed = [];
-    for (let i = 0; i < 20; i++) for (const l of lists) { const t = l?.[i]; if (t && songLength(t) && !seen.has(t.ref)) { seen.add(t.ref); mixed.push(t); } }
+    const found = await Promise.all(DESI.map(q => quiet(audius.search(q, 30), 'audius')));
+    if (found.every(l => !l)) throw new Error('Audius didn’t answer');
+    const lists = found.map(l => (l || []).filter(t => songLength(t) && IS_DESI.test(`${t.title} ${t.author} ${t.tags}`)));
+    const seen = new Set(), perArtist = new Map(), mixed = [];
+    for (let i = 0; i < 30; i++) for (const l of lists) {
+      const t = l[i], n = t ? perArtist.get(t.author) || 0 : 0;
+      if (t && n < 2 && !seen.has(t.ref)) { seen.add(t.ref); perArtist.set(t.author, n + 1); mixed.push(t); } // at most two by the same artist
+    }
     return mixed.slice(0, 30);
   }
   if (kind === 'genre' && GENRES[name]) return (await audius.trending({ genre: GENRES[name], time: 'month' })).filter(songLength).slice(0, 40);
@@ -61,11 +68,37 @@ export async function browse(shelf) {
   }
   if (kind === 'radio') {
     if (LANGS.includes(name)) return (await radio.byLanguage(name)).slice(0, 40);
-    if (name === 'bollywood') return (await radio.byTag('bollywood')).slice(0, 40);
+    if (name === 'bollywood') { const all = await radio.byTag('bollywood'), home = s => s.country === 'IN'; return [...all.filter(home), ...all.filter(s => !home(s))].slice(0, 40); }
     if (name === 'india' || !name) return (await radio.byCountry('IN')).slice(0, 40);
     if (/^[a-z0-9 ]{2,20}$/.test(name)) return (await radio.byTag(name)).slice(0, 40);
   }
   return null;
+}
+
+/** Follows a song's address the way a browser would: does it answer, and may a web page load it early (CORS on every step)? */
+async function probe(url) {
+  const t0 = Date.now(), steps = [];
+  try {
+    for (let next = url; next && steps.length < 6;) {
+      const r = await fetch(next, { headers: { origin: 'https://jamroom.example', range: 'bytes=0-1' }, redirect: 'manual', signal: AbortSignal.timeout(8000) });
+      r.body?.cancel().catch(() => {});
+      steps.push({ host: new URL(next).host, status: r.status, cors: r.headers.get('access-control-allow-origin') || '', type: r.headers.get('content-type') || '' });
+      next = r.status >= 300 && r.status < 400 ? new URL(r.headers.get('location'), next).href : null;
+    }
+  } catch (e) { return { ok: false, error: e.message, steps, ms: Date.now() - t0 }; }
+  const last = steps.at(-1);
+  return { ok: last.status === 200 || last.status === 206, loadsEarly: steps.every(s => s.cors === '*'), steps, ms: Date.now() - t0 };
+}
+/** A health check for whoever runs the site: one real song and a few stations, checked at most every ten minutes. */
+let checked = { at: 0, result: null };
+export async function check() {
+  if (checked.result && Date.now() - checked.at < 600000) return checked.result;
+  checked = { at: Date.now(), result: (async () => {
+    const one = async (what, list) => { const l = await quiet(list, what); return l?.length ? { count: l.length, first: await probe(l[0].url) } : { count: 0 }; };
+    const [songs, desi, bollywood, india] = await Promise.all([one('audius', browse('trending')), one('audius', browse('desi')), one('radio', browse('radio:bollywood')), one('radio', browse('radio:india'))]);
+    return { at: new Date().toISOString(), songs, desi, bollywood, india };
+  })() };
+  return checked.result;
 }
 
 /** The trusted version of a track the browser asked to add, looked up again from its source. */

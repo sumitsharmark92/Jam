@@ -34,6 +34,7 @@ app.get('/api/room/:code', (req, res) => h.roomHandler(req, res, req.params.code
 app.get('/r/:code', (req, res) => h.inviteHandler(req, res, req.params.code));
 app.get('/healthz', h.healthHandler);
 app.get('/readyz', h.readyHandler);
+app.get('/api/sources', h.sourcesHandler);
 app.get('/metrics', h.metricsHandler);
 app.use(express.static(path.join(dir, 'dist'), {
   extensions: ['html'], // /privacy and /terms
