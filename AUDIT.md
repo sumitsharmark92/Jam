@@ -1,105 +1,67 @@
-# JamRoom audit and overhaul (27 Nov 2026)
+# What was tested
 
-## 1. What JamRoom is built on
+Version 4.0.0, 22 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
-| Layer | What it uses |
+## The real site
+
+A real Chrome on one of GitHub's computers visited sumit-labs.me with real music from the internet (`tests/browser/live.mjs`, Actions, **Live site**). Several runs, typical results:
+
+| What | Result |
 |---|---|
-| Front end | Plain HTML, CSS and JavaScript in feature folders (`src/features/*`), bundled by esbuild. No framework. |
-| Realtime | Socket.IO 4.8 over WebSocket only, NTP-style clock sync, host heartbeat every 2 s. |
-| Server | Node 22. On Vercel it runs as a Function (`api/socket-io.js`); `jamroom-server.js` runs the same app on one always-on server. |
-| Storage | Optional Redis (Upstash): rooms, chat, queue, game and presence, shared between server copies. Without it, rooms live in memory. |
-| Accounts | Guests by default (a random id kept in the browser). Optional Google sign-in (signed session tokens). |
-| Media | YouTube iframe player and direct audio/video links. Search uses the YouTube Data API when a key is set, otherwise YouTube's public results page. |
-| Peer-to-peer | WebRTC for screen sharing and voice chat; STUN by default, TURN when configured. |
-| Hosting | Vercel (static site + Functions), deployed from GitHub on every push. |
+| Home filled with music | 1 to 2 seconds |
+| One tap on a song, no sign-up, until sound | 2 to 3 seconds |
+| A friend opened the link and heard it | 1.5 to 2 seconds |
+| Difference between the two of them | 2 to 64 thousandths of a second |
+| Music with the page hidden, like a locked phone | played on |
+| Next song while hidden | started by itself, already loaded, no silence over 0.12 s |
+| Live Bollywood stations while hidden | 5 of 5 played |
+| Chat, search, invite preview | worked |
 
-## 2. Findings and what changed
+YouTube couldn't be judged there: it shows "Sign in to confirm you're not a bot" to that computer, even on an empty page.
 
-### Security
-| Finding | Risk | Fix |
+## On test computers, with generated music
+
+| Test | Checks | Covers |
 |---|---|---|
-| The WebRTC signalling relay forwarded messages to any connection id, even in other rooms | Anyone could send screen-share offers to strangers | Relays only between people in the same room, rate-limited (`tests/smoke.mjs` checks it) |
-| A co-host could make themselves host or demote the host | Privilege escalation inside a room | Only the owner or host can change roles |
-| No limit on join attempts | Room codes could be guessed by brute force | 40 joins/previews a minute per visitor |
-| No limit on `/api/search` | JamRoom could be used as a free search proxy | 60 searches a minute per visitor |
-| `Permissions-Policy` blocked the microphone for the site itself | Voice chat could never work | `microphone=(self)` (camera stays blocked) |
-| Room permissions existed only as "host or not" | No way to lock down chat, adding or reordering | Per-room permissions checked on the server for every action |
-| Ban list | Hosts couldn't see or undo bans | Moderation list shows names and public ids only (never the private keys), with Unban |
+| Server | 60 | rooms, queue, votes, chat, games, limits, who may do what, copied uploads |
+| Two server copies sharing Redis | 13 | twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis itself going down |
+| Locked phone | 19 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone |
+| Whole app | 96 | several people in separate browsers: sync, chat, queue, own files, YouTube stand-in, radio, game, voice, screen sharing, settings, a server restart, waking a sleeping server |
+| Screens | 548 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, accessibility (axe) |
 
-Checked and fine: chat and names are always inserted as text (no HTML), invite pages escape everything, a strict Content-Security-Policy is set on both hosts, sessions are HMAC-signed and compared in constant time, Google tokens are checked for audience, issuer and expiry, guests' private ids never reach other people (only a hash does), and no secrets are sent to the browser.
+An earlier build also ran 8 more minutes hidden, across 5 songs, without a stop. GitHub repeats all of these on every push.
 
-**Still worth knowing:**
-- A room code is a shared secret: anyone who has the link can join unless the room is locked. Lock private rooms once everyone is in.
-- Set `SESSION_SECRET`, otherwise each server copy makes its own and Google sign-ins don't carry across copies.
-- Rooms, their last 150 chat messages and recap statistics are kept for 30 days after the last activity, then deleted automatically. Ending a room deletes them straight away.
+## Load
 
-### Reliability and sync
-- **Stale updates:** every room update now carries a revision number, and browsers ignore anything older than what they have, which matters after a reconnect.
-- **Shared state:** Guess the Song, skip votes, screen share, voice and playback position are all shared between server copies through Redis. That was found and fixed by testing two server copies side by side.
-- **Reconnecting:** a banner explains it ("Reconnecting… your messages will send when you're back"), the player shows a *Reconnecting…* state, and unsent chat waits in an outbox.
-- **Host leaves:** a countdown appears, then a co-host takes over, otherwise the person who's been there longest.
+1,000 pretend people in 100 rooms for 30 seconds, on a 2-core test machine that also played the people:
 
-### UX and UI
-- **Design:** a charcoal design system with spacing, type, radius and shadow scales, plus tooltips, skeletons, spinners, empty states, a dropdown menu and dialogs.
-- **Header:** a compact room header with the room's picture, privacy status, number of listeners, Copy link, Invite, Settings and Leave.
-- **Player:** a now-playing card with the artwork, source and playback state. "Song unavailable" shows a clear next step, and there's a Previous button.
-- **Phones:** a bottom navigation bar, a compact player whose controls expand, a chat box that sits on the keyboard, and no sideways scrolling at any width from 320 px up.
-- **Room entry:** invite links preview the room before you join, and "not found", "locked", "full" and "removed" each get a clear screen. You can name the room and choose its privacy when you start it.
+| | One server | Two copies with Redis | 3 rooms of 200 |
+|---|---|---|---|
+| A host's pause reached everyone (95 of 100 times within) | 1 ms | 3 ms | 7 ms |
+| Processor use | 3% of one core | 4% each | 5% |
+| Memory | 106 MB | 136 MB and 97 MB | 130 MB |
+| Failed actions, lost connections | 0 | 0 | 0 |
 
-### Features added or completed
-- **Search:** results appear as you type, recent searches, clear, Play next, retry on errors, results cached for 5 minutes.
-- **Queue:**
-  - Now playing, Next, Up next and Recently played (with "Add again").
-  - Drag-and-drop on desktop, and a ⋯ menu to move songs anywhere, including on phones.
-  - Duplicates are refused.
-- **Chat:**
-  - Avatars for everyone and grouped messages.
-  - Reactions on messages; you can delete your own messages, and hosts can delete any.
-  - Shift+Enter adds a new line, and joins and leaves fold into one line.
-- **Song reactions:** heart, fire, laugh, wow, sad and dance, with live counts for each song.
-- **Guess the Song:** round length (10, 20 or 30 s) and difficulty (easy and normal give a first-letters clue part-way through; hard gives none). It also adds streak bonuses and an end-of-game summary (winner, longest streak, fastest answer).
-- **People:** listening, here, muted or away; voice and speaking indicators; and an Invite button.
-- **Voice chat:**
-  - Real peer-to-peer audio for up to 8 people, with mute and microphone choice.
-  - Speaking rings, and helpful messages when the microphone is blocked or missing.
-- **Settings:** General, Permissions, Moderation, Playback, Appearance (including reduce motion and album-art background, saved on your device) and Advanced (capacity, diagnostics, end the room).
-- **Screen sharing:** a privacy note comes before the browser's picker, and nothing is ever shared automatically.
+Times leave out the internet between people. The free server is slower than this machine but was not load-tested.
 
-## 3. What needs your configuration
+## Speed and safety
 
-| Feature | Needs | Without it |
-|---|---|---|
-| Rooms that survive restarts and multiple server copies | Upstash Redis in Vercel (`REDIS_URL`/`KV_URL`) | Works, but rooms are lost on redeploys and people can occasionally land on different server copies |
-| Reliable official search | `YOUTUBE_API_KEY` | Falls back to YouTube's public results page |
-| Google sign-in | `GOOGLE_CLIENT_ID`, `SESSION_SECRET` | Guests only |
-| Voice and screen sharing through strict networks | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Works on most home and mobile networks; some office or campus networks block it |
-| Android phone screen sharing | Building the app on GitHub (`JAM_HOST` variable) and putting it in `public/jamroom.apk` | Phone browsers see a clear explanation |
+- Lighthouse, on the home page: phone 93 for speed, laptop 100; accessibility, best practices and SEO 100 on both.
+- `npm audit`: no known vulnerabilities.
+- Only this site's own pages can open a live connection. Every action is checked on the server. Songs are looked up again at their source. Messages are shown as text, never run.
 
-## 4. Deliberately not built
+## Not tested
 
-- **Synced lyrics and "guess from lyrics":** these need a licensed lyrics provider (e.g. Musixmatch). Showing lyrics without a licence isn't allowed.
-- **"Guess the decade" and "guess the artist":** YouTube results don't reliably say the year or the artist. Answers already accept the song, film or artist.
-- **Friends, following, profiles and listening history:** these need a user database and accounts. Today identity is a guest name or Google sign-in, and nothing about your listening is stored beyond the room itself.
-- **Volume sync:** each person controls their own volume by design.
-- **Voice for more than 8 people:** this needs a media server such as LiveKit, which brings its own account and keys.
-- **Netflix and other DRM services:** these can't be embedded or shared; browsers show black.
+- **Real phones.** Everything above is Chrome on computers, set up like a phone. Try a locked Android phone and an iPhone first.
+- **iPhone at all.** Safari can't run on these machines. Apple has open bugs where Home Screen web apps stop between songs, so the advice is to use Safari itself.
+- **YouTube playing on the real site**, see above.
+- **Voice and screen sharing between two different networks.** Without a TURN server some strict networks will block them.
+- **The free server waking from real sleep.** The waking message was tested with a server that was off.
+- **Google sign-in, Jamendo and YouTube search**, which need keys that aren't set.
+- **The Docker image and the Android app**, which were never built.
 
-## 5. Testing (what was actually run)
+## Known limits
 
-| Test | Result |
-|---|---|
-| `npm test`: server + page smoke test, 31 checks including every security fix | All pass. It runs on every push in GitHub Actions. |
-| `tests/browser/room.py`: 3 browsers (2 laptops, 1 phone), every room flow listed in its README | 29 checks pass |
-| `tests/browser/voice.py`: 3 people with fake microphones | Connect, speaking rings, mute and leave all pass |
-| `tests/browser/screen_share.py`, `phone_share.py` | Pass |
-| `tests/browser/viewports.py`: 9 widths from 320 to 1440 px | No sideways scrolling at any width |
-| axe accessibility scan: landing, room (laptop and phone), settings, people and voice, game setup, invite preview | 0 problems |
-| Lighthouse | Desktop 100 / 100 / 100 / 100; phone 98 / 100 / 100 / 100 (performance, accessibility, best practices, SEO) |
-| Redis with two server copies (earlier round) | Passed after the shared-state fixes |
-
-**Not tested here:**
-- Real YouTube playback: the test machine can't reach YouTube, so tests use a local video file through the same player code paths except the YouTube iframe.
-- Real Google sign-in, which needs your client ID.
-- TURN relays, which need credentials.
-- Voice and screen sharing between two different networks.
-- Real phones; phone sizes were tested with Chrome's phone mode.
+- Songs come from Audius, where artists upload their own music, so film songs are mostly covers and remixes. Uploads that look copied are left out, but some will slip through. Original Bollywood is on the radio stations and YouTube.
+- YouTube stops when the phone locks. That's YouTube's rule, and JamRoom follows it.
+- One free server is one point of failure. If it restarts, phones keep playing and come back by themselves.

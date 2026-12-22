@@ -28,6 +28,11 @@ try {
   let ready = await json('/readyz');
   for (let i = 0; i < 12 && !ready.ok; i++) { await wait(10000); ready = await json('/readyz'); } // it may have been asleep
   check(ready.ok, 'the website reaches the live server', `${ready.live?.ms ?? '?'} ms${ready.live?.why ? `, ${ready.live.why}` : ''}`);
+  const { host } = new URL(SITE);
+  if (host.split('.').length === 2) {
+    const www = await fetch(`https://www.${host}/r/ABCDEF`, { redirect: 'manual' }).catch(e => ({ status: e.message }));
+    check(www.status === 308 && www.headers.get('location') === `https://${host}/r/ABCDEF`, 'www leads to the same place', www.status);
+  }
   const src = await json('/api/sources');
   check(src.songs?.first?.ok && src.songs.first.loadsEarly, 'Audius songs answer and can load early', `${src.songs?.count} songs, ${src.songs?.first?.ms} ms`);
   check(src.bollywood?.first?.ok, 'Bollywood radio answers', `${src.bollywood?.count} stations`);
