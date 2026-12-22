@@ -20,7 +20,7 @@ import { clearPrefetch, isReady, prepare } from './prefetch.js';
 import { fetchFile, getFile } from './files.js';
 import { getCopy } from './copies.js';
 import { clearLockScreen, onLockScreen, showOnLockScreen } from './lockscreen.js';
-import { onTick, wakeIn } from './ticker.js';
+import { every, wakeIn } from './ticker.js';
 
 /** Choices for this device only. */
 export const local = {
@@ -76,7 +76,19 @@ function deckFor(item) {
   if (loud.on && !document.hidden && loudReady(item)) return loudDeck;
   return audioDeck;
 }
-function applyVolume(d = deck) { d?.volume(local.volume); d?.mute(local.muted || (loud.quiet && d !== loudDeck)); }
+let ducked = 1, duckGoal = 1, duckTimer = null;
+/** Turns the music down while someone talks (0 to 1), smoothly. Phones that don't let pages set the volume ignore it. */
+export function duckTo(v) {
+  if (v === duckGoal) return;
+  duckGoal = v;
+  clearInterval(duckTimer);
+  duckTimer = setInterval(() => {
+    ducked = Math.abs(duckGoal - ducked) < 0.06 ? duckGoal : ducked + (duckGoal - ducked) * (duckGoal < ducked ? 0.45 : 0.16);
+    deck?.volume(local.volume * ducked);
+    if (ducked === duckGoal) clearInterval(duckTimer);
+  }, 50);
+}
+function applyVolume(d = deck) { d?.volume(local.volume * ducked); d?.mute(local.muted || (loud.quiet && d !== loudDeck)); }
 function unload() {
   if (deck) deck.stop();
   deck = null; loadedKey = '';
@@ -361,7 +373,7 @@ onVideo('change', () => emit('engine:change'));
 // ---------- when to look again ----------
 on('state', () => tick());
 on('file:ready', () => tick());
-onTick(250, tick);
+every(250, tick);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenSince = Date.now();
   else if (S.roomCode && Date.now() - hiddenSince > 60000) syncClock(3).then(tick);

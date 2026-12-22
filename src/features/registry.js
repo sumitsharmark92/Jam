@@ -24,6 +24,7 @@ import './chat/index.js';
 import './friends/index.js';
 import './people/index.js';
 import './voice/index.js';
+import './show/index.js';
 import './game/index.js';
 import './share/index.js';
 import './loud/index.js';

@@ -18,6 +18,7 @@ import { resetChanged } from '../../utils/changed.js';
 import { positionAt } from '../../../shared/timeline.js';
 import { nowPlaying, whereAmI } from '../../engine/index.js';
 import { linkFor, partyParams } from '../party/store.js';
+import { endShow, startShow } from '../show/index.js';
 
 const HOME_TITLE = document.title;
 const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach JamRoom. Check your connection and try again.' };
@@ -165,6 +166,7 @@ $('#roomId').onclick = () => emit('tab:show', 'people');
 $('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
   { label: S.isCtl ? 'Room settings' : 'Settings', icon: 'gear', run: () => emit('settings:open') },
   { label: 'Listening options', icon: 'device', run: () => emit('listening:open') },
+  S.isCtl && (S.room.show ? { label: 'End the show', icon: 'mic', run: endShow } : { label: 'Go on air', icon: 'mic', run: startShow }),
   (S.isCtl || S.room.loud) && { label: 'Loud mode', icon: 'volume', run: () => emit('loud:open') },
   { label: 'Big screen', icon: 'big', run: () => emit('big:toggle') },
   can('add') && { label: 'Watch a film together', icon: 'film', run: () => emit('film:open') },

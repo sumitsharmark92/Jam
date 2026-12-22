@@ -700,6 +700,34 @@ describe('friends', () => {
   });
 });
 
+describe('radio show', () => {
+  test('hosts go on air, listeners ask, and nobody speaks without being let in', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris'), told = [];
+    const { state } = await a.create();
+    await b.join(state.code); await c.join(state.code);
+    assert.equal((await b.ask('show:start')).ok, false, 'not a guest');
+    assert.equal((await b.ask('show:ask')).ok, false, 'nothing to ask for yet');
+    await a.ask('show:start');
+    await b.sees(r => r.show?.air.join() === a.socket.id, 'Asha on air');
+    b.socket.on('show:invited', x => told.push(['invited', x.by])); b.socket.on('show:off', x => told.push(['off', x.by]));
+    await b.ask('show:ask'); await c.ask('show:ask'); await c.ask('show:ask', { on: false });
+    await a.sees(r => r.show.asks.join() === b.socket.id, 'one hand up');
+    assert.equal((await b.ask('show:join')).ok, false, 'asking isn’t enough');
+    assert.equal((await c.ask('show:air', { id: c.socket.id })).ok, false, 'and guests can’t let anyone in');
+    await a.ask('show:air', { id: b.socket.id });
+    await until(() => told.length === 1, { what: 'the invitation' });
+    assert.ok(!a.room.show.air.includes(b.socket.id), 'not on air until their own microphone is on');
+    await b.ask('show:join');
+    await c.sees(r => r.show.air.length === 2 && !r.show.asks.length, 'both on air');
+    await a.ask('user:mute', { id: b.socket.id });
+    await c.sees(r => r.show.air.length === 1, 'Bilal off air');
+    await until(() => told.length === 2, { what: 'being told' });
+    assert.deepEqual(told, [['invited', 'Asha'], ['off', 'Asha']]);
+    a.close();
+    await c.sees(r => r.show === null, 'an empty studio ends the show');
+  });
+});
+
 describe('guess the song', () => {
   test('tap mode: one answer, points for the right one, music comes back after', async () => {
     const a = who('Asha'), b = who('Bilal');

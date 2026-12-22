@@ -15,12 +15,22 @@ try {
   worker.onerror = () => { worker = null; };
 } catch { worker = null; }
 
-/** Calls fn about every `ms`, locked screen or not. */
-export function onTick(ms, fn) {
-  listeners.set('tick', fn);
-  if (worker) worker.postMessage({ every: ms });
-  setInterval(() => { if (!worker) fn(); }, ms);
+/** Calls fn about every `ms`, locked screen or not. The beat is 250 ms; pace() makes it quicker for a while. */
+export function every(ms, fn) {
+  let last = 0;
+  ticks.push(now => { if (now - last < ms * 0.7) return; last = now; fn(); });
 }
+const ticks = [], beat = () => { const now = performance.now(); for (const f of ticks) f(now); };
+let speed = 0, backup;
+export function pace(ms = 250) {
+  if (ms === speed) return;
+  speed = ms;
+  worker?.postMessage({ every: ms });
+  clearInterval(backup);
+  backup = setInterval(() => { if (!worker) beat(); }, ms);
+}
+listeners.set('tick', beat);
+pace();
 /** Calls fn once after `ms`. A new call with the same name replaces the old one. */
 const timers = new Map();
 export function wakeIn(name, ms, fn) {

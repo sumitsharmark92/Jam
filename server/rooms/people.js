@@ -4,6 +4,7 @@ import { publicId } from '../text.js';
 import * as store from '../store.js';
 import { net, allUsers, canControl, loud, refresh, roleOf, touch } from './model.js';
 import { broadcast, systemMsg } from './state.js';
+import { swapSpeaker } from './show.js';
 
 // listening: sound on, app open. pocket: sound on, phone locked or in another app.
 // stopped: paused just for themselves. remote: controls only, no sound here. away: not listening.
@@ -38,6 +39,7 @@ export function register(on, socket, { room, me }) {
     if (!target || canControl(r, target.clientId)) return reply({ ok: false, error: 'You can’t mute that person.' });
     const muted = r.muted.includes(target.clientId);
     r.muted = muted ? r.muted.filter(c => c !== target.clientId) : [...r.muted, target.clientId];
+    if (!muted && r.show?.air.includes(target.id)) { swapSpeaker(r, target.id); net.io.to(target.id).emit('show:off', { by: user.name }); }
     if (!muted && r.voice.includes(target.id)) { r.voice = r.voice.filter(id => id !== target.id); net.io.to(target.id).emit('voice:kicked'); }
     systemMsg(r, muted ? `${target.name} can chat again` : `${user.name} muted ${target.name}`);
     touch(r); broadcast(r, 'users', 'people', 'meta');

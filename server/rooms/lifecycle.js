@@ -14,6 +14,7 @@ import { arm, makeItem, settle, topUp } from './playback.js';
 import { endGame, ensureClock } from './game.js';
 import { bestMoment } from './pins.js';
 import { swapPhone } from './loud.js';
+import { swapSpeaker } from './show.js';
 import { armPlan, findRoom, newPlan, partyOn, readLink as readParty, waiting } from './plan.js';
 import { readLink } from '../sources/index.js';
 
@@ -108,6 +109,7 @@ async function replace(room, old, id) {
   await store.removePresence(room.code, old.id).catch(() => {});
   room.voice = room.voice.filter(v => v !== old.id);
   swapPhone(room, old.id, id);
+  swapSpeaker(room, old.id, id);
   if (room.sharerId === old.id) { room.sharerId = null; room.shareMode = null; net.io.to(room.code).emit('screen:stopped', { sharerId: old.id }); }
   net.io.to(room.code).emit('user:left', { id: old.id }); // closes voice and screen links to it
 }
@@ -143,6 +145,7 @@ async function left(room, socket, user, quiet) {
   room.voice = room.voice.filter(id => id !== socket.id);
   const wasLoud = room.loud?.phones.includes(socket.id);
   swapPhone(room, socket.id);
+  swapSpeaker(room, socket.id);
   room.skipVotes.delete(user?.clientId);
   const users = await allUsers(room);
   if (user && !quiet && !users.some(u => u.clientId === user.clientId)) systemMsg(room, `${user.name} left`, 'leave');

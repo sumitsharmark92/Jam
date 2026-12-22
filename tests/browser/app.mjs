@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startChrome } from './chrome.mjs';
 import { startFakeMusic } from '../fake-music.mjs';
-import { startServer, wait } from '../helpers.mjs';
+import { startServer, until, wait } from '../helpers.mjs';
 
 const only = process.argv[2] || '';
 let failed = 0, passed = 0;
@@ -542,6 +542,39 @@ await section('Voice and screen', async () => {
   await host.tap('#shareBtn');
   await laptop.until(J(() => !document.querySelector('.screen')), 'the end of sharing');
   check(true, 'stopping ends it for everyone');
+});
+
+await section('A radio show', async () => {
+  const { host, friends: [phone, laptop] } = await room(['Priya', 'Kabir'], { songs: [song(4), song(9), song(2)] });
+  await host.run(J(() => window.__jam.socket.emitWithAck('room:settings', { repeat: 'all' })));
+  await menu(host, 'Go on air');
+  await host.tap('dialog.confirm .primary');
+  await phone.until(J(() => !document.querySelector('#onAir').hidden && document.querySelector('#airText').textContent === 'Asha'), 'the lamp');
+  const hears = (p, n = 1) => until(() => p.run(J(k => [...document.querySelectorAll('audio[data-speaker]')].filter(a => a.srcObject?.getAudioTracks()[0]?.readyState === 'live' && !a.paused).length >= k), n), { what: `${p.name} hearing ${n}`, timeout: 15000 });
+  await hears(phone); await hears(laptop);
+  check(true, 'the host talks and everyone hears it, without joining anything or giving a microphone');
+  // Chrome's pretend microphone beeps: the music must dip under it, and come back when it's muted.
+  await laptop.until(J(() => window.__jam.audio.volume < 0.35), 'the music dipping', 8000);
+  check(await laptop.run(J(() => document.querySelector('#onAir').classList.contains('talk'))), 'the music dips while someone talks');
+  if (process.env.SHOTS) { await phone.shot(`${process.env.SHOTS}/show-phone.png`); await host.shot(`${process.env.SHOTS}/show-laptop.png`); }
+  await host.tap('#airMute');
+  await laptop.until(J(() => window.__jam.audio.volume > 0.95), 'the music coming back', 8000);
+  check(true, 'and comes back when they stop');
+  await phone.tap('#airAsk');
+  await host.until(J(() => document.querySelector('.knock')?.textContent.includes('wants to speak')), 'the raised hand');
+  check(await phone.run(J(() => !document.querySelector('.knock'))), 'a listener asks to speak');
+  await host.tap('.knock .primary');
+  await phone.until(J(() => document.querySelector('.knock')?.textContent.includes('puts you on air')), 'the invitation');
+  await phone.tap('.knock .primary');
+  await laptop.until(J(() => window.__jam.S.room.show.air.length === 2), 'two on air');
+  await hears(laptop, 2); await hears(host);
+  check(true, 'let in, they’re heard by everyone, the host included');
+  await phone.tap('#airLeave');
+  await laptop.until(J(() => window.__jam.S.room.show.air.length === 1 && document.querySelectorAll('audio[data-speaker]').length === 1), 'one on air');
+  await menu(host, 'End the show');
+  await host.tap('dialog.confirm .primary');
+  await laptop.until(J(() => document.querySelector('#onAir').hidden && !document.querySelector('audio[data-speaker]')), 'the end');
+  check((await laptop.run(J(() => !window.__jam.audio.paused))), 'the show ends, the music plays on');
 });
 
 await section('Voice after a lost signal', async () => {

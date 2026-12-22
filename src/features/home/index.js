@@ -109,7 +109,7 @@ function drawLive() {
   socket.timeout(6000).emit('rooms:live', {}, (err, r) => {
     const list = (!err && r?.rooms || []).filter(x => x.code !== S.roomCode);
     $('#liveShelf').hidden = !list.length;
-    if (changed('live', list.map(x => [x.code, x.people, x.now?.title, x.name]))) $('#liveCards').replaceChildren(...list.map(x => roomCard({ code: x.code, name: x.name, art: x.now?.art, title: x.now?.title, line: `${x.people} listening${x.now ? `, ${x.now.title}` : ''}` })));
+    if (changed('live', list.map(x => [x.code, x.onAir, x.people, x.now?.title, x.name]))) $('#liveCards').replaceChildren(...list.map(x => roomCard({ code: x.code, name: x.name, art: x.now?.art, title: x.now?.title, line: `${x.onAir ? 'On air, ' : ''}${x.people} listening${x.now ? `, ${x.now.title}` : ''}` })));
   });
 }
 
