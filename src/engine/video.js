@@ -23,7 +23,7 @@ function loadApi() {
   });
   return apiReady;
 }
-const ERRORS = { 2: 'That YouTube link isn’t valid.', 5: 'This video can’t play in this browser.', 100: 'That video is private or was removed.', 101: 'The owner doesn’t allow this video on other sites.', 150: 'The owner doesn’t allow this video on other sites.' };
+const ERRORS = { 2: 'That YouTube link isn’t valid.', 5: 'This video can’t play in this browser.', 100: 'That video is private or was removed.', 101: 'The owner doesn’t allow this video on other sites.', 150: 'The owner doesn’t allow this video on other sites.', 153: 'YouTube couldn’t tell which site is asking. Turn off any extension that hides it, then try again.' };
 function ensurePlayer() {
   playerReady = playerReady || loadApi().then(() => new Promise(ok => {
     yt = new window.YT.Player('ytPlayer', {
@@ -39,7 +39,7 @@ function ensurePlayer() {
           if (data === 2 && want && !document.hidden) { want = false; handlers.pause(); }  // someone clicked the video
           if (data === 1 && !want) { want = true; handlers.play(); }
         },
-        onError: ({ data }) => handlers.error(item, ERRORS[data] || 'YouTube couldn’t play this video.'),
+        onError: ({ data }) => handlers.error(item, ERRORS[data] || 'YouTube couldn’t play this video.', `youtube ${data}`),
       },
     });
   })).catch(e => { playerReady = null; throw e; });
@@ -52,7 +52,7 @@ export const youtubeDeck = {
     item = next;
     want = play;
     quiet(2500);
-    try { await ensurePlayer(); } catch { return handlers.error(next, 'YouTube didn’t load. Check your connection.'); }
+    try { await ensurePlayer(); } catch { return handlers.error(next, 'YouTube didn’t load. Check your connection.', 'youtube blocked'); }
     if (item !== next) return;
     quiet(2500);
     if (play) { yt.loadVideoById({ videoId: next.videoId, startSeconds: at }); this.expectStart(); } else yt.cueVideoById({ videoId: next.videoId, startSeconds: at });

@@ -165,7 +165,7 @@ describe('playback runs on the server', () => {
     assert.equal((await a.ask('player:seek', { position: 5 })).ok, false);
     assert.equal(a.room.auto.length, 0);
   });
-  test('songs that fail for half the room are skipped', async () => {
+  test('songs that fail for most of the room are skipped; one phone’s trouble isn’t everyone’s', async () => {
     const a = who('Asha'), b = who('Bilal'), c = who('Chris');
     const { state } = await a.create();
     await b.join(state.code); await c.join(state.code);

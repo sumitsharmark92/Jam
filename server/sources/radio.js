@@ -6,6 +6,8 @@ import { clean, httpsUrl } from '../text.js';
 import { cached, fetchJson, remember, recall } from './util.js';
 
 const CODECS = new Set(['MP3', 'AAC', 'AAC+', 'OGG', 'OPUS']);
+// Logos of hosting companies, shared by thousands of stations. Without one, the station gets its own coloured cover.
+const NO_LOGO = /zeno\.fm\/static|\.html?$|\/favicon\.ico$|default|placeholder|no-?image/i;
 const TALK = /\b(news|talk|sports?|weather|scanner|religio\w*|christian|gospel|quran|islam\w*|bhakti|devotional)\b/i;
 
 async function get(path, params = {}) {
@@ -26,11 +28,12 @@ function toStation(s) {
   if (!title) return null;
   const tags = String(s.tags || '').split(',').map(t => clean(t, 24)).filter(Boolean);
   const language = clean(String(s.language || '').split(',')[0], 24);
+  const logo = NO_LOGO.test(s.favicon || '') ? '' : httpsUrl(s.favicon);
   const place = clean(s.countrycode === 'IN' && s.state ? s.state : s.country, 40);
   return {
     src: 'radio', ref: s.stationuuid, type: 'audio', bg: true, live: true, duration: 0, title,
     author: [language && language[0].toUpperCase() + language.slice(1), place].filter(Boolean).join(', ') || 'Live radio',
-    art: httpsUrl(s.favicon), artBig: httpsUrl(s.favicon), url, alt: [], page: httpsUrl(s.homepage),
+    art: logo, artBig: logo, url, alt: [], page: httpsUrl(s.homepage),
     genre: tags[0] || '', tags, country: clean(s.countrycode, 2), bitrate: Number(s.bitrate) || 0,
   };
 }

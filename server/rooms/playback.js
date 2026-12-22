@@ -3,6 +3,7 @@
 import * as store from '../store.js';
 import * as sources from '../sources/index.js';
 import { reportPlay } from '../sources/radio.js';
+import { clean } from '../text.js';
 import { log, count } from '../log.js';
 import { LEAD_NEW_MS, LEAD_RESUME_MS, endsAt, positionAt, project } from '../../shared/timeline.js';
 import { rooms, allUsers, canControl, can, exclusive, gameOn, newItemId, peopleIn, touch, PERM_ERRORS } from './model.js';
@@ -226,7 +227,7 @@ export function register(on) {
     touch(r); arm(r); broadcast(r, 'info', 'play'); reply({ ok: true });
   });
 
-  // A song that won't play for half the room is skipped, whoever is host.
+  // A song that won't play for most of the room is skipped, whoever is host. If it's only one phone, the others keep it.
   on('media:failed', async (r, p, reply, user) => {
     const m = r.media;
     if (!m || p.id !== m.id || gameOn(r)) return reply({ ok: false });
@@ -235,7 +236,8 @@ export function register(on) {
     reply({ ok: true });
     const failed = await store.tally(r.code, `failed:${m.id}`, user.clientId).catch(() => null) ?? r.failed.by.size;
     const playing = (await allUsers(r)).filter(u => u.status !== 'remote' && !u.dropped);
-    if (failed < Math.max(1, Math.ceil(peopleIn(playing) / 2))) return;
+    if (failed <= peopleIn(playing) / 2) return;
+    log.info('song_skipped', { src: m.src, why: clean(p.why, 40) });
     await haveNext(r);
     await exclusive(r, () => {
       if (r.media?.id !== m.id || gameOn(r)) return;

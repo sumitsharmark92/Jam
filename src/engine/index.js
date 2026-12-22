@@ -204,12 +204,14 @@ function watchForFreeze(d, item, expected, t) {
   if (t - frozenSince > (navigator.onLine ? 7000 : 15000)) { frozenSince = t; d.reload(item.live ? 0 : expected); }
 }
 
-function fail(item, message) {
+let problem = '';
+function fail(item, message, why = '') {
   if (!item || failedId === item.id) return;
   failedId = item.id;
+  problem = why || message;
   emit('engine:failed', { item, message });
   emit('engine:change');
-  if (!gameRunning()) setTimeout(() => { if (S.room?.media?.id === item.id) ask('media:failed', { id: item.id }); }, 2500);
+  if (!gameRunning()) setTimeout(() => { if (S.room?.media?.id === item.id) ask('media:failed', { id: item.id, why }); }, 2500);
 }
 
 function lockScreen(p) {
@@ -344,4 +346,4 @@ export function whereAmI() {
   return { id: p.item.id, position: positionAt(p.play, serverNow()), playing: p.play.playing };
 }
 // For the browser tests and the diagnostics panel.
-window.__jam = { S, go, socket, plan, position, local, syncInfo, press, audio: audioElement, deck: () => deck?.kind || null, connected: () => socket.connected && S.myId === socket.id };
+window.__jam = { S, go, socket, plan, position, local, syncInfo, press, audio: audioElement, deck: () => deck?.kind || null, problem: () => problem, connected: () => socket.connected && S.myId === socket.id };

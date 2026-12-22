@@ -40,7 +40,7 @@ const MOODS = {
 };
 const GENRES = { electronic: 'Electronic', hiphop: 'Hip-Hop/Rap', lofi: 'Lo-Fi', pop: 'Pop', rock: 'Rock', house: 'House', rnb: 'R&B/Soul', ambient: 'Ambient', world: 'World', jazz: 'Jazz', acoustic: 'Acoustic', techno: 'Techno', latin: 'Latin', classical: 'Classical' };
 const LANGS = ['hindi', 'punjabi', 'tamil', 'telugu', 'bengali', 'marathi', 'malayalam', 'kannada', 'gujarati', 'english', 'urdu', 'spanish'];
-const songLength = t => t.duration >= 60 && t.duration <= 900;
+const songLength = t => t.duration >= 60 && t.duration <= 480; // longer ones are mostly DJ mixes; search still finds them
 // Audius search matches parts of words, so "desi" finds "Desire" and "hindi" finds the band Hindia. Whole words only.
 const DESI = ['bollywood', 'hindi', 'punjabi', 'bhangra', 'desi', 'sitar', 'tabla', 'tamil'];
 const IS_DESI = /\b(?:bollywood|hindi|punjabi|bhangra|desi|sitar|tabla|tamil|telugu|marathi|haryanvi|rajasthani|urdu|qawwali|ghazal|indian|hindustani|carnatic|raag|raga|dhol)\b/i;
