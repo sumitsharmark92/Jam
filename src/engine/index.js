@@ -14,6 +14,7 @@ import { playable } from '../utils/media.js';
 import { isPhone } from '../utils/links.js';
 import { endsAt, positionAt, project, upcoming } from '../../shared/timeline.js';
 import { audioDeck, audioElement, keepAwake, keepingAwake, onAudio, unlockAudio } from './audio.js';
+import { loud, loudDeck, loudReady, prepareLoud } from './loud.js';
 import { onVideo, videoDeck, warmYouTube, youtubeDeck } from './video.js';
 import { clearPrefetch, isReady, prepare } from './prefetch.js';
 import { fetchFile, getFile } from './files.js';
@@ -63,6 +64,7 @@ export const syncInfo = () => ({ drift: Math.round(drift * 1000), kind: deck?.ki
 /** Starting a song takes a blink. One that's already on this phone begins that much early, so its first note is on time. */
 function headStart(now) {
   const p = plan(now), next = p?.next[0];
+  if (deck === loudDeck) return next && next.id !== p.item?.id && loudReady(next) ? 400 : 0; // placed early on the sound card's clock
   return next && next.id !== p.item?.id && next.type === 'audio' && isReady(next) ? switchLag * 1000 : 0;
 }
 
@@ -70,9 +72,10 @@ function deckFor(item) {
   if (item.type === 'youtube') return youtubeDeck;
   // A video link has a picture while you're looking, and carries on as sound when the screen is off.
   if (item.type === 'video') return document.hidden ? audioDeck : videoDeck;
+  if (loud.on && !document.hidden && loudReady(item)) return loudDeck;
   return audioDeck;
 }
-function applyVolume(d = deck) { d?.volume(local.volume); d?.mute(local.muted); }
+function applyVolume(d = deck) { d?.volume(local.volume); d?.mute(local.muted || (loud.quiet && d !== loudDeck)); }
 function unload() {
   if (deck) deck.stop();
   deck = null; loadedKey = '';
@@ -105,9 +108,9 @@ export function tick() {
     return;
   }
   hushSince = 0;
-  keepAwake(false);
-
+  if (loud.on && !document.hidden) prepareLoud([item, ...(endsAt(play) - now < 45000 ? p.next.slice(0, 1) : [])], tick);
   const want = deckFor(item);
+  keepAwake(want === loudDeck && isPhone); // keeps the ordinary player ready for when the screen goes off
   const key = `${item.id}:${want.kind}`;
   if (key !== loadedKey || (item.type === 'audio' && !want.item)) return change(p, want, key, now);
   follow(p, now);
@@ -129,6 +132,16 @@ function beforeParty(now) {
 function change(p, want, key, now) {
   const { item, play } = p;
   if (failedId === item.id) return;
+  if (want === loudDeck) {
+    if (deck && deck !== want) deck.stop();
+    deck = want; loadedKey = key; loadedAt = play.at; frozenAt = -1;
+    want.steer(item, play);
+    applyVolume(want);
+    lockScreen(p);
+    emit('engine:change');
+    if (nowPlaying()?.id !== item.id) wakeIn('shown', play.at - now + 2, () => emit('engine:change'));
+    return;
+  }
   if (item.src === 'file' && !getFile(item.ref)) {
     // A friend's file that's still on its way.
     if (deck?.playing()) deck.pause();
@@ -169,6 +182,7 @@ function change(p, want, key, now) {
 function follow(p, now) {
   const { item, play } = p;
   const d = deck, t = performance.now();
+  if (d === loudDeck) { d.steer(item, play); drift = d.error(); loadedAt = play.at; return; }
   if (!play.playing) {
     if (d.playing()) d.pause();
     if (!item.live && Math.abs(d.time() - play.position) > 0.4) d.seek(play.position);
@@ -351,10 +365,13 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('online', () => tick());
 
-// Keep the screen on only while a video is showing.
+/** Loud mode went on or off, or the phones are being lined up. */
+export function refreshLoud() { applyVolume(loudDeck); applyVolume(); tick(); wakeLock(); emit('engine:change'); }
+
+// Keep the screen on only while a video is showing, or in loud mode.
 let lock = null;
 async function wakeLock() {
-  const need = !document.hidden && deck && deck !== audioDeck && isPlaying() && !local.stopped;
+  const need = !document.hidden && (loud.on || (deck && deck !== audioDeck && isPlaying() && !local.stopped));
   if (need && !lock && navigator.wakeLock) { try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { /* low battery */ } } else if (!need && lock) { lock.release().catch(() => {}); lock = null; }
 }
 on('engine:change', wakeLock);
@@ -371,4 +388,4 @@ export function whereAmI() {
   return { id: p.item.id, position: positionAt(p.play, serverNow()), playing: p.play.playing };
 }
 // For the browser tests and the diagnostics panel.
-window.__jam = { S, go, socket, plan, position, local, syncInfo, press, audio: audioElement, deck: () => deck?.kind || null, problem: () => problem, connected: () => socket.connected && S.myId === socket.id };
+window.__jam = { S, go, socket, plan, position, local, syncInfo, press, audio: audioElement, deck: () => deck?.kind || null, loud, loudTime: () => loudDeck.time(), problem: () => problem, connected: () => socket.connected && S.myId === socket.id };

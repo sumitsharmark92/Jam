@@ -175,6 +175,25 @@ try {
   planner.close();
   await guest.send('Page.navigate', { url: 'about:blank' });
 
+  // ---------- loud mode, and then someone locks the phone ----------
+  const big = person(`http://localhost:${PORT}`, 'Isha', 'host-4');
+  const { state: speaker } = await big.create();
+  await big.ask('room:settings', { repeat: 'one' });
+  await big.ask('song:add', { track: song(4), mode: 'now' });
+  await big.ask('loud:join');
+  const part = await chrome.tab(`http://localhost:${PORT}/?room=${speaker.code}&loud=1`, { before: "localStorage.setItem('jam:name','Dev')" });
+  await part.tap('#joinGo');
+  await part.until(() => window.__jam.deck() === 'loud' && window.__jam.loudTime() > 0.3, 'the loud player', 15000);
+  await part.run(probe);
+  await other.show();
+  await until(async () => { const x = await part.run(look); return x.hidden && x.playing && !x.hush && x.ref === 'fake4' && Math.abs(x.drift) < 150; }, { what: 'the ordinary player taking over', timeout: 8000 });
+  check(true, 'locking a phone that’s part of the big speaker: it goes on playing in the background');
+  await part.show();
+  await part.until(() => window.__jam.deck() === 'loud' && Math.abs(window.__jam.syncInfo().drift) < 5, 'the loud player again', 8000);
+  check(true, 'unlocked, it’s part of the big speaker again');
+  await part.send('Page.navigate', { url: 'about:blank' });
+  big.close();
+
   // ---------- between songs, measured in the sound itself ----------
   // Another locked phone, with an ear on its sound: it counts silent samples in the audio thread.
   const dj = person(`http://localhost:${PORT}`, 'Ravi', 'host-2');

@@ -5,6 +5,7 @@ import { positionAt } from '../../shared/timeline.js';
 import { net, allUsers, loud, peopleIn, roleOf, canControl } from './model.js';
 import { pinsNow } from './pins.js';
 import { linkOf, publicPlan } from './plan.js';
+import { publicLoud } from './loud.js';
 
 export const HOST_GRACE_MS = config.hostGraceMs;
 
@@ -70,6 +71,7 @@ const SLICES = {
     })),
   }),
   game: room => ({ game: publicGame(room) }),
+  loud: (room, users) => ({ loud: publicLoud(room, users) }),
   pins: room => ({ pins: pinsNow(room) }),
   history: room => ({ history: room.history.filter(h => h.key !== room.media?.key).slice(0, 12).map(q => publicItem(q)) }),
 };

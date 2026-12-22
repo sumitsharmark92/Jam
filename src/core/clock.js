@@ -20,10 +20,12 @@ let running = null;
 export function syncClock(times = 6) {
   running = running || (async () => {
     for (let i = 0; i < times && socket.connected; i++) { const s = await ping(); if (s) samples.push(s); }
-    // Keep the last few minutes; the fastest round trip is the most accurate one.
+    // Keep the last few minutes. The faster a round trip was, the less it can be wrong, so it counts for much more.
     samples = samples.filter(s => Date.now() - s.at < 5 * 60000).slice(-40);
-    const best = [...samples].sort((a, b) => a.rtt - b.rtt).slice(0, 3);
-    if (best.length) { offset = best.reduce((n, s) => n + s.off, 0) / best.length; rtt = Math.round(best[0].rtt); }
+    if (!samples.length) return;
+    const best = Math.min(...samples.map(s => s.rtt)), weight = s => 1 / (0.5 + s.rtt - best) ** 2;
+    offset = samples.reduce((n, s) => n + s.off * weight(s), 0) / samples.reduce((n, s) => n + weight(s), 0);
+    rtt = Math.round(best);
   })().finally(() => { running = null; });
   return running;
 }

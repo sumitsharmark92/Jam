@@ -49,13 +49,14 @@ export function newRoom(code, owner) {
     queue: [], auto: [], pending: [], history: [], messages: [], stats: freshStats(), songReactions: {}, pins: {}, voice: [],
     sharerId: null, shareMode: null, skipVotes: new Set(), game: null, hostAwaySince: null,
     plan: null, // a planned party (see plan.js)
+    loud: null, // phones playing as one speaker (see loud.js)
     // this server copy only
     users: new Map(), timers: {}, reports: null, autoBusy: false, line: [], working: false, reacted: {}, pinning: [], tastes: new Map(), picks: null, usedAt: Date.now(),
   };
 }
 
 const SAVED = ['code', 'name', 'autoName', 'theme', 'createdAt', 'lastActive', 'rev', 'ownerClientId', 'hostClientId', 'hostName', 'coHosts', 'muted', 'bans', 'banNames', 'members',
-  'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'stats', 'songReactions', 'pins', 'voice', 'sharerId', 'shareMode', 'hostAwaySince', 'plan'];
+  'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'stats', 'songReactions', 'pins', 'voice', 'sharerId', 'shareMode', 'hostAwaySince', 'plan', 'loud'];
 
 function snapshot(room) {
   const s = {};

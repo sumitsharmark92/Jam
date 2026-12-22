@@ -1,0 +1,23 @@
+/* Loud mode fills the screen: a speaker cone with everyone's phone around it, and this phone's number in the middle.
+   Mostly dark, because the screen stays on for as long as the party lasts. */
+.loud { position: fixed; inset: 0; z-index: 120; background: var(--bg); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .8rem; padding: calc(.8rem + var(--safe-t)) 1.2rem calc(1.2rem + var(--safe-b)); }
+.loud[hidden] { display: none; }
+.loud h2 { font-size: var(--fs-lg); font-weight: 700; }
+.loud-cone { --size: min(86vw, 54dvh); position: relative; width: var(--size); height: var(--size); margin: auto; border-radius: 50%; background: var(--surface); display: grid; place-items: center; }
+.loud-cone::before { content: ''; position: absolute; inset: 17%; border-radius: 50%; background: var(--surface-2); }
+.loud-cone .glow { position: absolute; inset: 17%; border-radius: 50%; background: var(--accent); opacity: calc(var(--level, 0) * .9); }
+.loud-me { position: relative; display: grid; justify-items: center; line-height: 1.1; color: color-mix(in oklab, var(--text), var(--ink) calc(var(--level, 0) * 100%)); }
+.loud-me[hidden] { display: none; }
+.loud-me b { font-size: calc(var(--size) * .36); line-height: .9; }
+#loudRing { position: absolute; inset: 0; }
+#loudRing li { --a: calc(var(--i) / var(--n) * 1turn); position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); transform: rotate(var(--a)) translateY(calc(var(--size) * -.415)) rotate(calc(var(--a) * -1)) scale(calc(1 + var(--level, 0) * .22)); }
+#loudRing .face { box-shadow: 0 0 0 3px var(--surface); } #loudRing .me .face { box-shadow: 0 0 0 3px var(--accent); }
+#loudRing .num { position: absolute; right: -7px; bottom: -5px; min-width: 21px; padding: 0 .3rem; text-align: center; border-radius: 11px; background: var(--text); color: var(--bg); font-size: .75rem; line-height: 21px; font-weight: 800; }
+.loud .qr { position: relative; width: 46%; }
+.loud-foot { display: grid; gap: .8rem; justify-items: center; width: min(100%, 460px); margin-inline: auto; } .loud-foot .btn { width: 100%; }
+#loudNote { min-height: 2.9em; text-align: center; max-width: 34ch; display: grid; align-items: center; }
+.loud-foot .seg { width: 100%; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .loud { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .4rem 1.6rem; } .loud > header { grid-column: 1 / -1; } .loud-cone { --size: min(46vw, 74dvh); } .loud-foot { align-content: center; }
+}
+.calm .loud-cone .glow { opacity: 0; }

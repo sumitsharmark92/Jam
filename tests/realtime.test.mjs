@@ -603,6 +603,49 @@ describe('planned parties', () => {
   });
 });
 
+describe('loud mode', () => {
+  test('phones get their places, hosts pick the effect, and someone who leaves makes room', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris');
+    const { state } = await a.create();
+    await b.join(state.code); await c.join(state.code);
+    assert.equal((await b.ask('loud:join')).ok, false, 'only a host can start it');
+    await a.ask('loud:join'); await b.ask('loud:join'); await c.ask('loud:join'); await c.ask('loud:join');
+    await b.sees(r => r.loud?.phones.length === 3, 'three phones, nobody twice');
+    assert.deepEqual(b.room.loud.phones.map(p => p.name), ['Asha', 'Bilal', 'Chris']);
+    assert.equal((await b.ask('loud:set', { effect: 'circle' })).ok, false);
+    await a.ask('loud:set', { effect: 'circle' });
+    await a.ask('loud:set', { id: c.socket.id, to: 0 });
+    await b.sees(r => r.loud.effect === 'circle' && r.loud.phones[0].name === 'Chris', 'the effect and the new order');
+    await a.ask('loud:set', { effect: 'explode' });
+    assert.equal(b.room.loud.effect, 'circle');
+    c.close();
+    await b.sees(r => r.loud.phones.length === 2, 'Chris gone');
+    await a.ask('loud:leave'); await b.ask('loud:leave');
+    await b.sees(r => r.loud === null, 'and the last one switches it off');
+  });
+  test('lining up: one phone listens, the others hear what to change, and nobody else can say so', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris'), news = [], moves = {};
+    const { state } = await a.create();
+    await b.join(state.code); await c.join(state.code);
+    await a.ask('loud:join');
+    assert.equal((await a.ask('loud:tune')).ok, false, 'one phone has nothing to line up with');
+    await b.ask('loud:join');
+    assert.equal((await c.ask('loud:tune')).ok, false, 'not from outside the group');
+    b.socket.on('loud:tune', t => news.push(t));
+    for (const p of [a, b, c]) p.socket.on('loud:trim', x => { moves[p.name] = x.ms; });
+    const done = new Promise(r => a.socket.on('loud:tuned', r));
+    const { tune } = await b.ask('loud:tune');
+    await until(() => news.length, { what: 'the plan' });
+    assert.deepEqual(news[0].order, [a.socket.id, b.socket.id]);
+    assert.ok(news[0].at - Date.now() > 1500 && news[0].listener === b.socket.id);
+    assert.equal((await a.ask('loud:tune')).ok, false, 'one at a time');
+    assert.equal((await a.ask('loud:trims', { id: tune.id, trims: { [b.socket.id]: 500 } })).ok, false, 'only the listener’s word counts');
+    await b.ask('loud:trims', { id: tune.id, trims: { [a.socket.id]: 42.34, [b.socket.id]: 'x', [c.socket.id]: 9 }, apart: 42.3 });
+    assert.deepEqual((await done).heard, [a.socket.id]);
+    assert.deepEqual(moves, { Asha: 42.3 });
+  });
+});
+
 describe('guess the song', () => {
   test('tap mode: one answer, points for the right one, music comes back after', async () => {
     const a = who('Asha'), b = who('Bilal');

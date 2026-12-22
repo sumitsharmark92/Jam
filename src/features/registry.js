@@ -25,6 +25,7 @@ import './people/index.js';
 import './voice/index.js';
 import './game/index.js';
 import './share/index.js';
+import './loud/index.js';
 import './settings/index.js';
 import './recap/index.js';
 import './bigscreen/index.js';

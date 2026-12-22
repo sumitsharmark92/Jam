@@ -1,0 +1,16 @@
+<section class="loud" id="loudView" aria-labelledby="loudTitle" hidden>
+  <header class="row"><h2 id="loudTitle" class="grow">Loud mode</h2>
+    <button type="button" class="btn small" id="loudAdd" aria-pressed="false"><svg class="i s"><use href="#i-plus"/></svg>Add a phone</button>
+    <button type="button" class="icon" id="loudClose" aria-label="Take this phone out"><svg class="i"><use href="#i-x"/></svg></button></header>
+  <div class="loud-cone" id="loudCone">
+    <i class="glow" aria-hidden="true"></i>
+    <ol id="loudRing" aria-label="Phones, in their order around the room"></ol>
+    <p class="loud-me" id="loudMe"><span>This is phone</span><b class="poster num" id="loudNumber">1</b><span id="loudCount">of 1</span></p>
+    <div class="qr" id="loudQr" role="img" aria-label="QR code to add another phone" hidden></div>
+  </div>
+  <div class="loud-foot">
+    <p id="loudNote" role="status"></p>
+    <div class="seg host-only" id="loudEffect" role="group" aria-label="Where the sound goes"><button type="button" data-v="together" aria-pressed="true">Together</button><button type="button" data-v="circle" aria-pressed="false">In a circle</button><button type="button" data-v="sides" aria-pressed="false">Left and right</button></div>
+    <button type="button" class="btn primary big" id="loudTune"><svg class="i"><use href="#i-mic"/></svg>Line up the phones</button>
+  </div>
+</section>

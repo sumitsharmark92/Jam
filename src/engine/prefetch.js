@@ -43,6 +43,7 @@ export function prepare(current, next) {
     cache.set(key, entry);
     download(item, entry).then(blob => {
       if (cache.get(key) !== entry) return;
+      entry.blob = blob;
       entry.url = URL.createObjectURL(blob);
       entry.state = 'ready';
     }).catch(() => { if (cache.get(key) === entry) entry.state = 'direct'; }); // plays straight from its address instead
@@ -56,5 +57,14 @@ export const waitingFor = () => [...cache.values()].some(c => c.state === 'loadi
 export function sourceFor(item) {
   if (item.src === 'file') return getFile(item.ref)?.url || '';
   return cache.get(keyOf(item))?.url || item.url;
+}
+/** The whole song as bytes, for loud mode: from memory when it's here already. */
+export async function bytesOf(item) {
+  const blob = item.src === 'file' ? getFile(item.ref)?.blob : cache.get(keyOf(item))?.blob;
+  if (blob) return blob.arrayBuffer();
+  if (item.src === 'file') throw new Error('not here yet');
+  const r = await fetch(item.url, { credentials: 'omit' });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.arrayBuffer();
 }
 export function clearPrefetch() { for (const key of [...cache.keys()]) drop(key); }

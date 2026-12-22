@@ -175,8 +175,9 @@ export async function inviteHandler(req, res, codeParam) {
   const desc = soon ? `${room?.host ? `${room.host} is throwing a listening party.` : 'A listening party on JamRoom.'} Say you’re coming and add songs. It starts by itself, for everyone at once.`
     : room?.now ? `Playing now: ${room.now.title}${room.now.author ? ` by ${room.now.author}` : ''}. Tap to listen together, in sync.` : 'Listen together, in sync. Lock your phone and it keeps playing.';
   const image = /^https:/.test(room?.now?.art || '') ? room.now.art : `${origin}/og.png`;
+  const extra = ['loud', 'guest'].filter(k => query(req).get(k) === '1').map(k => `&${k}=1`).join(''); // "Add a phone", "Scan to add songs"
   const rest = party ? `&${new URLSearchParams(party)}` : '';
-  const target = code.length === 6 ? `/?room=${code}${rest}` : '/';
+  const target = code.length === 6 ? `/?room=${code}${rest}${extra}` : '/';
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');

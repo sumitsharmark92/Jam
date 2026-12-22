@@ -22,7 +22,7 @@ const J = fn => fn; // marks code that runs in the page
 
 const playing = p => p.until(J(() => window.__jam.S.room && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.3 && !window.__jam.syncInfo().hush), `${p.name}: music`);
 /** When each person's song started, on this computer's clock. The difference is what an ear would hear. */
-const startedAt = p => p.run(J(() => { const j = window.__jam, y = window.__yt; const t = j.deck() === 'youtube' ? y.getCurrentTime() : j.audio.currentTime; return performance.timeOrigin + performance.now() - t * 1000; }));
+const startedAt = p => p.run(J(() => { const j = window.__jam, y = window.__yt; const t = j.deck() === 'youtube' ? y.getCurrentTime() : j.deck() === 'loud' ? j.loudTime() : j.audio.currentTime; return performance.timeOrigin + performance.now() - t * 1000; }));
 const spread = async people => { const s = await Promise.all(people.map(startedAt)); return Math.round(Math.max(...s) - Math.min(...s)); };
 const add = (p, tracks, mode = 'queue') => p.run(J((t, m) => new Promise(r => window.__jam.socket.timeout(5000).emit('song:add', { tracks: t, mode: m }, (e, x) => r(x)))), [].concat(tracks), mode);
 const code = p => p.run(J(() => window.__jam.S.roomCode));
@@ -296,6 +296,68 @@ await section('A planned party', async () => {
   const [a, b] = await Promise.all([host, phone].map(startedAt)), late = Math.round((a + b) / 2 - at);
   check(Math.abs(late) < 60 && Math.abs(a - b) < 60, 'at that second the music starts on both, by itself', `${late} ms from the time, ${Math.round(Math.abs(a - b))} ms apart`);
   check(await phone.run(J(() => document.querySelector('#party').hidden && document.querySelector('#nowTitle').textContent === 'Neon Autorickshaw' && !document.querySelector('#stageCover').hidden)), 'and the cover takes the clock’s place');
+});
+
+await section('Loud mode', async () => {
+  const { host, friends: [phone], code: c } = await room(['Priya'], { songs: [song(4), song(9), song(2)] });
+  await host.run(J(() => window.__jam.socket.emitWithAck('room:settings', { repeat: 'one' })));
+  const loud = p => p.until(J(() => window.__jam.deck() === 'loud' && window.__jam.loudTime() > 0.3), `${p.name}: the loud player`, 15000);
+  await menu(host, 'Loud mode');
+  await host.until(J(() => !document.querySelector('#loudView').hidden && document.querySelector('#loudCount').textContent === 'of 1'), 'loud mode');
+  await phone.until(J(() => document.querySelector('#toast').textContent.includes('one big speaker')), 'the news');
+  await phone.tap('#toast button');
+  await phone.until(J(() => document.querySelector('#loudNumber').textContent === '2'), 'its number');
+  check(true, 'the host starts it, a friend adds their phone with one tap, and each phone shows its number');
+  const third = await join('Meera', { phone: true, url: `${BASE}/r/${c}?loud=1` });
+  await third.tap('#joinGo');
+  await third.until(J(() => document.querySelector('#loudNumber').textContent === '3' && document.querySelector('#loudCount').textContent === 'of 3'), 'the third phone', 15000);
+  check(true, 'scanning “Add a phone” joins the room and the speaker in one go');
+  const all = [host, phone, third];
+  await Promise.all(all.map(loud));
+  await wait(4000);
+  const apart = await spread(all);
+  check(apart < 5, 'three devices play the same moment, by their sound cards’ own clocks', `${apart} ms apart`);
+  // Lining up by ear, with a pretend room: phone 2 is heard 60 ms late, phone 3 is 25 ms early.
+  await phone.run(J(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext(), out = ctx.createMediaStreamDestination(), chirp = await ctx.decodeAudioData(await (await fetch('/chirp.mp3')).arrayBuffer());
+      const hiss = ctx.createBufferSource(), noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      noise.getChannelData(0).forEach((_, i, a) => { a[i] = (Math.random() - 0.5) * 0.03; });
+      hiss.buffer = noise; hiss.loop = true; hiss.connect(out); hiss.start();
+      window.__jam.socket.once('loud:tune', async t => {
+        const server = await window.__jam.socket.emitWithAck('time:ping'), zero = ctx.currentTime - server / 1000, late = [0, 0.06, -0.025];
+        for (let i = 0; i < t.passes * t.order.length; i++) for (const [echo, g] of [[0, 0.3], [0.006, 0.35]]) {
+          const s = ctx.createBufferSource(), vol = ctx.createGain(); s.buffer = chirp; vol.gain.value = g; s.connect(vol).connect(out); s.start(zero + (t.at + i * t.slot) / 1000 + late[i % 3] + echo - 0.05);
+        }
+      });
+      return out.stream;
+    };
+  }));
+  await phone.tap('#loudTune');
+  await host.until(J(() => document.querySelector('#loudNote').textContent.includes('Lining up')), 'the quiet');
+  if (process.env.SHOTS) { await wait(2700); await phone.shot(`${process.env.SHOTS}/loud-tune.png`); }
+  await host.until(J(() => document.querySelector('#loudNote').textContent.includes('lined up')), 'the result', 15000);
+  const trims = await Promise.all(all.map(p => p.run(J(() => window.__jam.loud.trim))));
+  check(Math.abs(trims[0]) < 1.5 && Math.abs(trims[1] - 60) < 1.5 && Math.abs(trims[2] + 25) < 1.5, 'one phone listens, hears who’s late, and everyone shifts by the right amount', trims.map(t => `${t.toFixed(1)} ms`).join(', '));
+  check((await host.text('#loudNote')).startsWith('3 phones lined up. They were 85 ms apart'), 'and says what it found', await host.text('#loudNote'));
+  await host.run(J(() => window.__jam.socket.emitWithAck('player:seek', { position: 1 }))); // plenty of song left for what follows
+  await wait(3500);
+  const [a, b, d] = await Promise.all(all.map(startedAt));
+  check(Math.abs((a - b) - 60) < 5 && Math.abs((d - a) - 25) < 5, 'the music has moved with it', `phone 2 plays ${Math.round(a - b)} ms earlier, phone 3 ${Math.round(d - a)} ms later`);
+  // The sound walks round the ring.
+  await host.tap('#loudEffect [data-v="circle"]');
+  await phone.until(J(() => window.__jam.loud.effect === 'circle'), 'the circle');
+  const walk = [];
+  for (let i = 0; i < 12; i++) { walk.push(await host.run(J(() => [...document.querySelectorAll('#loudRing li')].map(li => Number(li.style.getPropertyValue('--level'))).reduce((m, v, k, l) => (v > l[m] ? k : m), 0)))); await wait(400); }
+  check(new Set(walk).size === 3, 'in a circle, the sound goes from phone to phone', walk.map(x => x + 1).join(' '));
+  if (process.env.SHOTS) { await host.shot(`${process.env.SHOTS}/loud-laptop.png`); await phone.shot(`${process.env.SHOTS}/loud-phone.png`); }
+  // The next song, and leaving.
+  await host.run(J(() => window.__jam.socket.emitWithAck('media:next')));
+  await host.until(J(() => window.__jam.plan().item.title === 'Copper Wire' && window.__jam.deck() === 'loud' && window.__jam.loudTime() > 1), 'the next song', 15000);
+  await phone.tap('#loudClose');
+  await playing(phone);
+  await host.until(J(() => document.querySelector('#loudCount').textContent === 'of 2'), 'one phone less');
+  check(await phone.run(J(() => window.__jam.deck() === 'audio' && document.querySelector('#loudView').hidden)), 'a phone that leaves goes on playing the ordinary way');
 });
 
 await section('Songs from your own phone', async () => {

@@ -165,6 +165,7 @@ $('#roomId').onclick = () => emit('tab:show', 'people');
 $('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
   { label: S.isCtl ? 'Room settings' : 'Settings', icon: 'gear', run: () => emit('settings:open') },
   { label: 'Listening options', icon: 'device', run: () => emit('listening:open') },
+  (S.isCtl || S.room.loud) && { label: 'Loud mode', icon: 'volume', run: () => emit('loud:open') },
   { label: 'Big screen', icon: 'big', run: () => emit('big:toggle') },
   { label: 'Share a screen', icon: 'screen', run: () => emit('screen:open') },
   { label: 'Room recap', icon: 'recap', run: () => emit('recap:open') },

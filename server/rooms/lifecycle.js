@@ -13,6 +13,7 @@ import { HOST_GRACE_MS, broadcast, outsideView, stateMessage, systemMsg } from '
 import { arm, makeItem, settle, topUp } from './playback.js';
 import { endGame, ensureClock } from './game.js';
 import { bestMoment } from './pins.js';
+import { swapPhone } from './loud.js';
 import { armPlan, findRoom, newPlan, partyOn, readLink as readParty, waiting } from './plan.js';
 import { readLink } from '../sources/index.js';
 
@@ -100,12 +101,13 @@ export async function dropped(socket) {
   broadcast(room, 'users', 'people');
 }
 /** Clears away someone's old connection because the same person is back on a new one. */
-async function replace(room, old) {
+async function replace(room, old, id) {
   clearTimeout(room.timers[`drop:${old.id}`]);
   delete room.timers[`drop:${old.id}`];
   room.users.delete(old.id);
   await store.removePresence(room.code, old.id).catch(() => {});
-  room.voice = room.voice.filter(id => id !== old.id);
+  room.voice = room.voice.filter(v => v !== old.id);
+  swapPhone(room, old.id, id);
   if (room.sharerId === old.id) { room.sharerId = null; room.shareMode = null; net.io.to(room.code).emit('screen:stopped', { sharerId: old.id }); }
   net.io.to(room.code).emit('user:left', { id: old.id }); // closes voice and screen links to it
 }
@@ -139,6 +141,8 @@ async function left(room, socket, user, quiet) {
     net.io.to(code).emit('screen:stopped', { sharerId: socket.id });
   }
   room.voice = room.voice.filter(id => id !== socket.id);
+  const wasLoud = room.loud?.phones.includes(socket.id);
+  swapPhone(room, socket.id);
   room.skipVotes.delete(user?.clientId);
   const users = await allUsers(room);
   if (user && !quiet && !users.some(u => u.clientId === user.clientId)) systemMsg(room, `${user.name} left`, 'leave');
@@ -153,14 +157,14 @@ async function left(room, socket, user, quiet) {
   }
   if (!users.some(u => u.clientId === room.hostClientId)) scheduleHandOver(room);
   touch(room);
-  broadcast(room, 'users', 'people', 'meta');
+  broadcast(room, 'users', 'people', 'meta', ...(wasLoud ? ['loud'] : []));
 }
 
 async function enter(socket, r, user, cb, { quiet = false, resume = null, was = '' } = {}) {
   const before = await allUsers(r);
   const already = before.some(u => u.clientId === user.clientId);
   // The same person, back after losing signal (or after their server copy died): their old self shouldn't linger in the list.
-  for (const old of before) if (old.clientId === user.clientId && old.id !== socket.id && (old.dropped || old.id === was) && !net.io.sockets.sockets.has(old.id)) await replace(r, old);
+  for (const old of before) if (old.clientId === user.clientId && old.id !== socket.id && (old.dropped || old.id === was) && !net.io.sockets.sockets.has(old.id)) await replace(r, old, socket.id);
   // Everyone was on a server copy that died: the music has been playing to nobody since then.
   if (!before.length && !r.emptySince && r.media) r.emptySince = await store.diedAt(r.code).catch(() => 0) || (Date.now() - r.lastActive > 15 * 60000 ? r.lastActive : null);
   if (!rooms.has(r.code)) rooms.set(r.code, r); // it was about to be forgotten
@@ -201,7 +205,7 @@ async function enter(socket, r, user, cb, { quiet = false, resume = null, was = 
   ensureClock(r);
   topUp(r);
   armPlan(r);
-  broadcast(r, 'users', 'people', 'meta', 'play');
+  broadcast(r, 'users', 'people', 'meta', 'play', ...(r.loud ? ['loud'] : []));
   count('joins');
   cb({ ok: true, you: socket.id, pid: user.pid, pass: makePass(r.code, user.clientId, roleOf(r, user.clientId)), state: await stateMessage(r, 'enter', undefined, users), messages: r.messages });
 }
