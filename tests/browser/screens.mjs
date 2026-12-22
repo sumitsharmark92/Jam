@@ -86,6 +86,17 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await p.run(() => window.__jam.go('search')); await p.type('#searchInput', 'terrace'); await wait(900);
   await audit(p, `${size} results`, { phone });
   await p.run(() => window.__jam.go('room')); await wait(300);
+  // A video with a title as long as real ones: the picture, the title and the buttons must all fit without scrolling.
+  await host.ask('song:add', { track: { src: 'youtube', ref: 'FAKEVIDEO04' }, mode: 'now' });
+  await p.until(() => document.querySelector('#nowTitle').textContent.startsWith('Neon Autorickshaw |') && window.__jam.deck() === 'youtube', 'the video');
+  if (phone) await p.run(() => document.body.classList.remove('sheet'));
+  await wait(900);
+  await audit(p, `${size} video`, { phone });
+  const fits = await p.run(() => { const b = document.querySelector('#playBtn').getBoundingClientRect(), y = document.querySelector('.yt').getBoundingClientRect(), t = document.querySelector('#nowTitle').getBoundingClientRect(); const over = document.querySelector('.sheet-grip, #side')?.getBoundingClientRect(); return { play: Math.round((innerWidth < 900 && over ? over.top : innerHeight) - b.bottom), video: `${Math.round(y.width)}x${Math.round(y.height)}`, below: Math.round(t.top - y.bottom), title: Math.round(t.height) }; });
+  check(fits.play >= 0 && fits.below >= 0, `${size} video: nothing over it, play button in view`, JSON.stringify(fits));
+  await host.ask('song:add', { track: song(4), mode: 'now' });
+  await p.until(() => window.__jam.deck() === 'audio', 'the song again');
+  await wait(400);
   await p.tap('#optionsBtn'); await wait(400);
   await audit(p, `${size} listening options`, { phone });
   if (w === 390) await checkAxe(p, `${size} listening options`);

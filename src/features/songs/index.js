@@ -62,7 +62,7 @@ export function songRow(t, { rest = [], add = true, extra = [], number = null } 
   const li = el('li', 'song');
   li.dataset.key = keyOf(t);
   const sub = el('span', 'sub', el('span', null, t.author || (t.live ? 'Live radio' : '')), t.live ? el('span', 'tag live', 'Live') : t.duration ? el('span', 'num', fmt(t.duration)) : null, screenOn(t));
-  li.append(cover(t), el('span', 'what', el('b', null, t.title), sub),
+  li.append(cover(t, { small: true }), el('span', 'what', el('b', null, t.title), sub),
     btn('hit', '', () => tapSong(t, rest), { aria: `${S.roomCode && !S.isCtl ? 'Add' : 'Play'} ${t.title}${t.author ? ` by ${t.author}` : ''}` }));
   const acts = el('span', 'acts');
   if (add) {

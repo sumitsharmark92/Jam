@@ -19,7 +19,8 @@ const songs = () => remember(SONGS.map(([title, author, duration, genre, mood, c
 const stations = () => remember([['Radio Dhoom', 'Hindi, Mumbai'], ['Punjabi Adda', 'Punjabi, Ludhiana'], ['Madras Beats', 'Tamil, Chennai'], ['Lofi Harbour', 'English, India'], ['Retro 90 FM', 'Hindi, Delhi']].map(([title, author], i) => ({
   src: 'radio', ref: `fakefakefakefakefake-${i}`, type: 'audio', bg: true, live: true, duration: 0, title, author, art: '', artBig: '', url: `${config.fakeMusic}/radio.mp3?s=${i}`, alt: [], page: '', genre: 'bollywood', tags: ['bollywood'],
 })));
-const videos = () => remember(['Kesariya', 'Tum Hi Ho', 'Pasoori', 'Levitating'].map((title, i) => ({
+const LONG = 'Neon Autorickshaw | Delhi Static feat. Kavi Rao, Mira Vale & The Terrace | Rooftop Session, Full Version in 4K'; // real video titles are like this
+const videos = () => remember(['Kesariya', 'Tum Hi Ho', 'Pasoori', 'Levitating', LONG].map((title, i) => ({
   src: 'youtube', ref: `FAKEVIDEO0${i}`, videoId: `FAKEVIDEO0${i}`, type: 'youtube', bg: false, title: `${title} (Official Video)`, author: 'Test Channel', duration: 25 + i,
   art: `https://i.ytimg.com/vi/FAKEVIDEO0${i}/mqdefault.jpg`, artBig: '', url: `https://www.youtube.com/watch?v=FAKEVIDEO0${i}`, alt: [], page: '',
 })));

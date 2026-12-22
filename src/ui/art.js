@@ -3,14 +3,15 @@ import { el } from './dom.js';
 import { hueOf } from './faces.js';
 
 /** A square cover. Without a picture (or if it fails to load) it shows initials on a colour of its own. */
-export function cover(item, { big = false, lazy = true } = {}) {
+export function cover(item, { big = false, small = false, lazy = true } = {}) {
   const c = el('span', 'cover');
-  paintCover(c, item, { big, lazy });
+  paintCover(c, item, { big, small, lazy });
   return c;
 }
 const initials = t => { const w = String(t || '').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/); return ((w[0]?.[0] || '♪') + (w[1]?.[0] || '')).toUpperCase(); };
-export function paintCover(c, item, { big = false, lazy = true } = {}) {
-  const src = (big && item?.artBig) || item?.art || '';
+export function paintCover(c, item, { big = false, small = false, lazy = true } = {}) {
+  let src = (big && item?.artBig) || item?.art || '';
+  if (small && item?.src === 'audius') src = src.replace('/480x480.', '/150x150.'); // enough for a list, and a tenth of the data
   const key = `${src}|${item?.title}`;
   if (c.dataset.key === key) return;
   c.dataset.key = key;

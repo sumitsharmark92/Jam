@@ -20,7 +20,7 @@ const say = (event, payload, done) => ask(event, payload).then(r => { reply(r); 
 function row(q, acts, { hit } = {}) {
   const mine = q.byPid && q.byPid === S.myPid;
   const who = q.auto ? '' : q.by ? (mine ? 'You' : q.by) : '';
-  const li = el('li', 'song q', cover(q), el('span', 'what', el('b', null, q.title), el('span', 'sub', el('span', null, [q.author, who && `added by ${who === 'You' ? 'you' : who}`].filter(Boolean).join(', ')), q.live ? el('span', 'tag live', 'Live') : q.duration ? el('span', 'num', fmt(q.duration)) : null, playsLocked(q) ? null : el('span', 'tag', icon('eye'), 'Screen on'))), el('span', 'acts', ...acts));
+  const li = el('li', 'song q', cover(q, { small: true }), el('span', 'what', el('b', null, q.title), el('span', 'sub', el('span', null, [q.author, who && `added by ${who === 'You' ? 'you' : who}`].filter(Boolean).join(', ')), q.live ? el('span', 'tag live', 'Live') : q.duration ? el('span', 'num', fmt(q.duration)) : null, playsLocked(q) ? null : el('span', 'tag', icon('eye'), 'Screen on'))), el('span', 'acts', ...acts));
   li.dataset.id = q.id;
   if (hit) li.insertBefore(btn('hit', '', hit.run, { aria: hit.aria }), li.lastChild);
   return li;

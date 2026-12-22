@@ -7,7 +7,7 @@ import { APP, cached, fetchJson, remember, recall } from './util.js';
 
 // People sometimes upload other artists' recordings there. Titles copied from file-sharing sites and film
 // labels are the usual sign: bitrates, website names, file names full of underscores, "latest Hindi songs".
-const LOOKS_COPIED = /\b(?:64|96|128|160|192|256|320)\s?k(?:bps)?\b|mp3[_ -]?\d+ ?k|\bfull (?:video|song|audio|album)\b|\blyrical\b|official (?:video|audio|music video)|pagal ?world|dj ?punjab|mr-?jatt|dj ?maza|webmusic|mp3 ?(?:cut|juice|skull|direct)|jukebox|\bt-?series\b|zee music|sony music|\byrf\b|\bvevo\b|\b[\w-]{2,}\.(?:net|com|org|info|xyz|in)\b|\b(?:latest|new|top|best|old) (?:hindi|punjabi|bollywood|tamil|telugu|indian|urdu|english) (?:songs?|hits)\b|(?:[^\W_]+_+){3}|\bfrom (?:the )?(?:movie|film)\b|\bfrom \w+ (?:hindi|tamil|telugu|punjabi|malayalam)\b/i;
+const LOOKS_COPIED = /\b(?:64|96|128|160|192|256|320)\s?k(?:bps)?\b|mp3[_ -]?\d+ ?k|\bfull (?:video|song|audio|album)\b|\blyrical\b|official (?:video|audio|music video)|pagal ?world|dj ?punjab|mr-?jatt|dj ?maza|webmusic|mp3 ?(?:cut|juice|skull|direct)|jukebox|\bt-?series\b|zee music|sony music|\byrf\b|\bvevo\b|\b[\w-]{2,}\.(?:net|com|org|info|xyz|in)\b|\b(?:latest|new|top|best|old) (?:hindi|punjabi|bollywood|tamil|telugu|indian|urdu|english) (?:songs?|hits)\b|(?:[^\W_]+_+){3}|\s_|_\s|\bfrom (?:the )?(?:movie|film)\b|\bfrom \w+ (?:hindi|tamil|telugu|punjabi|malayalam)\b/i;
 // Accounts named after a whole genre collect songs; they don't make them.
 const COLLECTOR = /^(?:latest |new |best |top |all )?(?:hindi|punjabi|bollywood|tamil|telugu|indian|desi|urdu|haryanvi|bhojpuri)[ _-]?(?:songs?|hits|music|gaane|mp3)(?: \w+)?$/i;
 export const looksCopied = (title, uploader = '') => LOOKS_COPIED.test(title) || COLLECTOR.test(uploader.trim());
@@ -25,16 +25,22 @@ async function get(path, params = {}) {
   throw last;
 }
 
+/** "Fer Bronckers - Doomsday" by Fer Bronckers is just "Doomsday". */
+export function withoutArtist(title, artist) {
+  if (!artist || !title.toLowerCase().startsWith(artist.toLowerCase())) return title;
+  return title.slice(artist.length).match(/^(?:\s+[-–—|]+\s+|\s*[:|]\s*)(\S.*)$/)?.[1] || title;
+}
 function toTrack(t, host) {
   if (!t?.id || !/^[A-Za-z0-9]{3,20}$/.test(t.id)) return null;
   if (t.is_delete || t.is_unlisted || t.is_available === false || t.is_streamable === false || t.is_stream_gated || t.access?.stream === false) return null;
   const title = clean(t.title, 200);
   if (!title || NOT_MUSIC.has(t.genre) || looksCopied(title, t.user?.name)) return null;
   const others = config.audiusHosts.filter(h => h !== host);
+  const by = clean(t.user?.name || t.user?.handle, 100);
   const stream = h => `${h}/v1/tracks/${t.id}/stream?app_name=${APP}`;
   return {
-    src: 'audius', ref: t.id, type: 'audio', bg: true, title,
-    author: clean(t.user?.name || t.user?.handle, 100), artist: clean(t.user?.id, 20), duration: Math.max(0, Number(t.duration) || 0),
+    src: 'audius', ref: t.id, type: 'audio', bg: true, title: withoutArtist(title, by),
+    author: by, artist: clean(t.user?.id, 20), duration: Math.max(0, Number(t.duration) || 0),
     art: httpsUrl(t.artwork?.['480x480'] || t.artwork?.['150x150']), artBig: httpsUrl(t.artwork?.['1000x1000'] || t.artwork?.['480x480']),
     url: stream(host), alt: others.map(stream), page: t.permalink ? `https://audius.co${t.permalink}` : 'https://audius.co',
     genre: clean(t.genre, 40), mood: clean(t.mood, 40), tags: clean(t.tags, 200), bpm: Math.round(Number(t.bpm) || 0),

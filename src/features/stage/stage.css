@@ -5,7 +5,7 @@
 .now-text { display: flex; align-items: flex-start; gap: .5rem; }
 /* As large as the space allows, but never so large that the longest word has to break. */
 .now-info { container-type: inline-size; }
-.now-text h1 { font-size: clamp(1.7rem, min(17cqw, calc((100cqw - 58px) / (var(--longest, 8) * .5))), 5.4rem); overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .06em; }
+.now-text h1 { font-size: clamp(1.7rem, calc(var(--scale, 1) * min(17cqw, 5.4rem, calc((100cqw - 58px) / (var(--longest, 8) * .5)))), 5.4rem); overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .06em; }
 .now-by { font-size: var(--fs-lg); color: var(--text); opacity: .86; margin-top: .55rem; }
 .now-by a { color: inherit; text-decoration: none; } .now-by a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .now-tag { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin-top: .3rem; font-size: var(--fs-sm); color: var(--muted); }
@@ -25,6 +25,7 @@
 .pip { position: absolute; right: 11px; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .volume { display: none; }
 @media (min-width: 900px) {
+  .room.video .now-text h1 { font-size: clamp(1.4rem, 3.4cqw, 2.1rem); -webkit-line-clamp: 2; } /* the video is the star, and the buttons stay in view */
   .controls { justify-content: center; gap: clamp(.4rem, 2cqw, 1.6rem); }
   .now-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .6rem; margin-top: .3rem; }
   .now-foot .reacts button { min-width: 42px; }
@@ -35,7 +36,7 @@
   .room:not(.video) .stage { flex: 1 1 0; min-height: 96px; container-type: size; }
   .room:not(.video) .stage-cover { width: min(100cqw, 100cqh); height: auto; }
   .room.video .stage { margin-inline: -1.25rem; width: auto; } .room.video .yt, .room.video #fileVideo { border-radius: 0; }
-  .now-text h1 { font-size: clamp(1.5rem, min(10cqw, calc((100cqw - 58px) / (var(--longest, 8) * .5))), 2.7rem); -webkit-line-clamp: 2; }
+  .now-text h1 { font-size: clamp(1.4rem, calc(var(--scale, 1) * min(10cqw, 2.7rem, calc((100cqw - 58px) / (var(--longest, 8) * .5)))), 2.7rem); -webkit-line-clamp: 2; }
   .now-by { margin-top: .25rem; font-size: 1rem; }
   .now-text { align-items: center; }
 

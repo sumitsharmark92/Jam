@@ -55,7 +55,7 @@ function notice(m) {
   if (failed()) return n(failMessage || 'This song can’t play here.', S.isCtl ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
   if (m.src === 'file' && !getFile(m.ref)) return n(`Getting this song from ${m.by || 'a friend'}… ${Math.round(fileProgress(m.ref) * 100)}%`);
   if (!isPlaying() && !S.isCtl) return n('Paused by the host.');
-  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n('YouTube stops when you lock your phone. Songs and radio keep playing.', btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
+  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n('YouTube stops when your phone locks. Songs and radio don’t.', btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
   return null;
 }
 function drawNotice(m) {
@@ -73,6 +73,7 @@ function draw() {
   const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : 'Pick the first song';
   setText($('#nowTitle'), title);
   $('#nowTitle').style.setProperty('--longest', Math.max(...title.split(/[\s-]+/).map(w => w.length), 5));
+  $('#nowTitle').style.setProperty('--scale', title.length > 26 ? Math.max(0.5, Math.sqrt(26 / title.length)).toFixed(2) : 1); // long titles get smaller letters, not more lines
   const by = $('#nowBy');
   if (changed('by', [m?.id, m?.author, m?.hidden, !!m])) {
     if (!m) by.replaceChildren(btn('btn primary', 'Find music', () => go('search')));

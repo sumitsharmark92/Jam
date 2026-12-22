@@ -23,7 +23,7 @@ function loadApi() {
   });
   return apiReady;
 }
-const ERRORS = { 2: 'That YouTube link isn’t valid.', 5: 'This video can’t play in this browser.', 100: 'That video is private or was removed.', 101: 'The owner doesn’t allow this video on other sites.', 150: 'The owner doesn’t allow this video on other sites.', 153: 'YouTube couldn’t tell which site is asking. Turn off any extension that hides it, then try again.' };
+const ERRORS = { 2: 'That YouTube link isn’t valid.', 5: 'This video can’t play in this browser.', 100: 'That video is private or was removed.', 101: 'YouTube won’t play this video here. Its owner may not allow other sites.', 150: 'YouTube won’t play this video here. Its owner may not allow other sites.', 153: 'YouTube couldn’t tell which site is asking. Turn off any extension that hides it, then try again.' };
 function ensurePlayer() {
   playerReady = playerReady || loadApi().then(() => new Promise(ok => {
     yt = new window.YT.Player('ytPlayer', {
