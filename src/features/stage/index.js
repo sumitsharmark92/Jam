@@ -39,7 +39,7 @@ function drawTag(m) {
   if (m && !m.hidden) {
     if (m.live) tags.push(el('span', null, icon('radio'), 'Live radio'));
     if (isPhone) tags.push(m.bg === false ? el('span', null, icon('eye'), 'YouTube needs the screen on') : el('span', null, icon('lock'), 'Plays with your phone locked'));
-    if (m.auto) tags.push(el('span', null, 'Picked by autoplay')); else if (m.by && people().length > 1) tags.push(el('span', null, `Added by ${m.byPid === S.myPid ? 'you' : m.by}`));
+    if (m.auto) tags.push(el('span', null, m.group ? 'Picked for all of you' : 'Picked by autoplay')); else if (m.by && people().length > 1) tags.push(el('span', null, `Added by ${m.byPid === S.myPid ? 'you' : m.by}`));
   }
   $('#nowTag').replaceChildren(...tags);
 }

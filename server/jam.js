@@ -15,9 +15,10 @@ import * as chat from './rooms/chat.js';
 import * as people from './rooms/people.js';
 import * as game from './rooms/game.js';
 import * as share from './rooms/share.js';
+import * as taste from './rooms/taste.js';
 
 // Add a feature: give it a register(on, socket, ctx) function and list it here.
-const FEATURES = [lifecycle, playback, queue, chat, people, game, share];
+const FEATURES = [lifecycle, playback, queue, chat, people, game, share, taste];
 
 hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); } };
 hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };

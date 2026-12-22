@@ -7,6 +7,7 @@ import { isoToSeconds, playlistId } from '../../server/sources/youtube.js';
 import { looksCopied, withoutArtist } from '../../server/sources/audius.js';
 import { bucket, windowLimit } from '../../server/limits.js';
 import { cleanLibrary, securityHeaders } from '../../server/http.js';
+import { blend, cleanLikes } from '../../server/rooms/taste.js';
 
 test('guesses: spelling slips are fine, wrong songs are not', () => {
   const parts = answerParts('Tum Hi Ho (Official Video) | Aashiqui 2', 'Arijit Singh');
@@ -61,4 +62,28 @@ test('a synced library keeps only known fields', () => {
 test('Vercel sends the same security headers as the server', () => {
   const v = JSON.parse(readFileSync('vercel.json', 'utf8')).headers.find(h => h.source === '/(.*)').headers;
   assert.deepEqual(Object.fromEntries(v.map(h => [h.key, h.value])), securityHeaders);
+});
+
+const like = (ref, title, author) => ({ src: 'audius', ref, title, author });
+test('group picks: shared songs first, then shared artists, and nobody is left out', () => {
+  const people = [
+    { pid: 'a', name: 'Asha', songs: [like('s1', 'Slow Rain', 'Mira'), like('s2', 'Tabla Jam', 'Ravi'), like('s3', 'Kites', 'Anaya'), like('s4', 'Ferry', 'Harbour')] },
+    { pid: 'b', name: 'Bilal', songs: [like('s9', 'slow rain!', 'MIRA'), like('s5', 'Dhol Night', 'Ravi'), like('s6', 'Metal', 'Loud')] }, // the same song, uploaded twice
+    { pid: 'c', name: 'Chris', songs: [like('s7', 'Jazz One', 'Coltrane')] },
+  ];
+  const picks = blend(people, { max: 6 });
+  assert.deepEqual(picks[0].fans, ['Asha', 'Bilal']);
+  assert.equal(picks[0].title, 'Slow Rain');
+  assert.deepEqual(new Set(picks.slice(1, 3).map(p => p.author)), new Set(['Ravi']));
+  assert.deepEqual(picks.find(p => p.ref === 's2').near, ['Bilal']);
+  assert.ok(picks.some(p => p.ref === 's7'), 'Chris shares nothing with the others, and still gets a song in');
+  assert.ok(!blend(people, { not: new Set(['audius:s1']), max: 6 }).some(p => p.title === 'Slow Rain'), 'not what has just been played');
+  assert.equal(blend([{ pid: 'a', name: 'Asha', songs: Array.from({ length: 9 }, (_, i) => like(`x${i}`, `Song ${i}`, 'One Artist')) }], { max: 6 }).length, 2, 'at most two by the same artist');
+  assert.deepEqual(blend([]), []);
+});
+test('likes from a browser are cleaned before use', () => {
+  const list = cleanLikes([like('ok123', 'Fine', 'x'), like('ok123', 'Twice', 'x'), { src: 'file', ref: 'abcd', title: 'Mine' }, { src: 'link', ref: 'http://x', title: 'x' }, { src: 'audius', ref: '../../etc', title: 'x' }, { src: 'audius', ref: 'noTitle' }, null, 7]);
+  assert.deepEqual(list.map(s => s.title), ['Fine']);
+  assert.deepEqual(cleanLikes('nope'), []);
+  assert.equal(cleanLikes(Array.from({ length: 150 }, (_, i) => like(`song${i}`, `S${i}`, 'x'))).length, 60);
 });

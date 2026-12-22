@@ -8,13 +8,16 @@ import { ask, reply, socket } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
 import { face, nameColor } from '../../ui/faces.js';
 import { store } from '../../utils/storage.js';
+import { fmt } from '../../utils/format.js';
+import { keyOf } from '../../utils/media.js';
+import { nowPlaying, position, seekTo } from '../../engine/index.js';
 import { panelVisible, showTab } from '../shell/index.js';
 import { needName } from '../me/index.js';
 
 const QUICK = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
 const EMOJI = ['😀', '😂', '🥹', '😍', '🥰', '😎', '🤩', '😭', '😮', '🤯', '🙌', '👏', '🔥', '❤️', '💜', '💯', '🎉', '🎶', '🎵', '🎧', '🎤', '🕺', '💃', '✨', '👀', '🤝', '🙏', '👍', '👎', '😴', '🤔', '🫶'];
 const box = $('#messages'), input = $('#chatInput');
-let unread = 0, replyTo = null, flushing = false;
+let unread = 0, replyTo = null, pinTo = null, flushing = false;
 const waiting = new Map(); // cid -> bubble waiting for the server
 const outbox = [];         // messages to send, in order
 
@@ -54,9 +57,14 @@ function build(m, { sending = false } = {}) {
   time.dateTime = new Date(m.ts).toISOString();
   d.append(face(m, 32), el('div', 'm-head', name, time));
   if (m.replyTo) d.append(el('div', 'm-quote cut', `${m.replyTo.name}: ${m.replyTo.text}`));
-  d.append(el('div', `m-text${onlyEmoji(m.text) ? ' big' : ''}`, rich(m.text)));
+  d.append(el('div', `m-text${onlyEmoji(m.text) && !m.pin ? ' big' : ''}`, m.pin ? pinTag(m.pin) : null, rich(m.text)));
   if (!sending) { const r = el('div', 'm-reacts'); drawReacts(r, m.reactions, m.id); d.append(r, tools(m, mine)); }
   return d;
+}
+/** The second a remark is about. Hosts can jump there. */
+function pinTag(pin) {
+  const here = () => { const m = nowPlaying(); return S.isCtl && m && keyOf(m) === pin.key; };
+  return btn('m-at num', fmt(pin.t), () => (here() ? seekTo(Math.max(0, pin.t - 2)).then(reply) : toast(`At ${fmt(pin.t)} of “${pin.title}”`)), { aria: `At ${fmt(pin.t)} of ${pin.title}` });
 }
 const react = (id, emoji) => ask('chat:react', { id, emoji }).then(reply);
 function drawReacts(r, reactions = {}, id) {
@@ -137,12 +145,12 @@ function notify(m) {
 export function sendChat(text) {
   text = String(text || '').trim();
   if (!text || !S.roomCode) return;
-  const item = { cid: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, text, replyTo: replyTo?.id || null };
-  const d = build({ pid: S.myPid, name: myName(), face: S.myFace, photo: S.profile?.photo, text, ts: Date.now(), replyTo }, { sending: true });
+  const item = { cid: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, text, replyTo: replyTo?.id || null, pin: pinTo };
+  const d = build({ pid: S.myPid, name: myName(), face: S.myFace, photo: S.profile?.photo, text, ts: Date.now(), replyTo, pin: pinTo && { t: pinTo.at, key: pinTo.key, title: pinTo.title } }, { sending: true });
   group(d, box.lastElementChild);
   waiting.set(item.cid, d);
   box.append(d);
-  drawEmpty(); bottom(true); stopReply();
+  drawEmpty(); bottom(true); stopReply(); stopPin();
   outbox.push(item);
   flush();
 }
@@ -204,6 +212,26 @@ function startReply(m) {
 function stopReply() { replyTo = null; $('#replyBar').hidden = true; }
 $('#replyCancel').onclick = () => { stopReply(); input.focus(); };
 
+// ---------- pinning a remark to the song ----------
+// The button holds on to the second you pressed it, however long you take to type.
+const pinnable = () => { const m = nowPlaying(); return m && !m.live && !m.hidden && m.duration > 0 ? m : null; };
+function startPin() {
+  const m = pinnable();
+  if (!m) return;
+  pinTo = { id: m.id, at: Math.round(position() * 10) / 10, key: keyOf(m), title: m.title };
+  $('#pinAt').textContent = fmt(pinTo.at);
+  $('#pinSong').textContent = m.title;
+  $('#pinBar').hidden = false;
+  $('#pinBtn').setAttribute('aria-pressed', 'true');
+  input.focus();
+}
+function stopPin() { pinTo = null; $('#pinBar').hidden = true; $('#pinBtn').setAttribute('aria-pressed', 'false'); }
+$('#pinBtn').onclick = () => (pinTo ? stopPin() : startPin());
+$('#pinCancel').onclick = () => { stopPin(); input.focus(); };
+const drawPin = () => { $('#pinBtn').hidden = !pinnable(); };
+on('engine:change', drawPin);
+on('render', drawPin);
+
 // ---------- emoji ----------
 const pop = $('#emojiPop');
 const openPop = show => { pop.hidden = !show; $('#emojiBtn').setAttribute('aria-expanded', String(show)); };
@@ -213,7 +241,7 @@ document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.tar
 pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); openPop(false); $('#emojiBtn').focus(); } });
 
 // ---------- the room ----------
-on('room:entering', () => { box.replaceChildren(); waiting.clear(); outbox.length = 0; unread = 0; typers.clear(); drawUnread(); stopReply(); $('#peek').textContent = ''; });
+on('room:entering', () => { box.replaceChildren(); waiting.clear(); outbox.length = 0; unread = 0; typers.clear(); drawUnread(); stopReply(); stopPin(); $('#peek').textContent = ''; });
 on('room:entered', r => { r.messages.forEach(m => add(m, true)); drawEmpty(); bottom(true); });
 const catchUp = r => { for (const m of r.messages) if (m.id && !find(m.id) && !(m.cid && waiting.has(m.cid)) && !m.system) add(m, true); flush(); bottom(); };
 on('room:rejoined', catchUp);

@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { scramble } from '../text.js';
 import { positionAt } from '../../shared/timeline.js';
 import { net, allUsers, loud, peopleIn, roleOf, canControl } from './model.js';
+import { pinsNow } from './pins.js';
 
 export const HOST_GRACE_MS = config.hostGraceMs;
 
@@ -16,6 +17,7 @@ export function publicItem(item, { full = false } = {}) {
   if (item.live) out.live = true;
   if (item.pinned) out.pinned = true;
   if (item.auto) out.auto = true;
+  if (item.group) out.group = true;
   if (item.videoId) out.videoId = item.videoId;
   if (item.alt?.length) out.alt = item.alt;
   if (item.src === 'file') Object.assign(out, { size: item.size, mime: item.mime });
@@ -66,6 +68,7 @@ const SLICES = {
     })),
   }),
   game: room => ({ game: publicGame(room) }),
+  pins: room => ({ pins: pinsNow(room) }),
   history: room => ({ history: room.history.filter(h => h.key !== room.media?.key).slice(0, 12).map(q => publicItem(q)) }),
 };
 const ALL = Object.keys(SLICES);

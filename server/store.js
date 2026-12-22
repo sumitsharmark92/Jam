@@ -43,7 +43,7 @@ export async function healthy() {
 // {code} keeps a room's keys on one node if Redis ever runs as a cluster. jam4: rooms from older versions had another shape.
 const K = {
   room: c => `jam4:{${c}}:room`, rev: c => `jam4:{${c}}:rev`, lock: c => `jam4:{${c}}:lock`, presence: c => `jam4:{${c}}:people`,
-  died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`,
+  died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`, taste: c => `jam4:{${c}}:taste`,
   copy: n => `jam4:copy:${n}`, library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret',
 };
 
@@ -103,7 +103,7 @@ export async function remoteRev(code) {
 export async function deleteRoom(code) {
   const r = redis();
   if (!r) return;
-  await r.del(K.room(code), K.rev(code), K.presence(code), K.died(code));
+  await r.del(K.room(code), K.rev(code), K.presence(code), K.died(code), K.taste(code));
   await r.zrem(K.public, code);
 }
 export async function roomExists(code) {
@@ -187,6 +187,18 @@ export async function tally(code, key, who) {
   if (!r) return null;
   const res = await r.multi().sadd(K.tally(code, key), who).expire(K.tally(code, key), 3600).scard(K.tally(code, key)).exec();
   return res[2][1];
+}
+
+/** The likes people added to a room, by public id. null without storage. */
+export async function setTaste(code, pid, songs) {
+  const r = redis();
+  if (!r) return;
+  if (songs) await r.multi().hset(K.taste(code), pid, JSON.stringify(songs)).expire(K.taste(code), DAY).exec();
+  else await r.hdel(K.taste(code), pid);
+}
+export async function tastes(code) {
+  const all = await redis()?.hgetall(K.taste(code));
+  return all ? new Map(Object.entries(all).map(([pid, json]) => { try { return [pid, JSON.parse(json)]; } catch { return [pid, []]; } })) : null;
 }
 
 // ---------- public rooms ("Live rooms") ----------

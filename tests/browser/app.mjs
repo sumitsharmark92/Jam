@@ -26,6 +26,7 @@ const startedAt = p => p.run(J(() => { const j = window.__jam, y = window.__yt; 
 const spread = async people => { const s = await Promise.all(people.map(startedAt)); return Math.round(Math.max(...s) - Math.min(...s)); };
 const add = (p, tracks, mode = 'queue') => p.run(J((t, m) => new Promise(r => window.__jam.socket.timeout(5000).emit('song:add', { tracks: t, mode: m }, (e, x) => r(x)))), [].concat(tracks), mode);
 const code = p => p.run(J(() => window.__jam.S.roomCode));
+const menu = async (p, label) => { await p.tap('#roomMenuBtn'); await p.run(J(l => [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click()), label); await wait(300); };
 async function section(name, fn) {
   if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
   console.log(`\n${name}`);
@@ -36,13 +37,16 @@ async function section(name, fn) {
   for (const p of everyone.splice(from)) await p.quit();
 }
 /** Most sections start the same way: a host with music on, and friends who joined by link. */
-async function room(names = [], { songs = [song(4), song(9)], hostPhone = false, phones = true } = {}) {
-  const host = await join('Asha', { face: '🦊', phone: hostPhone });
+const SONGS = ['Slow Rain|Mira Vale', 'Night Bus Home|Kavi Rao', 'Marigold|The Terrace', 'Paper Kites|Anaya Sen', 'Neon Autorickshaw|Delhi Static', 'Chai at Four|Mira Vale', 'Long Way Down|Harbour Lights', 'Monsoon Math|Kavi Rao'];
+/** Starts someone off with songs they already like. */
+const liked = (list = []) => (list.length ? `try { localStorage.getItem('jam:library') || localStorage.setItem('jam:library', ${JSON.stringify(JSON.stringify({ liked: list.map(i => ({ ...song(i), type: 'audio', title: SONGS[i].split('|')[0], author: SONGS[i].split('|')[1], duration: 24, at: 1 })), playlists: [], history: [], at: 1 }))}) } catch {}` : '');
+async function room(names = [], { songs = [song(4), song(9)], hostPhone = false, phones = true, likes = {} } = {}) {
+  const host = await join('Asha', { face: '🦊', phone: hostPhone, before: liked(likes.Asha) });
   await host.tap('#startBtn');
   await host.until(J(() => window.__jam.S.roomCode), 'a room');
   if (songs.length) { await add(host, songs, 'now'); await playing(host); }
   const c = await code(host), friends = [];
-  for (const n of names) { const f = await join(n, { phone: phones, url: `${BASE}/?room=${c}` }); await f.tap('#joinGo'); await f.until(J(() => window.__jam.S.roomCode), `${n} joining`); if (songs.length) await playing(f); friends.push(f); }
+  for (const n of names) { const f = await join(n, { phone: phones, url: `${BASE}/?room=${c}`, before: liked(likes[n]) }); await f.tap('#joinGo'); await f.until(J(() => window.__jam.S.roomCode), `${n} joining`); if (songs.length) await playing(f); friends.push(f); }
   return { host, friends, code: c };
 }
 
@@ -155,6 +159,63 @@ await section('Chat', async () => {
   await phone.type('#chatInput', xss); await phone.key('Enter');
   await host.until(J(() => [...document.querySelectorAll('.m-text')].some(m => m.textContent.startsWith('<img'))), 'the odd message');
   check(!(await host.run(J(() => window.hacked))), 'code in messages is shown as text, never run');
+});
+
+await section('Pins on the line', async () => {
+  const { host, friends: [phone] } = await room(['Priya']);
+  const pins = p => p.run(J(() => [...document.querySelectorAll('.pin')].map(x => [x.textContent, Number(x.style.getPropertyValue('--at')), x.classList.contains('said')])));
+  await host.run(J(() => window.__jam.socket.emitWithAck('player:seek', { position: 8 })));
+  await wait(900);
+  await phone.tap('#reacts [data-e="🔥"]');
+  await host.until(J(() => document.querySelector('.pin')), 'the pin on the host’s line');
+  const [first] = await pins(host);
+  const sec = first[1] * 28; // Slow Rain lasts 28 s
+  check(first[0] === '🔥' && sec > 8.2 && sec < 11, 'a tap on 🔥 leaves a mark at that second, for everyone', `at ${sec.toFixed(1)} s`);
+  // A remark: the second is held while they type.
+  await phone.tap('#tab-chat');
+  await phone.tap('#pinBtn');
+  const held = await phone.text('#pinAt');
+  await wait(1500);
+  await phone.type('#chatInput', 'this bit!'); await phone.tap('#chatSend');
+  await host.until(J(() => document.querySelector('.pin.said')), 'the remark on the line');
+  check((await host.run(J(() => document.querySelector('.m-at')?.textContent))) === held, 'a remark is pinned to the second it was started, and shows its time in the chat', held);
+  check(await phone.run(J(() => document.querySelector('#pinBar').hidden)), 'the next message is an ordinary one again');
+  // Going back: the remark is read out on the line as the song passes it.
+  await wait(3500);
+  await host.tap('.m-at');
+  await phone.until(J(() => !document.querySelector('#remark').hidden && document.querySelector('#remarkText').textContent === 'You: this bit!'), 'the remark, when the song gets there', 6000);
+  await host.until(J(() => document.querySelector('#remarkText').textContent === 'Priya: this bit!'), 'the remark for the host');
+  check(true, 'when the song comes back to it, everyone sees who said what');
+  if (process.env.SHOTS) { await host.shot(`${process.env.SHOTS}/pins-laptop.png`); await phone.run(J(() => history.back())); await wait(700); await phone.shot(`${process.env.SHOTS}/pins-phone.png`); }
+});
+
+await section('Group picks', async () => {
+  const { host, friends: [phone, laptop] } = await room(['Priya', 'Kabir'], { likes: { Asha: [0, 1, 6], Priya: [0, 7], Kabir: [2] } });
+  const picks = p => p.run(J(() => [...document.querySelectorAll('#picksList .song')].map(x => [x.querySelector('b').textContent, x.querySelector('.why').textContent])));
+  await host.tap('#tab-queue');
+  await host.until(J(() => !document.querySelector('#picksJoin').hidden), 'the offer');
+  check((await picks(host)).length === 0, 'nobody’s likes are used before they say so');
+  await host.tap('#picksJoin');
+  await phone.tap('#tab-queue');
+  await phone.until(J(() => document.querySelector('#picksText').textContent.startsWith('Asha added some likes')), 'the news');
+  await phone.tap('#picksJoin');
+  await host.until(J(() => document.querySelector('#picksList .why')?.textContent === 'Liked by you and Priya'), 'a song both like', 15000);
+  const forHost = await picks(host);
+  check(forHost[0][0] === 'Slow Rain', 'the song two of them like comes first, with the reason', forHost.map(x => x.join(': ')).join(' | '));
+  check(forHost.some(x => x[0] === 'Night Bus Home' && x[1] === 'Liked by you, and Priya likes the artist'), 'then artists they share');
+  check(!forHost.some(x => x[0] === 'Marigold'), 'Kabir hasn’t added his likes, so they stay his');
+  if (process.env.SHOTS) { await host.shot(`${process.env.SHOTS}/picks-laptop.png`); await phone.shot(`${process.env.SHOTS}/picks-phone.png`); }
+  await host.tap('#picksMix');
+  await phone.until(J(() => window.__jam.S.room.queue.some(q => q.title === 'Slow Rain')), 'the mix in the queue');
+  const queue = await phone.run(J(() => window.__jam.S.room.queue.map(q => q.title)));
+  check(queue.length >= 4 && new Set(queue).size === queue.length, '“Mix us” fills the queue with songs from everyone who joined in', queue.join(', '));
+  // Remembered for the next room, and one switch turns it off again.
+  await phone.run(J(() => history.back())); await wait(600);
+  await menu(phone, 'Settings');
+  await phone.until(J(() => document.querySelector('#prefTaste').checked), 'the switch');
+  await phone.run(J(() => document.querySelector('#prefTaste').click()));
+  await laptop.until(J(() => new Promise(r => window.__jam.socket.emit('taste:picks', { for: String(Math.random()) }, x => r(x.shared.length === 1)))), 'Priya’s likes to go');
+  check(true, 'one switch in Settings takes your likes out again');
 });
 
 await section('Queue', async () => {
@@ -333,7 +394,6 @@ await section('Waking the live server', async () => {
 
 await section('Room settings', async () => {
   const { host, friends: [phone] } = await room(['Priya']);
-  const menu = async (p, label) => { await p.tap('#roomMenuBtn'); await p.run(J(l => [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click()), label); await wait(300); };
   await menu(host, 'Room settings');
   await host.type('#setName', 'Rooftop <Radio>');
   await host.run(J(() => { document.querySelector('#setPocket').checked = true; document.querySelector('[data-perm="chat"]').checked = false; document.querySelector('input[name=theme][value=ocean]').click(); }));

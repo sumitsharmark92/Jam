@@ -7,6 +7,13 @@
   </div>
   <div id="pendingBox" class="queue-part" hidden><h2>Waiting for a yes</h2><ul class="songs" id="pendingList"></ul></div>
   <div id="queueBox" class="queue-part"><h2 id="queueTitle">Next</h2><ul class="songs" id="queueList"></ul><p class="muted" id="queueEmpty">Nothing queued. Add a song, or let autoplay carry on.</p></div>
+  <div id="picksBox" class="queue-part picks" hidden>
+    <div class="row"><h2>For all of you</h2><button type="button" class="btn small" id="picksMix" hidden><svg class="i s"><use href="#i-shuffle"/></svg>Mix us</button></div>
+    <p class="muted" id="picksText"></p>
+    <button type="button" class="btn" id="picksJoin"><svg class="i s"><use href="#i-heart"/></svg>Add my likes</button>
+    <small id="picksNote">Friends may see that you like a song. You can turn this off in Settings.</small>
+    <ul class="songs" id="picksList"></ul>
+  </div>
   <div id="autoBox" class="queue-part" hidden><h2>Then, from autoplay</h2><ul class="songs" id="autoList"></ul></div>
   <div id="historyBox" class="queue-part" hidden><h2>Played</h2><ul class="songs" id="historyList"></ul></div>
 </div>

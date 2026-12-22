@@ -1,8 +1,9 @@
 <div class="line" id="line">
   <div class="line-bar">
+    <div class="line-pins" id="linePins" aria-hidden="true"></div>
     <div class="line-track" aria-hidden="true"><i></i></div>
     <div class="line-faces" id="lineFaces" aria-hidden="true"></div>
     <input type="range" class="line-input" id="seek" min="0" max="1000" value="0" aria-label="Move to another part of the song">
   </div>
-  <div class="line-foot"><span class="num" id="timeNow">0:00</span><button type="button" class="sync" id="syncBtn"><i></i><span id="syncText">Connecting</span></button><span class="num" id="timeEnd">0:00</span></div>
+  <div class="line-foot"><span class="num" id="timeNow">0:00</span><button type="button" class="sync" id="syncBtn"><i></i><span id="syncText">Connecting</span></button><span class="num" id="timeEnd">0:00</span><span class="remark" id="remark" hidden><span class="cut" id="remarkText"></span></span></div>
 </div>

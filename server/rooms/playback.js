@@ -6,8 +6,9 @@ import { reportPlay } from '../sources/radio.js';
 import { clean } from '../text.js';
 import { log, count } from '../log.js';
 import { LEAD_NEW_MS, LEAD_RESUME_MS, endsAt, positionAt, project } from '../../shared/timeline.js';
-import { rooms, allUsers, canControl, can, exclusive, gameOn, newItemId, peopleIn, touch, PERM_ERRORS } from './model.js';
+import { rooms, allUsers, canControl, can, exclusive, gameOn, hooks, newItemId, peopleIn, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
+import { groupPicks } from './taste.js';
 
 /** After everyone has gone, the music plays on this long, so a short signal drop changes nothing. */
 export const EMPTY_PLAY_MS = 2 * 60 * 1000;
@@ -43,7 +44,7 @@ export function startMedia(room, item, by = '', { at = Date.now() + LEAD_NEW_MS 
   noteStart(room, item);
   touch(room);
   arm(room);
-  broadcast(room, 'media', 'play', 'queue', 'history', 'meta');
+  broadcast(room, 'media', 'play', 'queue', 'history', 'meta', 'pins');
   systemMsg(room, by ? `${by} played ${item.title}` : `Now playing: ${item.title}`, 'now');
   topUp(room);
 }
@@ -108,7 +109,7 @@ async function onEnd(room, id, at) {
       const before = room.media;
       if (settle(room)) {
         touch(room);
-        broadcast(room, 'next', 'play', 'queue', 'history', 'meta');
+        broadcast(room, 'next', 'play', 'queue', 'history', 'meta', 'pins');
         if (room.media !== before && room.playing) systemMsg(room, `Now playing: ${room.media.title}`, 'now');
         topUp(room);
       }
@@ -119,24 +120,34 @@ async function onEnd(room, id, at) {
 
 // ---------- autoplay: picks are chosen early, so phones can load them and know what's next ----------
 const wantsPicks = room => room.settings.autoplay && room.media && !room.media.live && !room.media.hidden && room.settings.repeat === 'off';
-export async function topUp(room) {
+/** `again`: someone's likes just came in, so picks nobody asked for make way (not the one phones are about to start). */
+export async function topUp(room, { again = false } = {}) {
   const m = room.media;
   if (!wantsPicks(room)) {
     if (room.auto.length) await exclusive(room, () => { if (!wantsPicks(room) && room.auto.length) { room.auto = []; touch(room); broadcast(room, 'queue', 'queue'); } });
     return;
   }
-  if (room.auto.length >= 2 || room.autoBusy) return room.autoBusy || undefined;
+  if (again && room.autoBusy) await room.autoBusy;
+  const soon = () => !room.queue.length && endsAt(room) - Date.now() < 15000;
+  if (room.auto.length >= 2 && !(again && !soon()) || room.autoBusy) return room.autoBusy || undefined;
   room.autoBusy = (async () => {
     try {
       const bgOnly = room.settings.source === 'audio';
-      const list = await sources.similar(m, { bgOnly });
+      const [list, group] = await Promise.all([sources.similar(m, { bgOnly }), groupPicks(room, 6).then(g => g.picks).catch(() => [])]);
       if (rooms.get(room.code) !== room) return;
       await exclusive(room, () => {
-        if (!wantsPicks(room) || room.auto.length >= 2) return; // changed meanwhile, or another copy found some
+        if (!wantsPicks(room)) return;
+        const old = room.auto;
+        if (again && !soon()) room.auto = [];
+        else if (room.auto.length >= 2) return; // another copy found some meanwhile
         const used = new Set([m.key, room.media.key, ...room.queue.map(q => q.key), ...room.auto.map(q => q.key), ...room.history.slice(0, 30).map(h => h.key)]);
         const fresh = list.filter(t => !used.has(`${t.src}:${t.ref}`) && (!bgOnly || t.bg));
-        const pick = fresh.slice(0, 12).sort(() => Math.random() - 0.5).slice(0, AUTO_SONGS - room.auto.length);
-        if (!pick.length) return;
+        // What the people here like comes first, then songs that follow the current one well.
+        const ours = group.filter(t => !used.has(`${t.src}:${t.ref}`) && (!bgOnly || t.bg)).slice(0, Math.max(0, 2 - room.auto.length));
+        const taken = new Set(ours.map(t => t.ref));
+        const pick = fresh.filter(t => !taken.has(t.ref)).slice(0, 12).sort(() => Math.random() - 0.5).slice(0, AUTO_SONGS - room.auto.length - ours.length);
+        if (!pick.length && !ours.length) { room.auto = old; return; }
+        for (const { fans, near, ...t } of ours) room.auto.push(makeItem(t, null, { auto: true, group: fans.length + near.length > 1 }));
         room.auto.push(...pick.map(t => makeItem(t, null, { auto: true })));
         touch(room);
         broadcast(room, 'queue', 'queue');
@@ -145,6 +156,8 @@ export async function topUp(room) {
   })();
   return room.autoBusy;
 }
+
+hooks.tastes = room => { topUp(room, { again: true }); };
 
 // ---------- commands ----------
 export function register(on) {

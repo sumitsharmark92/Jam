@@ -57,12 +57,12 @@ export function songMenu(anchor, t, extra = []) {
 }
 
 const screenOn = t => (playsLocked(t) ? null : el('span', 'tag', icon('eye'), 'Screen on'));
-/** One line in a list. Options: rest(i) for "play from here", acts for extra buttons, extra menu items. */
-export function songRow(t, { rest = [], add = true, extra = [], number = null } = {}) {
+/** One line in a list. Options: rest for "play from here", extra menu items, note for a line about why it's there. */
+export function songRow(t, { rest = [], add = true, extra = [], number = null, note = '' } = {}) {
   const li = el('li', 'song');
   li.dataset.key = keyOf(t);
   const sub = el('span', 'sub', el('span', null, t.author || (t.live ? 'Live radio' : '')), t.live ? el('span', 'tag live', 'Live') : t.duration ? el('span', 'num', fmt(t.duration)) : null, screenOn(t));
-  li.append(cover(t, { small: true }), el('span', 'what', el('b', null, t.title), sub),
+  li.append(cover(t, { small: true }), el('span', 'what', el('b', null, t.title), sub, note ? el('span', 'why', note) : null),
     btn('hit', '', () => tapSong(t, rest), { aria: `${S.roomCode && !S.isCtl ? 'Add' : 'Play'} ${t.title}${t.author ? ` by ${t.author}` : ''}` }));
   const acts = el('span', 'acts');
   if (add) {

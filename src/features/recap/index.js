@@ -5,6 +5,7 @@ import { $, dialogSetup, el } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { ask, reply } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
+import { fmt } from '../../utils/format.js';
 
 const FONT = 'Bricolage, system-ui, sans-serif';
 const dialog = dialogSetup($('#recapDialog'));
@@ -84,7 +85,9 @@ async function draw(r) {
   });
   y += 300;
   const extras = [r.topDj && `Top DJ: ${r.topDj}`, r.champion && `Guess the Song: ${r.champion}`, r.reactionCount && `${r.topReaction || ''} ${r.reactionCount} reactions`].filter(Boolean);
-  set(600, 36, 'normal'); x.fillStyle = text;
+  set(600, 36, 'normal'); x.fillStyle = accent;
+  if (r.moment) { x.fillText(wrap(x, `Best moment: ${fmt(r.moment.at)} of ${cleanTitle(r.moment.title)} ${r.moment.emoji}`, W - L * 2, 1)[0], L, Math.min(y, H - 190)); y = Math.min(y, H - 190) + 56; }
+  x.fillStyle = text;
   if (extras.length) x.fillText(wrap(x, extras.join(',  '), W - L * 2, 1)[0], L, Math.min(y, H - 130));
   set(800, 46); x.fillStyle = accent; x.fillText('JamRoom', L, H - 62);
   const jw = x.measureText('JamRoom').width;

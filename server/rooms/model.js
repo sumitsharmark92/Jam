@@ -9,6 +9,7 @@ export const net = { io: null, closing: false }; // the Socket.IO server, set on
 export const hooks = {
   changed: () => {},  // a newer version of a room was loaded: set the timers again
   saved: () => {},    // the music or the game changed here: tell the other server copies
+  tastes: () => {},   // someone added or removed their likes
 };
 
 export const PERMS = { add: ['everyone', 'hosts'], skip: ['everyone', 'hosts'], reorder: ['hosts', 'everyone'], chat: ['everyone', 'hosts'], games: ['hosts', 'everyone'] };
@@ -45,15 +46,15 @@ export function newRoom(code, owner) {
     settings: defaultSettings(),
     // the timeline (see shared/timeline.js)
     media: null, playing: false, position: 0, at: Date.now(), parked: false, emptySince: null,
-    queue: [], auto: [], pending: [], history: [], messages: [], stats: freshStats(), songReactions: {}, voice: [],
+    queue: [], auto: [], pending: [], history: [], messages: [], stats: freshStats(), songReactions: {}, pins: {}, voice: [],
     sharerId: null, shareMode: null, skipVotes: new Set(), game: null, hostAwaySince: null,
     // this server copy only
-    users: new Map(), timers: {}, reports: null, autoBusy: false, line: [], working: false, reacted: {}, usedAt: Date.now(),
+    users: new Map(), timers: {}, reports: null, autoBusy: false, line: [], working: false, reacted: {}, pinning: [], tastes: new Map(), picks: null, usedAt: Date.now(),
   };
 }
 
 const SAVED = ['code', 'name', 'autoName', 'theme', 'createdAt', 'lastActive', 'rev', 'ownerClientId', 'hostClientId', 'hostName', 'coHosts', 'muted', 'bans', 'banNames', 'members',
-  'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'stats', 'songReactions', 'voice', 'sharerId', 'shareMode', 'hostAwaySince'];
+  'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'stats', 'songReactions', 'pins', 'voice', 'sharerId', 'shareMode', 'hostAwaySince'];
 
 function snapshot(room) {
   const s = {};

@@ -391,6 +391,115 @@ describe('chat and people', () => {
   });
 });
 
+describe('pins: reactions and remarks stay at their second', () => {
+  test('a reaction is pinned where it was sent, counts up, and is there for people who come later', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris');
+    const { state } = await a.create();
+    await b.join(state.code);
+    await a.ask('song:add', { tracks: [fake(4), fake(9)], mode: 'now' });
+    await a.ask('player:seek', { position: 10 });
+    await b.sees(r => r.position >= 10 && r.media, 'the song at 0:10');
+    await wait(500);
+    const heard = [];
+    a.socket.on('react', x => heard.push(x));
+    b.socket.emit('react', { emoji: '🔥', at: 9.2 });    // what Bilal heard a moment ago
+    b.socket.emit('react', { emoji: '🔥', at: 9.3 });
+    b.socket.emit('react', { emoji: '❤️', at: 900 });    // nonsense: the server knows where the song is
+    b.socket.emit('react', { emoji: '💣', at: 9 });       // not one of ours
+    await until(() => heard.length === 3, { what: 'three reactions' });
+    assert.equal(heard[0].at, 9.2);
+    assert.ok(heard[2].at >= 10 && heard[2].at < 13, `clamped to where the room is (${heard[2].at})`);
+    await wait(3300); // counted together every three seconds
+    await c.join(state.code);
+    assert.equal(c.room.pins.key, 'audius:fake4');
+    assert.deepEqual(c.room.pins.list.map(p => [p.e, p.n, p.by]), [['🔥', 2, 'Bilal'], ['❤️', 1, 'Bilal']]);
+    // Another song has its own pins, and the first song's come back with it.
+    await a.ask('media:next');
+    await c.sees(r => r.pins.key === 'audius:fake9' && !r.pins.list.length, 'an empty line');
+    await a.ask('media:prev');
+    await c.sees(r => r.pins.key === 'audius:fake4' && r.pins.list.length === 2, 'the pins again');
+  });
+  test('a remark keeps the second it was written for, even after the song changed; deleting takes both away', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const { state } = await a.create();
+    await b.join(state.code);
+    await a.ask('song:add', { tracks: [fake(4), fake(9)], mode: 'now' });
+    await b.sees(r => r.media?.ref === 'fake4', 'the song');
+    const { id, title } = b.room.media;
+    await a.ask('media:next');
+    await b.sees(r => r.media?.ref === 'fake9', 'the next song');
+    const sent = await b.ask('chat:send', { text: 'this drop!', pin: { id, at: 12.34 } });
+    assert.ok(sent.ok);
+    await until(() => a.chat.some(m => m.text === 'this drop!'), { what: 'the message' });
+    const msg = a.chat.find(m => m.text === 'this drop!');
+    assert.deepEqual(msg.pin, { key: 'audius:fake4', title, t: 12.3 });
+    await a.ask('media:prev');
+    await b.sees(r => r.pins.list.some(p => p.text === 'this drop!' && p.name === 'Bilal'), 'the remark on the line');
+    assert.ok(!JSON.stringify(b.room.pins).includes(b.clientId));
+    await b.ask('chat:send', { text: 'no such song', pin: { id: 12345, at: 3 } });
+    await until(() => a.chat.some(m => m.text === 'no such song' && !m.pin), { what: 'a plain message' });
+    await b.ask('chat:delete', { id: msg.id });
+    const c = who('Chris');
+    await c.join(state.code);
+    assert.equal(c.room.pins.list.length, 0);
+  });
+  test('the recap knows the best moment', async () => {
+    const a = who('Asha');
+    await a.create();
+    await a.ask('song:add', { track: fake(2), mode: 'now' });
+    await a.sees(r => r.media, 'the song');
+    await wait(1100);
+    for (let i = 0; i < 4; i++) a.socket.emit('react', { emoji: '🔥', at: 1 });
+    await wait(3300);
+    const { recap } = await a.ask('room:recap');
+    assert.deepEqual({ ...recap.moment, title: '' }, { title: '', at: 1, count: 4, emoji: '🔥' });
+  });
+});
+
+describe('group picks', () => {
+  const likes = (...n) => n.map(i => ({ src: 'audius', ref: `fake${i}`, title: SONG[i][0], author: SONG[i][1] }));
+  const SONG = { 0: ['Slow Rain', 'Mira Vale'], 1: ['Night Bus Home', 'Kavi Rao'], 5: ['Chai at Four', 'Mira Vale'], 6: ['Long Way Down', 'Harbour Lights'], 7: ['Monsoon Math', 'Kavi Rao'], 11: ['Glass Garden', 'Anaya Sen'] };
+  test('they come from the people here who added their likes, with the reason', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris');
+    const { state } = await a.create();
+    await b.join(state.code); await c.join(state.code);
+    assert.deepEqual((await a.ask('taste:picks')).picks, [], 'nothing is known until someone adds their likes');
+    assert.equal((await a.ask('taste:add', { songs: [] })).ok, false);
+    const news = [];
+    c.socket.on('taste', x => news.push(x.shared));
+    await a.ask('taste:add', { songs: likes(0, 1, 6) });
+    await b.ask('taste:add', { songs: likes(0, 7) });
+    await until(() => news.length === 2 && news[1].length === 2, { what: 'the news for Chris' });
+    const { picks, shared } = await c.ask('taste:picks', { for: 'x' });
+    assert.deepEqual(new Set(shared), new Set([a.pid, b.pid]));
+    assert.equal(picks[0].ref, 'fake0');
+    assert.deepEqual(new Set(picks[0].fans), new Set(['Asha', 'Bilal']));
+    assert.ok(picks.find(p => p.ref === 'fake1').near.includes('Bilal'), 'Bilal likes the artist through another song');
+    assert.ok(!JSON.stringify(picks).includes(a.clientId));
+    // What's playing isn't suggested again, and people who leave take their likes with them.
+    await a.ask('song:add', { track: fake(0), mode: 'now' });
+    await c.sees(r => r.media?.ref === 'fake0', 'the song');
+    assert.ok(!(await c.ask('taste:picks', { for: 'y' })).picks.some(p => p.ref === 'fake0'));
+    await b.ask('room:leave');
+    await until(async () => { await wait(350); const r = await c.ask('taste:picks', { for: String(Math.random()) }); return r.shared.length === 1 && !r.picks.some(p => p.ref === 'fake7'); }, { what: 'Bilal’s likes to go' });
+    await a.ask('taste:remove');
+    assert.deepEqual((await c.ask('taste:picks', { for: 'z' })).picks, []);
+  });
+  test('autoplay prefers what the people here like', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const { state } = await a.create();
+    await b.join(state.code);
+    await a.ask('taste:add', { songs: likes(5, 11) });
+    await b.ask('taste:add', { songs: likes(11) });
+    await a.ask('song:add', { track: fake(3), mode: 'now' });
+    await b.sees(r => r.auto?.length >= 3, 'autoplay picks');
+    assert.deepEqual(b.room.auto.slice(0, 2).map(q => [q.ref, !!q.group]), [['fake11', true], ['fake5', false]], 'what both like first, then what one of them likes');
+    // Likes that arrive while a song plays make autoplay choose again.
+    await b.ask('taste:add', { songs: likes(6, 5) });
+    await a.sees(r => r.auto[0]?.ref === 'fake5' && r.auto[0].group, 'the new choice');
+  });
+});
+
 describe('guess the song', () => {
   test('tap mode: one answer, points for the right one, music comes back after', async () => {
     const a = who('Asha'), b = who('Bilal');

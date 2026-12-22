@@ -6,6 +6,7 @@ import * as store from '../store.js';
 import { net, can, canControl, exclusive, touch, PERM_ERRORS } from './model.js';
 import { pushMessage } from './state.js';
 import { handleGuess } from './game.js';
+import { momentIn, pinReaction, pinRemark, remarkAt, unpin } from './pins.js';
 
 export const REACTIONS = ['❤️', '🔥', '😂', '😮', '😢', '💃'];
 const CHAT_REACTIONS = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
@@ -28,11 +29,12 @@ export function register(on, socket, { room, me }) {
     if (guessing && await handleGuess(r, user, text)) return reply({ ok: true, guessed: true, cid: p.cid });
     if (!mayChat) return reply({ ok: true, wrong: true }); // a wrong guess, not a chat message
     const orig = p.replyTo ? r.messages.find(m => m.id === p.replyTo && !m.system) : null;
-    const now = Date.now();
+    const now = Date.now(), pin = remarkAt(r, p.pin);
     const msg = {
       id: `m${now}${Math.random().toString(36).slice(2, 7)}`, cid: clean(p.cid, 40), pid: user.pid, name: user.name, photo: user.photo || '', face: user.face || '',
-      text, ts: now, replyTo: orig ? { id: orig.id, name: orig.name, text: orig.text.slice(0, 80) } : null, reactions: {},
+      text, ts: now, replyTo: orig ? { id: orig.id, name: orig.name, text: orig.text.slice(0, 80) } : null, reactions: {}, ...(pin ? { pin } : {}),
     };
+    if (pin) pinRemark(r, pin, msg);
     r.stats.messages++;
     count('messages');
     pushMessage(r, msg);
@@ -56,6 +58,7 @@ export function register(on, socket, { room, me }) {
     if (!msg) return reply({ ok: false, error: 'That message is gone.' });
     if (msg.pid !== user.pid && !canControl(r, user.clientId)) return reply({ ok: false, error: 'You can delete only your own messages.' });
     r.messages = r.messages.filter(m => m !== msg);
+    if (msg.pin) unpin(r, msg.id);
     net.io.to(r.code).emit('chat:removed', { id: msg.id });
     touch(r); reply({ ok: true });
   });
@@ -70,16 +73,17 @@ export function register(on, socket, { room, me }) {
   socket.on('react', async (p = {}) => {
     const r = room(), user = me(), { emoji } = p || {};
     if (!r || !user || !REACTIONS.includes(emoji) || r.muted.includes(user.clientId) || reactWait()) return;
-    const id = r.media?.id ?? null;
+    const id = r.media?.id ?? null, at = momentIn(r, p.at);
     r.reacted[emoji] = (r.reacted[emoji] || 0) + 1;
+    if (at !== null) r.pinning.push({ key: r.media.key, t: at, emoji, by: user.name });
     r.timers.reacted ||= setTimeout(() => {
       delete r.timers.reacted;
-      const all = Object.entries(r.reacted);
-      r.reacted = {};
-      exclusive(r, () => { for (const [e, n] of all) r.stats.reactions[e] = (r.stats.reactions[e] || 0) + n; touch(r); }).catch(() => {});
+      const all = Object.entries(r.reacted), pins = r.pinning;
+      r.reacted = {}; r.pinning = [];
+      exclusive(r, () => { for (const [e, n] of all) r.stats.reactions[e] = (r.stats.reactions[e] || 0) + n; for (const x of pins) pinReaction(r, x); touch(r); }).catch(() => {});
     }, 3000);
     const n = (await store.addReaction(r.code, id, emoji).catch(() => null)) ?? (r.songReactions[emoji] || 0) + 1;
     if (r.media?.id === id) r.songReactions[emoji] = Math.max(n, r.songReactions[emoji] || 0);
-    net.io.to(r.code).emit('react', { emoji, name: user.name, pid: user.pid, count: n, id });
+    net.io.to(r.code).emit('react', { emoji, name: user.name, pid: user.pid, count: n, id, at });
   });
 }

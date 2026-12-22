@@ -12,6 +12,7 @@ import {
 import { HOST_GRACE_MS, broadcast, outsideView, stateMessage, systemMsg } from './state.js';
 import { arm, makeItem, settle, topUp } from './playback.js';
 import { endGame, ensureClock } from './game.js';
+import { bestMoment } from './pins.js';
 import { readLink } from '../sources/index.js';
 
 const allowCreate = windowLimit(12, 10 * 60 * 1000);
@@ -264,7 +265,7 @@ export async function recapOf(room) {
     room: room.name, code: room.code, minutes: Math.max(1, Math.round((Date.now() - s.since) / 60000)), songs: s.plays,
     topSong: songs[0] ? { title: songs[0].title, author: songs[0].author || '', art: songs[0].art || '' } : null, topSongs: songs.slice(0, 5).map(x => ({ title: x.title, author: x.author || '' })),
     messages: s.messages, people: Math.max(s.peak, peopleIn(await allUsers(room))), topReaction: reactions[0]?.[0] || null, reactionCount: reactions.reduce((n, r) => n + r[1], 0),
-    champion: top(s.winners)[0]?.[0] || null, topDj: top(s.djs)[0]?.[0] || null,
+    moment: bestMoment(room), champion: top(s.winners)[0]?.[0] || null, topDj: top(s.djs)[0]?.[0] || null,
   };
 }
 

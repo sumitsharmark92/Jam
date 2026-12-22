@@ -5,10 +5,13 @@ import { on } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { socket } from '../../core/socket.js';
 import { floatReaction } from '../../ui/effects.js';
+import { nowPlaying, position } from '../../engine/index.js';
 
 const REACTIONS = [['❤️', 'Love it'], ['🔥', 'Fire'], ['😂', 'Funny'], ['😮', 'Wow'], ['😢', 'Sad'], ['💃', 'Dance']];
 let counts = {};
-$('#reacts').append(...REACTIONS.map(([e, name]) => { const b = btn('', e, () => socket.emit('react', { emoji: e }), { aria: name }); b.dataset.e = e; b.append(el('span')); return b; }));
+/** Says which second of the song it's for: the one this person just heard. */
+export const react = emoji => socket.emit('react', { emoji, at: nowPlaying()?.duration ? Math.round(position() * 10) / 10 : null });
+$('#reacts').append(...REACTIONS.map(([e, name]) => { const b = btn('', e, () => react(e), { aria: name }); b.dataset.e = e; b.append(el('span')); return b; }));
 const draw = () => $$('#reacts button').forEach(b => setText(b.querySelector('span'), counts[b.dataset.e] ? String(Math.min(999, counts[b.dataset.e])) : ''));
 socket.on('react', ({ emoji, name, pid, count, id }) => {
   for (const layer of [$('#floats'), $('#bigFloats')]) if (layer?.offsetParent) floatReaction(layer, emoji, pid === S.myPid ? 'You' : name);
