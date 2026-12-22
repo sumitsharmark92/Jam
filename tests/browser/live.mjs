@@ -112,7 +112,7 @@ try {
     let last = a.currentTime, at = performance.now(), quiet = 0;
     window.__gaps = [];
     window.__from = [];
-    a.addEventListener('playing', () => window.__from.push(Math.round(a.currentTime * 1000)));
+    a.addEventListener('playing', () => window.__from.push({ src: a.src, at: Math.round(a.currentTime * 1000) }));
     w.onmessage = () => { const n = a.currentTime, t = performance.now(); if (a.paused || n === last) quiet += t - at; else { if (quiet > 120) window.__gaps.push(Math.round(quiet)); quiet = 0; } last = n; at = t; };
   });
   const other = await chrome.tab('about:blank');
@@ -129,7 +129,7 @@ try {
   await wait(1500);
   s = await phone.run(look);
   check(s.hidden && s.blob, `the next song starts by itself, still locked: ${s.song}`, `${s.gaps.length ? `${s.gaps.join(', ')} ms of silence` : 'no silence over 120 ms'}, drift ${s.drift} ms`);
-  const first = await phone.run(() => ({ from: window.__from[0], says: window.__jam.S.room.media.duration, is: window.__jam.audio.duration }));
+  const first = await phone.run(() => ({ from: window.__from.find(f => f.src === window.__jam.audio.src)?.at, says: window.__jam.S.room.media.duration, is: window.__jam.audio.duration }));
   check(first.from < 60, 'from its first note', `${first.from} ms in`);
   check(Math.abs(first.says - first.is) < 0.1, 'the room knows its real length, so its ending isn’t cut off', `${first.is.toFixed(2)} s`);
 
