@@ -3,12 +3,14 @@
 import './shell.css';
 import { $, $$, btn, el, setIcon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S, people } from '../../core/state.js';
+import { S, people, waiting } from '../../core/state.js';
 import { closeSheet, currentView, go, openSheet, phone, sheetOpen } from '../../core/views.js';
 import { recentRooms } from '../../utils/storage.js';
 import { paintCover } from '../../ui/art.js';
 import { face } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
+import { serverNow } from '../../core/clock.js';
+import { until } from '../party/when.js';
 import { isPlaying, listening, local, needsTap, nowPlaying, position, pressNext, pressPlay } from '../../engine/index.js';
 
 // ---------- tabs ----------
@@ -96,7 +98,7 @@ function drawMini() {
   const m = nowPlaying();
   paintCover($('#miniCover'), m || { title: S.room.name });
   setText($('#miniTitle'), m ? m.title : S.room.name);
-  setText($('#miniBy'), needsTap() ? 'Tap play to listen' : local.stopped ? 'Paused for you' : !m ? 'Pick a song to start' : !isPlaying() ? 'Paused' : m.author || S.room.name);
+  setText($('#miniBy'), needsTap() ? 'Tap play to listen' : local.stopped ? 'Paused for you' : !m && waiting() ? `Starts ${until(S.room.plan.at - serverNow())}` : !m ? 'Pick a song to start' : !isPlaying() ? 'Paused' : m.author || S.room.name);
   const playing = isPlaying() && !local.stopped && !needsTap();
   setIcon($('#miniPlay'), playing ? 'pause' : 'play');
   $('#miniPlay').setAttribute('aria-label', playing ? (S.isCtl ? 'Pause for everyone' : 'Pause just for me') : 'Play');

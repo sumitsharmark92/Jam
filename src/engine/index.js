@@ -5,7 +5,7 @@
 //
 // Sends: engine:change (something to redraw), engine:blocked (needs a tap), engine:failed ({ item, message })
 import { on, emit } from '../core/bus.js';
-import { S, gameRunning, can } from '../core/state.js';
+import { S, gameRunning, can, waiting } from '../core/state.js';
 import { socket, ask } from '../core/socket.js';
 import { serverNow, syncClock, synced } from '../core/clock.js';
 import { go } from '../core/views.js';
@@ -40,8 +40,12 @@ const reportOnce = new Map();
 const once = (what, id) => { if (reportOnce.get(what) === id) return false; reportOnce.set(what, id); return true; };
 
 // ---------- what should be playing right now ----------
+let hereSince = Infinity;
+/** A planned party starts by itself. If the server's news is late, or never comes, a phone that has been waiting starts it alone. */
+const opening = (r, now) => (r && !r.media && waiting() && r.queue?.length && now >= r.plan.at - 1000 && hereSince < r.plan.at - 1000
+  ? { ...r, media: r.queue[0], queue: r.queue.slice(1), playing: true, position: 0, at: r.plan.at } : r);
 export function plan(now = serverNow()) {
-  const r = S.room;
+  const r = opening(S.room, now);
   if (!r?.media) return null;
   if (gameRunning()) return { item: playable(r.media), play: r, next: [], predicted: false };
   const p = project(r, r, now, r.settings.repeat);
@@ -78,6 +82,7 @@ function unload() {
 const MAX_HUSH_MS = 20 * 60 * 1000;
 export function tick() {
   const now = serverNow(), early = headStart(now), p = plan(now + early);
+  if (S.roomCode && !p?.item && waiting()) return beforeParty(now);
   if (!S.roomCode || !p?.item) { if (deck) unload(); keepAwake(false); if (S.roomCode) clearLockScreen(); return; }
   const { item, play } = p;
   sleepCheck(p);
@@ -107,6 +112,17 @@ export function tick() {
   if (key !== loadedKey || (item.type === 'audio' && !want.item)) return change(p, want, key, now);
   follow(p, now);
   lockScreen(p);
+}
+
+/** Counting down to a party. The opening song loads early, and in the last hour a locked phone stays awake for it. */
+function beforeParty(now) {
+  const { at } = S.room.plan, left = at - now;
+  if (deck) unload();
+  if (!local.remote) prepare(null, S.room.queue.slice(0, 1));
+  wakeIn('party', Math.min(left - 990, 3600000), tick);
+  const awake = document.hidden && isPhone && left < 3600000 && !local.remote && !blocked;
+  keepAwake(awake);
+  if (awake) showOnLockScreen({ title: S.room.name, artist: `Starts at ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`, art: '', live: true, playing: true }); else clearLockScreen();
 }
 
 /** A different song (or the same one on another deck). */
@@ -345,8 +361,8 @@ on('engine:change', wakeLock);
 
 // ---------- joining and leaving ----------
 on('room:joining', () => { unlockAudio(); });
-on('room:entered', () => { local.stopped = null; blocked = false; failedId = null; if (S.room?.media?.type === 'youtube') warmYouTube(); if (!synced()) syncClock().then(tick); });
-on('room:left', () => { unload(); keepAwake(false); clearPrefetch(); clearLockScreen(); local.stopped = null; local.sleepAt = 0; local.sleepAfterSong = false; blocked = false; failedId = null; });
+on('room:entered', () => { hereSince = serverNow(); local.stopped = null; blocked = false; failedId = null; if (S.room?.media?.type === 'youtube') warmYouTube(); if (!synced()) syncClock().then(tick); });
+on('room:left', () => { hereSince = Infinity; unload(); keepAwake(false); clearPrefetch(); clearLockScreen(); local.stopped = null; local.sleepAt = 0; local.sleepAfterSong = false; blocked = false; failedId = null; });
 
 /** Where this device is, for coming back after a lost connection. */
 export function whereAmI() {

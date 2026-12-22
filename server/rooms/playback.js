@@ -35,6 +35,7 @@ function noteStart(room, item) {
 }
 
 export function startMedia(room, item, by = '', { at = Date.now() + LEAD_NEW_MS } = {}) {
+  if (room.plan) room.plan.started = true; // a host started the music before the party's time
   item.pinned = false;
   room.media = item;
   room.position = 0;

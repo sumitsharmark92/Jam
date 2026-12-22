@@ -1,0 +1,13 @@
+<dialog id="partyDialog" aria-labelledby="partyTitle">
+  <div class="dlg-head"><h2 id="partyTitle">Plan a party</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <form class="dlg-body" id="partyForm" autocomplete="off">
+    <p class="muted" id="partyWhy">Pick a time and send the link. The music starts by itself, for everyone at once.</p>
+    <label class="field" id="partyNameField"><span>What’s it called?</span><input id="partyName" maxlength="40" placeholder="Saturday on the terrace" enterkeyhint="next"></label>
+    <div class="field"><span id="partyWhenLabel">When?</span>
+      <div class="chips" id="partyChips" role="group" aria-labelledby="partyWhenLabel"></div>
+      <input type="datetime-local" id="partyAt" aria-labelledby="partyWhenLabel" required>
+      <small id="partyZone"></small></div>
+    <p class="error" id="partyError" role="alert"></p>
+    <button class="btn primary big" id="partyGo">Make the invite</button>
+  </form>
+</dialog>

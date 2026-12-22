@@ -500,6 +500,109 @@ describe('group picks', () => {
   });
 });
 
+describe('planned parties', () => {
+  const linkOf = p => Object.fromEntries(new URLSearchParams(p.room.plan.link));
+  const later = ms => ({ plan: { at: Date.now() + ms, tz: 'Asia/Kolkata' } });
+  test('songs wait, and at that second the music starts by itself for everyone', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const plan = later(4200), { state } = await a.create({ roomName: 'Terrace party', ...plan });
+    await b.join(state.code);
+    assert.equal(b.room.plan.at, plan.plan.at);
+    assert.deepEqual(b.room.plan.coming.map(c => [c.name, !!c.host]), [['Asha', true]]);
+    assert.ok((await a.ask('song:add', { track: fake(2), mode: 'now' })).waiting, 'even “play now” waits');
+    assert.ok((await b.ask('song:add', { track: fake(5) })).waiting);
+    await a.sees(r => r.queue.length === 2, 'both songs waiting');
+    assert.equal(a.room.media, null);
+    assert.equal((await b.ask('room:plan', { start: true })).ok, false, 'guests can’t start it');
+    await b.sees(r => r.media?.ref === 'fake2', 'the first song', 6000);
+    assert.equal(b.room.at, plan.plan.at, 'exactly at the planned time');
+    assert.ok(Date.now() < plan.plan.at, 'and phones hear about it a moment before');
+    assert.equal(b.room.plan.started, true);
+    assert.equal(b.room.queue[0].ref, 'fake5');
+  });
+  test('“I’m coming” works from the invite, without going in', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris');
+    const { state } = await a.create({ roomName: 'Terrace party', ...later(3600 * 1000) });
+    const yes = await b.ask('room:rsvp', { code: state.code, name: 'Bilal', face: '🐼', clientId: b.clientId });
+    assert.ok(yes.ok && yes.coming);
+    await a.sees(r => r.plan.count === 2, 'Bilal on the list');
+    assert.equal(a.room.plan.coming[1].face, '🐼');
+    assert.ok(a.chat.some(m => m.system && m.text === 'Bilal is coming'));
+    const peek = await c.ask('room:peek', { code: state.code });
+    assert.equal(peek.plan.count, 2);
+    assert.ok(!JSON.stringify(peek).includes(b.clientId));
+    await b.ask('room:rsvp', { code: state.code, name: 'Bilal', clientId: b.clientId, coming: false });
+    await a.sees(r => r.plan.count === 1, 'Bilal off the list');
+    assert.equal((await c.ask('room:rsvp', { code: 'ZZZZZZ', name: 'Chris', clientId: c.clientId })).ok, false);
+  });
+  test('hosts move it, start it early or call it off', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const { state } = await a.create(later(3600 * 1000));
+    await b.join(state.code);
+    assert.equal((await b.ask('room:plan', { at: Date.now() + 9e6 })).ok, false);
+    assert.equal((await a.ask('room:plan', { at: Date.now() - 5000 })).ok, false, 'not in the past');
+    const at = Date.now() + 2 * 3600 * 1000;
+    assert.ok((await a.ask('room:plan', { at, tz: 'Europe/London' })).ok);
+    await b.sees(r => r.plan.at === at && r.plan.tz === 'Europe/London', 'the new time');
+    assert.ok((await a.ask('room:plan', { start: true })).ok);
+    await b.sees(r => r.media && r.plan.started, 'an opening song, although nobody picked one');
+    assert.equal((await a.ask('room:create', { name: 'Asha', clientId: a.clientId, ...later(90 * 86400000) })).ok, false, 'not a season ahead');
+    const again = await a.create(later(3600 * 1000));
+    await a.ask('room:plan', { off: true });
+    await a.sees(r => r.code === again.state.code && !r.plan, 'an ordinary room again');
+    assert.ok((await a.ask('song:add', { track: fake(1) })).started, 'where songs start right away');
+  });
+  test('a time that comes while nobody’s there: the first to arrive starts the music', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const { state } = await a.create(later(2600));
+    await a.ask('song:add', { track: fake(6) });
+    await a.ask('room:leave');
+    await wait(3200);
+    await b.join(state.code);
+    await b.sees(r => r.media?.ref === 'fake6' && r.playing, 'the music');
+    assert.ok(b.room.at > Date.now() - 2000, 'from the beginning');
+  });
+  test('the link brings a lost party back, to its real host, and can’t be made up', async () => {
+    const own = await startServer(4116, { JAM_FAKE_MUSIC: music.url, SESSION_SECRET: 'x'.repeat(40) });
+    const a = person(own.base, 'Asha');
+    const { state } = await a.create({ roomName: 'Diwali night', ...later(3600 * 1000) });
+    const party = linkOf(a), { code } = state;
+    a.close();
+    await own.stop(); // everything it knew is gone
+    const next = await startServer(4116, { JAM_FAKE_MUSIC: music.url, SESSION_SECRET: 'x'.repeat(40) });
+    const b = person(next.base, 'Bilal'), a2 = person(next.base, 'Asha', a.clientId);
+    assert.equal((await b.ask('room:peek', { code })).exists, false);
+    const peek = await b.ask('room:peek', { code, party });
+    assert.deepEqual([peek.exists, peek.name, peek.host, peek.plan.at], [true, 'Diwali night', 'Asha', state.slices.meta.plan.at]);
+    for (const wrong of [{ ...party, o: b.pid || 'AAAAAAAAAAAA' }, { ...party, n: 'Free phones' }, { ...party, t: (Date.now() + 5e6).toString(36) }, { ...party, s: '' }]) assert.equal((await b.join(code, { party: wrong })).ok, false);
+    assert.equal((await b.join('ABCDEF', { party })).ok, false, 'nor used for another code');
+    assert.ok((await b.join(code, { party })).ok);
+    assert.equal(b.room.users[0].role, 'member', 'the first guest isn’t the host');
+    await a2.join(code, { party });
+    assert.equal(a2.room.users.find(u => u.pid === a2.pid).role, 'owner');
+    await b.sees(r => r.users.length === 2 && r.hostId === a2.socket.id, 'the host');
+    // Called off for good: the link doesn't bring it back.
+    await a2.ask('room:end');
+    assert.equal((await b.ask('room:peek', { code, party })).exists, false);
+    a2.close(); b.close();
+    await next.stop();
+  });
+  test('link previews say when, and the calendar file has a reminder', async () => {
+    const a = who('Asha');
+    const at = Date.UTC(new Date().getUTCFullYear() + (new Date().getUTCMonth() === 11 ? 1 : 0), (new Date().getUTCMonth() + 1) % 12, 3, 14, 30);
+    const { state } = await a.create({ roomName: 'Tara, 30; <b>party</b>', plan: { at, tz: 'Asia/Kolkata' } });
+    const { link } = a.room.plan, page = await (await fetch(`${base}/r/${state.code}?${link}`)).text();
+    assert.match(page, /og:title" content="Tara, 30; &lt;b&gt;party&lt;\/b&gt;: \w+,? 3 \w+[^"]* 8:00 pm IST"/);
+    assert.ok(page.includes(`url=/?room=${state.code}&amp;t=`), 'the party goes along to the app');
+    const res = await fetch(`${base}/calendar?code=${state.code}&${link}`), ics = await res.text();
+    assert.match(res.headers.get('content-type'), /^text\/calendar/);
+    assert.ok(ics.includes('SUMMARY:Tara\\, 30\\; <b>party</b>\r\n') && ics.includes('TRIGGER:-PT10M'));
+    assert.ok(ics.includes(`DTSTART:${new Date(at).toISOString().replace(/[-:]|\.\d+/g, '')}\r\n`));
+    assert.ok(ics.split('\r\n').every(l => Buffer.byteLength(l) <= 75));
+    assert.equal((await fetch(`${base}/calendar?code=${state.code}`)).status, 400);
+  });
+});
+
 describe('guess the song', () => {
   test('tap mode: one answer, points for the right one, music comes back after', async () => {
     const a = who('Asha'), b = who('Bilal');
@@ -576,11 +679,16 @@ describe('website and live server on different hosts', () => {
     assert.deepEqual(Object.keys(info.room).sort(), ['name', 'now'], 'no more than a preview needs');
     assert.equal((await (await fetch(`${live.base}/api/room/ZZZZZZ`)).json()).room, null);
     assert.equal((await fetch(`${live.base}/api/room/nope`)).status, 400);
+    const party = await p.create({ roomName: 'Terrace party', plan: { at: Date.now() + 86400000, tz: 'Asia/Kolkata' } }), invite = `/r/${party.state.code}?${party.state.slices.meta.plan.link}`;
+    assert.match(await (await fetch(site.base + invite)).text(), /og:title" content="Terrace party: \w+day/);
     p.close();
     const lonely = await startServer(4116, { LIVE_URL: 'http://localhost:4199' }); // nobody there
     const plain = await (await fetch(`${lonely.base}/r/${state.code}`)).text();
     assert.match(plain, /You’re invited to a JamRoom/);
     assert.ok(plain.includes(`/?room=${state.code}`));
+    const asleep = await (await fetch(lonely.base + invite)).text();
+    assert.match(asleep, /og:title" content="You’re invited: \w+day/, 'the time is in the link');
+    assert.ok(!/content="[^"]*Terrace party[^"]*"><meta property="og:desc/.test(asleep), 'its names could be anyone’s words, so they wait for the live server');
     await lonely.stop();
     // The website can tell whether its visitors get through to the live server.
     const refused = await fetch(`${site.base}/readyz`);

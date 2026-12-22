@@ -43,7 +43,7 @@ export async function healthy() {
 // {code} keeps a room's keys on one node if Redis ever runs as a cluster. jam4: rooms from older versions had another shape.
 const K = {
   room: c => `jam4:{${c}}:room`, rev: c => `jam4:{${c}}:rev`, lock: c => `jam4:{${c}}:lock`, presence: c => `jam4:{${c}}:people`,
-  died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`, taste: c => `jam4:{${c}}:taste`,
+  died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`, taste: c => `jam4:{${c}}:taste`, over: c => `jam4:{${c}}:over`,
   copy: n => `jam4:copy:${n}`, library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret',
 };
 
@@ -104,6 +104,7 @@ export async function deleteRoom(code) {
   const r = redis();
   if (!r) return;
   await r.del(K.room(code), K.rev(code), K.presence(code), K.died(code), K.taste(code));
+  await r.set(K.over(code), 1, 'EX', 60 * DAY);
   await r.zrem(K.public, code);
 }
 export async function roomExists(code) {
@@ -188,6 +189,11 @@ export async function tally(code, key, who) {
   const res = await r.multi().sadd(K.tally(code, key), who).expire(K.tally(code, key), 3600).scard(K.tally(code, key)).exec();
   return res[2][1];
 }
+
+/** A host ended this room for good, so an old party link mustn't bring it back. */
+const ended = new Set();
+export const noteEnded = code => { ended.add(code); if (ended.size > 5000) ended.delete(ended.values().next().value); };
+export const wasEnded = async code => ended.has(code) || !!await redis()?.exists(K.over(code));
 
 /** The likes people added to a room, by public id. null without storage. */
 export async function setTaste(code, pid, songs) {

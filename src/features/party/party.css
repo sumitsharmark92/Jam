@@ -1,0 +1,28 @@
+/* The countdown takes the cover's place, as big as it fits. */
+.party-clock { display: grid; align-content: center; justify-items: center; background: var(--sleeve-2); container-type: inline-size; text-align: center; }
+.party-clock[hidden] { display: none; }
+.party-clock b { font-size: min(60cqw, calc(176cqw / var(--len, 2))); line-height: .86; }
+.party-clock span { font-size: max(8.5cqw, .5rem); line-height: 1.25; } .party-clock span:empty { display: none; }
+.party-clock #clockRest { color: var(--muted); }
+.party-clock.last b { color: var(--accent); }
+.waiting :is(.line, .controls, .now-foot, .now-tag, #likeBtn) { display: none; }
+
+.party { display: grid; gap: .75rem; justify-items: start; }
+.party-when { font-size: var(--fs-lg); font-weight: 650; }
+.party-coming { display: flex; align-items: center; gap: .7rem; } .party-coming .pack { display: flex; flex: none; } .party-coming .pack:empty { display: none; }
+.party-coming .face { box-shadow: 0 0 0 3px var(--sleeve); } .party-coming .face + .face { margin-left: -11px; }
+.party-acts { flex-wrap: wrap; } .room .party-acts .btn:not(.primary) { background: var(--sleeve-2); }
+
+/* A page from a tear-off calendar. */
+.date-page { flex: none; width: 58px; aspect-ratio: 1; border-radius: var(--r-s); overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; background: var(--text); color: var(--bg); font-size: .68rem; line-height: 1; font-weight: 700; container-type: inline-size; }
+.date-page span:first-child { width: 100%; text-align: center; padding: 7cqw 0 6cqw; background: var(--accent); color: var(--ink); font-size: 18cqw; } .date-page span:last-child { padding-bottom: 7cqw; font-size: 18cqw; }
+.date-page b { font-size: 46cqw; line-height: .8; }
+.join .date-page { width: min(190px, 27dvh); border-radius: var(--r-m); box-shadow: 0 16px 44px rgb(0 0 0 / .35); }
+
+#partyAt { color-scheme: dark; margin-top: .3rem; }
+@media (max-width: 899px) {
+  .party { gap: .6rem; } .party-acts .btn { padding: 0 .85rem; }
+  .sheet .party { display: none; }
+  .sheet .room:not(.video) .party-clock span { display: none; }
+}
+@media (max-width: 899px) and (max-height: 640px) { #partyNote { display: none; } }

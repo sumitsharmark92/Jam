@@ -5,6 +5,7 @@ import { takeTurns } from '../../shared/timeline.js';
 import { can, canControl, exclusive, gameOn, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { makeItem, startMedia, topUp } from './playback.js';
+import { waiting } from './plan.js';
 
 const MAX_QUEUE = 200;
 const MAX_PER_PERSON = 15;
@@ -104,7 +105,7 @@ export function register(on) {
       const fresh = [];
       for (const t of tracks) { const k = `${t.src}:${t.ref}`; if (!have.has(k)) { have.add(k); fresh.push(t); } }
       const dupes = tracks.length - fresh.length;
-      if (mode === 'now' && !gameOn(r)) {
+      if (mode === 'now' && !gameOn(r) && !waiting(r)) {
         // Playing a queued song now moves it up instead of adding it twice.
         const first = tracks[0], key = `${first.src}:${first.ref}`;
         r.queue = r.queue.filter(q => q.key !== key);
@@ -125,7 +126,7 @@ export function register(on) {
         return reply({ ok: true, pending: true, added, title });
       }
       // Nothing on, or the last song has finished: start right away.
-      const idle = !gameOn(r) && (!r.media || (!r.playing && !r.parked && r.media.duration && r.position >= r.media.duration - 1));
+      const idle = !gameOn(r) && !waiting(r) && (!r.media || (!r.playing && !r.parked && r.media.duration && r.position >= r.media.duration - 1));
       const started = idle && (control || !r.media || r.settings.perms.skip === 'everyone');
       const first = started ? items.shift() : null;
       if (mode === 'next') { r.queue.forEach(q => { q.pinned = false; }); if (items[0]) items[0].pinned = true; r.queue.unshift(...items); }
@@ -134,7 +135,7 @@ export function register(on) {
       if (first) startMedia(r, first, user.name);
       else { touch(r); broadcast(r, 'queue', 'queue'); }
       if (list && added > 1) systemMsg(r, `${user.name} added ${seconds(added)}`, 'add');
-      reply({ ok: true, started, added, title, duplicates: dupes, skipped: fresh.length - added });
+      reply({ ok: true, started, added, title, duplicates: dupes, skipped: fresh.length - added, waiting: waiting(r) || undefined });
     });
   }, { own: true });
 
@@ -221,7 +222,7 @@ export function register(on) {
     const picked = r.pending.filter(q => ids.has(q.id));
     r.pending = r.pending.filter(q => !ids.has(q.id));
     if (!p.reject) {
-      const first = !r.media && !gameOn(r) ? picked.shift() : null;
+      const first = !r.media && !gameOn(r) && !waiting(r) ? picked.shift() : null;
       r.queue.push(...picked);
       order(r);
       if (first) { startMedia(r, first, first.by); return reply({ ok: true }); }

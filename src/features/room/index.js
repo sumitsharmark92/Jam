@@ -6,7 +6,7 @@
 import './room.css';
 import { $, $$, setText } from '../../ui/dom.js';
 import { on, emit, request } from '../../core/bus.js';
-import { S, people } from '../../core/state.js';
+import { S, people, waiting } from '../../core/state.js';
 import { socket, ask, live } from '../../core/socket.js';
 import { forgetClock, serverNow, syncClock } from '../../core/clock.js';
 import { currentView, go } from '../../core/views.js';
@@ -17,6 +17,7 @@ import { clientId, session as tabSession, rememberRoom } from '../../utils/stora
 import { resetChanged } from '../../utils/changed.js';
 import { positionAt } from '../../../shared/timeline.js';
 import { nowPlaying, whereAmI } from '../../engine/index.js';
+import { linkFor, partyParams } from '../party/store.js';
 
 const HOME_TITLE = document.title;
 const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach JamRoom. Check your connection and try again.' };
@@ -42,7 +43,7 @@ function merge(msg, fresh = false) {
 function draw() {
   const r = S.room, n = people().length;
   setText($('#roomName'), r.name);
-  setText($('#roomPeople'), n === 1 ? 'Just you so far' : `${n} listening`);
+  setText($('#roomPeople'), n === 1 ? 'Just you so far' : `${n} ${waiting() ? 'here' : 'listening'}`);
   document.body.classList.toggle('is-host', S.isCtl);
   // Parts marked for hosts, guests or the owner in any feature's HTML.
   $$('.host-only').forEach(b => { b.hidden = !S.isCtl; });
@@ -72,7 +73,8 @@ function enter(res, { then = null, code = '' } = {}) {
   merge(res.state, true);
   tabSession.set('jam:in', S.roomCode);
   rememberRoom(S.roomCode, S.room.name);
-  history.replaceState(history.state, '', `/?room=${S.roomCode}`);
+  const party = linkFor(S.roomCode);
+  history.replaceState(history.state, '', `/?room=${S.roomCode}${party ? `&${party}` : ''}`);
   go('room', { focus: true });
   emit('room:entered', res);
   if (then) then();
@@ -85,8 +87,8 @@ async function knock(event, payload) {
   const r = await ask(event, { ...identity(), ...payload });
   return r?.offline ? OFFLINE : r;
 }
-on('room:create', async (o = {}) => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source }), o));
-on('room:join', async code => enter(await knock('room:join', { code }), { code }));
+on('room:create', async (o = {}) => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan }), o));
+on('room:join', async code => enter(await knock('room:join', { code, party: partyParams(code) }), { code }));
 
 function goOut(message = '') {
   S.room = null; S.roomCode = null; S.isCtl = false; S.role = 'member'; tinted = '';
@@ -116,7 +118,7 @@ function restoreInfo() {
   const all = [r.media, ...r.queue, ...r.auto].filter(Boolean);
   const i = Math.max(0, all.findIndex(t => t.id === at?.id)), gone = new Set(all.slice(0, i + 1).map(t => t.id));
   return {
-    pass, was: S.myId, name: r.name, theme: r.theme, settings: r.settings, now: at,
+    pass, was: S.myId, coming: r.plan?.coming, name: r.name, theme: r.theme, settings: r.settings, now: at,
     media: r.media?.hidden ? null : keep(all[i]), queue: r.queue.filter(t => !gone.has(t.id)).map(keep), auto: r.auto.filter(t => !gone.has(t.id)).map(keep),
     playing: at ? at.playing : r.playing, position: at ? at.position : positionAt(r, serverNow()),
   };
@@ -126,7 +128,7 @@ async function comeBack() {
   if (!S.roomCode || backing || S.myId === socket.id) return;
   backing = true;
   const code = S.roomCode;
-  const r = await ask('room:join', { code, ...identity(), restore: restoreInfo() });
+  const r = await ask('room:join', { code, ...identity(), restore: restoreInfo(), party: partyParams(code) });
   backing = false;
   if (S.roomCode !== code) return;
   if (r?.offline) return void setTimeout(comeBack, 1500);

@@ -13,17 +13,18 @@ import { HOST_GRACE_MS, broadcast, outsideView, stateMessage, systemMsg } from '
 import { arm, makeItem, settle, topUp } from './playback.js';
 import { endGame, ensureClock } from './game.js';
 import { bestMoment } from './pins.js';
+import { armPlan, findRoom, newPlan, partyOn, readLink as readParty, waiting } from './plan.js';
 import { readLink } from '../sources/index.js';
 
 const allowCreate = windowLimit(12, 10 * 60 * 1000);
-const allowJoin = windowLimit(40, 60 * 1000); // joins and previews: stops people guessing codes
+export const allowJoin = windowLimit(40, 60 * 1000); // joins and previews: stops people guessing codes
 const CODE = /^[A-Z2-9]{6}$/;
 
 /** A single emoji for the round picture people wear in the room (some are several characters joined together). */
 // eslint-disable-next-line no-misleading-character-class
 const cleanFace = f => (typeof f === 'string' && f.length <= 11 && /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]*$/u.test(f) ? f : '');
 
-function identity(socket, p) {
+export function identity(socket, p) {
   const profile = readSession(p.session);
   const key = profile ? `g:${profile.sub}` : clean(p.clientId, 64) || socket.id; // signed-in people keep their roles on any device
   return {
@@ -34,8 +35,8 @@ function identity(socket, p) {
 
 // The host left: give them time to come back (phones drop out for a moment), then pass control on.
 // The music doesn't depend on this; it's only about who can press the buttons.
-function scheduleHandOver(room) {
-  if (room.timers.host) return;
+export function scheduleHandOver(room) {
+  if (room.timers.host || waiting(room)) return; // before a party starts, its host doesn't need to be here
   room.hostAwaySince ||= Date.now();
   room.timers.host = setTimeout(() => exclusive(room, async () => {
     delete room.timers.host;
@@ -125,6 +126,12 @@ export async function leaveRoom(socket, { quiet = false } = {}) {
   net.io.to(code).emit('user:left', { id: socket.id });
   await exclusive(room, () => left(room, socket, user, quiet));
 }
+/** An empty room stays in memory for a while. Without storage, a planned party stays until its evening is over. */
+function keepAwhile(room) {
+  clearTimeout(room.timers.forget);
+  const keep = store.enabled || !partyOn(room.plan) ? EMPTY_KEEP_MS : Math.min(2 ** 31 - 1, room.plan.at - Date.now() + EMPTY_KEEP_MS);
+  room.timers.forget = setTimeout(() => { if (!room.users.size) { if (!store.enabled && partyOn(room.plan)) keepAwhile(room); else forget(room); } }, Math.max(EMPTY_KEEP_MS, keep));
+}
 async function left(room, socket, user, quiet) {
   const { code } = room;
   if (room.sharerId === socket.id) {
@@ -141,8 +148,7 @@ async function left(room, socket, user, quiet) {
     room.emptySince = Date.now();
     touch(room);
     arm(room);
-    clearTimeout(room.timers.forget);
-    room.timers.forget = setTimeout(() => { if (!room.users.size) forget(room); }, EMPTY_KEEP_MS);
+    keepAwhile(room);
     return;
   }
   if (!users.some(u => u.clientId === room.hostClientId)) scheduleHandOver(room);
@@ -177,6 +183,10 @@ async function enter(socket, r, user, cb, { quiet = false, resume = null, was = 
     r.parked = false;
     if (away > 3600 * 1000) r.stats = freshStats(); // a new session
   }
+  if (r.plan?.owner === user.pid) { // whoever planned the party, in a room that was set up again from its link
+    r.ownerClientId ||= user.clientId;
+    if (!r.hostClientId) { r.hostClientId = user.clientId; r.hostName = user.name; }
+  }
   if (r.media) { const n = await store.reactions(r.code, r.media.id).catch(() => null); if (n) r.songReactions = n; }
   const users = await allUsers(r);
   r.stats.peak = Math.max(r.stats.peak, peopleIn(users));
@@ -190,6 +200,7 @@ async function enter(socket, r, user, cb, { quiet = false, resume = null, was = 
   arm(r);
   ensureClock(r);
   topUp(r);
+  armPlan(r);
   broadcast(r, 'users', 'people', 'meta', 'play');
   count('joins');
   cb({ ok: true, you: socket.id, pid: user.pid, pass: makePass(r.code, user.clientId, roleOf(r, user.clientId)), state: await stateMessage(r, 'enter', undefined, users), messages: r.messages });
@@ -206,6 +217,7 @@ function adopt(room, { id, position, playing }) {
     room.queue = room.queue.filter(q => !gone.has(q.id) && q.id !== id);
     room.auto = room.auto.filter(q => !gone.has(q.id) && q.id !== id);
   }
+  if (room.plan) room.plan.started = true;
   room.position = Math.max(0, Number(position));
   room.at = Date.now();
   room.playing = playing !== false;
@@ -218,7 +230,7 @@ function regainRole(r, user, role) {
   if (role === 'cohost' && !r.coHosts.includes(user.clientId)) r.coHosts.push(user.clientId);
 }
 /** Without shared storage a restart forgets rooms, so the first person back can rebuild theirs. */
-function rebuild(code, user, s) {
+function rebuild(code, user, s, party = null) {
   const r = newRoom(code, null);
   r.rebuilt = true;
   const item = t => {
@@ -235,6 +247,10 @@ function rebuild(code, user, s) {
   };
   r.name = clean(s.name, 40) || 'JamRoom';
   r.autoName = false;
+  if (party) {
+    r.plan = { ...party.plan, started: Date.now() > party.plan.at };
+    for (const c of Array.isArray(s.coming) ? s.coming.slice(0, 300) : []) if (/^[\w-]{12}$/.test(c?.pid)) r.plan.coming[c.pid] = { name: clean(c.name, 24), face: cleanFace(c.face) };
+  }
   if (THEMES.includes(s.theme)) r.theme = s.theme;
   applySettings(r, s.settings || {});
   r.media = s.media && !s.media.hidden ? item(s.media) : null;
@@ -269,20 +285,26 @@ export async function recapOf(room) {
   };
 }
 
-export async function preview(code) {
+export async function preview(code, party = null) {
   const r = rooms.get(code) || await store.loadRoom(code).catch(() => null);
-  if (!r) return null;
+  if (!r) { // lost, but its link can bring it back
+    const p = readParty(code, party);
+    if (!p || await store.wasEnded(code).catch(() => false)) return null;
+    return { ...outsideView({ ...newRoom(code, null), name: p.name, hostName: p.host, plan: p.plan }, 0), locked: false, full: false, game: false };
+  }
   const users = rooms.has(code) ? await allUsers(r) : await store.getPresence(code).catch(() => []) || [];
   return { ...outsideView(r, peopleIn(users)), locked: !!r.settings.locked, full: peopleIn(users) >= (r.settings.capacity || 50), game: gameOn(r) };
 }
 
-export function register(on, socket, { ip, ack }) {
-  const wrap = (event, handler) => socket.on(event, async (p, cb) => {
-    if (typeof p === 'function') { cb = p; p = {}; }
-    let answer = { ok: false };
-    try { await handler(p && typeof p === 'object' ? p : {}, a => { answer = a; }); } catch (e) { log.error(event, e); answer = { ok: false, error: 'Something went wrong. Try again.' }; }
-    ack(cb)(answer);
-  });
+/** For events that work outside a room: runs the handler and always answers. */
+export const answering = (socket, { ack }) => (event, handler) => socket.on(event, async (p, cb) => {
+  if (typeof p === 'function') { cb = p; p = {}; }
+  let answer = { ok: false };
+  try { await handler(p && typeof p === 'object' ? p : {}, a => { answer = a; }); } catch (e) { log.error(event, e); answer = { ok: false, error: 'Something went wrong. Try again.' }; }
+  ack(cb)(answer);
+});
+export function register(on, socket, ctx) {
+  const { ip } = ctx, wrap = answering(socket, ctx);
 
   wrap('room:create', async (p, reply) => {
     if (!allowCreate(ip)) return reply({ ok: false, reason: 'slow_down', error: 'You’ve started a lot of rooms. Wait a few minutes and try again.' });
@@ -292,6 +314,11 @@ export function register(on, socket, { ip, ack }) {
     const r = newRoom(await newCode(), user);
     if (clean(p.roomName, 40)) { r.name = clean(p.roomName, 40); r.autoName = false; }
     applySettings(r, { public: p.privacy === 'public', source: p.source });
+    if (p.plan) {
+      r.plan = newPlan(p.plan, user);
+      if (!r.plan) return reply({ ok: false, error: 'Pick a time in the next 60 days.' });
+      count('parties_planned');
+    }
     rooms.set(r.code, r);
     count('rooms_created');
     await exclusive(r, () => enter(socket, r, user, reply));
@@ -306,8 +333,9 @@ export function register(on, socket, { ip, ack }) {
     let r = await getRoom(code);
     // Only someone who was really in the room can bring it back (their pass proves it).
     const pass = back ? readPass(back.pass, code, user.clientId) : null;
-    if (!r && back && !store.enabled && typeof back.name === 'string' && (pass || !secretLasts)) r = rebuild(code, user, back);
+    if (!r && back && !store.enabled && typeof back.name === 'string' && (pass || !secretLasts)) r = rebuild(code, user, back, readParty(code, p.party));
     if (r?.rebuilt && pass) regainRole(r, user, pass);
+    if (!r) r = await findRoom(code, p.party);
     if (!r) return reply({ ok: false, reason: 'not_found', error: 'Room not found. It may have ended, or the code is wrong.' });
     r.usedAt = Date.now();
     if (socket.data.room) await leaveRoom(socket, { quiet: socket.data.room === code });
@@ -326,7 +354,7 @@ export function register(on, socket, { ip, ack }) {
   wrap('room:peek', async (p, reply) => {
     const code = clean(p.code, 6).toUpperCase();
     if (!CODE.test(code) || !allowJoin(ip)) return reply({ ok: false });
-    const v = await preview(code);
+    const v = await preview(code, p.party);
     reply(v ? { ok: true, exists: true, ...v } : { ok: true, exists: false });
   });
 
@@ -352,6 +380,7 @@ export function register(on, socket, { ip, ack }) {
     net.io.to(r.code).emit('room:ended', { by: user.name });
     const { code } = r;
     forget(r);
+    store.noteEnded(code);
     await store.deleteRoom(code).catch(() => {});
     if (store.enabled) net.io.serverSideEmit('room:ended', code);
     net.io.in(code).socketsLeave(code);

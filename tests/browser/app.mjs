@@ -251,6 +251,53 @@ await section('Queue', async () => {
   check(true, 'removing a song can be undone');
 });
 
+await section('A planned party', async () => {
+  const host = await join('Asha', { face: '🦊' });
+  await host.tap('#planBtn');
+  await host.type('#partyName', 'Diwali night');
+  check(await host.run(J(() => document.querySelectorAll('#partyChips button').length >= 2 && !!document.querySelector('#partyAt').value)), 'likely times are one tap away, and one is already picked');
+  await host.tap('#partyChips button');
+  await host.tap('#partyGo');
+  await host.until(J(() => document.querySelector('#inviteDialog').open), 'the invite');
+  const link = await host.run(J(() => `/r/${window.__jam.S.roomCode}?${window.__jam.S.room.plan.link}`));
+  check((await host.text('#inviteNote')).includes('Send the link'), 'planning ends with an invite to send', await host.text('#inviteNote'));
+  await host.tap('#inviteDialog [data-close]');
+  check((await host.text('#nowTitle')) === 'Diwali night' && await host.run(J(() => !document.querySelector('#partyClock').hidden && document.querySelector('#stageCover').hidden)), 'the room counts down where the cover would be', await host.text('#partyClock'));
+
+  // A friend opens the link on a phone: says yes first, then goes in.
+  const phone = await join('', { phone: true, url: BASE + link });
+  await phone.until(J(() => document.querySelector('#joinGo').textContent === 'I’m coming' && !document.querySelector('#joinDate').hidden), 'the party invite');
+  check((await phone.text('#joinHost')) === 'Asha invited you to' && (await phone.text('#joinName')) === 'Diwali night', 'the invite says who, what and when', await phone.text('#joinLine'));
+  if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/party-invite.png`);
+  await phone.type('#joinNameInput', 'Priya');
+  await phone.tap('#joinGo');
+  await host.until(J(() => document.querySelector('#partyComing').textContent.includes('Priya')), 'Priya on the list');
+  check(await phone.run(J(() => !document.querySelector('#joinYes').hidden && document.querySelector('#joinForm').hidden)), '“I’m coming” puts them on the list without going in', await host.text('#partyComing'));
+  await phone.tap('#joinCal');
+  check((await phone.run(J(() => [...document.querySelectorAll('.menu button')].map(b => b.textContent)))).length === 2, 'and offers their own calendar');
+  await phone.run(J(() => document.querySelector('.menu button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))));
+  await phone.tap('#joinDialog [data-close]');
+  await phone.until(J(() => !document.querySelector('#partyShelf').hidden), 'the shelf on Home');
+  check((await phone.text('#partyCards')).includes('Diwali night'), 'the party waits on their Home page', (await phone.text('#partyCards')).replace(/\s+/g, ' '));
+  if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/party-home.png`);
+  await phone.tap('#partyCards .hit');
+  await phone.tap('#joinWait');
+  await phone.until(J(() => window.__jam.S.roomCode && !document.querySelector('#party').hidden), 'the waiting room');
+  await add(phone, [song(4)]);
+  await add(host, [song(9)], 'now');
+  await host.until(J(() => window.__jam.S.room.queue.length === 2 && !window.__jam.S.room.media), 'two songs waiting');
+  if (process.env.SHOTS) { await host.shot(`${process.env.SHOTS}/party-laptop.png`); await phone.shot(`${process.env.SHOTS}/party-phone.png`); }
+  // Bring the time closer, then watch it start by itself.
+  const at = await host.run(J(async () => { const now = await window.__jam.socket.emitWithAck('time:ping'), t = now + 9000; await window.__jam.socket.emitWithAck('room:plan', { at: t, tz: 'Asia/Kolkata' }); return t; }));
+  await phone.until(J(() => document.querySelector('#partyClock').classList.contains('last')), 'the last ten seconds');
+  if (process.env.SHOTS) { await wait(3000); await phone.shot(`${process.env.SHOTS}/party-last.png`); }
+  await Promise.all([playing(host), playing(phone)]);
+  await wait(2500);
+  const [a, b] = await Promise.all([host, phone].map(startedAt)), late = Math.round((a + b) / 2 - at);
+  check(Math.abs(late) < 60 && Math.abs(a - b) < 60, 'at that second the music starts on both, by itself', `${late} ms from the time, ${Math.round(Math.abs(a - b))} ms apart`);
+  check(await phone.run(J(() => document.querySelector('#party').hidden && document.querySelector('#nowTitle').textContent === 'Neon Autorickshaw' && !document.querySelector('#stageCover').hidden)), 'and the cover takes the clock’s place');
+});
+
 await section('Songs from your own phone', async () => {
   const wav = path.join(tmpdir(), 'My Song - Terrace Demo.wav');
   writeFileSync(wav, Buffer.from(await (await fetch(`${music.url}/tone-6.mp3`)).arrayBuffer()));

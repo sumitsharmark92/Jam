@@ -16,6 +16,8 @@ export const S = {
 };
 
 export const gameRunning = () => !!S.room?.game && S.room.game.status !== 'over';
+/** A planned party that hasn't started: songs wait, and a countdown is where the cover would be. */
+export const waiting = () => !!S.room?.plan && !S.room.plan.started;
 export const userById = id => S.room?.users?.find(u => u.id === id);
 export const nameOf = id => userById(id)?.name || 'Someone';
 /** People, counted once even when they use two devices. */

@@ -14,6 +14,7 @@
 
   <div class="start" id="start">
     <button type="button" class="btn primary big" id="startBtn"><svg class="i"><use href="#i-plus"/></svg>Start a room</button>
+    <button type="button" class="btn big" id="planBtn"><svg class="i"><use href="#i-calendar"/></svg>Plan a party</button>
     <form id="codeForm" class="code" autocomplete="off">
       <label class="sr" for="codeInput">Room code or invite link</label>
       <input id="codeInput" placeholder="Have a code?" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="200">
@@ -22,6 +23,7 @@
     <p class="error" id="homeError" role="alert"></p>
   </div>
 
+  <div class="shelf" id="partyShelf" hidden><div class="shelf-head"><h2>Your parties</h2></div><ul class="room-cards" id="partyCards"></ul></div>
   <div class="shelf" id="roomsShelf" hidden><div class="shelf-head"><h2 id="roomsTitle">Jump back in</h2></div><ul class="room-cards" id="roomCards"></ul></div>
   <div class="shelf" id="liveShelf" hidden><div class="shelf-head"><h2>Open rooms right now</h2></div><ul class="room-cards" id="liveCards"></ul></div>
   <div id="shelves" class="shelves"></div>

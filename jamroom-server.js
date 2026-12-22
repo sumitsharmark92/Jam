@@ -32,6 +32,7 @@ app.all('/api/library', h.libraryHandler);
 app.post('/api/report', h.reportHandler);
 app.get('/api/room/:code', (req, res) => h.roomHandler(req, res, req.params.code));
 app.get('/r/:code', (req, res) => h.inviteHandler(req, res, req.params.code));
+app.get('/calendar', h.calendarHandler);
 app.get('/healthz', h.healthHandler);
 app.get('/readyz', h.readyHandler);
 app.get('/api/sources', h.sourcesHandler);

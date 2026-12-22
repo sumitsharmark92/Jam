@@ -4,6 +4,7 @@ import { scramble } from '../text.js';
 import { positionAt } from '../../shared/timeline.js';
 import { net, allUsers, loud, peopleIn, roleOf, canControl } from './model.js';
 import { pinsNow } from './pins.js';
+import { linkOf, publicPlan } from './plan.js';
 
 export const HOST_GRACE_MS = config.hostGraceMs;
 
@@ -46,6 +47,7 @@ export function publicGame(room) {
   };
 }
 
+const partyOf = room => { const plan = publicPlan(room); return plan && { ...plan, link: linkOf(room) }; };
 const SLICES = {
   meta(room, users) {
     const host = users.find(u => u.clientId === room.hostClientId);
@@ -56,7 +58,7 @@ const SLICES = {
       awayUntil: !host && room.hostAwaySince && !someoneCan ? room.hostAwaySince + HOST_GRACE_MS : null,
       sharerId: sharing ? room.sharerId : null, shareMode: sharing ? room.shareMode : null,
       voice: room.voice.filter(id => users.some(u => u.id === id)),
-      skip: { votes: room.skipVotes.size, needed: Math.max(1, Math.ceil(peopleIn(users) / 2)) },
+      skip: { votes: room.skipVotes.size, needed: Math.max(1, Math.ceil(peopleIn(users) / 2)) }, plan: partyOf(room),
     };
   },
   play: room => ({ media: publicItem(room.media, { full: true }), playing: room.playing, position: room.position, at: room.at, songReactions: room.songReactions }),
@@ -89,7 +91,7 @@ export function outsideView(room, people) {
   return {
     code: room.code, name: room.name, description: room.settings.description || '', theme: room.theme, people, host: room.hostName,
     now: m ? { title: m.title, author: m.author || '', art: m.art || '', live: !!m.live, playing: room.playing } : null,
-    position: positionAt(room, Date.now()), pocket: room.settings.source === 'audio',
+    position: positionAt(room, Date.now()), pocket: room.settings.source === 'audio', plan: publicPlan(room, 12),
   };
 }
 

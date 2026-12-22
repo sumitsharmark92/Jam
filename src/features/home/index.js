@@ -13,6 +13,7 @@ import { roomCodeIn } from '../../utils/links.js';
 import { changed } from '../../utils/changed.js';
 import { songCard, skeletonCards } from '../songs/index.js';
 import { library } from '../library/store.js';
+import { partyFor } from '../party/store.js';
 
 const say = text => { $('#homeError').textContent = text; };
 
@@ -87,7 +88,7 @@ function roomCard({ code, name, line, art, title }) {
   return el('li', 'room-card', cover({ title: title || name, author: name, art }), el('span', 'grow', el('b', 'cut', name), el('span', 'cut', line)), btn('hit', '', () => emit('join:open', code), { aria: `Go to ${name}` }));
 }
 function drawRecent() {
-  const list = recentRooms().filter(r => r.code !== S.roomCode).slice(0, 4);
+  const list = recentRooms().filter(r => r.code !== S.roomCode && !partyFor(r.code)).slice(0, 4);
   $('#roomsShelf').hidden = !list.length;
   $('#roomCards').replaceChildren(...list.map(r => roomCard({ ...r, name: r.name || r.code, line: `Code ${r.code}` })));
   // Ask who's there now, so the card says something useful.

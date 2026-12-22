@@ -62,6 +62,10 @@ export function readSession(token) {
   } catch { return null; }
 }
 
+/** A short seal for things people carry around in links. Only this server can make one that fits. */
+export const seal = text => sign(`seal:${text}`).slice(0, 16);
+export const sealFits = (mark, text) => { const fits = seal(text); return mark.length === fits.length && crypto.timingSafeEqual(Buffer.from(mark), Buffer.from(fits)); };
+
 // ---------- room passes ----------
 // Everyone in a room holds a signed note of who they are there. If the server restarts without storage,
 // a room can be rebuilt from its people, and only a genuine pass brings back a host's role.

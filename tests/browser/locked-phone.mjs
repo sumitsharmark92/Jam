@@ -152,6 +152,29 @@ try {
   check(!phone.errors.length, 'no errors on the page', phone.errors.join(' | ').slice(0, 300));
   host.close();
 
+  // ---------- a planned party, with the phone locked ----------
+  const planner = person(`http://localhost:${PORT}`, 'Zoya', 'host-3');
+  const { state: eve } = await planner.create({ roomName: 'Diwali night', plan: { at: Date.now() + 40 * 60000 } });
+  await planner.ask('song:add', { tracks: [song(4), song(9)] });
+  const guest = await chrome.tab(`http://localhost:${PORT}/?room=${eve.code}`, { before: "localStorage.setItem('jam:name','Kabir')" });
+  await guest.tap('#joinIn');
+  await guest.until(() => window.__jam.S.room?.plan && window.__jam.S.roomCode, 'the waiting room');
+  await guest.run(probe);
+  await other.show();
+  await until(async () => (await guest.run(look)).hush, { what: 'staying awake for the party', timeout: 5000 });
+  check(/^Starts at /.test(await guest.run(() => navigator.mediaSession.metadata?.artist)), 'before a party a locked phone stays awake, and its lock screen says when it starts', await guest.run(() => navigator.mediaSession.metadata.artist));
+  const startAt = Date.now() + 9000;
+  await planner.ask('room:plan', { at: startAt });
+  await until(() => guest.run(t => window.__jam.S.room.plan.at === t, startAt), { what: 'the new time' });
+  await wait(5500); // two seconds before the start, the server goes down
+  server.child.kill('SIGKILL');
+  await until(async () => { const x = await guest.run(look); return x.playing && !x.hush && x.ref === 'fake4' && x.t > 1.5; }, { what: 'the party starting by itself', timeout: 9000 });
+  const began = await guest.run(() => performance.timeOrigin + performance.now() - window.__jam.audio.currentTime * 1000);
+  check((await guest.run(look)).hidden && Math.abs(began - startAt) < 150, 'phone locked, server gone: the party still starts on the second', `${Math.round(began - startAt)} ms from the planned time`);
+  server = await startServer(PORT, env);
+  planner.close();
+  await guest.send('Page.navigate', { url: 'about:blank' });
+
   // ---------- between songs, measured in the sound itself ----------
   // Another locked phone, with an ear on its sound: it counts silent samples in the audio thread.
   const dj = person(`http://localhost:${PORT}`, 'Ravi', 'host-2');

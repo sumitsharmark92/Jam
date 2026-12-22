@@ -11,6 +11,7 @@ import './reactions/index.js';
 import './pins/index.js';
 import './songs/index.js';
 import './home/index.js';
+import './party/index.js';
 import './search/index.js';
 import './library/index.js';
 import './me/index.js';

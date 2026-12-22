@@ -3,7 +3,7 @@
 import './stage.css';
 import { $, btn, el, icon, setIcon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S, can, gameRunning, people } from '../../core/state.js';
+import { S, can, gameRunning, people, waiting } from '../../core/state.js';
 import { ask, reply } from '../../core/socket.js';
 import { go, phone } from '../../core/views.js';
 import { paintCover } from '../../ui/art.js';
@@ -28,7 +28,7 @@ function drawStage(m) {
   document.body.classList.toggle('watching', type === 'youtube');
   $('#ytHolder').hidden = type !== 'youtube';
   $('#fileVideo').hidden = type !== 'video';
-  $('#stageCover').hidden = type !== 'audio' || screen;
+  $('#stageCover').hidden = type !== 'audio' || screen || waiting();
   $('#gameStage').hidden = type !== 'game' || screen;
   $('#stageCover').classList.toggle('blank', !m);
   if (type === 'audio') paintCover($('#stageCover'), m || { title: S.room.name }, { big: true, lazy: false });
@@ -70,13 +70,14 @@ function draw() {
   if (!S.room) return;
   const m = nowPlaying(), game = gameRunning();
   drawStage(m);
-  const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : 'Pick the first song';
+  const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : waiting() ? S.room.name : 'Pick the first song';
   setText($('#nowTitle'), title);
   $('#nowTitle').style.setProperty('--longest', Math.max(...title.split(/[\s-]+/).map(w => w.length), 5));
   $('#nowTitle').style.setProperty('--scale', title.length > 26 ? Math.max(0.5, Math.sqrt(26 / title.length)).toFixed(2) : 1); // long titles get smaller letters, not more lines
   const by = $('#nowBy');
-  if (changed('by', [m?.id, m?.author, m?.hidden, !!m])) {
-    if (!m) by.replaceChildren(btn('btn primary', 'Find music', () => go('search')));
+  if (changed('by', [m?.id, m?.author, m?.hidden, !!m, waiting(), S.room.hostName])) {
+    if (!m && waiting()) by.replaceChildren(S.role === 'owner' ? 'Your party' : `Hosted by ${S.room.hostName || 'a friend'}`);
+    else if (!m) by.replaceChildren(btn('btn primary', 'Find music', () => go('search')));
     else if (S.room.media?.page && m.id === S.room.media.id && !m.hidden) { const a = el('a', null, m.author || 'Open the original'); a.href = S.room.media.page; a.target = '_blank'; a.rel = 'noopener noreferrer'; by.replaceChildren(a); } else by.replaceChildren(m.hidden ? 'Listen closely' : m.author || '');
   }
   if (changed('tag', [m?.id, m?.hidden, m?.by, people().length, m?.auto])) drawTag(m);

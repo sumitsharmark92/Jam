@@ -3,6 +3,7 @@ import { config, iceServers } from './config.js';
 import * as store from './store.js';
 import * as sources from './sources/index.js';
 import { roomPreview } from './jam.js';
+import { calendarFile, cleanZone } from './rooms/plan.js';
 import { googleClientId, readSession } from './auth.js';
 import { windowLimit, visitor } from './limits.js';
 import { log, metricsText, count } from './log.js';
@@ -122,32 +123,60 @@ export async function libraryHandler(req, res) {
 
 // ---------- invites ----------
 const allowPeek = windowLimit(240, 60 * 1000);
+/** The party in an invite link (see server/rooms/plan.js), as text. Only the live server can tell whether it's genuine. */
+function partyIn(req) {
+  const q = query(req);
+  if (!/^[0-9a-z]{6,10}$/.test(q.get('t') || '')) return null;
+  return Object.fromEntries(['t', 'n', 'o', 'h', 'z', 's'].map(k => [k, String(q.get(k) || '').slice(0, 160)]));
+}
 /** /api/room/CODE: what an outsider may know about a room. The website asks this to write link previews. */
 export async function roomHandler(req, res, codeParam) {
   const code = String(codeParam || '').toUpperCase();
   if (!/^[A-Z2-9]{6}$/.test(code)) return json(res, 400, { ok: false });
   if (!allowPeek(visitor(req))) return json(res, 429, { ok: false });
-  const room = await roomPreview(code).catch(() => null);
-  json(res, 200, { ok: true, room: room ? { name: room.name, now: room.now } : null });
+  const room = await roomPreview(code, partyIn(req)).catch(() => null);
+  json(res, 200, { ok: true, room: room ? { name: room.name, now: room.now, ...(room.plan ? { host: room.host, plan: { at: room.plan.at, tz: room.plan.tz, started: room.plan.started } } : {}) } : null });
 }
 /** The room behind a code: from this server, or from the live server when that's somewhere else (it may be asleep: don't wait long). */
-async function lookAt(code) {
-  if (!config.liveUrl) return roomPreview(code);
-  const r = await fetch(`${config.liveUrl}/api/room/${code}`, { signal: AbortSignal.timeout(2500) });
+async function lookAt(code, party) {
+  if (!config.liveUrl) return roomPreview(code, party);
+  const r = await fetch(`${config.liveUrl}/api/room/${code}${party ? `?${new URLSearchParams(party)}` : ''}`, { signal: AbortSignal.timeout(2500) });
   return r.ok ? (await r.json()).room : null;
+}
+function siteOf(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].replace(/[^\w.:-]/g, '');
+  return { host, origin: `${proto === 'http' ? 'http' : 'https'}://${host}` };
+}
+const codeOf = (req, code) => String(code || query(req).get('code') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
+const longDate = (at, tz) => new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: tz || 'UTC', timeZoneName: 'short' }).format(at);
+
+/** /calendar?code=…: the party as a calendar file, with a reminder ten minutes before. */
+export async function calendarHandler(req, res) {
+  const code = codeOf(req), party = partyIn(req), { origin, host } = siteOf(req);
+  if (code.length !== 6 || !party || !allowPeek(visitor(req))) return json(res, 400, { ok: false });
+  const room = await lookAt(code, party).catch(() => null);
+  const text = calendarFile({ code, name: room?.name || 'JamRoom party', at: room?.plan?.at || parseInt(party.t, 36), link: `${origin}/r/${code}?${new URLSearchParams(party)}`, site: host });
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', 'inline; filename="jamroom-party.ics"');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(text);
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** /r/CODE: a tiny page with link-preview tags for WhatsApp, Instagram and others, which then opens the room. */
 export async function inviteHandler(req, res, codeParam) {
-  const code = String(codeParam || query(req).get('code') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
-  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].replace(/[^\w.:-]/g, '');
-  const origin = `${proto === 'http' ? 'http' : 'https'}://${host}`;
-  const room = code.length === 6 ? await lookAt(code).catch(() => null) : null;
-  const title = room ? `Join “${room.name}” on JamRoom` : 'You’re invited to a JamRoom';
-  const desc = room?.now ? `Playing now: ${room.now.title}${room.now.author ? ` by ${room.now.author}` : ''}. Tap to listen together, in sync.` : 'Listen together, in sync. Lock your phone and it keeps playing.';
+  const code = codeOf(req, codeParam), party = partyIn(req), { origin } = siteOf(req);
+  const room = code.length === 6 ? await lookAt(code, party).catch(() => null) : null;
+  // The live server may be asleep. Then the time is taken from the link, but not its names: those could be anyone's words.
+  const at = room ? room.plan?.at : party && parseInt(party.t, 36), soon = at > Date.now() && !room?.plan?.started;
+  const when = soon ? longDate(at, cleanZone(room?.plan?.tz || party?.z)) : '';
+  const title = soon ? `${room ? `${room.name}: ` : 'You’re invited: '}${when}` : room ? `Join “${room.name}” on JamRoom` : 'You’re invited to a JamRoom';
+  const desc = soon ? `${room?.host ? `${room.host} is throwing a listening party.` : 'A listening party on JamRoom.'} Say you’re coming and add songs. It starts by itself, for everyone at once.`
+    : room?.now ? `Playing now: ${room.now.title}${room.now.author ? ` by ${room.now.author}` : ''}. Tap to listen together, in sync.` : 'Listen together, in sync. Lock your phone and it keeps playing.';
   const image = /^https:/.test(room?.now?.art || '') ? room.now.art : `${origin}/og.png`;
-  const target = code.length === 6 ? `/?room=${code}` : '/';
+  const rest = party ? `&${new URLSearchParams(party)}` : '';
+  const target = code.length === 6 ? `/?room=${code}${rest}` : '/';
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
@@ -158,7 +187,7 @@ export async function inviteHandler(req, res, codeParam) {
 <meta name="description" content="${esc(desc)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="JamRoom">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(`${origin}/r/${code}`)}">
+<meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(`${origin}/r/${code}${rest.replace('&', '?')}`)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(image)}">
 <meta name="theme-color" content="#16130e">

@@ -16,11 +16,12 @@ import * as people from './rooms/people.js';
 import * as game from './rooms/game.js';
 import * as share from './rooms/share.js';
 import * as taste from './rooms/taste.js';
+import * as plan from './rooms/plan.js';
 
 // Add a feature: give it a register(on, socket, ctx) function and list it here.
-const FEATURES = [lifecycle, playback, queue, chat, people, game, share, taste];
+const FEATURES = [lifecycle, playback, queue, chat, people, game, share, taste, plan];
 
-hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); } };
+hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); plan.armPlan(room); } };
 hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };
 gauge('rooms', () => rooms.size);
 gauge('people', () => [...rooms.values()].reduce((n, r) => n + r.users.size, 0));
@@ -31,13 +32,13 @@ export function attachJam(io) {
   store.onBack(() => shareSecret().then(() => lifecycle.resync()));
   // Another copy changed what's playing (or the game): load it now, so this copy's timers are right even if that copy dies.
   io.on('room:changed', code => { const r = rooms.get(code); if (r?.users.size) setTimeout(() => refresh(r).catch(() => {}), 20); });
-  io.on('room:ended', code => { const r = rooms.get(code); if (r) forget(r); });
+  io.on('room:ended', code => { store.noteEnded(code); const r = rooms.get(code); if (r) forget(r); });
   setInterval(() => lifecycle.sweep().catch(e => log.warn('sweep', { message: e.message })), config.beatMs).unref();
   io.on('connection', socket => {
     count('connections');
     const ctx = {
       ip: visitor(socket.handshake), ack: cb => (typeof cb === 'function' ? cb : () => {}),
-      room: () => rooms.get(socket.data.room), me: () => ctx.room()?.users.get(socket.id),
+      room: () => rooms.get(socket.data.room), me: () => ctx.room()?.users.get(socket.id), allowJoin: () => lifecycle.allowJoin(ctx.ip),
     };
     socket.emit('hello', { version: config.version });
 

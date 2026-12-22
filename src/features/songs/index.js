@@ -3,7 +3,7 @@
 //   With friends and music on: adds it to the queue, so nobody's song gets cut off.
 import { $, btn, el, icon } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S, alone, can, gameRunning } from '../../core/state.js';
+import { S, alone, can, gameRunning, waiting } from '../../core/state.js';
 import { ask, reply } from '../../core/socket.js';
 import { cover } from '../../ui/art.js';
 import { openMenu } from '../../ui/menu.js';
@@ -22,7 +22,8 @@ export async function addSongs(songs, mode = 'queue') {
   const r = await ask('song:add', { ...(list.length === 1 ? { track: forServer(list[0]) } : { tracks: list.slice(0, 50).map(forServer) }), mode });
   if (!r?.ok) { toast(r?.error || 'Couldn’t add that song.'); return false; }
   const what = r.added > 1 ? `${r.added} songs` : `“${short(r.title)}”`;
-  if (r.pending) toast(`Sent ${what} to the host to approve`);
+  if (r.waiting && !r.pending) toast(`Added ${what} for the party`);
+  else if (r.pending) toast(`Sent ${what} to the host to approve`);
   else if (r.started) { if (r.added > 1) toast(`Playing ${what}`); } else if (mode === 'next') toast(`${what} plays next`);
   else {
     const undo = list.length === 1 && S.isCtl && !gameRunning();
@@ -36,6 +37,7 @@ function startRoomWith(list) {
 /** A plain tap on a song. `rest` are the songs after it in the same list, queued behind it when it plays now. */
 export function tapSong(t, rest = []) {
   if (!S.roomCode) return startRoomWith([t, ...rest]);
+  if (waiting()) return addSongs(t, 'queue');
   const quiet = !isPlaying() || !nowPlaying();
   if (S.isCtl && !gameRunning() && (alone() || quiet)) return addSongs([t, ...rest], 'now');
   return addSongs(t, 'queue');
@@ -44,7 +46,7 @@ export function tapSong(t, rest = []) {
 export function songMenu(anchor, t, extra = []) {
   const lists = library().playlists.slice(0, 6), inRoom = !!S.roomCode;
   openMenu(anchor, [
-    (!inRoom || S.isCtl) && { label: inRoom ? 'Play now' : 'Start a room with this', icon: 'play', run: () => addSongs(t, 'now') },
+    (!inRoom || (S.isCtl && !waiting())) && { label: inRoom ? 'Play now' : 'Start a room with this', icon: 'play', run: () => addSongs(t, 'now') },
     inRoom && S.isCtl && { label: 'Play next', icon: 'next', run: () => addSongs(t, 'next') },
     inRoom && can('add') && { label: 'Add to queue', icon: 'queue', run: () => addSongs(t) },
     '-',

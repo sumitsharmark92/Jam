@@ -2,14 +2,16 @@
 // Listens: invite:open
 import './invite.css';
 import { renderSVG } from 'uqr';
-import { $, dialogSetup } from '../../ui/dom.js';
+import { $, dialogSetup, setText } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
-import { S } from '../../core/state.js';
+import { S, waiting } from '../../core/state.js';
 import { toast } from '../../ui/toast.js';
 import { needName } from '../me/index.js';
+import { when } from '../party/when.js';
 
 const dialog = dialogSetup($('#inviteDialog'));
-export const inviteLink = () => `${location.origin}/r/${S.roomCode}`;
+/** A party's link carries its time and name, so it still works if the server forgets the room before then. */
+export const inviteLink = ({ short = false } = {}) => `${location.origin}/r/${S.roomCode}${S.room?.plan && !short ? `?${S.room.plan.link}` : ''}`;
 /** A QR code as an SVG element. */
 export function qr(text) {
   const doc = new DOMParser().parseFromString(renderSVG(text, { border: 0, ecc: 'M' }), 'image/svg+xml');
@@ -26,7 +28,8 @@ export async function copyLink() {
 function open() {
   if (!S.roomCode) return;
   needName('Friends will see this name when they join.', () => {
-    $('#inviteQr').replaceChildren(qr(inviteLink()));
+    $('#inviteQr').replaceChildren(qr(inviteLink({ short: true })));
+    setText($('#inviteNote'), waiting() ? `${when(S.room.plan.at)}. Send the link, and friends can say they’re coming.` : 'Scan it, send the link, or read out the code.');
     $('#inviteCode').textContent = S.roomCode;
     $('#inviteShare').hidden = !navigator.share;
     dialog.showModal();
@@ -36,5 +39,5 @@ on('invite:open', open);
 $('#inviteBtn').onclick = open;
 $('#inviteCopy').onclick = copyLink;
 $('#inviteShare').onclick = async () => {
-  try { await navigator.share({ title: S.room.name, text: `Listen with me on JamRoom. Room code ${S.roomCode}`, url: inviteLink() }); dialog.close(); } catch (e) { if (e.name !== 'AbortError') copyLink(); }
+  try { await navigator.share({ title: S.room.name, text: waiting() ? `${S.room.name}: ${when(S.room.plan.at)}. Are you coming?` : `Listen with me on JamRoom. Room code ${S.roomCode}`, url: inviteLink() }); dialog.close(); } catch (e) { if (e.name !== 'AbortError') copyLink(); }
 };

@@ -2,16 +2,24 @@
   <div class="join-body">
     <button type="button" class="icon join-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     <span class="cover" id="joinCover"></span>
+    <span id="joinDate" hidden></span>
     <div class="join-text">
       <p class="muted" id="joinHost"></p>
       <h2 class="poster" id="joinName">Room</h2>
       <p id="joinLine"></p>
+      <div class="party-coming" id="joinComing" hidden></div>
     </div>
     <form id="joinForm" class="join-form" autocomplete="off">
       <label class="field" id="joinNameField"><span>Your name</span><input id="joinNameInput" maxlength="24" placeholder="What friends call you" autocomplete="nickname"></label>
       <button class="btn primary big" id="joinGo">Join and listen</button>
+      <button type="button" class="btn big" id="joinIn" hidden>Go in now</button>
       <p class="error" id="joinError" role="alert"></p>
     </form>
+    <div id="joinYes" class="join-form" hidden>
+      <button type="button" class="btn primary big" id="joinCal"><svg class="i"><use href="#i-calendar"/></svg>Add to your calendar</button>
+      <button type="button" class="btn big" id="joinWait">Go in now</button>
+      <button type="button" class="link" id="joinNo">Can’t make it after all</button>
+    </div>
     <div id="joinHelp" class="join-help"></div>
   </div>
 </dialog>

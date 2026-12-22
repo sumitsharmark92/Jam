@@ -5,13 +5,17 @@ import './join.css';
 import { $, btn, dialogSetup, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
-import { canSleep, socket } from '../../core/socket.js';
+import { ask, canSleep, socket } from '../../core/socket.js';
 import { paintCover, tint } from '../../ui/art.js';
-import { session as tabSession } from '../../utils/storage.js';
+import { clientId, session as tabSession } from '../../utils/storage.js';
 import { setMe } from '../me/index.js';
+import { serverNow, syncClock } from '../../core/clock.js';
+import { calendarMenu, comingLine, datePage } from '../party/index.js';
+import { linkFor, partyFor, partyParams, rememberParty } from '../party/store.js';
+import { until, when } from '../party/when.js';
 
 const dialog = dialogSetup($('#joinDialog'));
-let code = '';
+let code = '', party = null; // party: { at, coming, count } while it hasn't started
 const PROBLEMS = {
   not_found: ['This room has ended', 'The code may be wrong, or the host closed the room.'],
   locked: ['This room is locked', 'Only people who’ve been in it can come back. Ask the host to unlock it.'],
@@ -23,6 +27,7 @@ const PROBLEMS = {
 function problem(reason, message) {
   const [title, text] = PROBLEMS[reason] || ['Couldn’t join', message || 'Something went wrong.'];
   dialog.classList.add('closed');
+  drawParty(null);
   setText($('#joinName'), title);
   setText($('#joinHost'), '');
   setText($('#joinLine'), text);
@@ -34,6 +39,7 @@ async function openInvite(c) {
   code = c;
   if (S.roomCode === c) return;
   dialog.classList.remove('closed');
+  drawParty(null);
   $('#joinForm').hidden = false;
   $('#joinHelp').replaceChildren();
   $('#joinError').textContent = '';
@@ -46,31 +52,70 @@ async function openInvite(c) {
   paintCover($('#joinCover'), { title: c }, { lazy: false });
   if (!dialog.open) dialog.showModal();
   if (!S.myName && !S.profile) $('#joinNameInput').focus({ preventScroll: true }); else $('#joinGo').focus({ preventScroll: true });
-  const peek = () => socket.timeout(7000).emit('room:peek', { code: c }, (err, r) => {
+  const peek = () => socket.timeout(7000).emit('room:peek', { code: c, party: partyParams(c) }, (err, r) => {
     if (code !== c || !dialog.open) return;
     if (err || !r?.ok) return; // the button still works; this was only a preview
     if (!r.exists) return problem('not_found');
     paintCover($('#joinCover'), r.now ? { ...r.now, artBig: '' } : { title: r.name }, { lazy: false });
     tint(r.now || { title: r.name }, r.theme);
     setText($('#joinName'), r.name);
+    partyHost = r.host;
     setText($('#joinHost'), r.host ? `${r.host} invited you to` : 'You’re invited to');
     setText($('#joinLine'), [r.description, r.now ? `${r.now.playing ? 'Playing' : 'Paused on'} ${r.now.title}${r.now.author ? ` by ${r.now.author}` : ''}.` : 'No music yet.', r.people ? `${r.people} ${r.people === 1 ? 'person is' : 'people are'} listening.` : 'Nobody’s here right now.'].filter(Boolean).join(' '));
-    if (r.full) problem('full');
+    if (r.plan && !r.plan.started) { drawParty(r.plan, r); syncClock(3); } else if (r.full) problem('full');
   });
   if (socket.connected) return peek();
   socket.once('connect', peek);
   if (canSleep) setTimeout(() => { if (!socket.connected && code === c) setText($('#joinLine'), 'The live server is waking up. That can take a minute.'); }, 2500);
 }
-on('join:open', openInvite);
-dialog.addEventListener('close', () => { if (!S.roomCode) { tint(null); if (location.search.includes('room=')) history.replaceState(history.state, '', '/'); } });
+// ---------- a party that hasn't started ----------
+/** Yes or no first; going in early is the second choice. Ten minutes before the start it's an ordinary invite again. */
+function drawParty(plan, r = null) {
+  const soon = plan && plan.at - serverNow() < 10 * 60000, yes = !!plan && !soon && !!partyFor(code)?.coming;
+  party = plan && !soon ? plan : null;
+  $('#joinCover').hidden = !!plan;
+  $('#joinDate').hidden = !plan;
+  $('#joinComing').hidden = !plan;
+  $('#joinGo').textContent = party ? 'I’m coming' : 'Join and listen';
+  $('#joinIn').hidden = !party;
+  $('#joinYes').hidden = !yes;
+  if (!plan) return;
+  $('#joinForm').hidden = yes;
+  $('#joinDate').replaceChildren(datePage(plan.at));
+  $('#joinComing').replaceChildren(...comingLine(plan));
+  setText($('#joinHost'), yes ? 'You’re on the list for' : r?.host ? `${r.host} invited you to` : $('#joinHost').textContent);
+  setText($('#joinLine'), `${when(plan.at)}. It starts by itself ${until(plan.at - serverNow())}.`);
+}
+const me = () => ({ name: S.profile?.name || S.myName || 'Guest', face: S.myFace, clientId, session: S.session });
+async function answer(coming) {
+  const c = code, r = await ask('room:rsvp', { code: c, ...me(), coming, party: partyParams(c) });
+  $('#joinGo').disabled = false;
+  if (!r.ok) { $('#joinError').textContent = r.error; return; }
+  S.myPid ||= r.pid;
+  rememberParty({ code: c, at: r.plan.at, name: $('#joinName').textContent, link: linkFor(c), coming, mine: false });
+  if (code === c && dialog.open) { drawParty(r.plan, { host: partyHost }); (coming ? $('#joinCal') : $('#joinGo')).focus({ preventScroll: true }); }
+}
+let partyHost = '';
+$('#joinCal').onclick = e => calendarMenu(e.currentTarget, { code, name: $('#joinName').textContent, at: party.at, link: linkFor(code) });
+$('#joinNo').onclick = () => answer(false);
+const goIn = () => { if (!nameOk()) return; emit('room:join', code); };
+$('#joinIn').onclick = goIn;
+$('#joinWait').onclick = goIn;
 
+on('join:open', openInvite);
+dialog.addEventListener('close', () => { if (!S.roomCode) { tint(null); if (location.search.includes('room=') && !S.roomCode) history.replaceState(history.state, '', '/'); } });
+
+function nameOk() {
+  const name = $('#joinNameInput').value.trim();
+  if (!S.profile && !name) { $('#joinError').textContent = 'Type your name so friends know it’s you.'; $('#joinNameInput').focus(); return false; }
+  if (!S.profile) setMe({ name });
+  return true;
+}
 $('#joinForm').addEventListener('submit', e => {
   e.preventDefault();
-  const name = $('#joinNameInput').value.trim();
-  if (!S.profile && !name) { $('#joinError').textContent = 'Type your name so friends know it’s you.'; return $('#joinNameInput').focus(); }
-  if (!S.profile) setMe({ name });
+  if (!nameOk()) return;
   $('#joinGo').disabled = true;
-  emit('room:join', code);
+  if (party) answer(true); else emit('room:join', code);
 });
 on('room:error', ({ message, reason, code: c }) => {
   if (!c) return;
