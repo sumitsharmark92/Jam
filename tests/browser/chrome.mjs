@@ -20,7 +20,7 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
   ], { stdio: 'ignore' });
   process.on('exit', () => child.kill('SIGKILL')); // never leave a browser behind
   const http = `http://127.0.0.1:${port}`;
-  await until(async () => { try { return (await fetch(`${http}/json/version`)).ok; } catch { return false; } }, { what: 'Chrome', timeout: 20000 });
+  await until(async () => { try { return (await fetch(`${http}/json/version`)).ok; } catch { return false; } }, { what: 'Chrome', timeout: 60000 });
   const browser = await connect((await (await fetch(`${http}/json/version`)).json()).webSocketDebuggerUrl);
   const fakeYouTube = readFileSync(new URL('./fake-youtube.js', import.meta.url), 'utf8');
   return {
@@ -93,7 +93,8 @@ async function connect(wsUrl) {
           if (!e) return null;
           e.scrollIntoView({ block: 'nearest', inline: 'center' });
           const r = e.getBoundingClientRect();
-          return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+          const x = r.x + r.width / 2, y = r.y + r.height / 2;
+          return r.width && x > 0 && y > 0 && x < innerWidth && y < innerHeight ? { x, y } : null; // nobody can tap what hasn't slid in yet
         }, selector);
         const still = p && before && Math.hypot(p.x - before.x, p.y - before.y) < 1; // wait for it to stop moving, as a person would
         before = p;

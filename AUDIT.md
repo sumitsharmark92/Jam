@@ -23,7 +23,7 @@ YouTube couldn't be judged there: it shows "Sign in to confirm you're not a bot"
 
 | Test | Checks | Covers |
 |---|---|---|
-| Server | 60 | rooms, queue, votes, chat, games, limits, who may do what, copied uploads |
+| Server | 59 | rooms, queue, votes, chat, games, limits, who may do what, copied uploads |
 | Two server copies sharing Redis | 13 | twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis itself going down |
 | Locked phone | 19 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone |
 | Whole app | 96 | several people in separate browsers: sync, chat, queue, own files, YouTube stand-in, radio, game, voice, screen sharing, settings, a server restart, waking a sleeping server |

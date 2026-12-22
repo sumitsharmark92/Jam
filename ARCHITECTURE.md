@@ -46,7 +46,7 @@ Browsers let a page keep playing in the background as long as sound keeps coming
 
 1. **Unlocks one `<audio>` element inside your first tap** and never replaces it. A new element would need another tap.
 2. **Loads the next songs early**, whole, into memory. A sleeping phone's network is slow.
-3. **Changes song 0.3 s before the end** (`HANDOVER_MS`). If the element ever reached the end, some phones would put the page to sleep right there.
+3. **Changes song 0.3 s before the end** (`HANDOVER_MS`). If the element ever reached the end, some phones would put the page to sleep right there. Starting takes each device a blink, so it learns how long and begins that much early (`headStart`): the first note is on time and nothing of it is lost.
 4. **Counts time in a worker** (`ticker.js`), because page timers slow to once a minute in the background.
 5. **Corrects small drift by changing speed** by a fraction of a percent. Jumping would click.
 6. **Hands the lock screen its buttons** (`lockscreen.js`). Hosts control the room there; for guests, pause means "just me" and next is a vote.

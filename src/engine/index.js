@@ -56,6 +56,12 @@ export const needsTap = () => blocked;
 export const failed = () => failedId !== null && failedId === nowPlaying()?.id;
 export const syncInfo = () => ({ drift: Math.round(drift * 1000), kind: deck?.kind || null, waiting: !!deck?.waiting?.(), hush: keepingAwake(), ready: S.room ? upcoming(S.room).slice(0, 1).map(isReady)[0] || false : false });
 
+/** Starting a song takes a blink. One that's already on this phone begins that much early, so its first note is on time. */
+function headStart(now) {
+  const p = plan(now), next = p?.next[0];
+  return next && next.id !== p.item?.id && next.type === 'audio' && isReady(next) ? switchLag * 1000 : 0;
+}
+
 function deckFor(item) {
   if (item.type === 'youtube') return youtubeDeck;
   // A video link has a picture while you're looking, and carries on as sound when the screen is off.
@@ -71,16 +77,15 @@ function unload() {
 // ---------- the loop ----------
 const MAX_HUSH_MS = 20 * 60 * 1000;
 export function tick() {
-  const p = plan();
+  const now = serverNow(), early = headStart(now), p = plan(now + early);
   if (!S.roomCode || !p?.item) { if (deck) unload(); keepAwake(false); if (S.roomCode) clearLockScreen(); return; }
-  const now = serverNow();
   const { item, play } = p;
-  sleepCheck(p, now);
+  sleepCheck(p);
 
   // Songs that are coming: load them early. Wait until the current one is flowing, so it isn't slowed down.
   const flowing = deck !== audioDeck || !audioDeck.item || audioDeck.item.live || audioDeck.bufferedTo() >= (audioDeck.duration() || Infinity) - 1 || positionAt(play, now) > 12;
   if (flowing && !local.remote) prepare(item, p.next.filter(n => n.bg !== false));
-  if (endsAt(play) !== Infinity && !gameRunning()) wakeIn('end', endsAt(play) - now + 2, tick);
+  if (endsAt(play) !== Infinity && !gameRunning()) wakeIn('end', endsAt(play) - early - now + 2, tick);
 
   if (local.remote) { if (deck) unload(); keepAwake(false); clearLockScreen(); return; }
   if (local.stopped) { if (deck?.playing()) deck.pause(); keepAwake(false); lockScreen(p); return; }
@@ -121,24 +126,27 @@ function change(p, want, key, now) {
   loadedAt = play.at;
   drift = 0; frozenAt = -1;
   const wait = play.playing ? play.at - now : 0;     // starts a moment from now, together
+  const soon = wait <= Math.max(60, want === audioDeck && isReady(item) ? switchLag * 1000 + 5 : 0);
   const at = Math.max(0, positionAt(play, now) + (play.playing ? local.delay / 1000 : 0));
   applyVolume(want);
-  if (wait > 60 && !document.hidden && want.kind !== 'youtube') {
+  if (!soon && !document.hidden && want.kind !== 'youtube') {
     want.load(item, at, false);
     wakeIn('start', wait - startLag * 1000, () => { if (loadedKey === key && !local.stopped) { want.play(); started = performance.now(); } });
-  } else if (wait > 60 && document.hidden && want === audioDeck) {
+  } else if (!soon && document.hidden && want === audioDeck) {
     // Locked phone: silence would let the system stop us, so run the song muted until its start.
     want.load(item, at, true);
     want.mute(true);
     wakeIn('start', wait, () => { if (loadedKey === key) { want.seek(Math.max(0, positionAt(play, serverNow()))); applyVolume(want); } });
   } else {
-    // Loading takes a blink, so start that much further in and land in step.
-    want.load(item, play.playing && !item.live ? at + (want.kind === 'youtube' ? 0.2 : switchLag) : at, play.playing);
+    // Loading takes a blink: start where the room will be by then. With a head start, that's the very first note.
+    const blink = want.kind === 'youtube' ? 0.2 : Math.max(0, switchLag - Math.max(0, wait) / 1000);
+    want.load(item, play.playing && !item.live ? at + blink : at, play.playing);
     switched = performance.now();
   }
   lastSeek = performance.now();
   lockScreen(p);
   emit('engine:change');
+  if (nowPlaying()?.id !== item.id) wakeIn('shown', wait + 2, () => emit('engine:change')); // it began a touch early; the page follows on time
 }
 
 /** Same song: play, pause, and stay together. */
@@ -174,6 +182,7 @@ function follow(p, now) {
   if (item.live) return watchForFreeze(d, item, 0, t);
   if (d.waiting()) return watchForFreeze(d, item, expected, t);
   watchForFreeze(d, item, expected, t);
+  if (d === audioDeck) report(item, d.duration()); // again here: a song can load before the server's news of it arrives
 
   const diff = d.time() - expected; // + means we're ahead of the room
   drift = diff;
@@ -297,7 +306,7 @@ const press = {
 onLockScreen(press);
 
 // ---------- news from the decks ----------
-const report = (item, duration) => { if (item?.id != null && item.id === S.room?.media?.id && !item.live && !gameRunning() && Math.abs((item.duration || 0) - duration) > 0.06 && once('length', item.id)) ask('media:info', { id: item.id, duration }); };
+const report = (item, duration) => { if (duration > 0 && item?.id != null && item.id === S.room?.media?.id && !item.live && !gameRunning() && Math.abs((item.duration || 0) - duration) > 0.06 && once('length', item.id)) ask('media:info', { id: item.id, duration }); };
 onAudio('duration', report);
 onVideo('duration', report);
 onAudio('progress', () => { const p = plan(); if (p && loadedKey && !loadedKey.startsWith(`${p.item?.id}:`)) tick(); });

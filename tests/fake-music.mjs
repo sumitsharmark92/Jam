@@ -4,7 +4,7 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const DURATIONS = [24, 22, 26, 20, 28, 21, 25, 23, 24, 27, 22, 26];
+export const DURATIONS = [24, 22, 26, 20, 28, 21, 25, 23, 24, 26.4, 22, 26]; // the catalogue says 27 for the tenth: real ones round, too
 const RATE = 11025;
 const header = bytes => {
   const b = Buffer.alloc(44);

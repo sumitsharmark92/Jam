@@ -25,6 +25,24 @@ const probe = () => {
   window.__ticks = 0;
   setInterval(() => window.__ticks++, 100);
 };
+/** An ear on the sound: how long it was silent, and where in the file each song started. */
+const listen = async () => {
+  const a = window.__jam.audio, ctx = new AudioContext();
+  const code = `registerProcessor('ear', class extends AudioWorkletProcessor {
+    constructor() { super(); this.n = 0; }
+    process([input]) {
+      const loud = input[0]?.some(v => Math.abs(v) > 0.002);
+      if (!loud) this.n++; else { if (this.n > 1) this.port.postMessage(Math.round(this.n * 128000 / sampleRate)); this.n = 0; }
+      return true;
+    }
+  })`;
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  const sound = ctx.createMediaElementSource(a), node = new AudioWorkletNode(ctx, 'ear');
+  sound.connect(node); sound.connect(ctx.destination);
+  window.__quiet = []; window.__from = [];
+  node.port.onmessage = ({ data }) => window.__quiet.push(data);
+  a.addEventListener('playing', () => window.__from.push(Math.round(a.currentTime * 1000)));
+};
 const look = () => { const j = window.__jam, i = j.plan()?.item; return { hidden: document.hidden, song: i?.title, ref: i?.ref, t: j.audio.currentTime, playing: !j.audio.paused, src: j.audio.src.slice(0, 5), drift: j.syncInfo().drift, hush: j.syncInfo().hush, lock: navigator.mediaSession.metadata?.title, state: navigator.mediaSession.playbackState, gaps: window.__gaps }; };
 
 try {
@@ -59,7 +77,7 @@ try {
   }
   s = await phone.run(look);
   check(s.src === 'blob:', 'songs were already on the phone before they started');
-  check(s.gaps.every(g => g < 250), 'no pause you’d notice between songs', s.gaps.length ? `${s.gaps.join(', ')} ms` : 'nothing over 120 ms');
+  check(s.gaps.every(g => g < 400), 'no long pause between songs', s.gaps.length ? `by the player’s own coarse clock ${s.gaps.join(', ')} ms; measured properly below` : 'nothing over 120 ms');
 
   // ---------- the host pauses, then plays again ----------
   await host.ask('player:pause');
@@ -133,6 +151,38 @@ try {
   check(s.playing && Math.abs(s.drift) < 150, 'unlocking: still playing, in step', `drift ${s.drift} ms`);
   check(!phone.errors.length, 'no errors on the page', phone.errors.join(' | ').slice(0, 300));
   host.close();
+
+  // ---------- between songs, measured in the sound itself ----------
+  // Another locked phone, with an ear on its sound: it counts silent samples in the audio thread.
+  const dj = person(`http://localhost:${PORT}`, 'Ravi', 'host-2');
+  const { state: party } = await dj.create();
+  await dj.ask('room:settings', { autoplay: false, repeat: 'all' });
+  await dj.ask('song:add', { tracks: [song(3), song(5), song(1), song(0), song(6), song(2)], mode: 'now' });
+  const ear = await chrome.tab('about:blank');
+  await ear.send('Page.setBypassCSP', { enabled: true }); // only so this test may add its measuring script
+  await ear.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('jam:name', 'Meera') } catch {}" });
+  await ear.send('Page.navigate', { url: `http://localhost:${PORT}/?room=${party.code}` });
+  await ear.until(() => !!document.querySelector('#joinDialog')?.open, 'the invite');
+  await ear.tap('#joinGo');
+  await ear.until(() => window.__jam.S.roomCode && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5, 'music after one tap');
+  await ear.run(listen);
+  await other.show();
+  const quiet = [], from = [];
+  for (let i = 0; i < 7; i++) {
+    await until(() => ear.run(() => window.__jam.syncInfo().ready), { what: 'the next song to load early', timeout: 20000 });
+    const { id, duration } = await ear.run(() => { const m = window.__jam.plan().item; return { id: m.id, duration: m.duration }; });
+    await dj.ask('player:seek', { position: duration - 3.5 });
+    await wait(2500);
+    await ear.run(() => { window.__quiet = []; window.__from = []; });
+    await until(() => ear.run(was => { const t = window.__jam.audio.currentTime; return window.__jam.plan().item.id !== was && t > 0.6 && t < 6; }, id), { what: 'the next song', timeout: 9000 });
+    await wait(300);
+    const x = await ear.run(() => ({ quiet: window.__quiet, from: window.__from[0] }));
+    if (i) { quiet.push(x.quiet.reduce((a, b) => a + b, 0)); from.push(x.from); } // the first change only warms up
+  }
+  const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1];
+  check(middle(quiet) < 120 && Math.max(...quiet) < 300, 'the silence between two songs is a blink', `middle ${middle(quiet)} ms, longest ${Math.max(...quiet)} ms of ${quiet.length} changes`);
+  check(middle(from) < 30, 'every song starts from its first note', `middle ${middle(from)} ms in, latest ${Math.max(...from)} ms`);
+  dj.close();
 } catch (e) { console.error(e); failed++; } finally {
   await chrome.stop();
   await server.stop().catch(() => {});
