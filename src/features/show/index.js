@@ -139,7 +139,7 @@ every(120, () => {
   duckTo(talking ? 0.2 : 1);
   if (document.hidden) return;
   $('#onAir').classList.toggle('talk', talking);
-  [...$('#airFaces').children].forEach(f => f.classList.toggle('loud', loud(f.dataset.id)));
+  [...$('#airFaces').children].forEach(f => f.classList.toggle('speaking', loud(f.dataset.id)));
 });
 
 // ---------- who's on, and who wants to be ----------

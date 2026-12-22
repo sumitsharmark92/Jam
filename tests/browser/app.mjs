@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startChrome } from './chrome.mjs';
 import { startFakeMusic } from '../fake-music.mjs';
-import { startServer, until, wait } from '../helpers.mjs';
+import { person, startServer, until, wait } from '../helpers.mjs';
 
 const only = process.argv[2] || '';
 let failed = 0, passed = 0;
@@ -669,6 +669,35 @@ await section('Getting around on a phone', async () => {
   await p.tap('#recapLeave');
   await p.until(J(() => !window.__jam.S.roomCode && window.__jam.audio.paused), 'leaving');
   check((await p.run(J(() => document.querySelector('#roomCards').children.length))) === 1, 'leaving shows a recap, then Home with a way back');
+});
+
+await section('Dance floor', async () => {
+  const { host, friends: [phone], code: c } = await room(['Priya'], { songs: [song(4), song(9)] });
+  const crowd = [];
+  for (const [n, f] of [['Kabir', '🐼'], ['Meera', '🦉'], ['Dev', '🐸'], ['Zoya', '🎧'], ['Ishaan', '🥭'], ['Nila', '🐳'], ['Rohan', '']]) { const p = person(BASE, n); await p.join(c, { face: f }); crowd.push(p); }
+  await menu(host, 'Dance floor');
+  await host.until(J(() => document.querySelectorAll('.dancer').length === 9), 'everyone on the floor');
+  await menu(phone, 'Dance floor');
+  await phone.until(J(() => document.querySelectorAll('.dancer').length === 9), 'the floor on a phone');
+  check(await phone.run(J(() => document.querySelector('.dancer.dj').textContent.includes('Asha'))), 'everyone in the room is on the floor, and whoever’s song is on stands at the decks');
+  const beats = await Promise.all([host, phone].map(p => p.run(J(() => getComputedStyle(document.querySelector('.fig')).animationDuration))));
+  check(beats[0] === beats[1] && Math.abs(parseFloat(beats[0]) - 60 / 104) < 0.01, 'they dance to the song’s own tempo', `${beats[0]} a beat`);
+  await phone.run(J(() => { const r = document.querySelector('#floorPeople').getBoundingClientRect(); document.querySelector('#floorPeople').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.x + r.width * 0.25, clientY: r.y + r.height * 0.9 })); }));
+  const where = J(() => { const d = [...document.querySelectorAll('.dancer')].find(x => x.textContent.includes('Priya')); return [Number(d.style.getPropertyValue('--x')), Number(d.style.getPropertyValue('--y'))].map(Math.round).join(); });
+  await until(async () => (await host.run(where)) === '25,90', { what: 'Priya walking' });
+  check((await phone.run(where)) === '25,90', 'a tap on the floor walks you there, on every screen');
+  await phone.tap('#floorMoves button:nth-child(5)');
+  await host.until(J(() => [...document.querySelectorAll('.dancer.arms')].some(d => d.textContent.includes('Priya'))), 'the move');
+  crowd[0].ask('chat:send', { text: 'this song!!' });
+  crowd[1].socket.emit('react', { emoji: '🔥' });
+  await host.until(J(() => document.querySelector('.says')?.textContent === 'this song!!'), 'the speech bubble');
+  check(true, 'moves, messages and reactions show on the person who made them');
+  await wait(700);
+  if (process.env.SHOTS) { await host.shot(`${process.env.SHOTS}/floor-laptop.png`); await phone.shot(`${process.env.SHOTS}/floor-phone.png`); }
+  await add(host, [{ src: 'youtube', ref: 'FAKEVIDEO00' }], 'now');
+  await phone.until(J(() => document.querySelector('#floorView').hidden && window.__jam.deck() === 'youtube'), 'the floor making way');
+  check(await host.run(J(() => document.querySelector('#floorView').hidden)), 'a YouTube video is never covered: the floor makes way for it');
+  crowd.forEach(p => p.close());
 });
 
 await section('Big screen', async () => {

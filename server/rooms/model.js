@@ -52,7 +52,7 @@ export function newRoom(code, owner) {
     loud: null, // phones playing as one speaker (see loud.js)
     show: null, // a radio show: who is on air (see show.js)
     // this server copy only
-    users: new Map(), timers: {}, reports: null, autoBusy: false, line: [], working: false, reacted: {}, pinning: [], tastes: new Map(), picks: null, usedAt: Date.now(),
+    users: new Map(), timers: {}, reports: null, autoBusy: false, line: [], working: false, reacted: {}, pinning: [], tastes: new Map(), picks: null, places: new Map(), usedAt: Date.now(),
   };
 }
 

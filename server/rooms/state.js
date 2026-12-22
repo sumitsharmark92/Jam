@@ -24,7 +24,7 @@ export function publicItem(item, { full = false } = {}) {
   if (item.videoId) out.videoId = item.videoId;
   if (item.alt?.length) out.alt = item.alt;
   if (item.src === 'file') Object.assign(out, { size: item.size, mime: item.mime });
-  if (full) Object.assign(out, { artBig: item.artBig || '', page: item.page || '', genre: item.genre || '' });
+  if (full) Object.assign(out, { artBig: item.artBig || '', page: item.page || '', genre: item.genre || '', ...(item.bpm ? { bpm: item.bpm } : {}) });
   if (item.hidden) {
     // Guess the Song: playable, but not readable at a glance.
     return { id: item.id, type: item.type, hidden: true, bg: true, title: 'Mystery song', author: '', duration: 0, art: '', uk: scramble(item.url), alt: [], by: '', byPid: '', votes: 0, voters: [], src: 'game', fid: item.src === 'file' ? scramble(item.ref) : undefined, mime: item.mime };

@@ -3,5 +3,5 @@
 .lamp { flex: none; padding: .22rem .6rem; border-radius: 5px; font-weight: 700; color: #fff; background: oklch(38% .13 25); transition: background .15s; }
 .on-air.talk .lamp { background: oklch(56% .21 25); }
 .on-air .pack { display: flex; flex: none; } .on-air .face { box-shadow: 0 0 0 3px var(--sleeve); transition: box-shadow .12s; } .on-air .face + .face { margin-left: -8px; }
-.on-air .face.loud { box-shadow: 0 0 0 3px var(--accent); position: relative; z-index: 1; }
+.on-air .face.speaking { box-shadow: 0 0 0 3px var(--accent); position: relative; z-index: 1; }
 .sheet .on-air { display: none; }

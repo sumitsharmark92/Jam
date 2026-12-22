@@ -168,6 +168,7 @@ $('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
   { label: 'Listening options', icon: 'device', run: () => emit('listening:open') },
   S.isCtl && (S.room.show ? { label: 'End the show', icon: 'mic', run: endShow } : { label: 'Go on air', icon: 'mic', run: startShow }),
   (S.isCtl || S.room.loud) && { label: 'Loud mode', icon: 'volume', run: () => emit('loud:open') },
+  { label: 'Dance floor', icon: 'dance', run: () => emit('floor:open') },
   { label: 'Big screen', icon: 'big', run: () => emit('big:toggle') },
   can('add') && { label: 'Watch a film together', icon: 'film', run: () => emit('film:open') },
   { label: 'Share a screen', icon: 'screen', run: () => emit('screen:open') },
