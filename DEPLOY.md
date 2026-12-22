@@ -1,94 +1,90 @@
-# Deploying JamRoom (once), then updating it with `git push`
+# How JamRoom is hosted
 
-You set this up one time. After that, every `git push` updates the live site by itself. You never delete or re-upload the project again.
+## What runs where
 
-## How it works
-- Your code lives on **GitHub**. **Vercel** watches the `main` branch.
-- On every push, Vercel builds a brand-new copy next to the live one. Only when that build succeeds does it switch your address over to it, in one step. If the build fails, the live site stays on the last good version, so there is no downtime either way.
-- GitHub Actions also runs the build and the smoke test on every push (`.github/workflows/ci.yml`) and shows a ✓ or ✗ next to the commit.
-- Every deployment is kept. You can switch back to any earlier one in a second (see *Undo a bad update*).
+| Part | Where | Plan | Address |
+|---|---|---|---|
+| Website, search, invite previews | Vercel, project `jamroom` | Hobby (free) | [sumit-labs.me](https://sumit-labs.me) |
+| Live server: rooms, sync, chat | Render, service `jamroom-live`, Singapore | Free | jamroom-live.onrender.com |
+| Room storage | Render Key Value, `jamroom-rooms` | Free | only inside Render |
+| Domain | Namecheap | already yours | |
 
-## One-time setup
+Why two hosts: the website opens instantly from Vercel, but Vercel ends every live connection after 5 minutes on its free plan. Render keeps them open.
 
-### 1. Install the tools
-- **Git**: https://git-scm.com/downloads
-- **Node.js 22 or newer**: https://nodejs.org
-- Accounts on **GitHub** and **Vercel** (sign in to Vercel with GitHub).
+## What it costs: nothing
 
-Check them in a terminal (on Windows, use *Git Bash* or PowerShell):
+Neither account has a paid plan, and nothing here needs a card. Don't add one to Render: without a card it can't charge you, it only pauses. The limits to know:
+
+- **The live server sleeps** after 15 minutes without anyone. The next person waits about a minute while it wakes; the site shows "Waking up" and then opens the room by itself. While people are listening it stays awake.
+- **Rooms can be forgotten.** Free storage is in memory, so if Render restarts it, old rooms are gone. Rooms in use come back from people's phones.
+- **5 GB of traffic a month** on Render. Music doesn't count, because phones fetch it straight from Audius and the stations. Only songs from people's own phones that can't travel directly go through the server, and `RELAY_MB_PER_DAY` caps those at 120 MB a day.
+- **Vercel Hobby** is for personal, non-commercial sites.
+
+## Update the site
+
+The live server follows the branch `jamroom-v4`; the website follows `main`. So send a change to both:
+
 ```bash
-git --version
-node --version
-```
-
-### 2. Check that it builds on your computer
-Unzip the project, open a terminal in the `jamroom` folder, then:
-```bash
-npm ci            # install exactly the versions in package-lock.json
-npm run build     # builds src/ + public/ into dist/
-npm test          # starts the server and checks pages, rooms and chat
-npm run dev       # optional: open http://localhost:3000, rebuilds every time you save
-```
-Press `Ctrl+C` to stop `npm run dev`.
-
-### 3. Put the project on GitHub
-Tell Git who you are (once per computer):
-```bash
-git config --global user.name "Your Name"
-git config --global user.email "you@example.com"
-```
-On https://github.com/new create a repository called `jamroom`. Make it **Private** or Public, and leave *Add a README*, *.gitignore* and *license* **unticked** (the project already has them). Then, in the `jamroom` folder:
-```bash
-git init -b main
+npm run check
 git add -A
-git commit -m "JamRoom: modular structure"
-git remote add origin https://github.com/YOUR-USERNAME/jamroom.git
-git push -u origin main
+git commit -m "What changed"
+git push origin HEAD:jamroom-v4 HEAD:main
 ```
-The first push asks you to sign in to GitHub in the browser.
 
-With the GitHub CLI (`gh auth login` once) the last two lines can be one: `gh repo create jamroom --private --source=. --push`.
+Both update in about a minute without anyone being thrown out: phones keep playing and reconnect. GitHub runs all the tests at the same time (Actions tab). To check the real site afterwards, open Actions, **Live site**, **Run workflow**: it visits the site in a real browser, joins with a friend, locks the phone and plays the radio.
 
-`.gitignore` keeps `node_modules/`, `dist/` and `.env` (your secrets) out of GitHub.
+## Undo an update
 
-### 4. Connect Vercel to the repository
-1. Go to https://vercel.com/new and choose **Import** next to `jamroom`. If you don't see it, click *Adjust GitHub App Permissions* and give Vercel access to the repository.
-2. Leave every setting as it is. `vercel.json` already says how to install (`npm ci`), build (`npm run build`), where the site is (`dist`) and how the realtime server runs.
-3. Click **Deploy**. In about a minute you get your address, e.g. `jamroom-yourname.vercel.app`.
+- **Website:** Vercel, project `jamroom`, Deployments, the last good one, **Instant Rollback**.
+- **Live server:** Render, `jamroom-live`, Events, the last good deploy, **Rollback**.
 
-### 5. Add Redis (recommended, free)
-In the Vercel project: **Storage → Create Database → Upstash (Redis) → Continue**, then connect it to the project. This sets `REDIS_URL`/`KV_URL` for you. Then **Deployments → ⋯ on the latest → Redeploy** once so it picks them up. With Redis, rooms survive updates and everyone shares one room even when Vercel runs several server copies.
+## If something looks wrong
 
-### 6. Optional settings
-**Settings → Environment Variables**. The list is in `.env.example` (YouTube API key, Google sign-in, TURN). Add any, then redeploy once.
+1. [sumit-labs.me/readyz](https://sumit-labs.me/readyz) says whether the website reaches the live server. "May be asleep" is normal after a quiet spell; try again in a minute.
+2. [sumit-labs.me/api/sources](https://sumit-labs.me/api/sources) says whether songs and radio stations answer.
+3. Logs: Vercel, project, Logs. Render, `jamroom-live`, Logs. They never contain names, messages or room codes.
 
-## Your daily workflow: 3 commands
+## Settings
 
-Edit or paste in the files you want to change (for example a new `src/features/chat/chat.css`). Then, in the `jamroom` folder:
+Set them on the host that needs them, then redeploy. Every setting is explained in `.env.example`.
+
+| Setting | On | For |
+|---|---|---|
+| `LIVE_URL` | Vercel | where the live server is |
+| `SITE_URL` | Render | which websites may use the live server. Add new addresses here, or their visitors can't connect |
+| `REDIS_URL` | Render | the room storage |
+| `SITE_OWNER`, `SITE_CONTACT` | Vercel | who runs the site, on the privacy and terms pages |
+| `YOUTUBE_API_KEY` | both | YouTube search (free, from Google Cloud). Pasted links work without it |
+| `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Vercel | voice and screen sharing on strict networks |
+
+**YouTube search**, step by step: [console.cloud.google.com](https://console.cloud.google.com), new project, enable **YouTube Data API v3**, Credentials, Create API key, restrict it to that API. Add it as `YOUTUBE_API_KEY` on Vercel and on Render. The free allowance is about 100 searches a day.
+
+## Domain records at Namecheap
+
+| Type | Host | Value |
+|---|---|---|
+| A | `@` | `216.198.79.1` |
+| CNAME | `www` | `cname.vercel-dns.com.` |
+| TXT | `_vercel` | the ownership checks for Vercel. Leave them |
+
+## Host it somewhere else
+
+**One server for everything** (any machine with Docker):
 
 ```bash
-git add -A
-git commit -m "Describe the change, e.g. Bigger chat bubbles"
-git push
+docker compose up -d --build     # http://localhost:3000, with storage that survives restarts
 ```
 
-That's all. In about a minute the live site shows your change. Watch it in Vercel → **Deployments**, or on GitHub next to your commit (✓ = built and tested).
+For a public address, put [Caddy](https://caddyserver.com) in front; it gets the HTTPS certificate by itself:
 
-Before pushing, `npm run build` (or leaving `npm run dev` running) catches mistakes on your own computer first: a missing file or a broken import stops the build and names the file and line.
-
-## Undo a bad update
-- **Fastest:** Vercel → **Deployments** → the last good one → **⋯ → Instant Rollback**. The site goes back in seconds.
-- **Then fix the code:** `git revert HEAD` followed by `git push` adds a commit that undoes your last change, and Vercel deploys it.
-
-## Try a change without touching the live site
-```bash
-git switch -c new-theme        # a separate branch
-# ...edit files...
-git add -A
-git commit -m "Try a new theme"
-git push -u origin new-theme
 ```
-Vercel builds a **Preview** with its own link (shown in Vercel and on the GitHub pull request). Production doesn't change. When you're happy, open a pull request on GitHub and merge it into `main`; that deploys it live. `git switch main` takes you back.
+jam.example.com {
+  reverse_proxy localhost:3000
+}
+```
 
-## Your own domain
-Vercel → project → **Settings → Domains → Add**, type your domain and follow the DNS steps it shows. Every later push updates it too.
+Without Docker: `npm ci && npm run build && npm start`. Leave `LIVE_URL` and `SITE_URL` empty when website and live server are the same address.
+
+**Another Render account:** New, Blueprint, pick the repository. `render.yaml` creates the live server and its storage on free plans.
+
+**Several server copies:** give them all the same `REDIS_URL`. A load balancer needs no special settings, except that it must allow WebSockets. Use `/readyz` as its health check.

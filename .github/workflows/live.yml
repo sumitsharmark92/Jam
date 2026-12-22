@@ -1,0 +1,25 @@
+# Opens the real site in real Chrome with real music: a first visit, a friend joining, a locked phone, radio.
+# Pictures of what it saw are attached to the run. Start it by hand after a deploy: Actions, "Live site", Run workflow.
+name: Live site
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tests/browser/live.mjs', '.github/workflows/live.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/browser/live.mjs https://sumit-labs.me pictures
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures, path: pictures, if-no-files-found: ignore }
