@@ -10,7 +10,12 @@ if (out) mkdirSync(out, { recursive: true });
 let failed = 0;
 const check = (ok, label, note = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' ? ` (${note})` : ''}`); if (!ok) failed++; return ok; };
 const json = async path => (await fetch(SITE + path)).json();
-const shot = (p, name) => out && p.shot(`${out}/${name}.png`);
+async function shot(p, name) {
+  if (out) await p.shot(`${out}/${name}.png`);
+  if (!process.env.PICTURES_IN_LOG) return; // small copies in the log, for reading a run without downloading it
+  const { data } = await p.send('Page.captureScreenshot', { format: 'jpeg', quality: 62 });
+  for (let i = 0; i < data.length; i += 4000) console.log(`PICTURE ${name} ${i / 4000} ${data.slice(i, i + 4000)}`);
+}
 const playing = () => { const j = window.__jam; return j.S.room && !j.audio.paused && j.audio.currentTime > 0.4 && !j.syncInfo().hush; };
 const look = () => { const j = window.__jam, i = j.plan()?.item; return { hidden: document.hidden, song: i?.title, id: i?.id, t: j.audio.currentTime, playing: !j.audio.paused, blob: j.audio.src.startsWith('blob:'), drift: j.syncInfo().drift, ready: j.syncInfo().ready, gaps: window.__gaps }; };
 const startedAt = () => performance.timeOrigin + performance.now() - window.__jam.audio.currentTime * 1000;
@@ -64,6 +69,22 @@ try {
   await shot(friend, 'laptop');
   const page = await (await fetch(`${SITE}/r/${code}`)).text();
   check(/Join “/.test(page) && /Playing now/.test(page), 'the invite link previews the room', (/<title>([^<]*)/.exec(page) || [])[1]);
+
+  // ---------- search, and a YouTube video ----------
+  await friend.run(() => window.__jam.go('search'));
+  await friend.type('#searchInput', 'arijit');
+  await friend.until(() => document.querySelectorAll('#searchResults li, #searchOut li, .view li').length > 5, 'search results', 15000);
+  check(true, 'search finds real songs');
+  await wait(1500);
+  await shot(friend, 'search');
+  await friend.run(() => window.__jam.go('room'));
+  await send(phone, 'song:add', { url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE', mode: 'now' });
+  const video = await until(() => friend.run(() => window.__jam.deck() === 'youtube' && document.querySelector('.yt iframe') !== null), { what: 'YouTube', timeout: 15000 }).then(() => true, () => false);
+  await wait(6000);
+  check(video, 'a pasted YouTube link opens YouTube’s own player', await friend.run(() => window.__jam.S.room.media?.title || ''));
+  await shot(friend, 'youtube');
+  await send(phone, 'song:add', { tracks: (await json('/api/browse?shelf=genre:lofi')).items.slice(0, 3).map(t => ({ src: t.src, ref: t.ref })), mode: 'now' });
+  await phone.until(playing, 'songs again after the video', 30000);
 
   // ---------- the phone is locked ----------
   await phone.run(() => {
