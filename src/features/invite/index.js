@@ -2,12 +2,14 @@
 // Listens: invite:open
 import './invite.css';
 import { renderSVG } from 'uqr';
-import { $, dialogSetup, setText } from '../../ui/dom.js';
+import { $, btn, dialogSetup, setText } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
 import { S, waiting } from '../../core/state.js';
 import { toast } from '../../ui/toast.js';
 import { needName } from '../me/index.js';
 import { when } from '../party/when.js';
+import { face } from '../../ui/faces.js';
+import { friendsOnline, invite } from '../friends/index.js';
 
 const dialog = dialogSetup($('#inviteDialog'));
 /** A party's link carries its time and name, so it still works if the server forgets the room before then. */
@@ -30,6 +32,11 @@ function open() {
   needName('Friends will see this name when they join.', () => {
     $('#inviteQr').replaceChildren(qr(inviteLink({ short: true })));
     setText($('#inviteNote'), waiting() ? `${when(S.room.plan.at)}. Send the link, and friends can say they’re coming.` : 'Scan it, send the link, or read out the code.');
+    $('#inviteFriends').replaceChildren(...friendsOnline().filter(f => !S.room.users.some(u => u.pid === f.pid)).slice(0, 6).map(f => {
+      const b = btn('btn small', f.name, async () => { b.disabled = true; await invite(f); });
+      b.prepend(face(f, 26));
+      return b;
+    }));
     $('#inviteCode').textContent = S.roomCode;
     $('#inviteShare').hidden = !navigator.share;
     dialog.showModal();

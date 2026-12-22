@@ -8,6 +8,8 @@ import { ask, reply, socket } from '../../core/socket.js';
 import { face } from '../../ui/faces.js';
 import { openMenu } from '../../ui/menu.js';
 import { changed } from '../../utils/changed.js';
+import { friendItem } from '../friends/index.js';
+import { friends } from '../friends/store.js';
 
 const STATUS = { listening: 'Listening', pocket: 'Listening in the background', stopped: 'Paused for themselves', muted: 'Sound off', remote: 'Using their phone as a remote', away: 'Away', offline: 'Reconnecting' };
 const RANK = { owner: 0, host: 1, cohost: 2, member: 3 };
@@ -16,7 +18,9 @@ on('status:send', p => socket.emit('presence:status', p));
 const say = (event, payload) => ask(event, payload).then(reply);
 function menu(u) {
   const boss = S.role === 'owner' || S.role === 'host';
+  if (!S.isCtl || u.role === 'owner') return [friendItem(u)];
   return [
+    friendItem(u), '-',
     boss && u.id !== S.room.hostId && { label: 'Make host', icon: 'room', run: async () => { if (await confirmDialog({ title: `Make ${u.name} the host?`, text: 'They’ll control the music and the room’s settings.', yes: 'Make host' })) say('user:role', { id: u.id, role: 'host' }); } },
     boss && u.role === 'member' && { label: 'Make co-host', icon: 'plus', run: () => say('user:role', { id: u.id, role: 'cohost' }) },
     boss && u.role === 'cohost' && { label: 'Remove as co-host', icon: 'x', run: () => say('user:role', { id: u.id, role: 'member' }) },
@@ -30,7 +34,7 @@ function draw() {
   const seen = new Set();
   const list = [...r.users].sort((a, b) => (b.id === r.hostId) - (a.id === r.hostId) || RANK[a.role] - RANK[b.role] || a.joined - b.joined).filter(u => !seen.has(u.pid) && seen.add(u.pid));
   $('#peopleCount').textContent = list.length;
-  if (!changed('people', [list, r.voice, r.sharerId, r.hostId, S.role])) return;
+  if (!changed('people', [list, r.voice, r.sharerId, r.hostId, S.role, friends().map(f => f.pid)])) return;
   $('#peopleList').replaceChildren(...list.map(u => {
     const me = u.pid === S.myPid;
     const extra = [u.id === r.sharerId && 'Sharing their screen', r.voice.includes(u.id) && 'On voice', u.muted && 'Muted by the host'].filter(Boolean);
@@ -38,11 +42,12 @@ function draw() {
     li.dataset.id = u.id;
     const role = u.id === r.hostId ? 'Host' : { owner: 'Owner', cohost: 'Co-host' }[u.role];
     if (role) li.append(el('span', 'role', role));
-    if (S.isCtl && !me && u.role !== 'owner' && menu(u).length) { const b = btn('icon', '', () => openMenu(b, menu(u), { label: `Options for ${u.name}` }), { icon: 'dots', aria: `Options for ${u.name}` }); b.setAttribute('aria-haspopup', 'menu'); li.append(b); }
+    if (!me) { const b = btn('icon', '', () => openMenu(b, menu(u), { label: `Options for ${u.name}` }), { icon: 'dots', aria: `Options for ${u.name}` }); b.setAttribute('aria-haspopup', 'menu'); li.append(b); }
     if (me) li.append(btn('icon', '', () => emit('me:open'), { icon: 'edit', aria: 'Change your name or face' }));
     return li;
   }));
   emit('people:drawn');
 }
 on('render', draw);
+on('friends:change', draw);
 $('#peopleInvite').onclick = () => emit('invite:open');

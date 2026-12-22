@@ -21,6 +21,7 @@ import './invite/index.js';
 import './queue/index.js';
 import './picks/index.js';
 import './chat/index.js';
+import './friends/index.js';
 import './people/index.js';
 import './voice/index.js';
 import './game/index.js';

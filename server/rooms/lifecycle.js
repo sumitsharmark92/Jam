@@ -23,7 +23,7 @@ const CODE = /^[A-Z2-9]{6}$/;
 
 /** A single emoji for the round picture people wear in the room (some are several characters joined together). */
 // eslint-disable-next-line no-misleading-character-class
-const cleanFace = f => (typeof f === 'string' && f.length <= 11 && /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]*$/u.test(f) ? f : '');
+export const cleanFace = f => (typeof f === 'string' && f.length <= 11 && /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]*$/u.test(f) ? f : '');
 
 export function identity(socket, p) {
   const profile = readSession(p.session);

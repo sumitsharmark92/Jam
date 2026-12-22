@@ -1,0 +1,4 @@
+.friend-face { position: relative; flex: none; } .friend-face.on::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 13px; height: 13px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--surface); }
+.friend.off .friend-face, .friend.off .grow { opacity: .55; }
+.room-card.friend { padding-right: .3rem; gap: .7rem; }
+.invite-friends { display: flex; flex-wrap: wrap; gap: .5rem; } .invite-friends .btn { padding-left: .35rem; }

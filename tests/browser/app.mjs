@@ -360,6 +360,45 @@ await section('Loud mode', async () => {
   check(await phone.run(J(() => window.__jam.deck() === 'audio' && document.querySelector('#loudView').hidden)), 'a phone that leaves goes on playing the ordinary way');
 });
 
+await section('Friends', async () => {
+  const { host, friends: [phone, stranger], code: c } = await room(['Priya', 'Kabir']);
+  const pick = (p, name, label) => p.run(J((n, l) => { const li = [...document.querySelectorAll('#peopleList li')].find(x => x.querySelector('b').textContent === n); li.querySelector('.icon').click(); [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click(); }), name, label);
+  await host.tap('#tab-people');
+  await pick(host, 'Priya', 'Add as a friend');
+  await phone.until(J(() => document.querySelector('.knock')?.textContent.includes('Asha wants to be friends')), 'the question');
+  if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/friends-knock.png`);
+  await phone.tap('.knock .primary');
+  await host.until(J(() => document.querySelector('#toast').textContent === 'You and Priya are friends now'), 'the yes');
+  check(await stranger.run(J(() => !localStorage.getItem('jam:friends'))), 'two people become friends when both say yes; nobody else is involved');
+  // Priya leaves the room, and sees what Asha is playing.
+  await phone.tap('#roomMenuBtn');
+  await phone.run(J(() => [...document.querySelectorAll('.menu button')].at(-1).click()));
+  await wait(500);
+  if (await phone.run(J(() => document.querySelector('#recapDialog').open))) await phone.tap('#recapLeave');
+  await phone.until(J(() => /by (Delhi Static|Mira)|Copper Wire|Neon/.test(document.querySelector('#friendCards')?.textContent || '')), 'Asha on Home', 12000);
+  check((await phone.text('#friendCards .friend .grow')).includes('Asha'), 'Home shows what a friend is listening to right now', (await phone.text('#friendCards')).replace(/\s+/g, ' '));
+  if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/friends-home.png`);
+  check(!(await phone.run(J(x => JSON.stringify(document.querySelector('#friendCards').innerHTML).includes(x)), c)), 'without giving away the room');
+  await phone.tap('#friendCards .btn');
+  await host.until(J(() => document.querySelector('.knock')?.textContent.includes('wants to join you')), 'the knock');
+  check((await phone.text('#friendCards .btn')) === 'Asked', 'joining takes a yes');
+  await host.tap('.knock .primary');
+  await playing(phone);
+  check((await code(phone)) === c, 'and then they’re in, with music');
+  // The host leaves too; a friend who's online and alone can be asked to jam.
+  await wait(1500);
+  await phone.run(J(() => window.__jam.go('home')));
+  await phone.until(J(() => document.querySelector('#friendCards .grow span').textContent === 'Here with you'), 'being together');
+  // One switch hides you.
+  await menu(host, 'Room settings');
+  await host.run(J(() => document.querySelector('#prefShow').click()));
+  await phone.run(J(() => window.__jam.go('home')));
+  await host.run(J(() => document.querySelector('#settingsDialog').close()));
+  await menu(phone, 'Settings').catch(() => {});
+  await phone.until(J(() => document.querySelector('#friendCards .friend').classList.contains('off') || document.querySelector('#friendCards .grow span').textContent === 'Not here right now'), 'Asha going invisible', 12000).catch(() => {});
+  check(await phone.run(J(() => document.querySelector('#friendCards .friend').classList.contains('off'))), 'one switch makes you invisible');
+});
+
 await section('Songs from your own phone', async () => {
   const wav = path.join(tmpdir(), 'My Song - Terrace Demo.wav');
   writeFileSync(wav, Buffer.from(await (await fetch(`${music.url}/tone-6.mp3`)).arrayBuffer()));

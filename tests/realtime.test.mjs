@@ -646,6 +646,60 @@ describe('loud mode', () => {
   });
 });
 
+describe('friends', () => {
+  const KEY = 'a1'.repeat(16), OTHER = 'b2'.repeat(16);
+  const news = p => { p.heard = []; for (const e of ['here', 'gone', 'note']) p.socket.on(`friends:${e}`, d => p.heard.push({ e, ...d })); return p; };
+  const listening = { room: 'Terrace', people: 2, playing: true, open: 'join', code: 'ABCDEF', song: { title: 'Slow Rain', author: 'Mira Vale', art: 'https://x.example/a.jpg' } };
+  test('two people who share a key see each other come, play and go; nobody else does', async () => {
+    const a = news(who('Asha')), b = news(who('Bilal')), c = news(who('Chris'));
+    await c.ask('friends:hello', { keys: [OTHER], name: 'Chris', state: listening });
+    const first = await a.ask('friends:hello', { keys: [KEY], name: 'Asha', face: '🦊', state: { open: 'ask' } });
+    assert.ok(first.ok && first.ids.length === 1 && !JSON.stringify(first).includes(KEY));
+    await b.ask('friends:hello', { keys: [KEY], name: 'Bilal', state: listening });
+    await until(() => a.heard.some(h => h.e === 'here' && h.hello), { what: 'Bilal arriving' });
+    const h = a.heard[0];
+    assert.deepEqual([h.f, h.name, h.state.song.title, h.state.code, h.state.people], [first.ids[0], 'Bilal', 'Slow Rain', 'ABCDEF', 2]);
+    a.socket.emit('friends:say', { f: first.ids[0], name: 'Asha', face: '🦊', state: { open: 'ask' } });
+    await until(() => b.heard.some(x => x.name === 'Asha' && x.face === '🦊' && x.state.code === ''), { what: 'Asha answering' });
+    // Anything odd is cleaned, a code goes along only with an open door, and hiding sends nothing about you.
+    a.heard.length = 0;
+    b.socket.emit('friends:say', { state: { ...listening, open: 'ask', song: { title: 'x'.repeat(500), author: 5, art: 'javascript:alert(1)' }, evil: true } });
+    await until(() => a.heard.length, { what: 'the odd one' });
+    assert.deepEqual([a.heard[0].state.code, a.heard[0].state.song.title.length, a.heard[0].state.song.art, a.heard[0].state.evil], ['', 120, '', undefined]);
+    b.socket.emit('friends:say', { state: null });
+    await until(() => a.heard.at(-1).state === null, { what: 'hiding' });
+    b.close();
+    await until(() => a.heard.some(x => x.e === 'gone'), { what: 'Bilal leaving' });
+    assert.equal(c.heard.length, 0, 'strangers hear nothing');
+  });
+  test('asking to join goes only to friends, and only a yes carries the room code', async () => {
+    const a = news(who('Asha')), b = news(who('Bilal')), c = news(who('Chris'));
+    const { ids: [f] } = await a.ask('friends:hello', { keys: [KEY], name: 'Asha', state: null });
+    await b.ask('friends:hello', { keys: [KEY], name: 'Bilal', state: listening });
+    assert.equal((await c.ask('friends:note', { f, to: b.socket.id, kind: 'ask' })).ok, false, 'knowing the name of a friendship isn’t having its key');
+    await a.ask('friends:note', { f, to: b.socket.id, kind: 'ask' });
+    await until(() => b.heard.some(x => x.kind === 'ask' && x.from === a.socket.id), { what: 'the question' });
+    await b.ask('friends:note', { f, to: a.socket.id, kind: 'yes', code: 'ABCDEF' });
+    await until(() => a.heard.some(x => x.kind === 'yes' && x.code === 'ABCDEF'), { what: 'the answer' });
+    assert.equal((await a.ask('friends:note', { f, to: b.socket.id, kind: 'dance' })).ok, false);
+  });
+  test('becoming friends needs both people in one room, and both to agree', async () => {
+    const a = who('Asha'), b = who('Bilal'), far = who('Chris'), got = [];
+    const { state } = await a.create();
+    await b.join(state.code); await far.create();
+    b.socket.on('friend:offer', x => got.push(x)); a.socket.on('friend:accepted', x => got.push(x));
+    assert.equal((await a.ask('friend:offer', { id: far.socket.id, key: KEY })).ok, false, 'not someone in another room');
+    assert.equal((await a.ask('friend:offer', { id: b.socket.id, key: 'short' })).ok, false);
+    assert.ok((await a.ask('friend:offer', { id: b.socket.id, key: KEY })).ok);
+    await until(() => got.length === 1, { what: 'the offer' });
+    assert.deepEqual([got[0].name, got[0].pid, got[0].key], ['Asha', a.pid, KEY]);
+    assert.ok(!JSON.stringify(got).includes(a.clientId));
+    await b.ask('friend:accept', { id: got[0].from, key: KEY });
+    await until(() => got.length === 2, { what: 'the yes' });
+    assert.deepEqual([got[1].name, got[1].pid], ['Bilal', b.pid]);
+  });
+});
+
 describe('guess the song', () => {
   test('tap mode: one answer, points for the right one, music comes back after', async () => {
     const a = who('Asha'), b = who('Bilal');

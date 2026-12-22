@@ -12,6 +12,7 @@ import { store } from '../../utils/storage.js';
 import { isIOS } from '../../utils/links.js';
 import { isPlaying, local, nowPlaying, setDelay, setRemote, setSleep, syncInfo } from '../../engine/index.js';
 import { setTaste, tasteOn } from '../picks/index.js';
+import { openness, setFriendPrefs, showing } from '../friends/store.js';
 
 const dialog = dialogSetup($('#settingsDialog'));
 const NOTES = { private: 'Anyone who has the link or the code.', public: 'Listed under “Open rooms” on Home, so strangers can come in.', locked: 'Only people who’ve been in this room before.' };
@@ -23,6 +24,8 @@ const calm = v => document.body.classList.toggle('calm', v);
 calm(store.get('jam:calm') === '1');
 $('#prefCalm').onchange = e => { store.set('jam:calm', e.target.checked ? '1' : '0'); calm(e.target.checked); };
 $('#prefTaste').onchange = e => setTaste(e.target.checked);
+$('#prefShow').onchange = e => setFriendPrefs({ show: e.target.checked });
+$('#prefOpen').onchange = e => setFriendPrefs({ open: e.target.checked });
 $('#prefNotify').onchange = async e => {
   if (e.target.checked && (!window.Notification || (await Notification.requestPermission()) !== 'granted')) { e.target.checked = false; return toast(window.Notification ? 'Notifications are blocked. Allow them in your browser’s site settings.' : 'This browser can’t show notifications.', { ms: 6000 }); }
   store.set('jam:notify', e.target.checked ? '1' : '0');
@@ -57,6 +60,8 @@ function open() {
   $('#setCapacity').value = r.settings.capacity;
   $('#prefCalm').checked = store.get('jam:calm') === '1';
   $('#prefTaste').checked = tasteOn();
+  $('#prefShow').checked = showing();
+  $('#prefOpen').checked = openness() === 'join';
   $('#prefNotify').checked = store.get('jam:notify') === '1';
   if (S.isCtl) bans();
   diag();
