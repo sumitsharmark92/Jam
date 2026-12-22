@@ -1,0 +1,91 @@
+// JamRoom's realtime server. Every feature lives in server/rooms/; this file connects them to Socket.IO.
+// Used by the Vercel Function (api/socket-io.js) and by the always-on server (jamroom-server.js).
+import * as store from './store.js';
+import { config } from './config.js';
+import { shareSecret, signInWithGoogle } from './auth.js';
+import { visitor } from './limits.js';
+import { log, count, gauge, timing } from './log.js';
+import { rooms, net, hooks, canControl, exclusive, forget, gameOn, refresh } from './rooms/model.js';
+import { arm } from './rooms/playback.js';
+import { ensureClock } from './rooms/game.js';
+import * as lifecycle from './rooms/lifecycle.js';
+import * as playback from './rooms/playback.js';
+import * as queue from './rooms/queue.js';
+import * as chat from './rooms/chat.js';
+import * as people from './rooms/people.js';
+import * as game from './rooms/game.js';
+import * as share from './rooms/share.js';
+
+// Add a feature: give it a register(on, socket, ctx) function and list it here.
+const FEATURES = [lifecycle, playback, queue, chat, people, game, share];
+
+hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); } };
+hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };
+gauge('rooms', () => rooms.size);
+gauge('people', () => [...rooms.values()].reduce((n, r) => n + r.users.size, 0));
+
+export function attachJam(io) {
+  net.io = io;
+  store.startBeating();
+  store.onBack(() => shareSecret().then(() => lifecycle.resync()));
+  // Another copy changed what's playing (or the game): load it now, so this copy's timers are right even if that copy dies.
+  io.on('room:changed', code => { const r = rooms.get(code); if (r?.users.size) setTimeout(() => refresh(r).catch(() => {}), 20); });
+  io.on('room:ended', code => { const r = rooms.get(code); if (r) forget(r); });
+  setInterval(() => lifecycle.sweep().catch(e => log.warn('sweep', { message: e.message })), config.beatMs).unref();
+  io.on('connection', socket => {
+    count('connections');
+    const ctx = {
+      ip: visitor(socket.handshake), ack: cb => (typeof cb === 'function' ? cb : () => {}),
+      room: () => rooms.get(socket.data.room), me: () => ctx.room()?.users.get(socket.id),
+    };
+    socket.emit('hello', { version: config.version });
+
+    /** A room action: takes the room's turn with its newest state, checks who's asking, runs the handler, answers once.
+     *  `own`: the handler looks something up first, and calls exclusive() itself when it's ready to change the room. */
+    const on = (event, handler, { control = false, noGame = false, own = false } = {}) => socket.on(event, async (payload, cb) => {
+      if (typeof payload === 'function') { cb = payload; payload = {}; }
+      const t0 = performance.now(), p = payload && typeof payload === 'object' ? payload : {};
+      let answer = { ok: false };
+      const reply = a => { answer = a; }; // sent at the end: once you have an answer, the change is saved
+      const gone = { ok: false, reason: 'no_room', error: 'You’re not in a room any more. Refresh the page.' };
+      try {
+        const r = ctx.room();
+        if (!r || !ctx.me()) { answer = gone; return; }
+        const run = async () => {
+          const user = ctx.me();
+          if (!user) return reply(gone); // removed a moment ago, maybe by a host on another copy
+          if (control && !canControl(r, user.clientId)) return reply({ ok: false, error: 'Only the host or a co-host can do that.' });
+          if (noGame && gameOn(r)) return reply({ ok: false, error: 'A game is running. End it first.' });
+          await handler(r, p, reply, user);
+        };
+        await (own ? refresh(r).then(run) : exclusive(r, run));
+      } catch (e) {
+        log.error(event, e);
+        count('action_errors');
+        answer = { ok: false, error: 'Something went wrong. Try again.' };
+      } finally { ctx.ack(cb)(answer); count('actions'); timing('action', performance.now() - t0); }
+    });
+
+    // Clock sync, and a sign of life for people counts across server copies.
+    socket.on('time:ping', cb => {
+      ctx.ack(cb)(Date.now());
+      const r = ctx.room(), u = ctx.me();
+      if (r && u && store.enabled && Date.now() - (u.noted || 0) > 60000) { u.noted = Date.now(); store.setPresence(r.code, u).catch(() => {}); }
+    });
+    socket.on('auth:google', async (p, cb) => {
+      try {
+        const { session, profile } = await signInWithGoogle(String(p?.credential || ''));
+        ctx.ack(cb)({ ok: true, session, profile: { name: profile.name, photo: profile.photo } });
+      } catch (e) { ctx.ack(cb)({ ok: false, error: e.message }); }
+    });
+
+    for (const f of FEATURES) f.register(on, socket, ctx);
+    socket.on('disconnect', () => { count('disconnects'); if (!net.closing) lifecycle.dropped(socket).catch(e => log.error('leave', e)); });
+  });
+}
+/** This copy is stopping (a deploy or restart). Its people aren't leaving, they're about to reconnect: no goodbyes. */
+export async function stopping() {
+  net.closing = true;
+  await store.stopBeating();
+}
+export const roomPreview = lifecycle.preview;

@@ -1,0 +1,29 @@
+# Render Blueprint: the live server and its room storage, both on free plans.
+# In Render: New, Blueprint, pick this repository. It asks for SITE_URL, the address of your website.
+# Good to know about free plans: the server sleeps after 15 quiet minutes and needs about a minute to wake
+# (the website says so), and storage is in memory only, so rooms can be lost when Render restarts it.
+services:
+  - type: web
+    name: jamroom-live
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: SITE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: jamroom-rooms, property: connectionString }
+      - key: RELAY_MB_PER_DAY # free workspaces include 5 GB of traffic a month
+        value: 120
+
+  - type: keyvalue
+    name: jamroom-rooms
+    plan: free
+    region: singapore
+    ipAllowList: [] # reachable only from inside Render
+    maxmemoryPolicy: volatile-lru

@@ -1,0 +1,9 @@
+<div class="game-stage" id="gameStage" hidden aria-live="polite">
+  <div class="g-top"><h1 id="gRound"></h1><span class="muted cut" id="gLabel"></span></div>
+  <div class="g-clock" id="gClock" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="54" id="gBar" pathLength="1"/></svg><span class="num" id="gCount"></span></div>
+  <div class="g-answer" id="gAnswer" hidden><span class="cover" id="gCover"></span><div class="grow"><b class="poster" id="gTitle"></b><p id="gBy"></p><p class="muted" id="gWho"></p></div></div>
+  <p class="g-hint" id="gHint" hidden></p>
+  <div class="g-choices" id="gChoices"></div>
+  <form class="g-form" id="gForm" autocomplete="off" hidden><label class="sr" for="gInput">Your guess</label><input id="gInput" maxlength="80" placeholder="Song or artist" enterkeyhint="send"><button class="btn primary">Guess</button></form>
+  <p class="g-say" id="gSay" role="status"></p>
+</div>

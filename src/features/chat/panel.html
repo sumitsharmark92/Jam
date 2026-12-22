@@ -1,0 +1,13 @@
+<div class="panel chat" id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" tabindex="-1">
+  <div class="messages" id="messages" role="log" aria-label="Chat messages" tabindex="0"></div>
+  <p class="chat-empty muted" id="chatEmpty">No messages yet. Say hi, ask for a song, or @mention someone.</p>
+  <p class="typing" id="typing" aria-hidden="true"></p>
+  <div class="reply-bar" id="replyBar" hidden><span class="grow cut">Replying to <b id="replyName"></b>: <span id="replyText"></span></span><button type="button" class="icon" id="replyCancel" aria-label="Cancel reply"><svg class="i s"><use href="#i-x"/></svg></button></div>
+  <form class="chat-form" id="chatForm" autocomplete="off">
+    <button type="button" class="icon" id="emojiBtn" aria-label="Emoji" aria-expanded="false"><svg class="i"><use href="#i-smile"/></svg></button>
+    <label class="sr" for="chatInput">Message</label>
+    <textarea id="chatInput" rows="1" maxlength="500" placeholder="Message" enterkeyhint="send"></textarea>
+    <button class="icon send" id="chatSend" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button>
+    <div class="emoji-pop" id="emojiPop" role="dialog" aria-label="Pick an emoji" hidden></div>
+  </form>
+</div>

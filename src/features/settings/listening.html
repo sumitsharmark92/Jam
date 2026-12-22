@@ -1,0 +1,18 @@
+<dialog id="listenDialog" aria-labelledby="listenTitle">
+  <div class="dlg-head"><h2 id="listenTitle">Listening on this device</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <p class="sync-line" id="listenSync"></p>
+    <div class="field"><span>Sleep timer</span><div class="chips" id="sleepChips" role="group" aria-label="Sleep timer">
+      <button type="button" class="chip" data-v="0">Off</button><button type="button" class="chip" data-v="15">15 min</button><button type="button" class="chip" data-v="30">30 min</button><button type="button" class="chip" data-v="60">1 hour</button><button type="button" class="chip" data-v="song">End of song</button></div>
+      <small id="sleepNote">Stops the music just for you.</small></div>
+    <div class="field"><span>Bluetooth sounds late? Shift this device</span><div class="row"><button type="button" class="btn small" id="delayLess">Later</button><input type="range" id="delay" min="-400" max="400" step="10" aria-label="Timing of this device, in milliseconds"><button type="button" class="btn small" id="delayMore">Earlier</button></div><small><span class="num" id="delayText"></span></small></div>
+    <label class="switch"><b>Use as a remote only</b><small>No sound from this device. Handy when one speaker plays for the whole room.</small><input type="checkbox" id="remoteOnly"></label>
+    <details class="data" id="lockHelp"><summary>Playing with the phone locked</summary>
+      <ul class="tips">
+        <li>Songs, radio and your own files keep playing when you lock the phone or open another app. The buttons are on your lock screen.</li>
+        <li>YouTube videos stop, because YouTube doesn’t allow background playing. JamRoom picks the music up again with the next song.</li>
+        <li class="ios-only">On an iPhone, open JamRoom in Safari. From a Home Screen icon, iOS can stop between songs.</li>
+        <li class="android-only">If your phone stops the music after a while, set Chrome’s battery use to “Unrestricted” in Android’s app settings.</li>
+      </ul></details>
+  </div>
+</dialog>

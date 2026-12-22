@@ -1,0 +1,134 @@
+// One door to every music source. The rest of the server only sees "tracks":
+//   { src, ref, type, title, author, duration, art, artBig, url, alt, page, bg, live, genre }
+// bg: may keep playing with the phone locked. To add a source, write a file next to this one with
+// search(), track() and similar(), then list it in SEARCH and TRACK below.
+import { config } from '../config.js';
+import { log } from '../log.js';
+import { clean, httpsUrl } from '../text.js';
+import * as audius from './audius.js';
+import * as radio from './radio.js';
+import * as youtube from './youtube.js';
+import * as jamendo from './jamendo.js';
+import * as fake from './fake.js';
+import { fetchJson } from './util.js';
+
+const TRACK = { audius: audius.track, radio: radio.track, youtube: youtube.track, jamendo: jamendo.track };
+export const KNOWN_SOURCES = Object.keys(TRACK);
+const quiet = (p, what) => p.catch(e => { log.warn('source_failed', { what, message: e.message }); return null; });
+
+export const status = () => ({ songs: true, radio: true, youtube: youtube.enabled() || !!config.fakeMusic, jamendo: jamendo.enabled() });
+
+/** Search everything at once. `kind`: all, songs, radio or videos. A source that's down never hides the others. */
+export async function search(q, kind = 'all') {
+  q = clean(q, 100);
+  if (!q) return { songs: [], radio: [], videos: [], down: [] };
+  if (config.fakeMusic) return { ...(await fake.search(q)), down: [] };
+  const want = k => kind === 'all' || kind === k;
+  const [a, j, r, v] = await Promise.all([
+    want('songs') ? quiet(audius.search(q, kind === 'songs' ? 28 : 14), 'audius') : [],
+    want('songs') ? quiet(jamendo.search(q), 'jamendo') : [],
+    want('radio') ? quiet(radio.search(q, kind === 'radio' ? 24 : 6), 'radio') : [],
+    want('videos') ? quiet(youtube.search(q), 'youtube') : [],
+  ]);
+  return { songs: [...(a || []), ...(j || [])], radio: r || [], videos: v || [], down: [a === null && 'songs', r === null && 'radio', v === null && 'videos'].filter(Boolean) };
+}
+
+// ---------- Home and Search shelves ----------
+const MOODS = {
+  party: ['Energizing', 'Rowdy', 'Excited', 'Upbeat', 'Fiery'], chill: ['Peaceful', 'Easygoing', 'Cool', 'Tender'],
+  romance: ['Romantic', 'Sensual', 'Tender', 'Yearning'], focus: ['Peaceful', 'Sophisticated', 'Serious'], sad: ['Melancholy', 'Sentimental', 'Brooding', 'Yearning'],
+};
+const GENRES = { electronic: 'Electronic', hiphop: 'Hip-Hop/Rap', lofi: 'Lo-Fi', pop: 'Pop', rock: 'Rock', house: 'House', rnb: 'R&B/Soul', ambient: 'Ambient', world: 'World', jazz: 'Jazz', acoustic: 'Acoustic', techno: 'Techno', latin: 'Latin', classical: 'Classical' };
+const LANGS = ['hindi', 'punjabi', 'tamil', 'telugu', 'bengali', 'marathi', 'malayalam', 'kannada', 'gujarati', 'english', 'urdu', 'spanish'];
+const songLength = t => t.duration >= 60 && t.duration <= 900;
+
+export async function browse(shelf) {
+  const [kind, name = ''] = String(shelf).toLowerCase().split(':');
+  if (config.fakeMusic) return kind === 'radio' ? fake.allRadio() : fake.allSongs();
+  if (kind === 'trending') return (await audius.trending()).filter(songLength).slice(0, 40);
+  if (kind === 'desi') {
+    const lists = await Promise.all(['bollywood', 'hindi', 'punjabi', 'desi'].map(q => quiet(audius.search(q, 20), 'audius')));
+    const seen = new Set();
+    const mixed = [];
+    for (let i = 0; i < 20; i++) for (const l of lists) { const t = l?.[i]; if (t && songLength(t) && !seen.has(t.ref)) { seen.add(t.ref); mixed.push(t); } }
+    return mixed.slice(0, 30);
+  }
+  if (kind === 'genre' && GENRES[name]) return (await audius.trending({ genre: GENRES[name], time: 'month' })).filter(songLength).slice(0, 40);
+  if (kind === 'mood' && MOODS[name]) {
+    const [month, year] = await Promise.all([audius.trending({ time: 'month' }), quiet(audius.trending({ time: 'year' }), 'audius')]);
+    const seen = new Set();
+    return [...month, ...(year || [])].filter(t => songLength(t) && MOODS[name].includes(t.mood) && !seen.has(t.ref) && seen.add(t.ref)).slice(0, 40);
+  }
+  if (kind === 'radio') {
+    if (LANGS.includes(name)) return (await radio.byLanguage(name)).slice(0, 40);
+    if (name === 'bollywood') return (await radio.byTag('bollywood')).slice(0, 40);
+    if (name === 'india' || !name) return (await radio.byCountry('IN')).slice(0, 40);
+    if (/^[a-z0-9 ]{2,20}$/.test(name)) return (await radio.byTag(name)).slice(0, 40);
+  }
+  return null;
+}
+
+/** The trusted version of a track the browser asked to add, looked up again from its source. */
+export async function track(src, ref) {
+  if (config.fakeMusic) return fake.track(src, ref);
+  return TRACK[src] ? TRACK[src](String(ref || '')) : null;
+}
+
+/** Songs to follow this one, for autoplay. `bgOnly` keeps to songs that play with the phone locked. */
+export async function similar(item, { bgOnly = false } = {}) {
+  if (config.fakeMusic) return fake.similar(item);
+  if (item.src === 'youtube' && !bgOnly) {
+    const v = await quiet(youtube.similar(item), 'youtube');
+    if (v?.length) return v;
+  }
+  if (item.src === 'audius') return audius.similar(item);
+  if (item.src === 'jamendo') return (await jamendo.popular()).filter(t => t.ref !== item.ref);
+  const byArtist = item.author ? (await quiet(audius.search(item.author, 20), 'audius') || []).filter(t => songLength(t)) : [];
+  return byArtist.length >= 4 ? byArtist : audius.similar(item);
+}
+
+/** Songs for a round of Guess the Song. Only sources that allow hidden playback, never YouTube. */
+export async function gamePool(category) {
+  if (config.fakeMusic) return fake.allSongs();
+  const key = clean(category, 60).toLowerCase();
+  const shelf = { trending: 'trending', bollywood: 'desi', electronic: 'genre:electronic', 'hip-hop': 'genre:hiphop', 'lo-fi': 'genre:lofi', pop: 'genre:pop', rock: 'genre:rock', party: 'mood:party' }[key];
+  const list = shelf ? await browse(shelf) : (await search(category, 'songs')).songs;
+  return (list || []).filter(t => t.duration >= 45 && t.duration <= 600);
+}
+
+// ---------- pasted links ----------
+const FILE_VIDEO = /\.(mp4|m4v|webm|mov|ogv)$/i;
+function prettyFileName(name) {
+  let base = name;
+  try { base = decodeURIComponent(name); } catch { /* keep as is */ }
+  base = base.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return base ? base[0].toUpperCase() + base.slice(1) : 'Audio link';
+}
+/** Reads what a link points at, without fetching it: { track }, { lookup: [src, ref] }, { list }, { find } or { error }. */
+export function readLink(raw) {
+  let url;
+  try { url = new URL(/^https?:\/\//i.test(String(raw).trim()) ? String(raw).trim() : `https://${String(raw).trim()}`); } catch { return { error: 'That doesn’t look like a link. Paste a full link, or search by name.' }; }
+  if (!/^https?:$/.test(url.protocol) || !url.hostname.includes('.') && url.hostname !== 'localhost') return { error: 'That doesn’t look like a link. Paste a full link, or search by name.' };
+  const vid = youtube.videoId(url);
+  if (vid) return { lookup: ['youtube', vid] };
+  const list = youtube.playlistId(url.href);
+  if (list) return { list };
+  if (vid === null) return { error: 'Couldn’t find a video in that YouTube link.' };
+  const host = url.hostname.replace(/^www\./, '');
+  if (host === 'audius.co') return { audius: url.href };
+  if (/^(open\.spotify\.com|music\.apple\.com|spotify\.link|gaana\.com|jiosaavn\.com|music\.amazon\.\w+)$/.test(host)) return { find: url.href, host };
+  // Any other link has to be the audio or video file itself.
+  if (url.protocol === 'http:' && url.hostname !== 'localhost') url.protocol = 'https:';
+  const file = url.pathname.split('/').filter(Boolean).pop() || url.hostname;
+  return { track: { src: 'link', ref: url.href, type: FILE_VIDEO.test(url.pathname) ? 'video' : 'audio', bg: true, title: prettyFileName(file), author: url.hostname, duration: 0, art: '', artBig: '', url: url.href, alt: [], page: '', genre: '' } };
+}
+export const audiusLink = url => audius.fromLink(url);
+export const playlist = listId => youtube.playlist(listId);
+
+/** The song name behind a Spotify link, from Spotify's public oEmbed, so we can look for it here. */
+export async function nameFromLink(url) {
+  if (!/^https:\/\/open\.spotify\.com\//.test(url)) return '';
+  const j = await fetchJson(`https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`, { source: 'oembed', timeout: 4000 });
+  return clean(j.title, 100);
+}
+export { httpsUrl };

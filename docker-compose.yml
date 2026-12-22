@@ -1,0 +1,21 @@
+# The whole thing on one machine, with rooms that survive restarts:
+#   docker compose up -d --build        then open http://localhost:3000
+# On a public server, put a reverse proxy with HTTPS in front (Caddy does it in two lines, see DEPLOY.md):
+# without HTTPS, browsers don't allow voice, screen sharing or installing the app.
+services:
+  jamroom:
+    build: .
+    ports: ['3000:3000']
+    environment:
+      REDIS_URL: redis://redis:6379
+    env_file: [{ path: .env, required: false }]
+    depends_on: { redis: { condition: service_healthy } }
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes: ['rooms:/data']
+    healthcheck: { test: ['CMD', 'redis-cli', 'ping'], interval: 5s, retries: 10 }
+    restart: unless-stopped
+volumes:
+  rooms:

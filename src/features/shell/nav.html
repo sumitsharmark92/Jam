@@ -1,0 +1,12 @@
+<nav class="nav" aria-label="Main">
+  <a class="mark" href="/" data-go="home">JamRoom</a>
+  <button type="button" class="nav-item" data-go="home"><svg class="i"><use href="#i-home"/></svg><span>Home</span></button>
+  <button type="button" class="nav-item" data-go="search"><svg class="i"><use href="#i-search"/></svg><span>Search</span></button>
+  <button type="button" class="nav-item" id="navRoom" data-go="room" hidden><svg class="i"><use href="#i-room"/></svg><span>Room</span></button>
+  <button type="button" class="nav-item" data-go="library"><svg class="i"><use href="#i-library"/></svg><span>Library</span></button>
+  <div class="nav-rooms" id="navRooms" hidden>
+    <h2>Your rooms</h2>
+    <ul id="navRoomList"></ul>
+  </div>
+  <button type="button" class="nav-me" id="navMe" aria-haspopup="dialog"><span id="navFace"></span><span class="grow cut" id="navName">Your name</span></button>
+</nav>

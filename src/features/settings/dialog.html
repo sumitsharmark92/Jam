@@ -1,0 +1,45 @@
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+  <div class="dlg-head"><h2 id="settingsTitle">Room settings</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <form class="dlg-body settings" id="settingsForm" autocomplete="off">
+    <p class="muted" id="settingsGuest" hidden>Only hosts can change this room. These are yours:</p>
+    <div class="host-part">
+      <label class="field"><span>Room name</span><input id="setName" maxlength="40"></label>
+      <label class="field"><span>About this room</span><input id="setDesc" maxlength="140" placeholder="Shown on invites"></label>
+      <fieldset class="field"><legend>Who can join</legend>
+        <div class="seg"><label><input type="radio" name="privacy" value="private">With the link</label><label><input type="radio" name="privacy" value="public">Everyone</label><label><input type="radio" name="privacy" value="locked">Nobody new</label></div>
+        <small id="privacyNote"></small></fieldset>
+      <fieldset class="field"><legend>Colour</legend>
+        <div class="swatches" role="radiogroup" aria-label="Colour">
+          <label><input type="radio" name="theme" value="auto"><span class="sw auto"></span>From the cover</label>
+          <label><input type="radio" name="theme" value="marigold"><span class="sw" style="--sw:78"></span>Marigold</label>
+          <label><input type="radio" name="theme" value="rose"><span class="sw" style="--sw:5"></span>Rose</label>
+          <label><input type="radio" name="theme" value="ocean"><span class="sw" style="--sw:228"></span>Ocean</label>
+          <label><input type="radio" name="theme" value="forest"><span class="sw" style="--sw:155"></span>Forest</label>
+        </div></fieldset>
+      <h3>Music</h3>
+      <label class="switch"><b>Pocket room</b><small>Only songs that keep playing with the phone locked. Leaves out YouTube.</small><input type="checkbox" id="setPocket"></label>
+      <label class="switch"><b>Autoplay</b><small>When the queue runs out, carry on with similar songs.</small><input type="checkbox" id="setAutoplay"></label>
+      <label class="switch"><b>Take turns</b><small>One song from each person in rotation, instead of most votes first.</small><input type="checkbox" id="setTurns"></label>
+      <label class="switch"><b>Approve songs first</b><small>Guests’ songs wait until a host says yes.</small><input type="checkbox" id="setApproval"></label>
+      <h3>What everyone can do</h3>
+      <div class="perms">
+        <label class="switch"><b>Add songs</b><input type="checkbox" data-perm="add"></label>
+        <label class="switch"><b>Vote to skip</b><input type="checkbox" data-perm="skip"></label>
+        <label class="switch"><b>Reorder the queue</b><input type="checkbox" data-perm="reorder"></label>
+        <label class="switch"><b>Chat</b><input type="checkbox" data-perm="chat"></label>
+        <label class="switch"><b>Start games</b><input type="checkbox" data-perm="games"></label>
+      </div>
+      <label class="field"><span>Most people allowed in</span><input id="setCapacity" type="number" min="2" max="200" inputmode="numeric"></label>
+      <div class="field"><span>Removed people</span><ul id="banList" class="bans"></ul></div>
+      <button class="btn primary" id="settingsSave">Save</button>
+      <hr>
+    </div>
+    <div class="mine-part">
+      <h3>Just for you</h3>
+      <label class="switch"><b>Tell me when I’m mentioned</b><small>A notification when someone writes @you and JamRoom isn’t open.</small><input type="checkbox" id="prefNotify"></label>
+      <label class="switch"><b>Less motion</b><small>Turns off floating reactions and animations.</small><input type="checkbox" id="prefCalm"></label>
+      <details class="data"><summary>Connection details</summary><dl class="diag" id="diag"></dl></details>
+    </div>
+    <div class="owner-only danger-zone"><button type="button" class="btn danger" id="endRoom">End this room for everyone</button></div>
+  </form>
+</dialog>

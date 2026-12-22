@@ -1,0 +1,17 @@
+<dialog id="joinDialog" class="join" aria-labelledby="joinName">
+  <div class="join-body">
+    <button type="button" class="icon join-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    <span class="cover" id="joinCover"></span>
+    <div class="join-text">
+      <p class="muted" id="joinHost"></p>
+      <h2 class="poster" id="joinName">Room</h2>
+      <p id="joinLine"></p>
+    </div>
+    <form id="joinForm" class="join-form" autocomplete="off">
+      <label class="field" id="joinNameField"><span>Your name</span><input id="joinNameInput" maxlength="24" placeholder="What friends call you" autocomplete="nickname"></label>
+      <button class="btn primary big" id="joinGo">Join and listen</button>
+      <p class="error" id="joinError" role="alert"></p>
+    </form>
+    <div id="joinHelp" class="join-help"></div>
+  </div>
+</dialog>

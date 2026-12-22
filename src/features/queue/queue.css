@@ -1,0 +1,10 @@
+#panel-queue { padding-top: .8rem; }
+.queue-part { margin-top: 1rem; } .queue-part h2 { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); padding: 0 .35rem .2rem; }
+#queueEmpty { padding: .3rem .35rem; font-size: .95rem; }
+.q { grid-template-columns: 46px minmax(0, 1fr) auto; } .q .cover { width: 46px; } .q .acts .icon { width: 40px; }
+.vote { min-width: 44px; height: 40px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; gap: .15rem; font-weight: 700; font-size: var(--fs-sm); color: var(--muted); }
+.vote .i { width: 18px; height: 18px; } .vote[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+@media (hover: hover) { .vote:hover { color: var(--text); } }
+.q .handle { cursor: grab; touch-action: none; }
+.q.lift { background: var(--surface-3); box-shadow: var(--pop); z-index: 3; }
+#autoList .song, #historyList .song { opacity: .78; } #autoList .song:hover, #historyList .song:hover, #autoList .song:focus-within, #historyList .song:focus-within { opacity: 1; }

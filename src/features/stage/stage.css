@@ -1,0 +1,55 @@
+.stage { position: relative; display: grid; place-items: center; min-height: 0; width: 100%; }
+.stage-cover { width: 100%; box-shadow: 0 18px 50px rgb(0 0 0 / .32); }
+.yt, #fileVideo { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-s); overflow: hidden; background: #000; }
+.yt iframe, .yt > div { display: block; width: 100%; height: 100%; border: 0; }
+.now-text { display: flex; align-items: flex-start; gap: .5rem; }
+/* As large as the space allows, but never so large that the longest word has to break. */
+.now-info { container-type: inline-size; }
+.now-text h1 { font-size: clamp(1.7rem, min(17cqw, calc((100cqw - 58px) / (var(--longest, 8) * .5))), 5.4rem); overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .06em; }
+.now-by { font-size: var(--fs-lg); color: var(--text); opacity: .86; margin-top: .55rem; }
+.now-by a { color: inherit; text-decoration: none; } .now-by a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.now-tag { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin-top: .3rem; font-size: var(--fs-sm); color: var(--muted); }
+.now-tag span { display: inline-flex; align-items: center; gap: .35rem; } .now-tag .i { width: 15px; height: 15px; }
+#likeBtn[aria-pressed="true"] .i { fill: currentColor; }
+.notice { display: flex; align-items: center; gap: .7rem; padding: .55rem .6rem .55rem .9rem; border-radius: var(--r-m); background: var(--bg); font-size: .95rem; }
+.controls { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
+.controls .icon { width: 52px; height: 52px; color: var(--text); }
+.controls .icon .i { width: 26px; height: 26px; }
+.controls .icon[aria-pressed="true"] { color: var(--accent); }
+.play { width: 72px; height: 72px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--ink); transition: transform .12s, background .15s; }
+.play .i { width: 34px; height: 34px; }
+.play:active { transform: scale(.94); } .play:disabled { opacity: .45; }
+@media (hover: hover) { .play:hover:not(:disabled) { background: var(--accent-strong); } }
+.votes, .one { position: absolute; right: 4px; top: 4px; font-size: .7rem; font-weight: 800; background: var(--accent); color: var(--ink); border-radius: 9px; padding: 0 .34rem; line-height: 1.5; }
+.votes:empty { display: none; }
+.pip { position: absolute; right: 11px; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.volume { display: none; }
+@media (min-width: 900px) {
+  .controls { justify-content: center; gap: clamp(.4rem, 2cqw, 1.6rem); }
+  .now-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .6rem; margin-top: .3rem; }
+  .now-foot .reacts button { min-width: 42px; }
+  .volume { display: flex; align-items: center; flex: 1 1 112px; max-width: 170px; } .volume[hidden] { display: none; }
+}
+@media (max-width: 899px) {
+  .stage { flex: 0 1 auto; }
+  .room:not(.video) .stage { flex: 1 1 0; min-height: 96px; container-type: size; }
+  .room:not(.video) .stage-cover { width: min(100cqw, 100cqh); height: auto; }
+  .room.video .stage { margin-inline: -1.25rem; width: auto; } .room.video .yt, .room.video #fileVideo { border-radius: 0; }
+  .now-text h1 { font-size: clamp(1.5rem, min(10cqw, calc((100cqw - 58px) / (var(--longest, 8) * .5))), 2.7rem); -webkit-line-clamp: 2; }
+  .now-by { margin-top: .25rem; font-size: 1rem; }
+  .now-text { align-items: center; }
+
+  /* Sheet open: the song folds into one slim row (a video keeps its full size). */
+  .sheet .room:not(.video) .now { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-rows: auto; gap: .8rem; align-items: center; flex: none; }
+  .sheet .room:not(.video) .stage { container-type: normal; min-height: 0; } .sheet .room:not(.video) .stage-cover { width: 52px; box-shadow: none; }
+  .sheet .room:not(.video) .now-info { display: contents; }
+  .sheet .room:not(.video) :is(.line, .now-foot, .now-tag, #likeBtn, .controls > :not(.play), .notice) { display: none; }
+  .sheet .room:not(.video) .now-text h1 { font-size: 1.15rem; -webkit-line-clamp: 1; line-height: 1.15; }
+  .sheet .room:not(.video) .now-by { font-size: var(--fs-sm); margin: 0; }
+  .sheet .room:not(.video) .play { width: 46px; height: 46px; } .sheet .room:not(.video) .play .i { width: 24px; height: 24px; }
+}
+@media (max-width: 359px) { .controls .icon { width: 46px; height: 46px; } } /* four buttons and Play still fit the smallest phones */
+/* A phone on its side: cover left, everything else right. */
+@media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) {
+  .room:not(.video) .now { flex-direction: row; align-items: center; gap: 1.4rem; } .room:not(.video) .stage { flex: 0 0 38%; height: 100%; } .now-info { flex: 1; }
+}

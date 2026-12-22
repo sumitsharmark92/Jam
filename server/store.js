@@ -1,0 +1,214 @@
+// Storage. With REDIS_URL (or Vercel/Upstash KV_URL) rooms survive restarts and deploys, are shared
+// between server copies, and libraries sync across devices. Without it, rooms live in memory only.
+import crypto from 'node:crypto';
+import Redis from 'ioredis';
+import { config } from './config.js';
+import { log, count } from './log.js';
+
+export const enabled = !!config.redisUrl;
+const ROOM_TTL = 30 * 24 * 3600;      // rooms last 30 days after the last activity, or until the owner ends them
+const LIBRARY_TTL = 400 * 24 * 3600;  // a signed-in library is kept 400 days after its last use
+const DAY = 24 * 3600;
+
+let client = null, backTimer = null;
+const backHandlers = [];
+/** Runs fn after the connection to storage was lost and found again: other copies' news may have been missed. */
+export const onBack = fn => backHandlers.push(fn);
+function watch(c) {
+  let lost = false;
+  c.on('error', e => { count('redis_errors'); log.warn('redis', { message: e.message }); });
+  c.on('close', () => { lost = true; c.down = true; });
+  c.on('ready', () => {
+    c.down = false;
+    if (!lost) return;
+    lost = false;
+    clearTimeout(backTimer);
+    backTimer = setTimeout(() => backHandlers.forEach(fn => fn()), 600); // both connections (commands and news) need a moment
+  });
+  return c;
+}
+export function redis() {
+  if (!enabled) return null;
+  client ||= watch(new Redis(config.redisUrl, { maxRetriesPerRequest: 2, enableReadyCheck: true, lazyConnect: false }));
+  if (client.down) throw new Error('storage is out of reach'); // answer at once: rooms carry on from memory until it's back
+  return client;
+}
+export const duplicate = () => (enabled ? watch(redis().duplicate()) : null);
+/** True when storage answers (or isn't used). For the readiness check. */
+export async function healthy() {
+  if (!enabled) return true;
+  try { return (await redis().ping()) === 'PONG'; } catch { return false; }
+}
+
+// {code} keeps a room's keys on one node if Redis ever runs as a cluster. jam4: rooms from older versions had another shape.
+const K = {
+  room: c => `jam4:{${c}}:room`, rev: c => `jam4:{${c}}:rev`, lock: c => `jam4:{${c}}:lock`, presence: c => `jam4:{${c}}:people`,
+  died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`,
+  copy: n => `jam4:copy:${n}`, library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret',
+};
+
+/** The secret all copies sign with: the first copy's one is kept, the others take it over. */
+export async function sharedSecret(mine) {
+  await redis().set(K.secret, mine, 'NX');
+  return redis().get(K.secret);
+}
+
+// ---------- one change at a time, across every server copy ----------
+const CLAIM_MS = 5000;  // a claim nobody released (its server died) ends by itself
+const WAIT_MS = 4000;
+const CLAIM = `
+if redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2], 'NX') then return tonumber(redis.call('GET', KEYS[2]) or '0') end
+return -1`;
+let claims = 0;
+/** Waits for this room's turn. Returns { token, rev }: rev says how new the saved room is. */
+export async function claim(code) {
+  const r = redis(), token = `${COPY}:${++claims}`, end = Date.now() + WAIT_MS;
+  for (let pause = 3; ; pause = Math.min(25, pause * 1.6)) {
+    const rev = Number(await r.eval(CLAIM, 2, K.lock(code), K.rev(code), token, CLAIM_MS));
+    if (rev >= 0) return { token, rev };
+    // Someone has held it far too long. Carrying on beats leaving people without an answer.
+    if (Date.now() > end) { count('room_claim_timeouts'); return { token: '', rev: await remoteRev(code) }; }
+    await new Promise(done => setTimeout(done, pause + Math.random() * pause));
+  }
+}
+const RELEASE = `if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('DEL', KEYS[1]) end`;
+export const release = (code, token) => redis().eval(RELEASE, 1, K.lock(code), token);
+
+// Saves only what's newer than the saved room, then ends the claim, in one step.
+const SAVE = `
+local cur = tonumber(redis.call('GET', KEYS[2]) or '0')
+local ok = 0
+if cur < tonumber(ARGV[2]) then
+  redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[3])
+  redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+  ok = 1
+end
+if redis.call('GET', KEYS[3]) == ARGV[4] then redis.call('DEL', KEYS[3]) end
+return ok`;
+export async function saveRoom(snapshot, token = '') {
+  const r = redis();
+  if (!r) return;
+  const saved = await r.eval(SAVE, 3, K.room(snapshot.code), K.rev(snapshot.code), K.lock(snapshot.code), JSON.stringify(snapshot), String(snapshot.rev), String(ROOM_TTL), token || '-');
+  if (!saved) { count('stale_saves'); return; }
+  if (snapshot.settings?.public) await r.zadd(K.public, Date.now(), snapshot.code);
+  else await r.zrem(K.public, snapshot.code);
+}
+export async function loadRoom(code) {
+  const raw = await redis()?.get(K.room(code));
+  return raw ? JSON.parse(raw) : null;
+}
+export async function remoteRev(code) {
+  return Number(await redis()?.get(K.rev(code))) || 0;
+}
+export async function deleteRoom(code) {
+  const r = redis();
+  if (!r) return;
+  await r.del(K.room(code), K.rev(code), K.presence(code), K.died(code));
+  await r.zrem(K.public, code);
+}
+export async function roomExists(code) {
+  return (await redis()?.exists(K.room(code))) === 1;
+}
+
+// ---------- which server copies are running ----------
+// Each copy leaves a sign of life every 15 seconds (three missed ones mean it's gone). If one dies, the people it was holding stop counting.
+const COPY = crypto.randomBytes(6).toString('hex');
+const BEAT_MS = config.beatMs, DEAD_MS = 3 * BEAT_MS;
+let beatAt = 0, beatTimer = null;
+export async function beat() {
+  beatAt = Date.now();
+  await redis().set(K.copy(COPY), String(beatAt), 'EX', DAY);
+}
+export function startBeating() {
+  if (!enabled || beatTimer) return;
+  beat().catch(() => {});
+  beatTimer = setInterval(() => beat().catch(() => {}), BEAT_MS);
+  beatTimer.unref?.();
+}
+/** This copy is stopping: the others can count its people out right away. */
+export async function stopBeating() {
+  if (!enabled) return;
+  clearInterval(beatTimer);
+  await redis().set(K.copy(COPY), String(-Date.now()), 'EX', DAY).catch(() => {});
+}
+const seen = new Map(); // copy → { at, checked }
+async function copyStates(names) {
+  const now = Date.now(), alive = at => at > 0 && now - at < DEAD_MS;
+  const old = names.filter(n => n !== COPY && (now - (seen.get(n)?.checked || 0) > 2000 || !alive(seen.get(n).at))); // "gone" is always checked again
+  if (old.length) (await redis().mget(old.map(K.copy))).forEach((v, i) => seen.set(old[i], { at: Number(v) || 0, checked: now }));
+  if (seen.size > 500) for (const [n, s] of seen) if (now - s.checked > 60000) seen.delete(n);
+  return new Map(names.map(n => { const at = n === COPY ? now : seen.get(n)?.at || 0; return [n, { alive: alive(at), at: Math.abs(at) }]; }));
+}
+
+// ---------- presence: who is in a room, across every server copy ----------
+export async function setPresence(code, user) {
+  const r = redis();
+  if (!r) return;
+  if (Date.now() - beatAt > BEAT_MS) await beat();
+  await r.multi().hset(K.presence(code), user.id, JSON.stringify({ ...user, copy: COPY, seen: Date.now() })).expire(K.presence(code), DAY).exec();
+}
+export async function removePresence(code, socketId) {
+  await redis()?.hdel(K.presence(code), socketId);
+}
+export async function getPresence(code) {
+  const r = redis();
+  if (!r) return null;
+  const users = Object.entries(await r.hgetall(K.presence(code))).map(([id, json]) => { try { return JSON.parse(json); } catch { return { id, copy: '' }; } });
+  const copies = await copyStates([...new Set(users.map(u => u.copy))]);
+  const here = [], gone = [];
+  let died = 0;
+  for (const u of users) {
+    const c = copies.get(u.copy);
+    if (c?.alive) here.push(u); else { gone.push(u.id); died = Math.max(died, c?.at || u.seen || 0); }
+  }
+  if (gone.length) r.multi().hdel(K.presence(code), ...gone).set(K.died(code), String(died), 'EX', DAY).exec().catch(() => {});
+  return here;
+}
+/** When the server copy holding this room's last people died, or 0. */
+export async function diedAt(code) {
+  return Number(await redis()?.get(K.died(code))) || 0;
+}
+
+// ---------- small shared counts, too frequent to save with the room ----------
+/** Adds one reaction and returns the total for this song. null without storage. */
+export async function addReaction(code, id, emoji) {
+  const r = redis();
+  if (!r) return null;
+  const [[, n]] = await r.multi().hincrby(K.reactions(code, id), emoji, 1).expire(K.reactions(code, id), DAY).exec();
+  return n;
+}
+export async function reactions(code, id) {
+  const all = await redis()?.hgetall(K.reactions(code, id));
+  return all ? Object.fromEntries(Object.entries(all).map(([e, n]) => [e, Number(n)])) : null;
+}
+/** Notes that `who` said something (like "this song won't play") and returns how many people have. null without storage. */
+export async function tally(code, key, who) {
+  const r = redis();
+  if (!r) return null;
+  const res = await r.multi().sadd(K.tally(code, key), who).expire(K.tally(code, key), 3600).scard(K.tally(code, key)).exec();
+  return res[2][1];
+}
+
+// ---------- public rooms ("Live rooms") ----------
+export async function publicRooms(limit = 12) {
+  const r = redis();
+  if (!r) return null;
+  const codes = await r.zrevrangebyscore(K.public, '+inf', Date.now() - 6 * 3600 * 1000, 'LIMIT', 0, limit);
+  const list = await Promise.all(codes.map(async code => {
+    const [room, people] = await Promise.all([loadRoom(code), getPresence(code)]);
+    return room ? { room, people: new Set(people.map(u => u.clientId)).size } : null;
+  }));
+  return list.filter(x => x && x.people > 0);
+}
+
+// ---------- libraries of signed-in people (liked songs, playlists, history) ----------
+export async function getLibrary(sub) {
+  const raw = await redis()?.get(K.library(sub));
+  return raw ? JSON.parse(raw) : null;
+}
+export async function setLibrary(sub, lib) {
+  await redis()?.set(K.library(sub), JSON.stringify(lib), 'EX', LIBRARY_TTL);
+}
+export async function deleteLibrary(sub) {
+  await redis()?.del(K.library(sub));
+}

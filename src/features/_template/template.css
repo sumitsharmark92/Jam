@@ -1,0 +1,3 @@
+/* Styles for this feature only. Start class names with the feature's name so they never clash.
+   Colours come from ui/base.css: --surface, --surface-2, --accent, --text, --muted … */
+.template-box { padding: 1rem; border-radius: var(--r-m); background: var(--surface-2); }

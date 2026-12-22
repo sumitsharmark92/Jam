@@ -1,0 +1,247 @@
+// Playback. The server keeps the time: it starts songs, moves to the next one when a song ends, and
+// keeps going whatever happens to anyone's phone. Hosts give commands; nobody's device is the clock.
+import * as store from '../store.js';
+import * as sources from '../sources/index.js';
+import { reportPlay } from '../sources/radio.js';
+import { log, count } from '../log.js';
+import { LEAD_NEW_MS, LEAD_RESUME_MS, endsAt, positionAt, project } from '../../shared/timeline.js';
+import { rooms, allUsers, canControl, can, exclusive, gameOn, newItemId, peopleIn, touch, PERM_ERRORS } from './model.js';
+import { broadcast, systemMsg } from './state.js';
+
+/** After everyone has gone, the music plays on this long, so a short signal drop changes nothing. */
+export const EMPTY_PLAY_MS = 2 * 60 * 1000;
+const AUTO_SONGS = 4;
+
+/** Turns a source's track into an item in this room. */
+export function makeItem(track, by = null, extra = {}) {
+  return { ...track, key: `${track.src}:${track.ref}`, id: newItemId(), by: by?.name || '', byPid: by?.pid || '', votes: [], addedAt: Date.now(), ...extra };
+}
+
+function noteStart(room, item) {
+  room.skipVotes = new Set();
+  room.songReactions = {};
+  room.reports = null;
+  if (item.hidden) return;
+  room.history = [{ ...item, votes: [], pinned: false }, ...room.history.filter(h => h.key !== item.key)].slice(0, 40);
+  const s = room.stats.songs[item.key] || { title: item.title, author: item.author || '', art: item.art || '', plays: 0 };
+  s.plays++;
+  room.stats.songs[item.key] = s;
+  room.stats.plays++;
+  if (item.by && !item.auto) room.stats.djs[item.by] = (room.stats.djs[item.by] || 0) + 1;
+  count('songs_started');
+  if (item.src === 'radio') reportPlay(item.ref);
+}
+
+export function startMedia(room, item, by = '', { at = Date.now() + LEAD_NEW_MS } = {}) {
+  item.pinned = false;
+  room.media = item;
+  room.position = 0;
+  room.at = at;
+  room.playing = true;
+  room.parked = false;
+  noteStart(room, item);
+  touch(room);
+  arm(room);
+  broadcast(room, 'media', 'play', 'queue', 'history', 'meta');
+  systemMsg(room, by ? `${by} played ${item.title}` : `Now playing: ${item.title}`, 'now');
+  topUp(room);
+}
+
+/** Next in line: people's songs, then autoplay. Returns false when there's nothing left. */
+export function playNext(room, by = '') {
+  if (room.settings.repeat === 'all' && room.media && !room.media.auto) room.queue.push({ ...room.media, votes: [], pinned: false });
+  const next = room.queue.shift() || room.auto.shift();
+  if (!next) return false;
+  startMedia(room, next, by);
+  return true;
+}
+/** Before moving on: if nothing is waiting, find autoplay picks first (that takes a lookup, so it's outside the room's turn). */
+const haveNext = async room => { if (room.settings.autoplay && !room.queue.length && !room.auto.length && room.settings.repeat === 'off') await topUp(room); };
+
+export function stopAt(room, position) {
+  room.playing = false;
+  room.position = position;
+  room.at = Date.now();
+  room.skipVotes = new Set();
+  touch(room);
+  arm(room);
+  broadcast(room, 'ended', 'play', 'meta', 'queue');
+}
+
+/** Brings the timeline up to date: songs that should have started by now, or parking an empty room. */
+export function settle(room, now = Date.now()) {
+  if (!room.playing || !room.media || gameOn(room)) return false;
+  const parkAt = room.emptySince ? room.emptySince + EMPTY_PLAY_MS : Infinity;
+  const r = project(room, room, Math.min(now, parkAt), room.settings.repeat);
+  let changed = r.started.length > 0 || r.finished;
+  if (changed) {
+    Object.assign(room, r.play, { queue: r.queue, auto: r.auto });
+    for (const item of r.started) noteStart(room, item);
+  }
+  if (now >= parkAt) {
+    room.position = positionAt(room, parkAt);
+    room.at = now;
+    room.parked = room.playing;
+    room.playing = false;
+    changed = true;
+  }
+  return changed;
+}
+
+// ---------- the end-of-song timer ----------
+export function arm(room) {
+  clearTimeout(room.timers.end);
+  if (!room.playing || !room.media || gameOn(room)) return;
+  const end = Math.min(endsAt(room), room.emptySince ? room.emptySince + EMPTY_PLAY_MS : Infinity);
+  if (end === Infinity) return;
+  const { id } = room.media, { at } = room;
+  room.timers.end = setTimeout(() => onEnd(room, id, at), Math.max(0, Math.min(2 ** 31 - 1, end - Date.now())));
+}
+async function onEnd(room, id, at) {
+  if (rooms.get(room.code) !== room) return;
+  try {
+    await haveNext(room);
+    // Every server copy with people in this room gets here. The first one moves the room on; the others see that it has.
+    await exclusive(room, () => {
+      if (room.media?.id !== id || room.at !== at) return arm(room);
+      const before = room.media;
+      if (settle(room)) {
+        touch(room);
+        broadcast(room, 'next', 'play', 'queue', 'history', 'meta');
+        if (room.media !== before && room.playing) systemMsg(room, `Now playing: ${room.media.title}`, 'now');
+        topUp(room);
+      }
+      arm(room);
+    });
+  } catch (e) { log.error('advance', e); room.timers.end = setTimeout(() => onEnd(room, id, at), 2000); }
+}
+
+// ---------- autoplay: picks are chosen early, so phones can load them and know what's next ----------
+const wantsPicks = room => room.settings.autoplay && room.media && !room.media.live && !room.media.hidden && room.settings.repeat === 'off';
+export async function topUp(room) {
+  const m = room.media;
+  if (!wantsPicks(room)) {
+    if (room.auto.length) await exclusive(room, () => { if (!wantsPicks(room) && room.auto.length) { room.auto = []; touch(room); broadcast(room, 'queue', 'queue'); } });
+    return;
+  }
+  if (room.auto.length >= 2 || room.autoBusy) return room.autoBusy || undefined;
+  room.autoBusy = (async () => {
+    try {
+      const bgOnly = room.settings.source === 'audio';
+      const list = await sources.similar(m, { bgOnly });
+      if (rooms.get(room.code) !== room) return;
+      await exclusive(room, () => {
+        if (!wantsPicks(room) || room.auto.length >= 2) return; // changed meanwhile, or another copy found some
+        const used = new Set([m.key, room.media.key, ...room.queue.map(q => q.key), ...room.auto.map(q => q.key), ...room.history.slice(0, 30).map(h => h.key)]);
+        const fresh = list.filter(t => !used.has(`${t.src}:${t.ref}`) && (!bgOnly || t.bg));
+        const pick = fresh.slice(0, 12).sort(() => Math.random() - 0.5).slice(0, AUTO_SONGS - room.auto.length);
+        if (!pick.length) return;
+        room.auto.push(...pick.map(t => makeItem(t, null, { auto: true })));
+        touch(room);
+        broadcast(room, 'queue', 'queue');
+      });
+    } catch (e) { log.warn('autoplay', { message: e.message }); } finally { room.autoBusy = false; }
+  })();
+  return room.autoBusy;
+}
+
+// ---------- commands ----------
+export function register(on) {
+  const host = { control: true, noGame: true };
+
+  on('player:play', async (r, p, reply) => {
+    if (!r.media) return reply({ ok: false });
+    if (r.playing) return reply({ ok: true });
+    // At the very end of a finished song, play means: start it again.
+    if (r.media.duration && r.position >= r.media.duration - 0.5) r.position = 0;
+    r.playing = true; r.parked = false; r.at = Date.now() + LEAD_RESUME_MS;
+    touch(r); arm(r); broadcast(r, 'play', 'play'); topUp(r); reply({ ok: true });
+  }, host);
+
+  on('player:pause', async (r, p, reply) => {
+    if (!r.media) return reply({ ok: false });
+    if (r.playing) { r.position = positionAt(r, Date.now()); r.playing = false; r.at = Date.now(); touch(r); arm(r); broadcast(r, 'pause', 'play'); }
+    reply({ ok: true });
+  }, host);
+
+  on('player:seek', async (r, p, reply) => {
+    const to = Number(p.position);
+    if (!r.media || r.media.live || !Number.isFinite(to)) return reply({ ok: false });
+    r.position = Math.max(0, r.media.duration ? Math.min(to, r.media.duration - 1) : to);
+    r.at = Date.now() + (r.playing ? LEAD_RESUME_MS : 0);
+    touch(r); arm(r); broadcast(r, 'seek', 'play'); reply({ ok: true });
+  }, host);
+
+  on('media:next', async (r, p, reply, user) => {
+    await haveNext(r);
+    await exclusive(r, () => reply(playNext(r, user.name) ? { ok: true } : { ok: false, error: 'The queue is empty. Add a song first.' }));
+  }, { ...host, own: true });
+
+  on('media:prev', async (r, p, reply, user) => {
+    // Like every player: early in a song go back one, otherwise restart it.
+    if (r.media && !r.media.live && positionAt(r, Date.now()) > 5) {
+      r.position = 0; r.at = Date.now() + LEAD_RESUME_MS; r.playing = true;
+      touch(r); arm(r); broadcast(r, 'seek', 'play');
+      return reply({ ok: true });
+    }
+    const prev = r.history.find(h => h.key !== r.media?.key);
+    if (!prev) return reply({ ok: false, error: 'No earlier song in this room yet.' });
+    startMedia(r, { ...prev, id: newItemId(), votes: [], by: user.name, byPid: user.pid, auto: false }, user.name);
+    reply({ ok: true });
+  }, host);
+
+  // Anyone can vote to skip; half the room skips the song.
+  on('media:voteSkip', async (r, p, reply, user) => {
+    if (!r.media || gameOn(r)) return reply({ ok: false });
+    if (!can(r, user.clientId, 'skip')) return reply({ ok: false, error: PERM_ERRORS.skip });
+    const { id } = r.media;
+    const needed = Math.max(1, Math.ceil(peopleIn(await allUsers(r)) / 2));
+    if (r.skipVotes.size + 1 >= needed) await haveNext(r);
+    await exclusive(r, () => {
+      if (r.media?.id !== id) return reply({ ok: true, voted: false }); // the song changed on its own
+      if (r.skipVotes.has(user.clientId)) r.skipVotes.delete(user.clientId); else r.skipVotes.add(user.clientId);
+      const voted = r.skipVotes.has(user.clientId);
+      touch(r);
+      if (r.skipVotes.size >= needed) {
+        systemMsg(r, 'The room voted to skip');
+        if (!playNext(r)) stopAt(r, r.media.duration || positionAt(r, Date.now()));
+      } else broadcast(r, 'skip', 'meta');
+      reply({ ok: true, voted });
+    });
+  }, { own: true });
+
+  // Browsers report a song's real length once it has loaded: exact ends make exact starts.
+  // One person's word is enough only if they're a host; otherwise two people have to agree.
+  on('media:info', async (r, p, reply, user) => {
+    const d = Number(p.duration), m = r.media;
+    if (!m || p.id !== m.id || m.live || m.hidden || !(d >= 1 && d < 86400)) return reply({ ok: false });
+    if (m.duration && Math.abs(m.duration - d) < 0.06) return reply({ ok: true });
+    r.reports = r.reports?.id === m.id ? r.reports : { id: m.id, by: new Map() };
+    r.reports.by.set(user.clientId, d);
+    const agree = [...r.reports.by.values()].filter(x => Math.abs(x - d) < 0.5).length;
+    const close = !m.duration || Math.abs(m.duration - d) < 5; // a big difference means a broken download
+    const users = await allUsers(r);
+    if (!close || !(canControl(r, user.clientId) || agree >= 2 || peopleIn(users) === 1)) return reply({ ok: true, waiting: true });
+    m.duration = d;
+    touch(r); arm(r); broadcast(r, 'info', 'play'); reply({ ok: true });
+  });
+
+  // A song that won't play for half the room is skipped, whoever is host.
+  on('media:failed', async (r, p, reply, user) => {
+    const m = r.media;
+    if (!m || p.id !== m.id || gameOn(r)) return reply({ ok: false });
+    r.failed = r.failed?.id === m.id ? r.failed : { id: m.id, by: new Set() };
+    r.failed.by.add(user.clientId);
+    reply({ ok: true });
+    const failed = await store.tally(r.code, `failed:${m.id}`, user.clientId).catch(() => null) ?? r.failed.by.size;
+    const playing = (await allUsers(r)).filter(u => u.status !== 'remote' && !u.dropped);
+    if (failed < Math.max(1, Math.ceil(peopleIn(playing) / 2))) return;
+    await haveNext(r);
+    await exclusive(r, () => {
+      if (r.media?.id !== m.id || gameOn(r)) return;
+      count('songs_failed');
+      systemMsg(r, `“${m.title}” couldn’t play, so it was skipped`);
+      if (!playNext(r)) stopAt(r, 0);
+    });
+  }, { own: true });
+}

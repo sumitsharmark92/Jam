@@ -1,0 +1,229 @@
+// Two copies of the server sharing one Redis, the way it runs in production: people land on either copy
+// at random, one copy can die at any moment, and nobody should notice.
+//   node --test tests/two-servers.test.mjs
+// Uses REDIS_TEST_URL if set, otherwise starts a private redis-server. Skipped when there's neither.
+import test, { after, before, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import net from 'node:net';
+import { startFakeMusic } from './fake-music.mjs';
+import { person, startServer, until, wait } from './helpers.mjs';
+import { positionAt } from '../shared/timeline.js';
+
+const PORT = 6397;
+const own = !process.env.REDIS_TEST_URL && spawnSync('redis-server', ['--version']).status === 0;
+const url = process.env.REDIS_TEST_URL || (own ? `redis://127.0.0.1:${PORT}` : '');
+const fake = i => ({ src: 'audius', ref: `fake${i}` });
+const link = name => ({ src: 'link', url: `https://music.example/${name}.mp3` });
+
+describe('two server copies, one Redis', { skip: url ? false : 'no Redis here: install redis-server or set REDIS_TEST_URL' }, () => {
+  let redis, music, one, two;
+  const open = [];
+  const at = (server, name, id) => { const p = person(server.base, name, id); open.push(p); return p; };
+  /** `n` people in one room, half on each copy. */
+  const crowd = async (n, settings = {}) => {
+    const people = Array.from({ length: n }, (_, i) => at(i % 2 ? two : one, `P${i + 1}`));
+    const { state } = await people[0].create({ roomName: 'Split' });
+    await people[0].ask('room:settings', { autoplay: false, ...settings });
+    const joined = await Promise.all(people.slice(1).map(p => p.join(state.code)));
+    assert.ok(joined.every(j => j.ok), 'everyone got in');
+    await people[0].sees(r => r.users.length === n, `${n} people`);
+    return { people, code: state.code };
+  };
+  const env = () => ({ JAM_FAKE_MUSIC: music.url, REDIS_URL: url, SESSION_SECRET: 'two-copies-share-a-secret', JAM_BEAT_MS: '500', JAM_HOST_GRACE_MS: '1500' });
+
+  const startRedis = async () => {
+    redis = spawn('redis-server', ['--port', String(PORT), '--save', '', '--appendonly', 'no', '--loglevel', 'warning'], { stdio: 'ignore' });
+    await until(() => new Promise(r => { const s = net.connect(PORT, '127.0.0.1', () => { s.end(); r(true); }); s.on('error', () => r(false)); }), { what: 'redis' });
+  };
+
+  before(async () => {
+    process.on('exit', () => redis?.kill('SIGKILL'));
+    if (own) await startRedis();
+    music = await startFakeMusic(4131);
+    [one, two] = await Promise.all([startServer(4132, env()), startServer(4133, env())]);
+  });
+  after(async () => {
+    open.forEach(p => p.close());
+    await Promise.all([one?.stop(), two?.stop()]);
+    music?.close(); redis?.kill();
+  });
+
+  test('friends on different copies share one room and one clock', async () => {
+    const { people: [a, b] } = await crowd(2);
+    await a.ask('song:add', { track: fake(4), mode: 'now' });
+    await b.sees(r => r.media?.title === a.room.media?.title && r.playing, 'the same song');
+    assert.equal(b.room.media.id, a.room.media.id);
+    assert.equal(b.room.at, a.room.at);
+    await a.ask('player:pause');
+    await b.sees(r => !r.playing, 'the pause');
+    await b.ask('chat:send', { text: 'hello from the other copy' });
+    await until(() => a.chat.some(m => m.text === 'hello from the other copy'), { what: 'the message' });
+  });
+
+  test('twenty people on two copies add a song at the same moment: none is lost', async () => {
+    const { people } = await crowd(20);
+    await people[0].ask('song:add', { track: fake(4), mode: 'now' });
+    await Promise.all(people.map(p => p.sees(r => r.media, 'a song on')));
+    const answers = await Promise.all(people.map((p, i) => p.ask('song:add', { track: link(`song-${i}`) })));
+    assert.ok(answers.every(x => x.ok), JSON.stringify(answers.filter(x => !x.ok)));
+    for (const p of [people[0], people[1]]) await p.sees(r => r.queue.length === 20, 'all 20 songs');
+    const late = at(two, 'Late');
+    await late.join(people[0].room.code);
+    assert.equal(late.room.queue.length, 20, 'and they were all saved');
+  });
+
+  test('votes and messages sent at the same moment all count', async () => {
+    const { people } = await crowd(16);
+    await people[0].ask('song:add', { tracks: [fake(4), fake(1), fake(2)], mode: 'now' });
+    await Promise.all(people.map(p => p.sees(r => r.queue.length === 2, 'a queue')));
+    const { id } = people[0].room.queue[1];
+    await Promise.all(people.map(p => p.ask('queue:vote', { id })));
+    await people[0].sees(r => r.queue[0].id === id && r.queue[0].votes === 16, '16 votes, now first');
+    await Promise.all(people.map(p => p.ask('chat:send', { text: `hi from ${p.name}` })));
+    const late = at(one, 'Late');
+    await late.join(people[0].room.code);
+    assert.equal(late.chat.filter(m => m.text?.startsWith('hi from')).length, 16);
+  });
+
+  test('a song ends once, and everyone moves to the same next song', async () => {
+    const { people } = await crowd(6);
+    await people[0].ask('song:add', { tracks: [fake(3), fake(1), fake(2)], mode: 'now' });
+    await people[1].sees(r => r.queue.length === 2 && r.playing, 'music');
+    const next = people[1].room.queue[0].id;
+    await people[0].ask('player:seek', { position: 18.5 });
+    await Promise.all(people.map(p => p.sees(r => r.media?.id === next && r.queue.length === 1, 'the next song', 8000)));
+    await wait(2500); // time for the second copy's timer to fire too
+    assert.equal(new Set(people.map(p => `${p.room.media.id} ${p.room.at}`)).size, 1);
+    assert.equal(people[0].room.queue.length, 1, 'only one song was used up');
+    assert.equal(people[0].chat.filter(m => m.system && m.text.startsWith('Now playing')).length, 1, 'and it was announced once');
+  });
+
+  test('Guess the Song runs one clock across copies', async () => {
+    const { people: [a, b, c, d] } = await crowd(4);
+    assert.ok((await a.ask('game:start', { query: 'Trending', mode: 'tap', rounds: 3, seconds: 10 })).ok);
+    const all = [a, b, c, d];
+    for (const round of [1, 2]) {
+      await Promise.all(all.map(p => p.sees(r => r.game?.status === 'round' && r.game.round === round, `round ${round}`, 12000)));
+      const answers = await Promise.all(all.map(p => p.ask('game:answer', { round, choice: 0 })));
+      assert.ok(answers.every(x => x.ok), JSON.stringify(answers));
+      assert.equal(new Set(answers.map(x => x.correct)).size, 1, 'the same choice is right or wrong for everyone');
+      assert.ok(answers.filter(x => x.first).length <= 1, 'only one person was first');
+      await Promise.all(all.map(p => p.sees(r => r.game?.status === 'reveal' && r.game.round === round, 'the answer', 4000)));
+    }
+    const boards = all.map(p => JSON.stringify(p.room.game.scores));
+    assert.equal(new Set(boards).size, 1, 'one scoreboard');
+    await a.ask('game:stop');
+  });
+
+  test('introductions between browsers and shared files work across copies', async () => {
+    const { people: [a, b] } = await crowd(2);
+    const got = new Promise(r => b.socket.once('rtc:signal', r));
+    a.socket.emit('rtc:signal', { to: b.socket.id, data: { hello: 1 } });
+    assert.deepEqual((await got).data, { hello: 1 });
+    const id = 'a'.repeat(32);
+    a.socket.emit('file:have', { ids: [id] });
+    await until(async () => (await b.ask('file:find', { id })).from?.includes(a.socket.id), { what: 'the file’s owner' });
+  });
+
+  test('someone removed by a host on the other copy is really out', async () => {
+    const { people: [a, b, c], code } = await crowd(3);
+    assert.ok((await a.ask('user:kick', { id: b.socket.id })).ok);
+    await c.sees(r => r.users.length === 2, 'two people left');
+    assert.equal((await b.ask('chat:send', { text: 'still here?' })).reason, 'no_room');
+    assert.equal((await b.ask('song:add', { track: link('sneaky') })).reason, 'no_room');
+    assert.equal((await b.join(code)).reason, 'banned');
+  });
+
+  test('without SESSION_SECRET, both copies sign with one shared secret', async () => {
+    const plain = { ...env(), SESSION_SECRET: '' };
+    const [x, y] = await Promise.all([startServer(4134, { ...plain, SECRET_FILE: '/dev/null/x' }), startServer(4135, { ...plain, SECRET_FILE: '/dev/null/y' })]);
+    const a = person(x.base, 'Asha', 'same-id'), b = person(y.base, 'Asha', 'same-id');
+    const { state, pass } = await a.create();
+    const r = await b.join(state.code);
+    assert.equal(r.pass, pass, 'the same person gets the same signed pass from either copy');
+    a.close(); b.close();
+    await Promise.all([x.stop(), y.stop()]);
+  });
+
+  test('settings, roles and the end of a room reach the other copy', async () => {
+    const { people: [a, b], code } = await crowd(2);
+    await a.ask('user:role', { id: b.socket.id, role: 'cohost' });
+    await b.sees(r => r.users.find(u => u.name === 'P2')?.role === 'cohost', 'the new role');
+    await a.ask('song:add', { tracks: [fake(4), fake(1)], mode: 'now' });
+    assert.ok((await b.ask('player:pause')).ok, 'a co-host on the other copy can pause');
+    await a.sees(r => !r.playing, 'the pause');
+    const ended = new Promise(r => b.socket.once('room:ended', r));
+    assert.ok((await a.ask('room:end')).ok);
+    await ended;
+    assert.equal((await b.ask('chat:send', { text: 'anyone?' })).reason, 'no_room');
+    const late = at(one, 'Late');
+    assert.equal((await late.join(code)).reason, 'not_found');
+  });
+
+  test('the host’s copy dies and they never come back: someone else takes over, nobody lingers in the list', async () => {
+    const { people: [a, b] } = await crowd(4);
+    await a.ask('song:add', { tracks: [fake(4), fake(1)], mode: 'now' });
+    await b.sees(r => r.playing, 'music');
+    one.child.kill('SIGKILL');
+    await b.sees(r => r.users.length === 2 && r.users.every(u => ['P2', 'P4'].includes(u.name)), 'the lost people gone from the list', 6000);
+    await b.sees(r => ['P2', 'P4'].includes(r.hostName), 'a new host', 6000);
+    assert.equal(b.room.playing, true, 'the music never stopped');
+    one = await startServer(4132, env());
+  });
+
+  test('one copy is killed mid-song: the music, the next song and the host’s rights survive', async () => {
+    const { people: [a, b, c], code } = await crowd(3);
+    await a.ask('song:add', { tracks: [fake(3), fake(1), fake(2)], mode: 'now' });
+    await b.sees(r => r.playing && r.queue.length === 2, 'music');
+    await a.ask('player:seek', { position: 14 });
+    await b.sees(r => r.position === 14, 'the jump');
+    const next = b.room.queue[0].id;
+    one.child.kill('SIGKILL'); // no goodbye
+    await b.sees(r => r.media?.id === next, 'the next song, started by the copy that is left', 12000);
+    // The people from the dead copy come back on the other one.
+    const back = at(two, 'P1', a.clientId);
+    const r = await back.join(code, { restore: { pass: a.pass, now: null } });
+    assert.ok(r.ok);
+    assert.equal(back.room.media.id, next);
+    assert.ok((await back.ask('player:pause')).ok, 'still the host');
+    await b.sees(x => !x.playing, 'the pause');
+    assert.ok(c.clientId);
+    one = await startServer(4132, env());
+  });
+
+  test('both copies restart: the room comes back, with the music where it should be', async () => {
+    const { people: [a, b], code } = await crowd(2);
+    await a.ask('song:add', { tracks: [fake(4), fake(1)], mode: 'now' });
+    await b.sees(r => r.playing && r.queue.length === 1, 'music');
+    const play = { ...a.room };
+    await wait(500);
+    await Promise.all([one.stop(), two.stop()]);
+    [one, two] = await Promise.all([startServer(4132, env()), startServer(4133, env())]);
+    const back = at(two, 'P2', b.clientId);
+    assert.ok((await back.join(code)).ok);
+    assert.equal(back.room.media.id, play.media.id);
+    assert.equal(back.room.queue.length, 1);
+    const now = Date.now(), drift = Math.abs(positionAt(back.room, now) - positionAt({ ...play }, now));
+    assert.ok(back.room.playing && drift < 0.6, `the song carried on (${drift.toFixed(2)} s apart)`);
+  });
+
+  test('Redis itself goes down and comes back empty: people keep their music and their buttons', { skip: own ? false : 'needs its own Redis' }, async () => {
+    const { people: [a, b, c] } = await crowd(4);
+    await a.ask('song:add', { tracks: [fake(4), fake(1)], mode: 'now' });
+    await b.sees(r => r.playing, 'music');
+    redis.kill('SIGKILL');
+    await wait(300);
+    const t0 = Date.now();
+    assert.ok((await a.ask('player:pause')).ok, 'the host can still pause');
+    assert.ok(Date.now() - t0 < 3000, 'and quickly enough');
+    await c.sees(r => !r.playing, 'the pause, on the same copy');
+    await startRedis();
+    await until(async () => (await fetch(`${one.base}/readyz`)).ok, { what: 'both copies to reach Redis again', timeout: 15000 });
+    await a.ask('player:play');
+    await a.ask('chat:send', { text: 'back?' });
+    await b.sees(r => r.playing && r.at === a.room.at && r.media.id === a.room.media.id, 'the same music on the other copy', 8000);
+    await b.sees(r => r.users.length === 4, 'everyone in the list again', 8000);
+    await until(() => b.chat.some(m => m.text === 'back?'), { what: 'the message they missed' });
+  });
+});

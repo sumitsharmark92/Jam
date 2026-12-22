@@ -1,0 +1,38 @@
+{
+  "name": "jamroom",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Listen together in perfect sync, even with the phone locked: songs, radio, your own files, YouTube, chat, voice and games.",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "start": "node --env-file-if-exists=.env jamroom-server.js",
+    "lint": "eslint .",
+    "test": "node --test --test-reporter=spec \"tests/unit/*.test.mjs\" tests/realtime.test.mjs tests/two-servers.test.mjs",
+    "test:phone": "node tests/browser/locked-phone.mjs",
+    "test:app": "node tests/browser/app.mjs",
+    "test:screens": "node tests/browser/screens.mjs",
+    "test:load": "node tests/load.mjs",
+    "check": "npm run lint && npm run build && npm test"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
+    "compression": "^1.8.2",
+    "express": "^4.21.2",
+    "ioredis": "^5.6.1",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
+    "socket.io-client": "^4.8.4",
+    "uqr": "^0.1.3"
+  }
+}

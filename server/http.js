@@ -1,0 +1,200 @@
+// HTTP routes shared by the Vercel Functions (api/*.js) and the always-on server (jamroom-server.js).
+import { config, iceServers } from './config.js';
+import * as store from './store.js';
+import * as sources from './sources/index.js';
+import { roomPreview } from './jam.js';
+import { googleClientId, readSession } from './auth.js';
+import { windowLimit, visitor } from './limits.js';
+import { log, metricsText, count } from './log.js';
+import { clean } from './text.js';
+
+// The same list is in vercel.json. tests/unit/headers.test.mjs fails when they differ.
+export const securityHeaders = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' https://www.youtube.com https://s.ytimg.com https://accounts.google.com/gsi/client",
+    "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' https: blob: data:",
+    "connect-src 'self' wss: https:",
+    "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+    "font-src 'self'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+  ].join('; '),
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Permissions-Policy': 'autoplay=(self "https://www.youtube.com"), encrypted-media=(self "https://www.youtube.com"), fullscreen=(self "https://www.youtube.com"), picture-in-picture=(self "https://www.youtube.com"), screen-wake-lock=(self), display-capture=(self), camera=(), microphone=(self), geolocation=(), payment=()',
+};
+
+const json = (res, status, body, cache = 'no-store') => {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', cache);
+  res.end(JSON.stringify(body));
+};
+const query = req => new URL(req.url, 'http://local').searchParams;
+async function readBody(req, max) {
+  if (req.body && typeof req.body === 'object') return req.body;
+  let raw = '';
+  for await (const chunk of req) { raw += chunk; if (raw.length > max) throw Object.assign(new Error('Too large'), { status: 413 }); }
+  try { return JSON.parse(raw || '{}'); } catch { return {}; }
+}
+
+/** Lets the website call this server when it lives at another address (SITE_URL). Returns true when the request is done. */
+export function crossSite(req, res) {
+  const { origin } = req.headers;
+  if (!origin || !config.siteOrigins.includes(origin)) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  if (req.method !== 'OPTIONS') return false;
+  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, DELETE');
+  res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
+  res.setHeader('Access-Control-Max-Age', '86400');
+  res.statusCode = 204;
+  res.end();
+  return true;
+}
+
+export function configHandler(req, res) {
+  json(res, 200, {
+    version: config.version, iceServers: iceServers(), turn: config.turnUrls.length > 0, googleClientId: googleClientId || null, analytics: config.onVercel,
+    sources: sources.status(), sync: store.enabled && !!googleClientId,
+  });
+}
+
+const allowSearch = windowLimit(90, 60 * 1000);
+/** /api/search?q=…&kind=all|songs|radio|videos */
+export async function searchHandler(req, res) {
+  if (!allowSearch(visitor(req))) return json(res, 429, { ok: false, error: 'You’re searching very fast. Wait a few seconds and try again.' });
+  const q = clean(query(req).get('q'), 100);
+  const kind = ['songs', 'radio', 'videos'].includes(query(req).get('kind')) ? query(req).get('kind') : 'all';
+  if (!q) return json(res, 400, { ok: false, error: 'Type something to search for.' });
+  const r = await sources.search(q, kind);
+  if (r.down.length === 3) return json(res, 502, { ok: false, error: 'Search isn’t available right now. Try again in a minute, or paste a link.' });
+  json(res, 200, { ok: true, ...r, youtube: sources.status().youtube }, r.down.length ? 'no-store' : 'public, s-maxage=600, stale-while-revalidate=3600');
+}
+/** /api/browse?shelf=trending | desi | genre:lofi | mood:party | radio:hindi */
+export async function browseHandler(req, res) {
+  if (!allowSearch(visitor(req))) return json(res, 429, { ok: false, error: 'Too many requests. Wait a few seconds.' });
+  try {
+    const items = await sources.browse(clean(query(req).get('shelf'), 40));
+    if (!items) return json(res, 404, { ok: false, error: 'No such shelf.' });
+    json(res, 200, { ok: true, items }, items.length ? 'public, s-maxage=900, stale-while-revalidate=86400' : 'no-store');
+  } catch { json(res, 502, { ok: false, error: 'Couldn’t load music right now. Try again in a minute.' }); }
+}
+
+// ---------- library sync for signed-in people ----------
+const slim = t => (t && typeof t === 'object' && typeof t.ref === 'string' && ['audius', 'radio', 'youtube', 'jamendo', 'link'].includes(t.src) ? {
+  src: t.src, ref: clean(t.ref, 1000), title: clean(t.title, 200), author: clean(t.author, 100), duration: Math.max(0, Number(t.duration) || 0),
+  art: /^https:\/\//.test(t.art || '') ? String(t.art).slice(0, 600) : '', live: !!t.live, at: Number(t.at) || 0,
+} : null);
+const songs = (list, max) => (Array.isArray(list) ? list : []).slice(0, max).map(slim).filter(Boolean);
+export function cleanLibrary(b) {
+  return {
+    liked: songs(b.liked, 1000), history: songs(b.history, 200), at: Number(b.at) || Date.now(),
+    playlists: (Array.isArray(b.playlists) ? b.playlists : []).slice(0, 100).map(p => ({ id: clean(p?.id, 24), name: clean(p?.name, 60) || 'Playlist', at: Number(p?.at) || 0, items: songs(p?.items, 500) })).filter(p => p.id),
+  };
+}
+const allowLibrary = windowLimit(60, 60 * 1000);
+export async function libraryHandler(req, res) {
+  const me = readSession(String(req.headers.authorization || '').replace(/^Bearer /, ''));
+  if (!me) return json(res, 401, { ok: false, error: 'Sign in to sync your library.' });
+  if (!store.enabled) return json(res, 501, { ok: false, error: 'Library sync isn’t set up on this server.' });
+  if (!allowLibrary(visitor(req))) return json(res, 429, { ok: false, error: 'Too many requests.' });
+  try {
+    if (req.method === 'GET') return json(res, 200, { ok: true, library: await store.getLibrary(me.sub) });
+    if (req.method === 'PUT') { await store.setLibrary(me.sub, cleanLibrary(await readBody(req, 900000))); return json(res, 200, { ok: true }); }
+    if (req.method === 'DELETE') { await store.deleteLibrary(me.sub); return json(res, 200, { ok: true }); }
+    json(res, 405, { ok: false });
+  } catch (e) {
+    if (e.status !== 413) log.error('library', e);
+    json(res, e.status || 500, { ok: false, error: e.status === 413 ? 'That library is too big to sync.' : 'Couldn’t sync your library.' });
+  }
+}
+
+// ---------- invites ----------
+const allowPeek = windowLimit(240, 60 * 1000);
+/** /api/room/CODE: what an outsider may know about a room. The website asks this to write link previews. */
+export async function roomHandler(req, res, codeParam) {
+  const code = String(codeParam || '').toUpperCase();
+  if (!/^[A-Z2-9]{6}$/.test(code)) return json(res, 400, { ok: false });
+  if (!allowPeek(visitor(req))) return json(res, 429, { ok: false });
+  const room = await roomPreview(code).catch(() => null);
+  json(res, 200, { ok: true, room: room ? { name: room.name, now: room.now } : null });
+}
+/** The room behind a code: from this server, or from the live server when that's somewhere else (it may be asleep: don't wait long). */
+async function lookAt(code) {
+  if (!config.liveUrl) return roomPreview(code);
+  const r = await fetch(`${config.liveUrl}/api/room/${code}`, { signal: AbortSignal.timeout(2500) });
+  return r.ok ? (await r.json()).room : null;
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** /r/CODE: a tiny page with link-preview tags for WhatsApp, Instagram and others, which then opens the room. */
+export async function inviteHandler(req, res, codeParam) {
+  const code = String(codeParam || query(req).get('code') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
+  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].replace(/[^\w.:-]/g, '');
+  const origin = `${proto === 'http' ? 'http' : 'https'}://${host}`;
+  const room = code.length === 6 ? await lookAt(code).catch(() => null) : null;
+  const title = room ? `Join “${room.name}” on JamRoom` : 'You’re invited to a JamRoom';
+  const desc = room?.now ? `Playing now: ${room.now.title}${room.now.author ? ` by ${room.now.author}` : ''}. Tap to listen together, in sync.` : 'Listen together, in sync. Lock your phone and it keeps playing.';
+  const image = /^https:/.test(room?.now?.art || '') ? room.now.art : `${origin}/og.png`;
+  const target = code.length === 6 ? `/?room=${code}` : '/';
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
+  res.end(`<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="JamRoom">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(`${origin}/r/${code}`)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(image)}">
+<meta name="theme-color" content="#16130e">
+<meta http-equiv="refresh" content="0;url=${esc(target)}">
+<link rel="icon" href="/icons/icon-192.png">
+</head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#16130e;color:#f6f2ea;font:18px system-ui,sans-serif">
+<p>Opening JamRoom… <a style="color:#f2b544" href="${esc(target)}">Continue</a></p>
+</body></html>`);
+}
+
+// ---------- browser error reports ----------
+const allowReport = windowLimit(20, 60 * 1000);
+export async function reportHandler(req, res) {
+  if (!allowReport(visitor(req))) return json(res, 429, { ok: false });
+  const body = await readBody(req, 8000).catch(() => ({}));
+  const pick = (k, n) => String(body?.[k] ?? '').slice(0, n);
+  count('client_errors');
+  // Room codes work like keys, so they're taken out before anything is logged.
+  const hide = s => s.replace(/([?&]room=|\/r\/)[A-Z0-9]{6}/gi, '$1(code)');
+  log.warn('client_error', { message: hide(pick('message', 300)), source: hide(pick('source', 200)), stack: hide(pick('stack', 1200)), page: hide(pick('page', 200)), ua: String(req.headers['user-agent'] || '').slice(0, 160) });
+  json(res, 200, { ok: true });
+}
+
+// ---------- operations ----------
+/** The process is up. */
+export const healthHandler = (req, res) => json(res, 200, { ok: true, version: config.version });
+/** Ready for people: storage answers (or isn't used). Load balancers should use this one. */
+export async function readyHandler(req, res) {
+  const ok = await store.healthy();
+  json(res, ok ? 200 : 503, { ok, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
+}
+/** Prometheus metrics. Off until METRICS_TOKEN is set; then send it as a Bearer token. */
+export function metricsHandler(req, res) {
+  if (!config.metricsToken || req.headers.authorization !== `Bearer ${config.metricsToken}`) return json(res, 404, { ok: false });
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/plain; version=0.0.4');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(metricsText());
+}

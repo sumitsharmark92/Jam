@@ -1,0 +1,6 @@
+/* The same line as in a room, filling slowly: quick at first, then patient. */
+.wake .dlg-body { display: grid; gap: 1rem; padding-block: 1.6rem 1.2rem; }
+.wake h2 { font-size: 2.2rem; }
+.wake-line { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.wake-line i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; animation: waking 75s cubic-bezier(.12, .55, .35, 1) forwards; }
+@keyframes waking { from { transform: scaleX(.02); } to { transform: scaleX(.96); } }

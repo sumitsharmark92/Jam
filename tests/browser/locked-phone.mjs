@@ -1,0 +1,142 @@
+// The promise of JamRoom, tested: the music keeps playing when the phone is locked.
+// Real Chrome, a tab that is really hidden, a real server, other people in the room.
+//   xvfb-run -a node tests/browser/locked-phone.mjs          about 3 minutes
+//   xvfb-run -a node tests/browser/locked-phone.mjs --long    adds 8 minutes in the background
+import { startChrome } from './chrome.mjs';
+import { startFakeMusic, DURATIONS } from '../fake-music.mjs';
+import { person, startServer, until, wait } from '../helpers.mjs';
+
+let failed = 0;
+const check = (ok, label, note = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' ? ` (${note})` : ''}`); if (!ok) failed++; };
+const PORT = 4210, MUSIC = 4211;
+let music = await startFakeMusic(MUSIC);
+const env = { JAM_FAKE_MUSIC: music.url };
+let server = await startServer(PORT, env);
+const chrome = await startChrome();
+const song = i => ({ src: 'audius', ref: `fake${i}` });
+
+/** What the phone is doing, measured inside the hidden tab. Silence is timed in a worker, which isn't throttled. */
+const probe = () => {
+  const a = window.__jam.audio;
+  const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'])));
+  let last = a.currentTime, at = performance.now(), quiet = 0;
+  window.__gaps = [];
+  w.onmessage = () => { const n = a.currentTime, t = performance.now(); if (a.paused || n === last) quiet += t - at; else { if (quiet > 120) window.__gaps.push(Math.round(quiet)); quiet = 0; } last = n; at = t; };
+  window.__ticks = 0;
+  setInterval(() => window.__ticks++, 100);
+};
+const look = () => { const j = window.__jam, i = j.plan()?.item; return { hidden: document.hidden, song: i?.title, ref: i?.ref, t: j.audio.currentTime, playing: !j.audio.paused, src: j.audio.src.slice(0, 5), drift: j.syncInfo().drift, hush: j.syncInfo().hush, lock: navigator.mediaSession.metadata?.title, state: navigator.mediaSession.playbackState, gaps: window.__gaps }; };
+
+try {
+  // The host is on another device; the phone joins from an invite and taps once.
+  const host = person(`http://localhost:${PORT}`, 'Asha', 'host-1');
+  const { state } = await host.create();
+  await host.ask('room:settings', { autoplay: false });
+  await host.ask('song:add', { tracks: [song(3), song(5), song(1), song(0), song(6)], mode: 'now' });
+  const phone = await chrome.tab(`http://localhost:${PORT}/?room=${state.code}`, { before: "localStorage.setItem('jam:name','Priya')" });
+  await phone.tap('#joinGo');
+  await phone.until(() => window.__jam.S.roomCode && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5, 'music after one tap');
+  check(true, 'one tap on “Join and listen” starts the music');
+  await phone.run(probe);
+
+  // ---------- lock the phone ----------
+  const other = await chrome.tab('about:blank');
+  await other.show();
+  let s = await phone.run(look);
+  check(s.hidden, 'the tab is really hidden');
+  const t0 = await phone.run(() => window.__ticks);
+  await wait(5000);
+  const ticks = (await phone.run(() => window.__ticks)) - t0;
+  check(ticks < 15, 'Chrome is throttling this tab like a phone would', `${ticks} timer ticks in 5 s instead of 50`);
+  check((await phone.run(look)).playing, 'the music plays on');
+  check((await host.sees(r => r.users.find(u => u.name === 'Priya')?.status === 'pocket', 'pocket status')) !== null, 'friends see “phone locked, still listening”');
+
+  // ---------- songs change by themselves ----------
+  for (const ref of ['fake5', 'fake1']) {
+    await until(async () => { const x = await phone.run(look); return x.ref === ref && x.playing && x.t > 1; }, { what: ref, timeout: 32000 });
+    s = await phone.run(look);
+    check(s.hidden && s.lock === s.song, `the next song starts in the background: ${s.song}`, `drift ${s.drift} ms, lock screen shows “${s.lock}”`);
+  }
+  s = await phone.run(look);
+  check(s.src === 'blob:', 'songs were already on the phone before they started');
+  check(!s.gaps.length, 'no silence between songs', s.gaps.length ? `${s.gaps.join(', ')} ms` : 'nothing over 120 ms');
+
+  // ---------- the host pauses, then plays again ----------
+  await host.ask('player:pause');
+  await until(async () => (await phone.run(look)).hush, { what: 'quiet waiting', timeout: 5000 });
+  check((await phone.run(look)).state === 'paused', 'when the host pauses, the locked phone goes quiet and stays reachable');
+  await wait(6000);
+  await host.ask('player:play');
+  await until(async () => { const x = await phone.run(look); return !x.hush && x.playing && x.ref === 'fake1'; }, { what: 'resuming', timeout: 5000 });
+  check(true, 'when the host plays again, the locked phone joins in by itself');
+
+  // ---------- lock-screen buttons ----------
+  await until(async () => Math.abs((await phone.run(look)).drift) < 100, { what: 'sync', timeout: 6000 });
+  await phone.run(() => window.__jam.press.pause());
+  await until(async () => !(await phone.run(look)).playing, { what: 'pause' });
+  check(host.room.playing && host.room.users.find(u => u.name === 'Priya').status !== 'listening', 'a guest’s lock-screen pause stops only their phone');
+  await wait(1500);
+  await phone.run(() => window.__jam.press.play());
+  await until(async () => { const x = await phone.run(look); return x.playing && Math.abs(x.drift) < 150; }, { what: 'live again', timeout: 6000 });
+  check(true, 'lock-screen play joins back in at the live position');
+
+  // ---------- a YouTube video in the middle ----------
+  await host.ask('song:add', { track: { src: 'youtube', ref: 'FAKEVIDEO00' }, mode: 'now' });
+  await until(async () => (await phone.run(look)).hush, { what: 'video on', timeout: 6000 });
+  s = await phone.run(look);
+  check(/^Video in the room/.test(s.lock), 'a YouTube video never plays on a locked phone; the lock screen says what’s on');
+  await wait(2500);
+  await host.ask('media:next');
+  await until(async () => { const x = await phone.run(look); return x.playing && !x.hush && x.ref === 'fake0'; }, { what: 'song after the video', timeout: 6000 });
+  check(true, 'the music comes back with the next song');
+
+  // ---------- no signal at all ----------
+  await until(() => phone.run(() => window.__jam.syncInfo().ready), { what: 'the next song to load early', timeout: 20000 });
+  await host.ask('player:seek', { position: DURATIONS[0] - 5 });
+  await until(async () => (await phone.run(look)).t > DURATIONS[0] - 5.5, { what: 'the seek' });
+  await phone.run(() => { window.__gaps.length = 0; });
+  server.child.kill('SIGKILL');
+  music.close();
+  await until(async () => { const x = await phone.run(look); return x.ref === 'fake6' && x.playing && x.t > 2; }, { what: 'the next song without a connection', timeout: 12000 });
+  s = await phone.run(look);
+  check(s.hidden && s.playing, `server and internet gone: the phone still moves on to ${s.song}`, s.gaps.length ? `silence ${s.gaps.join(', ')} ms` : 'no silence');
+  music = await startFakeMusic(MUSIC);
+  server = await startServer(PORT, env);
+  await phone.until(() => window.__jam.S.myId && document.body.classList.contains('offline') === false && window.__jam.connected(), 'reconnecting', 20000);
+  s = await phone.run(look);
+  check(s.playing && s.ref === 'fake6', 'back online: same room, same song, never stopped', `drift ${s.drift} ms`);
+
+  // ---------- a long time in the pocket ----------
+  if (process.argv.includes('--long')) {
+    await phone.run(() => { window.__gaps.length = 0; });
+    const back = person(`http://localhost:${PORT}`, 'Asha', 'host-1');
+    await back.join(state.code, { restore: { pass: host.pass } });
+    await back.ask('room:settings', { repeat: 'all' });
+    await back.ask('song:add', { tracks: [song(2), song(4), song(7), song(8), song(9)], mode: 'now' });
+    const began = Date.now(), seen = new Set();
+    while (Date.now() - began < 8 * 60000) {
+      await wait(4000);
+      const x = await phone.run(look);
+      seen.add(x.ref);
+      if (!x.hidden || !x.playing || x.hush) { await wait(1500); const y = await phone.run(look); if (!y.playing || y.hush) { check(false, 'stopped in the background', JSON.stringify(y)); break; } }
+    }
+    s = await phone.run(look);
+    check(s.playing && seen.size >= 5, 'still playing after 8 more minutes in the background', `${seen.size} different songs, drift ${s.drift} ms, silences ${s.gaps.length ? s.gaps.join(', ') : 'none'}`);
+    back.close();
+  }
+
+  // ---------- unlock ----------
+  await phone.show();
+  await phone.until(() => !document.hidden, 'the phone being unlocked');
+  await wait(1500);
+  s = await phone.run(look);
+  check(s.playing && Math.abs(s.drift) < 150, 'unlocking: still playing, in step', `drift ${s.drift} ms`);
+  check(!phone.errors.length, 'no errors on the page', phone.errors.join(' | ').slice(0, 300));
+  host.close();
+} catch (e) { console.error(e); failed++; } finally {
+  await chrome.stop();
+  await server.stop().catch(() => {});
+  music.close();
+}
+console.log(failed ? `\n${failed} check(s) failed` : '\nAll locked-phone checks passed');
+process.exit(failed ? 1 : 0);

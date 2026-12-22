@@ -1,0 +1,72 @@
+// Audius: a free, open catalogue where artists upload their own music. Full songs, no key needed,
+// and phones may play them with the screen locked. https://docs.audius.co
+// Its rule is to always credit the artist, so every song keeps its artist name and a link to its page.
+import { config } from '../config.js';
+import { clean, httpsUrl } from '../text.js';
+import { APP, cached, fetchJson, remember, recall } from './util.js';
+
+// People sometimes upload other artists' recordings there. Titles copied from file-sharing sites
+// and film labels are the usual sign, so those are left out.
+const LOOKS_COPIED = /\b(?:64|96|128|160|192|256|320)\s?k(?:bps)?\b|mp3[_ -]?\d+ ?k|\bfull (?:video|song|audio)\b|\blyrical\b|official (?:video|audio|music video)|pagal ?world|dj ?punjab|mr-?jatt|dj ?maza|webmusic|jukebox|\bt-?series\b|zee music|sony music|\byrf\b|\bvevo\b/i;
+const NOT_MUSIC = new Set(['Podcasts', 'Audiobooks', 'Comedy', 'Spoken Word']);
+
+async function get(path, params = {}) {
+  const qs = new URLSearchParams({ ...params, app_name: APP });
+  let last;
+  for (const host of config.audiusHosts) {
+    try {
+      const j = await fetchJson(`${host}/v1${path}?${qs}`, { source: 'audius', headers: config.audiusKey ? { 'x-api-key': config.audiusKey } : {} });
+      return { host, data: j.data };
+    } catch (e) { last = e; if (e.status === 404) break; }
+  }
+  throw last;
+}
+
+function toTrack(t, host) {
+  if (!t?.id || !/^[A-Za-z0-9]{3,20}$/.test(t.id)) return null;
+  if (t.is_delete || t.is_unlisted || t.is_available === false || t.is_streamable === false || t.is_stream_gated || t.access?.stream === false) return null;
+  const title = clean(t.title, 200);
+  if (!title || NOT_MUSIC.has(t.genre) || LOOKS_COPIED.test(title)) return null;
+  const others = config.audiusHosts.filter(h => h !== host);
+  const stream = h => `${h}/v1/tracks/${t.id}/stream?app_name=${APP}`;
+  return {
+    src: 'audius', ref: t.id, type: 'audio', bg: true, title,
+    author: clean(t.user?.name || t.user?.handle, 100), duration: Math.max(0, Number(t.duration) || 0),
+    art: httpsUrl(t.artwork?.['480x480'] || t.artwork?.['150x150']), artBig: httpsUrl(t.artwork?.['1000x1000'] || t.artwork?.['480x480']),
+    url: stream(host), alt: others.map(stream), page: t.permalink ? `https://audius.co${t.permalink}` : 'https://audius.co',
+    genre: clean(t.genre, 40), mood: clean(t.mood, 40), bpm: Math.round(Number(t.bpm) || 0),
+  };
+}
+const toTracks = ({ data, host }) => remember((Array.isArray(data) ? data : []).map(t => toTrack(t, host)).filter(Boolean));
+
+export const search = (q, limit = 14) => cached(`audius:s:${q.toLowerCase()}`, 10 * 60000,
+  async () => toTracks(await get('/tracks/search', { query: q, limit: 30 }))).then(list => list.slice(0, limit));
+
+export const trending = ({ genre = '', time = 'week' } = {}) => cached(`audius:t:${genre}:${time}`, 15 * 60000,
+  async () => toTracks(await get('/tracks/trending', { time, limit: 100, ...(genre ? { genre } : {}) })));
+
+export async function track(ref) {
+  if (!/^[A-Za-z0-9]{3,20}$/.test(ref)) return null;
+  const hit = recall('audius', ref);
+  if (hit) return hit;
+  const { data, host } = await get(`/tracks/${ref}`);
+  const t = toTrack(Array.isArray(data) ? data[0] : data, host);
+  if (t) remember([t]);
+  return t;
+}
+
+/** A pasted audius.co/artist/song link. */
+export async function fromLink(url) {
+  const { data, host } = await get('/resolve', { url });
+  const list = (Array.isArray(data) ? data : data?.tracks || [data]).map(t => toTrack(t, host)).filter(Boolean);
+  return remember(list);
+}
+
+/** Songs that follow well: same genre first, then the same mood. */
+export async function similar(item) {
+  const byGenre = item.genre ? await trending({ genre: item.genre, time: 'month' }).catch(() => []) : [];
+  const all = byGenre.length >= 12 ? byGenre : [...byGenre, ...await trending({ time: 'month' }).catch(() => [])];
+  const score = t => (t.genre === item.genre ? 2 : 0) + (t.mood && t.mood === item.mood ? 2 : 0) + (item.bpm && t.bpm && Math.abs(t.bpm - item.bpm) < 12 ? 1 : 0);
+  return all.filter(t => t.ref !== item.ref && t.duration >= 80 && t.duration <= 600)
+    .map((t, i) => ({ t, s: score(t) - i / 60 })).sort((a, b) => b.s - a.s).map(x => x.t);
+}

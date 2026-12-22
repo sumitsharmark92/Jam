@@ -1,0 +1,125 @@
+// Drives a real Chrome through its DevTools protocol, with nothing faked: a tab behind another tab is
+// truly hidden, timers are throttled as on a phone, and sound needs a real tap. (Test frameworks
+// usually pretend every page is visible, which would make a locked-phone test meaningless.)
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { until, wait } from '../helpers.mjs';
+
+export const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+const PATHS = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+
+export async function startChrome({ port = 9333, userAgent = ANDROID, size = '430,900', headless = false, args = [] } = {}) {
+  const bin = PATHS.find(p => p && existsSync(p));
+  if (!bin) throw new Error('Chrome not found. Set CHROME_PATH.');
+  const dir = mkdtempSync(path.join(tmpdir(), 'jam-chrome-'));
+  const child = spawn(bin, [
+    `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${size}`, `--user-agent=${userAgent}`, '--no-first-run', '--no-default-browser-check', '--mute-audio',
+    '--autoplay-policy=document-user-activation-required', '--no-sandbox', '--disable-search-engine-choice-screen', '--disable-component-update', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(headless ? ['--headless=new'] : []), ...args, 'about:blank',
+  ], { stdio: 'ignore' });
+  process.on('exit', () => child.kill('SIGKILL')); // never leave a browser behind
+  const http = `http://127.0.0.1:${port}`;
+  await until(async () => { try { return (await fetch(`${http}/json/version`)).ok; } catch { return false; } }, { what: 'Chrome', timeout: 20000 });
+  const browser = await connect((await (await fetch(`${http}/json/version`)).json()).webSocketDebuggerUrl);
+  const fakeYouTube = readFileSync(new URL('./fake-youtube.js', import.meta.url), 'utf8');
+  return {
+    /** A different person: their own window, storage and (optionally) a phone-sized touch screen. */
+    async person(url, { name = '', face = '', phone = false, width = phone ? 390 : 1440, height = phone ? 844 : 900, before = '', scale = 1 } = {}) {
+      const { browserContextId } = await browser.send('Target.createBrowserContext');
+      const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true, width, height });
+      const page = await connect(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
+      page.context = browserContextId;
+      await page.send('Page.enable'); await page.send('Runtime.enable');
+      // Everything outside this computer is off, apart from a stand-in for YouTube's player.
+      page.on('Fetch.requestPaused', ({ requestId, request }) => {
+        if (request.url.startsWith('https://www.youtube.com/iframe_api')) page.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }], body: Buffer.from(fakeYouTube).toString('base64') }).catch(() => {});
+        else page.send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }).catch(() => {});
+      });
+      await page.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
+      await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: phone });
+      await page.send('Emulation.setUserAgentOverride', { userAgent: phone ? ANDROID : (await browser.send('Browser.getVersion')).userAgent.replace('Headless', '') });
+      if (phone) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      const set = (k, v) => (v ? `localStorage.getItem('${k}') || localStorage.setItem('${k}', ${JSON.stringify(v)});` : '');
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${set('jam:name', name)} ${set('jam:face', face)} } catch {} ${before}` });
+      page.open = async u => { const loaded = new Promise(r => page.on('Page.loadEventFired', r)); await page.send('Page.navigate', { url: u }); await Promise.race([loaded, wait(8000)]); await wait(250); };
+      page.quit = async () => { page.close(); await browser.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {}); };
+      await page.open(url);
+      return page;
+    },
+    async tab(url, { before = '' } = {}) {
+      const t = await (await fetch(`${http}/json/new?about:blank`, { method: 'PUT' })).json();
+      const page = await connect(t.webSocketDebuggerUrl);
+      page.id = t.id;
+      page.show = async () => { await fetch(`${http}/json/activate/${t.id}`); await wait(400); };
+      await page.send('Page.enable'); await page.send('Runtime.enable');
+      if (before) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: before });
+      await page.show();
+      const loaded = new Promise(r => page.on('Page.loadEventFired', r));
+      await page.send('Page.navigate', { url });
+      await Promise.race([loaded, wait(8000)]);
+      return page;
+    },
+    async stop() { child.kill(); await wait(300); rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); },
+  };
+}
+
+async function connect(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  let n = 0;
+  const waiting = new Map(), listeners = [];
+  ws.onmessage = ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w.no(new Error(m.error.message)); else w.ok(m.result); } else listeners.filter(l => l[0] === m.method).forEach(l => l[1](m.params));
+  };
+  const page = {
+    errors: [],
+    send: (method, params = {}) => new Promise((ok, no) => { const id = ++n; waiting.set(id, { ok, no }); ws.send(JSON.stringify({ id, method, params })); }),
+    on: (method, fn) => listeners.push([method, fn]),
+    /** Runs a function in the page and returns its value. */
+    async run(fn, ...args) {
+      const r = await page.send('Runtime.evaluate', { expression: `(${fn})(${args.map(a => JSON.stringify(a)).join(',')})`, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+      return r.result.value;
+    },
+    until: (fn, what, timeout = 10000) => until(() => page.run(fn), { what, timeout }),
+    /** A real tap: it counts as a person touching the page. */
+    async tap(selector) {
+      let before = null;
+      const at = await until(async () => {
+        const p = await page.run(s => {
+          const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && !x.disabled);
+          if (!e) return null;
+          e.scrollIntoView({ block: 'nearest', inline: 'center' });
+          const r = e.getBoundingClientRect();
+          return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+        }, selector);
+        const still = p && before && Math.hypot(p.x - before.x, p.y - before.y) < 1; // wait for it to stop moving, as a person would
+        before = p;
+        return still ? p : null;
+      }, { what: `something to tap at ${selector}` });
+      for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+      await wait(120);
+    },
+    async type(selector, text) {
+      await page.run(s => { const e = document.querySelector(s); e.focus(); e.select?.(); }, selector);
+      await page.send('Input.insertText', { text });
+      await wait(60);
+    },
+    async key(key, code = key) { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ' ': 32 }[key] || key.toUpperCase().charCodeAt(0), ...(type === 'keyDown' && key === 'Enter' ? { text: '\r' } : {}) }); await wait(80); },
+    async drag(selector, dy, { steps = 8 } = {}) {
+      const r = await page.run(s => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 14) }; }, selector);
+      const m = (type, y, buttons) => page.send('Input.dispatchMouseEvent', { type, x: r.x, y, button: 'left', buttons, clickCount: 1 });
+      await m('mousePressed', r.y, 1);
+      for (let i = 1; i <= steps; i++) { await m('mouseMoved', r.y + (dy * i) / steps, 1); await wait(16); }
+      await m('mouseReleased', r.y + dy, 0);
+      await wait(450);
+    },
+    text: s => page.run(q => document.querySelector(q)?.innerText?.trim() ?? null, s),
+    async shot(file) { const { data } = await page.send('Page.captureScreenshot', { format: 'png' }); const { writeFileSync } = await import('node:fs'); writeFileSync(file, Buffer.from(data, 'base64')); },
+    close: () => ws.close(),
+  };
+  page.on('Runtime.exceptionThrown', p => page.errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text));
+  return page;
+}

@@ -1,0 +1,7 @@
+.me-top { gap: 1rem; align-items: center; } #mePreview .face { width: 64px !important; height: 64px !important; font-size: 2.1rem !important; }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: .3rem; }
+.faces button { height: 44px; border-radius: var(--r-m); font-size: 1.5rem; line-height: 1; display: grid; place-items: center; }
+.faces button[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+@media (hover: hover) { .faces button:hover { background: var(--surface-2); } }
+.data summary { cursor: pointer; color: var(--muted); min-height: 36px; display: flex; align-items: center; } .data p { margin: .2rem 0 .8rem; font-size: var(--fs-sm); }
+#googleBox { display: grid; gap: .5rem; font-size: var(--fs-sm); }

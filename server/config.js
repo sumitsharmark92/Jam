@@ -1,0 +1,49 @@
+// Every setting the server reads from the environment, in one place. All of them are optional.
+import { readFileSync } from 'node:fs';
+
+const env = process.env;
+const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
+const list = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
+
+export const config = {
+  version: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
+  port: num(env.PORT, 3000),
+  onVercel: !!env.VERCEL,
+  redisUrl: env.REDIS_URL || env.KV_URL || env.UPSTASH_REDIS_URL || '',
+  logLevel: env.LOG_LEVEL || (env.NODE_ENV === 'test' ? 'error' : 'info'),
+  metricsToken: env.METRICS_TOKEN || '',
+  // When the website and the live server are on different hosts:
+  liveUrl: (env.LIVE_URL || '').replace(/\/+$/, ''),                    // set on the website: where the live server is
+  siteOrigins: list(env.SITE_URL).map(u => u.replace(/\/+$/, '')),     // set on the live server: which websites may use it
+  // People
+  googleClientId: env.GOOGLE_CLIENT_ID || '',
+  sessionSecret: env.SESSION_SECRET || '',
+  secretFile: env.SECRET_FILE || '.jamroom-secret',
+  // Music
+  youtubeKey: env.YOUTUBE_API_KEY || '',
+  audiusHosts: list(env.AUDIUS_API).length ? list(env.AUDIUS_API) : ['https://api.audius.co', 'https://discoveryprovider.audius.co'],
+  audiusKey: env.AUDIUS_API_KEY || '',
+  radioHosts: list(env.RADIO_API).length ? list(env.RADIO_API) : ['https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://all.api.radio-browser.info'],
+  jamendoId: env.JAMENDO_CLIENT_ID || '',
+  fakeMusic: env.JAM_FAKE_MUSIC || '', // tests only: base URL of generated test tones
+  // Calls between browsers
+  turnUrls: list(env.TURN_URL),
+  turnUser: env.TURN_USERNAME || '',
+  turnPass: env.TURN_CREDENTIAL || '',
+  // Limits
+  maxRooms: num(env.MAX_ROOMS, 3000),
+  maxPeople: num(env.MAX_PEOPLE_PER_ROOM, 200),
+  relayMbPerDay: num(env.RELAY_MB_PER_DAY, 0), // files and phone screens passed on through the server; 0 means no limit
+  // Load tests come from one address, so they need a higher per-visitor limit.
+  limitScale: num(env.JAM_LIMIT_SCALE, 1),
+  // Tests shorten these waits.
+  hostGraceMs: num(env.JAM_HOST_GRACE_MS, 45000), // how long a host may be gone before someone else takes over
+  beatMs: num(env.JAM_BEAT_MS, 15000),            // how often a server copy tells the others it's alive
+  dropMs: num(env.JAM_DROP_MS, 12000),            // how long someone keeps their place after losing signal
+};
+
+export function iceServers() {
+  const servers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  if (config.turnUrls.length) servers.push({ urls: config.turnUrls, username: config.turnUser, credential: config.turnPass });
+  return servers;
+}

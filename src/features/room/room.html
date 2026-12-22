@@ -1,0 +1,30 @@
+<section class="room" id="roomView" data-panel-view="room" aria-labelledby="nowTitle" hidden>
+  <header class="room-bar">
+    <button type="button" class="icon" id="roomDown" aria-label="Back to browsing, keep listening"><svg class="i"><use href="#i-down"/></svg></button>
+    <button type="button" class="room-id" id="roomId">
+      <b class="cut" id="roomName"></b>
+      <span class="cut" id="roomPeople"></span>
+    </button>
+    <button type="button" class="btn small" id="inviteBtn"><svg class="i s"><use href="#i-invite"/></svg>Invite</button>
+    <button type="button" class="icon" id="roomMenuBtn" aria-label="Room options" aria-haspopup="menu"><svg class="i"><use href="#i-dots"/></svg></button>
+  </header>
+
+  <div class="now" id="now">
+    <!-- @include features/stage/stage.html -->
+    <div class="now-info">
+      <!-- @include features/stage/info.html -->
+      <!-- @include features/line/line.html -->
+      <!-- @include features/stage/controls.html -->
+      <div class="now-foot">
+        <div class="reacts" id="reacts" role="group" aria-label="React to this song"></div>
+        <span class="volume" id="volumeBox"><button type="button" class="icon" id="muteBtn" aria-label="Mute"><svg class="i"><use href="#i-volume"/></svg></button><input type="range" id="volume" min="0" max="100" aria-label="Volume on this device"></span>
+      </div>
+      <div class="floats" id="floats" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div class="next-strip" id="nextStrip" hidden>
+    <div class="shelf-head"><h2>Up next</h2><button type="button" class="link" id="nextAll">See the queue</button></div>
+    <div class="strip" id="nextCovers"></div>
+  </div>
+</section>

@@ -1,1 +1,61 @@
-# Jam
+# JamRoom
+
+Listen together: the same song at the same second on every phone, even with the phone locked. No sign-up and nothing to install. Start a room, send the link, press play.
+
+**Live at [sumit-labs.me](https://sumit-labs.me)**
+
+![A room on a phone](public/screens/room.png)
+
+## What it does
+
+**It keeps playing with the phone locked.** The server keeps the time, not somebody's phone, and the next songs are already on your device. So music carries on in your pocket, in another app, through a tunnel, and even while the server restarts. Play, pause and skip work from the lock screen.
+
+**It stays in step.** Every device checks the server's clock and nudges its speed by amounts nobody can hear. If a Bluetooth speaker sounds late, there's a slider for that device.
+
+**Music from places that allow it**
+- Songs from [Audius](https://audius.co), where artists share their own music
+- Thousands of radio stations through [Radio Browser](https://www.radio-browser.info), with Hindi, Punjabi, Tamil and more on the front page
+- Songs from your own phone, sent straight to your friends' phones in private rooms
+- YouTube links and videos (with the screen on, which is YouTube's rule), and direct links to audio or video files
+
+**A room that runs itself:** votes move songs up, half the room can skip one, "take turns" mixes everyone's songs fairly, and autoplay carries on when the queue runs out. Hosts can add co-hosts, approve songs first, lock the room, mute or remove people.
+
+**Things to do together:** chat with replies and reactions, voice over the music, screen sharing from a laptop, Guess the Song, a big-screen party view, and a recap at the end.
+
+**Things for just you:** pause only yourself and slide back in, sleep timer, use the phone as a remote, liked songs and playlists.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 22.
+
+```bash
+npm ci
+npm run dev      # http://localhost:3000, rebuilds when you save a file
+```
+
+Everything works without any settings. `.env.example` lists the optional ones: YouTube search, Google sign-in, Redis, call relays.
+
+To try it on your phone, open `http://<your computer's address>:3000` on the same Wi-Fi. Voice, screen sharing and installing need HTTPS, so those work only on the real site.
+
+## Check it
+
+```bash
+npm run check          # code mistakes, build, and the server's tests
+npm run test:phone     # music on a locked phone, in real Chrome
+npm run test:app       # the whole app, several people in real browsers
+npm run test:screens   # nine screen sizes and accessibility
+npm run test:load      # a thousand people at once
+```
+
+On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Results from the last full run are in [AUDIT.md](AUDIT.md).
+
+## Good to know
+
+- **YouTube stops when the phone locks.** YouTube allows playback only while its player can be seen. The app marks those songs "Screen on", and a host can turn on a "Pocket room" that leaves them out.
+- **On an iPhone, use Safari** rather than the Home Screen icon. Apple has open bugs where installed web apps stop between songs.
+- **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste one of their links and JamRoom searches for the song by name instead.
+- **Voice and screen sharing connect people directly.** A few strict office and college networks block that. A TURN server fixes it (`TURN_URL`).
+
+## Find your way around
+
+[ARCHITECTURE.md](ARCHITECTURE.md) is the map of the code and how to add a feature. [DEPLOY.md](DEPLOY.md) is how the site is hosted, how to update it, and how to undo an update. [AUDIT.md](AUDIT.md) is what was tested and what wasn't.

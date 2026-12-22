@@ -1,0 +1,11 @@
+/* The invite: a full page in the colour of what's playing. */
+dialog.join { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; background: var(--sleeve); }
+/* Built up from the bottom: the button stays under your thumb while the preview above it loads. */
+.join-body { flex: 1; display: grid; align-content: end; justify-content: center; grid-template-columns: minmax(0, 420px); gap: 1.4rem; padding: calc(1.2rem + var(--safe-t)) 1.4rem calc(1.6rem + var(--safe-b)); overflow-y: auto; }
+.join-x { position: absolute; right: .8rem; top: calc(.8rem + var(--safe-t)); }
+.join .cover { width: min(210px, 30dvh); box-shadow: 0 16px 44px rgb(0 0 0 / .35); }
+.join-text { display: grid; gap: .5rem; } .join h2 { font-size: clamp(2.6rem, 11vw, 4rem); }
+.join-form { display: grid; gap: .8rem; } .join-form input { background: var(--sleeve-2) !important; }
+.join-help { display: flex; gap: .6rem; flex-wrap: wrap; }
+.join.closed .cover { filter: grayscale(1); opacity: .6; }
+@media (min-width: 900px) { .join-body { padding-bottom: 16dvh; } }

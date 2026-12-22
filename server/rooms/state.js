@@ -1,0 +1,101 @@
+// What browsers see. The room is sent in slices, so a vote sends the queue and nothing else.
+import { config } from '../config.js';
+import { scramble } from '../text.js';
+import { positionAt } from '../../shared/timeline.js';
+import { net, allUsers, loud, peopleIn, roleOf, canControl } from './model.js';
+
+export const HOST_GRACE_MS = config.hostGraceMs;
+
+export function publicItem(item, { full = false } = {}) {
+  if (!item) return null;
+  const out = {
+    id: item.id, src: item.src, ref: item.ref, type: item.type, title: item.title, author: item.author || '', duration: item.duration || 0,
+    art: item.art || '', url: item.url, bg: item.bg !== false, by: item.by || '', byPid: item.byPid || '',
+    votes: (item.votes || []).length, voters: item.votes || [],
+  };
+  if (item.live) out.live = true;
+  if (item.pinned) out.pinned = true;
+  if (item.auto) out.auto = true;
+  if (item.videoId) out.videoId = item.videoId;
+  if (item.alt?.length) out.alt = item.alt;
+  if (item.src === 'file') Object.assign(out, { size: item.size, mime: item.mime });
+  if (full) Object.assign(out, { artBig: item.artBig || '', page: item.page || '', genre: item.genre || '' });
+  if (item.hidden) {
+    // Guess the Song: playable, but not readable at a glance.
+    return { id: item.id, type: item.type, hidden: true, bg: true, title: 'Mystery song', author: '', duration: 0, art: '', uk: scramble(item.url), alt: [], by: '', byPid: '', votes: 0, voters: [], src: 'game', fid: item.src === 'file' ? scramble(item.ref) : undefined, mime: item.mime };
+  }
+  return out;
+}
+
+export function publicGame(room) {
+  const g = room.game;
+  if (!g) return null;
+  if (g.status === 'loading') return { status: 'loading' };
+  const scores = [...g.scores.values()].sort((a, b) => b.points - a.points)
+    .map(s => ({ pid: s.pid, name: s.name, points: s.points, streak: s.streak || 0, best: s.best || 0, fastest: s.fastest ?? null, correct: s.correct || 0 }));
+  const live = g.status === 'round';
+  return {
+    status: g.status, mode: g.mode || 'type', round: g.round, total: g.total, startsAt: g.roundStart || null, endsAt: g.endsAt, label: g.label, scores,
+    seconds: (g.roundMs || 20000) / 1000, difficulty: g.difficulty || 'normal',
+    answered: (g.answers || []).map(x => x.pid), guessed: g.guessed.map(x => x.pid),
+    choices: g.choices || null, correct: live ? null : g.correct ?? null,
+    hint: live && g.hintAt && Date.now() >= g.hintAt - 200 ? g.hint : null,
+    answer: g.answer && !live ? { title: g.answer.title, author: g.answer.author || '', art: g.answer.artBig || g.answer.art || '', page: g.answer.page || '' } : null,
+  };
+}
+
+const SLICES = {
+  meta(room, users) {
+    const host = users.find(u => u.clientId === room.hostClientId);
+    const someoneCan = users.some(u => canControl(room, u.clientId));
+    const sharing = users.some(u => u.id === room.sharerId);
+    return {
+      name: room.name, theme: room.theme, settings: room.settings, hostId: host?.id || null, hostName: room.hostName, hostAway: !host,
+      awayUntil: !host && room.hostAwaySince && !someoneCan ? room.hostAwaySince + HOST_GRACE_MS : null,
+      sharerId: sharing ? room.sharerId : null, shareMode: sharing ? room.shareMode : null,
+      voice: room.voice.filter(id => users.some(u => u.id === id)),
+      skip: { votes: room.skipVotes.size, needed: Math.max(1, Math.ceil(peopleIn(users) / 2)) },
+    };
+  },
+  play: room => ({ media: publicItem(room.media, { full: true }), playing: room.playing, position: room.position, at: room.at, songReactions: room.songReactions }),
+  queue: room => ({ queue: room.queue.map(q => publicItem(q)), auto: room.auto.map(q => publicItem(q)), pending: room.pending.map(q => publicItem(q)) }),
+  people: (room, users) => ({
+    users: users.map(u => ({
+      id: u.id, pid: u.pid, name: u.name, photo: u.photo || '', face: u.face || '', verified: !!u.verified, role: roleOf(room, u.clientId),
+      muted: room.muted.includes(u.clientId), status: u.dropped ? 'offline' : u.status || 'listening', ...(u.stopped != null ? { stopped: u.stopped } : {}), joined: u.joined || 0,
+    })),
+  }),
+  game: room => ({ game: publicGame(room) }),
+  history: room => ({ history: room.history.filter(h => h.key !== room.media?.key).slice(0, 12).map(q => publicItem(q)) }),
+};
+const ALL = Object.keys(SLICES);
+
+export async function stateMessage(room, reason, slices = ALL, users = null) {
+  users = users || await allUsers(room);
+  return { code: room.code, rev: room.rev, now: Date.now(), reason, slices: Object.fromEntries(slices.map(k => [k, SLICES[k](room, users)])) };
+}
+/** Sends the named slices of a room to everyone in it (every slice when none are named). */
+export async function broadcast(room, reason, ...slices) {
+  if (!slices.length || slices.includes('play') || slices.includes('game')) loud(room);
+  net.io.to(room.code).emit('state', await stateMessage(room, reason, slices.length ? slices : ALL));
+}
+
+/** A room as strangers may see it: invite previews and Live rooms. */
+export function outsideView(room, people) {
+  const m = room.media && !room.media.hidden ? room.media : null;
+  return {
+    code: room.code, name: room.name, description: room.settings.description || '', theme: room.theme, people, host: room.hostName,
+    now: m ? { title: m.title, author: m.author || '', art: m.art || '', live: !!m.live, playing: room.playing } : null,
+    position: positionAt(room, Date.now()), pocket: room.settings.source === 'audio',
+  };
+}
+
+// ---------- messages from the room itself ----------
+export function pushMessage(room, msg) {
+  room.messages.push(msg);
+  if (room.messages.length > 150) room.messages.splice(0, room.messages.length - 150);
+  net.io.to(room.code).emit('chat', msg);
+}
+export function systemMsg(room, text, kind = '') {
+  pushMessage(room, { id: `s${Date.now()}${Math.random().toString(36).slice(2, 6)}`, system: true, kind, text, ts: Date.now() });
+}

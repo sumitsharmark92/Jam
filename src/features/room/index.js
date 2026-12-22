@@ -1,0 +1,171 @@
+// Room: create, join, leave and reconnect, and the shared room state every other feature draws from.
+//
+// Sends:   room:joining (inside the tap), room:entering, state, render, room:entered, room:rejoined,
+//          room:left ({ message }), room:error ({ message, reason, code }), tick (4 times a second)
+// Listens: room:create ({ roomName, privacy, source, then }), room:join (code), room:leave, leave:request
+import './room.css';
+import { $, $$, setText } from '../../ui/dom.js';
+import { on, emit, request } from '../../core/bus.js';
+import { S, people } from '../../core/state.js';
+import { socket, ask, live } from '../../core/socket.js';
+import { forgetClock, serverNow, syncClock } from '../../core/clock.js';
+import { currentView, go } from '../../core/views.js';
+import { toast } from '../../ui/toast.js';
+import { openMenu } from '../../ui/menu.js';
+import { tint } from '../../ui/art.js';
+import { clientId, session as tabSession, rememberRoom } from '../../utils/storage.js';
+import { resetChanged } from '../../utils/changed.js';
+import { positionAt } from '../../../shared/timeline.js';
+import { nowPlaying, whereAmI } from '../../engine/index.js';
+
+const HOME_TITLE = document.title;
+const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach JamRoom. Check your connection and try again.' };
+const identity = () => ({ name: S.profile?.name || S.myName || 'Guest', face: S.myFace, clientId, session: S.session });
+let revs = {}, pass = '';
+socket.on('pass', p => { if (p.code === S.roomCode) pass = p.pass; }); // my role changed
+
+// ---------- state: the server sends slices, newest one wins ----------
+function merge(msg, fresh = false) {
+  if (fresh) { S.room = { code: msg.code }; revs = {}; }
+  for (const [name, data] of Object.entries(msg.slices)) {
+    if (msg.rev < (revs[name] || 0)) continue; // older than what we have: it arrived late
+    revs[name] = msg.rev;
+    Object.assign(S.room, data);
+  }
+  const me = S.room.users?.find(u => u.id === socket.id);
+  if (me) { S.role = me.role; S.isCtl = me.role !== 'member'; S.myPid = me.pid; }
+  S.myId = socket.id;
+  draw();
+  emit('render');
+  emit('state', S.room);
+}
+function draw() {
+  const r = S.room, n = people().length;
+  setText($('#roomName'), r.name);
+  setText($('#roomPeople'), n === 1 ? 'Just you so far' : `${n} listening`);
+  document.body.classList.toggle('is-host', S.isCtl);
+  // Parts marked for hosts, guests or the owner in any feature's HTML.
+  $$('.host-only').forEach(b => { b.hidden = !S.isCtl; });
+  $$('.guest-only').forEach(b => { b.hidden = S.isCtl; });
+  $$('.owner-only').forEach(b => { b.hidden = S.role !== 'owner'; });
+  recolor();
+}
+let tinted = '';
+function recolor() {
+  const m = nowPlaying(), key = `${m?.id}|${m?.hidden}|${m?.art}|${S.room?.theme}`;
+  if (key === tinted) return;
+  tinted = key;
+  tint(m, S.room?.theme);
+  document.title = m && !m.hidden ? `${m.title}, ${S.room.name}` : S.room ? `${S.room.name} on JamRoom` : HOME_TITLE;
+}
+on('engine:change', () => S.room && recolor());
+
+// ---------- in and out ----------
+function enter(res, { then = null, code = '' } = {}) {
+  if (!res?.ok) return emit('room:error', { message: res?.error ?? 'Something went wrong. Try again.', reason: res?.reason || '', code });
+  S.roomCode = res.state.code;
+  S.myPid = res.pid;
+  pass = res.pass;
+  document.body.classList.add('in-room');
+  resetChanged();
+  emit('room:entering', res);
+  merge(res.state, true);
+  tabSession.set('jam:in', S.roomCode);
+  rememberRoom(S.roomCode, S.room.name);
+  history.replaceState(history.state, '', `/?room=${S.roomCode}`);
+  go('room', { focus: true });
+  emit('room:entered', res);
+  if (then) then();
+}
+const CANCELLED = { ok: false, reason: 'cancelled', error: '' };
+async function knock(event, payload) {
+  emit('room:joining'); // inside the tap: this is what lets the browser play sound later
+  const up = await live();
+  if (up !== true) return up === 'cancelled' ? CANCELLED : OFFLINE;
+  const r = await ask(event, { ...identity(), ...payload });
+  return r?.offline ? OFFLINE : r;
+}
+on('room:create', async (o = {}) => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source }), o));
+on('room:join', async code => enter(await knock('room:join', { code }), { code }));
+
+function goOut(message = '') {
+  S.room = null; S.roomCode = null; S.isCtl = false; S.role = 'member'; tinted = '';
+  document.body.classList.remove('in-room', 'is-host', 'sheet');
+  $$('dialog[open]').forEach(d => d.close());
+  tabSession.del('jam:in');
+  history.replaceState({ view: 'home' }, '', '/');
+  document.title = HOME_TITLE;
+  tint(null);
+  emit('room:left', { message });
+  if (currentView() === 'room') go('home', { replace: true });
+}
+function leave() { socket.emit('room:leave', {}); goOut(); }
+on('room:leave', leave);
+export const askToLeave = () => { if (!request('leave:request')) leave(); };
+socket.on('room:kicked', ({ by }) => { goOut(); toast(`${by} removed you from the room.`, { ms: 6000 }); });
+socket.on('room:ended', ({ by }) => { goOut(); toast(`${by} ended the room. Thanks for listening!`, { ms: 6000 }); });
+
+// ---------- live updates and coming back ----------
+socket.on('state', msg => { if (S.room && msg.code === S.roomCode) merge(msg); });
+socket.on('room:sync', ({ state, messages }) => { if (S.room && state.code === S.roomCode) { merge(state); emit('room:synced', { messages }); } }); // the server missed some news for a moment
+
+/** What the server needs to bring this room back if it restarted without storage. */
+function restoreInfo() {
+  const r = S.room, keep = t => t && { id: t.id, src: t.src, ref: t.ref, type: t.type, url: t.url, videoId: t.videoId, title: t.title, author: t.author, duration: t.duration, live: t.live, art: t.art, artBig: t.artBig, by: t.by, byPid: t.byPid, auto: t.auto, size: t.size, mime: t.mime };
+  const at = whereAmI();
+  const all = [r.media, ...r.queue, ...r.auto].filter(Boolean);
+  const i = Math.max(0, all.findIndex(t => t.id === at?.id)), gone = new Set(all.slice(0, i + 1).map(t => t.id));
+  return {
+    pass, was: S.myId, name: r.name, theme: r.theme, settings: r.settings, now: at,
+    media: r.media?.hidden ? null : keep(all[i]), queue: r.queue.filter(t => !gone.has(t.id)).map(keep), auto: r.auto.filter(t => !gone.has(t.id)).map(keep),
+    playing: at ? at.playing : r.playing, position: at ? at.position : positionAt(r, serverNow()),
+  };
+}
+let backing = false;
+async function comeBack() {
+  if (!S.roomCode || backing || S.myId === socket.id) return;
+  backing = true;
+  const code = S.roomCode;
+  const r = await ask('room:join', { code, ...identity(), restore: restoreInfo() });
+  backing = false;
+  if (S.roomCode !== code) return;
+  if (r?.offline) return void setTimeout(comeBack, 1500);
+  if (!r?.ok) {
+    if (r?.reason === 'slow_down') return void setTimeout(comeBack, 5000);
+    goOut();
+    return toast(r?.reason === 'not_found' ? 'That room has ended.' : r?.error || 'Lost the room.', { ms: 6000 });
+  }
+  forgetClock();
+  pass = r.pass;
+  merge(r.state, true);
+  document.body.classList.remove('offline');
+  emit('room:rejoined', r);
+  syncClock();
+}
+socket.on('connect', () => { if (S.roomCode) comeBack(); });
+let offTimer;
+socket.on('disconnect', reason => {
+  clearTimeout(offTimer);
+  offTimer = setTimeout(() => { if (!socket.connected && S.roomCode) { document.body.classList.add('offline'); emit('render'); } }, 1500); // short gaps aren't worth mentioning
+  if (reason === 'io server disconnect') socket.connect();
+});
+window.addEventListener('online', () => { if (!socket.connected) socket.connect(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !socket.connected) socket.connect(); });
+socket.on('hello', ({ version }) => {
+  if (version && version !== __VERSION__) toast('JamRoom has been updated.', { action: { label: 'Refresh', run: () => location.reload() }, ms: 15000 });
+});
+
+setInterval(() => { if (S.room && !document.hidden) emit('tick'); }, 250);
+
+// ---------- the room's own bar ----------
+$('#roomDown').onclick = () => go('home');
+$('#roomId').onclick = () => emit('tab:show', 'people');
+$('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
+  { label: S.isCtl ? 'Room settings' : 'Settings', icon: 'gear', run: () => emit('settings:open') },
+  { label: 'Listening options', icon: 'device', run: () => emit('listening:open') },
+  { label: 'Big screen', icon: 'big', run: () => emit('big:toggle') },
+  { label: 'Share a screen', icon: 'screen', run: () => emit('screen:open') },
+  { label: 'Room recap', icon: 'recap', run: () => emit('recap:open') },
+  '-',
+  { label: 'Leave room', icon: 'leave', run: askToLeave, danger: true },
+], { label: 'Room options' });

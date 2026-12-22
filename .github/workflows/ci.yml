@@ -1,0 +1,48 @@
+# Checks every push and pull request: mistakes in the code, the build, the server (also as two copies
+# sharing Redis), music on a locked phone, the whole app in real browsers, and nine screen sizes.
+name: Check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+        env: { REDIS_TEST_URL: 'redis://localhost:6379' }
+      - run: npm audit --omit=dev --audit-level=high
+
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        test: ['test:phone', 'test:app', 'test:screens']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      # Real Chrome in a virtual window: a background tab must really be in the background.
+      - run: xvfb-run -a -s "-screen 0 1600x1000x24" npm run ${{ matrix.test }}

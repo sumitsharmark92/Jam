@@ -1,0 +1,23 @@
+{
+  "name": "JamRoom",
+  "short_name": "JamRoom",
+  "description": "Same song, same second, every phone. Listen together, and keep listening with the phone locked.",
+  "id": "/",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#16130e",
+  "theme_color": "#16130e",
+  "categories": ["music", "entertainment", "social"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/screens/room.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "A room, with friends on the same line" },
+    { "src": "/screens/laptop.png", "sizes": "1440x900", "type": "image/png", "form_factor": "wide", "label": "JamRoom on a laptop" }
+  ],
+  "share_target": { "action": "/?share=1", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
+}

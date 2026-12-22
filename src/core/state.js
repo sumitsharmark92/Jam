@@ -1,0 +1,25 @@
+// The app's shared state. Features read it; only features/room writes S.room.
+import { store } from '../utils/storage.js';
+
+export const S = {
+  room: null,          // the latest room, merged from the server's slices
+  roomCode: null,
+  myId: null,          // the socket id we last joined with
+  myPid: '',           // our public id
+  myName: store.get('jam:name') || '',
+  myFace: store.get('jam:face') || '',
+  session: store.get('jam:session') || '',
+  profile: store.json('jam:profile', null),
+  role: 'member',
+  isCtl: false,        // owner, host or co-host: may control playback
+  config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], googleClientId: '', analytics: false, turn: false, sources: { youtube: false }, sync: false },
+};
+
+export const gameRunning = () => !!S.room?.game && S.room.game.status !== 'over';
+export const userById = id => S.room?.users?.find(u => u.id === id);
+export const nameOf = id => userById(id)?.name || 'Someone';
+/** People, counted once even when they use two devices. */
+export const people = () => [...new Map((S.room?.users || []).map(u => [u.pid, u])).values()];
+export const alone = () => people().length <= 1;
+/** Room permissions as the server enforces them (this only decides what to show). */
+export const can = perm => S.isCtl || S.room?.settings?.perms?.[perm] === 'everyone';

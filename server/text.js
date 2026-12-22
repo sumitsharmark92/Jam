@@ -1,0 +1,51 @@
+// Small text helpers shared by the server's features.
+import crypto from 'node:crypto';
+
+/** One line of clean text, cut to a length. */
+export const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+/** A public id that can't be turned back into the private one. */
+export const publicId = clientId => crypto.createHash('sha256').update(`jam:${clientId}`).digest('base64url').slice(0, 12);
+/** Keeps a mystery song's link from being readable at a glance. */
+export const scramble = s => Buffer.from(String(s)).toString('base64').split('').reverse().join('');
+export const httpsUrl = (u, max = 600) => {
+  try { const x = new URL(String(u)); return x.protocol === 'https:' && x.href.length <= max ? x.href : ''; } catch { return ''; }
+};
+export const shuffle = a => {
+  for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+
+// ---------- matching typed guesses ----------
+export const normalize = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+
+/** The things a correct guess may say: the title, the film, the artist. */
+export function answerParts(title, artist = '') {
+  let t = String(title || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  t = t.replace(/\(.*?\)|\[.*?\]|\{.*?\}/g, ' ');
+  t = t.replace(/\b(official|music|video|lyrics?|lyrical|audio|full song|full video|song|hd|4k|8k|remastered|remaster|visualizer|mv|feat|ft)\b\.?/g, ' ');
+  const parts = t.split(/\s[-–—|:]\s|\||\/|,|\bx\b|&|\bfeat\b|\bft\b/).map(normalize).filter(p => p.length >= 3);
+  return [...new Set([normalize(t), ...parts, normalize(artist)].filter(p => p.length >= 3))];
+}
+function similarity(a, b) {
+  if (a === b) return 1;
+  const m = a.length, n = b.length;
+  if (!m || !n) return 0;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return 1 - prev[n] / Math.max(m, n);
+}
+export function isCorrectGuess(guess, parts) {
+  const g = normalize(guess);
+  if (g.length < 3) return false;
+  return parts.some(p => g === p || similarity(g, p) >= 0.8 || (p.includes(g) && g.length >= Math.max(4, p.length * 0.6)) || (g.includes(p) && p.length >= 4));
+}
+/** "Tum Hi Ho (Official Video)" becomes "T__  H_  H_". */
+export function maskTitle(title) {
+  const t = String(title || '').replace(/\(.*?\)|\[.*?\]/g, ' ').split(/\s[-–—|:]\s|\|/)[0].replace(/\s+/g, ' ').trim();
+  return t.split(' ').map(w => [...w].map((c, i) => (i === 0 || !/[\p{L}\p{N}]/u.test(c) ? c : '_')).join('')).join('  ');
+}

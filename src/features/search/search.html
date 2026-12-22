@@ -1,0 +1,17 @@
+<section id="searchView" class="search" data-panel-view="search" aria-label="Search" hidden>
+  <h1 class="sr">Search</h1>
+  <form class="search-box" id="searchForm" role="search" autocomplete="off">
+    <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+    <label class="sr" for="searchInput">Search for music, or paste a link</label>
+    <input id="searchInput" type="search" placeholder="Songs, stations or a link" enterkeyhint="search" maxlength="500">
+    <button type="button" class="icon" id="searchClear" aria-label="Clear search" hidden><svg class="i"><use href="#i-x"/></svg></button>
+  </form>
+  <div class="chips scroll" id="searchKinds" role="group" aria-label="Show">
+    <button type="button" class="chip" data-kind="all" aria-pressed="true">Everything</button>
+    <button type="button" class="chip" data-kind="songs" aria-pressed="false">Songs</button>
+    <button type="button" class="chip" data-kind="radio" aria-pressed="false">Radio</button>
+    <button type="button" class="chip" data-kind="videos" aria-pressed="false">YouTube</button>
+  </div>
+  <div id="searchResults" class="results" aria-live="polite"></div>
+  <div id="searchStart" class="search-start"></div>
+</section>

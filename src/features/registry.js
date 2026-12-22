@@ -1,0 +1,28 @@
+// Every feature of the app, in order. To add one: create src/features/<name>/ with an index.js
+// (plus its .css and .html if it has any) and add one import line here. To remove one, delete its line.
+//
+// Order matters in two places only: room comes first (it draws host-only parts before the others),
+// and shell comes second (tabs and the mini player exist before features use them).
+import './room/index.js';
+import './shell/index.js';
+import './stage/index.js';
+import './line/index.js';
+import './reactions/index.js';
+import './songs/index.js';
+import './home/index.js';
+import './search/index.js';
+import './library/index.js';
+import './me/index.js';
+import './join/index.js';
+import './wake/index.js';
+import './invite/index.js';
+import './queue/index.js';
+import './chat/index.js';
+import './people/index.js';
+import './voice/index.js';
+import './game/index.js';
+import './share/index.js';
+import './settings/index.js';
+import './recap/index.js';
+import './bigscreen/index.js';
+import './shortcuts/index.js';

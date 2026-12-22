@@ -1,0 +1,8 @@
+<dialog id="playlistDialog" aria-labelledby="playlistDialogTitle">
+  <div class="dlg-head"><h2 id="playlistDialogTitle">New playlist</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <form class="dlg-body" id="playlistForm">
+    <label class="field"><span>Name</span><input id="playlistName" maxlength="60" placeholder="Road trip" required autocomplete="off"></label>
+    <button class="btn primary" id="playlistSave">Create playlist</button>
+  </form>
+</dialog>
+<input type="file" id="filePicker" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" multiple hidden aria-hidden="true" tabindex="-1">

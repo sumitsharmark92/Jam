@@ -1,0 +1,12 @@
+.library { display: grid; gap: 1.4rem; align-content: start; grid-template-columns: minmax(0, 1fr); max-width: 980px; }
+.library-head { display: flex; align-items: center; gap: .3rem; min-height: 48px; } .library-head .icon { margin-left: -.6rem; }
+.library-head h1 { font-size: clamp(2.2rem, 7vw, 3.4rem); }
+.lib-body { display: grid; gap: 1.6rem; grid-template-columns: minmax(0, 1fr); }
+.lib-list { display: grid; gap: .2rem; }
+.lib-item { position: relative; display: flex; align-items: center; gap: .9rem; min-height: 68px; padding: .35rem; border-radius: var(--r-m); }
+.lib-item .cover, .lib-item .badge { width: 56px; height: 56px; flex: none; border-radius: var(--r-s); }
+.lib-item .badge { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.lib-item .grow { display: grid; } .lib-item b { font-weight: 650; } .lib-item .grow span { font-size: var(--fs-sm); color: var(--muted); }
+.lib-item .hit { position: absolute; inset: 0; border-radius: inherit; } .lib-item .icon { position: relative; z-index: 1; }
+@media (hover: hover) { .lib-item:hover { background: var(--surface); } }
+.lib-acts { display: flex; gap: .5rem; flex-wrap: wrap; }

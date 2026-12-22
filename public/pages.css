@@ -1,0 +1,9 @@
+/* The small pages around the app: privacy, terms, not found, offline. Same type and colours, no scripts. */
+@font-face { font-family: Bricolage; src: url(/fonts/bricolage-latin-wdth.woff2) format('woff2-variations'); font-weight: 200 800; font-stretch: 75% 100%; font-display: swap; }
+body { margin: 0; background: #16130e; color: #f7f3ea; font: 400 1.05rem/1.6 Bricolage, system-ui, sans-serif; }
+main { max-width: 68ch; margin: 0 auto; padding: clamp(1.4rem, 6vw, 4rem) 1.3rem 5rem; }
+h1 { font-stretch: 75%; font-weight: 800; font-size: clamp(2.8rem, 10vw, 4.6rem); line-height: .94; letter-spacing: -.02em; margin: 2.2rem 0 1rem; }
+h2 { font-size: 1.35rem; margin: 2.2rem 0 .4rem; } p, li { color: #d3cbbd; } b { color: #f7f3ea; } li { margin: .35rem 0; }
+a { color: #ffbd4f; } a:focus-visible { outline: 2px solid #ffbd4f; outline-offset: 3px; }
+.home { font-stretch: 75%; font-weight: 800; font-size: 1.8rem; text-decoration: none; color: #f7f3ea; }
+.btn { display: inline-block; margin-top: 1rem; padding: .85rem 1.3rem; border-radius: 10px; background: #ffbd4f; color: #2b1d02; font-weight: 700; text-decoration: none; }

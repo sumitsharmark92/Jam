@@ -1,0 +1,4 @@
+.invite { grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 1.5rem; }
+.qr { background: #fff; border-radius: var(--r-m); padding: 10px; } .qr svg { display: block; width: 100%; height: auto; }
+.invite-side { display: grid; gap: .7rem; } .invite-code { font-stretch: 75%; font-weight: 800; font-size: 2.6rem; line-height: 1; letter-spacing: .06em; user-select: all; }
+@media (max-width: 480px) { .invite { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .qr { width: 210px; } .invite-side { width: 100%; } }
