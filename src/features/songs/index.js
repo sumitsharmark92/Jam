@@ -9,7 +9,7 @@ import { cover } from '../../ui/art.js';
 import { openMenu } from '../../ui/menu.js';
 import { toast } from '../../ui/toast.js';
 import { fmt } from '../../utils/format.js';
-import { forServer, keyOf, playsLocked } from '../../utils/media.js';
+import { forServer, keyOf, ownFile, playsLocked } from '../../utils/media.js';
 import { isPlaying, nowPlaying } from '../../engine/index.js';
 import { isLiked, library, toggleLike, addToPlaylist } from '../library/store.js';
 
@@ -50,9 +50,9 @@ export function songMenu(anchor, t, extra = []) {
     inRoom && S.isCtl && { label: 'Play next', icon: 'next', run: () => addSongs(t, 'next') },
     inRoom && can('add') && { label: 'Add to queue', icon: 'queue', run: () => addSongs(t) },
     '-',
-    t.src !== 'file' && { label: isLiked(t) ? 'Remove from liked' : 'Save to liked songs', icon: 'heart', run: () => toast(toggleLike(t) ? 'Saved to your liked songs' : 'Removed from liked songs') },
-    ...(t.src === 'file' ? [] : lists.map(p => ({ label: `Add to ${p.name}`, icon: 'library', run: () => toast(addToPlaylist(p.id, t) ? `Added to ${p.name}` : `Already in ${p.name}`) }))),
-    t.src !== 'file' && { label: 'Add to a new playlist', icon: 'plus', run: () => emit('playlist:new', t) },
+    !ownFile(t) && { label: isLiked(t) ? 'Remove from liked' : 'Save to liked songs', icon: 'heart', run: () => toast(toggleLike(t) ? 'Saved to your liked songs' : 'Removed from liked songs') },
+    ...(ownFile(t) ? [] : lists.map(p => ({ label: `Add to ${p.name}`, icon: 'library', run: () => toast(addToPlaylist(p.id, t) ? `Added to ${p.name}` : `Already in ${p.name}`) }))),
+    !ownFile(t) && { label: 'Add to a new playlist', icon: 'plus', run: () => emit('playlist:new', t) },
     ...(extra.length ? ['-', ...extra] : []),
     t.page && { label: 'Open the original', icon: 'link', run: () => window.open(t.page, '_blank', 'noopener') },
   ], { label: `Options for ${t.title}` });

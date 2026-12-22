@@ -5,7 +5,7 @@ import { emit, on } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { configReady } from '../../core/config.js';
 import { store } from '../../utils/storage.js';
-import { keyOf, slim } from '../../utils/media.js';
+import { keyOf, ownFile, slim } from '../../utils/media.js';
 
 const KEY = 'jam:library';
 let lib = { liked: [], playlists: [], history: [], at: 0, ...store.json(KEY, {}) };
@@ -28,7 +28,7 @@ export function toggleLike(t) {
   return !had;
 }
 export function addHistory(t) {
-  if (!t || t.hidden || t.src === 'file') return;
+  if (!t || t.hidden || ownFile(t)) return;
   const k = keyOf(t);
   if (lib.history[0] && keyOf(lib.history[0]) === k) return;
   lib.history = [{ ...slim(t), at: Date.now() }, ...lib.history.filter(x => keyOf(x) !== k)].slice(0, 200);

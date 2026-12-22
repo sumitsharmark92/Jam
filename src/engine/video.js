@@ -2,6 +2,7 @@
 // YouTube's rules: its player stays visible and uncovered, keeps its own click-to-pause, and stops when
 // the screen is off. JamRoom follows them, so clicks on the video are treated as play and pause here.
 import { $ } from '../ui/dom.js';
+import { sourceFor } from './prefetch.js';
 
 const handlers = { pause: () => {}, play: () => {}, error: () => {}, duration: () => {}, blocked: () => {}, change: () => {} };
 export const onVideo = (name, fn) => { handlers[name] = fn; };
@@ -91,7 +92,7 @@ export const videoDeck = {
   get item() { return vItem; },
   load(next, at = 0, play = false) {
     vItem = next; vWant = play;
-    v.src = next.url;
+    v.src = sourceFor(next);
     v.playbackRate = 1;
     if (at > 0.05) v.addEventListener('loadedmetadata', () => { v.currentTime = at; }, { once: true });
     if (play) this.play(); else v.load();

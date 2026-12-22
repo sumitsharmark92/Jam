@@ -240,11 +240,11 @@ function rebuild(code, user, s, party = null) {
   const item = t => {
     const link = t?.src === 'link' ? readLink(t.url).track : null;
     if (link) return makeItem({ ...link, title: clean(t.title, 200) || link.title, duration: Number(t.duration) || 0 }, { name: clean(t.by, 24), pid: clean(t.byPid, 12) }, { id: Number(t.id) || undefined });
-    if (!['audius', 'radio', 'youtube', 'jamendo', 'file'].includes(t?.src) || typeof t.url !== 'string') return null;
-    const ok = t.src === 'file' || /^https:\/\//.test(t.url) || (config.fakeMusic && t.url.startsWith(config.fakeMusic));
+    if (!['audius', 'radio', 'youtube', 'jamendo', 'file', 'copy'].includes(t?.src) || typeof t.url !== 'string') return null;
+    const ok = ['file', 'copy'].includes(t.src) || /^https:\/\//.test(t.url) || (config.fakeMusic && t.url.startsWith(config.fakeMusic));
     if (!ok) return null;
     return makeItem({
-      src: t.src, ref: clean(t.ref, 64), type: t.type === 'youtube' ? 'youtube' : 'audio', bg: t.src !== 'youtube', live: !!t.live, title: clean(t.title, 200), author: clean(t.author, 100),
+      src: t.src, ref: clean(t.ref, 64), type: t.type === 'youtube' ? 'youtube' : t.src === 'copy' ? 'video' : 'audio', bg: t.src !== 'youtube', live: !!t.live, title: clean(t.title, 200), author: clean(t.author, 100),
       duration: Math.max(0, Math.min(86400, Number(t.duration) || 0)), art: String(t.art || '').slice(0, 30000), artBig: String(t.artBig || t.art || '').slice(0, 30000), url: t.url.slice(0, 1000),
       alt: [], page: '', genre: '', videoId: /^[\w-]{11}$/.test(t.videoId || '') ? t.videoId : undefined, size: Number(t.size) || undefined, mime: clean(t.mime, 30) || undefined,
     }, { name: clean(t.by, 24), pid: clean(t.byPid, 12) }, { id: Number(t.id) || undefined, auto: !!t.auto });

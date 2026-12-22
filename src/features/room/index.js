@@ -6,7 +6,7 @@
 import './room.css';
 import { $, $$, setText } from '../../ui/dom.js';
 import { on, emit, request } from '../../core/bus.js';
-import { S, people, waiting } from '../../core/state.js';
+import { S, can, people, waiting } from '../../core/state.js';
 import { socket, ask, live } from '../../core/socket.js';
 import { forgetClock, serverNow, syncClock } from '../../core/clock.js';
 import { currentView, go } from '../../core/views.js';
@@ -167,6 +167,7 @@ $('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
   { label: 'Listening options', icon: 'device', run: () => emit('listening:open') },
   (S.isCtl || S.room.loud) && { label: 'Loud mode', icon: 'volume', run: () => emit('loud:open') },
   { label: 'Big screen', icon: 'big', run: () => emit('big:toggle') },
+  can('add') && { label: 'Watch a film together', icon: 'film', run: () => emit('film:open') },
   { label: 'Share a screen', icon: 'screen', run: () => emit('screen:open') },
   { label: 'Room recap', icon: 'recap', run: () => emit('recap:open') },
   '-',

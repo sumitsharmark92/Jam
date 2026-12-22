@@ -1,6 +1,7 @@
 // Loads the next songs early, whole, into memory. The change from one song to the next is then instant,
 // and a phone can finish the current song and start the next with no signal at all.
 import { getFile, fetchFile } from './files.js';
+import { getCopy } from './copies.js';
 import { keyOf } from '../utils/media.js';
 
 const MAX_BYTES = 60 * 1024 * 1024;
@@ -56,6 +57,7 @@ export const waitingFor = () => [...cache.values()].some(c => c.state === 'loadi
 /** The best address for a song right now: already in memory, or straight from its source. */
 export function sourceFor(item) {
   if (item.src === 'file') return getFile(item.ref)?.url || '';
+  if (item.src === 'copy') return getCopy(item.ref)?.url || '';
   return cache.get(keyOf(item))?.url || item.url;
 }
 /** The whole song as bytes, for loud mode: from memory when it's here already. */

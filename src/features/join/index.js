@@ -13,9 +13,13 @@ import { serverNow, syncClock } from '../../core/clock.js';
 import { calendarMenu, comingLine, datePage } from '../party/index.js';
 import { linkFor, partyFor, partyParams, rememberParty } from '../party/store.js';
 import { until, when } from '../party/when.js';
+import { setRemote } from '../../engine/index.js';
+import { go } from '../../core/views.js';
 
 const dialog = dialogSetup($('#joinDialog'));
 let code = '', party = null; // party: { at, coming, count } while it hasn't started
+/** Scanned from a TV at a party: this phone only adds songs and votes, and stays silent. */
+let guest = new URLSearchParams(location.search).get('guest') === '1';
 const PROBLEMS = {
   not_found: ['This room has ended', 'The code may be wrong, or the host closed the room.'],
   locked: ['This room is locked', 'Only people who’ve been in it can come back. Ask the host to unlock it.'],
@@ -61,7 +65,8 @@ async function openInvite(c) {
     setText($('#joinName'), r.name);
     partyHost = r.host;
     setText($('#joinHost'), r.host ? `${r.host} invited you to` : 'You’re invited to');
-    setText($('#joinLine'), [r.description, r.now ? `${r.now.playing ? 'Playing' : 'Paused on'} ${r.now.title}${r.now.author ? ` by ${r.now.author}` : ''}.` : 'No music yet.', r.people ? `${r.people} ${r.people === 1 ? 'person is' : 'people are'} listening.` : 'Nobody’s here right now.'].filter(Boolean).join(' '));
+    if (guest) setText($('#joinLine'), 'Add songs and vote. The music comes from the speaker there, not from your phone.');
+    else setText($('#joinLine'), [r.description, r.now ? `${r.now.playing ? 'Playing' : 'Paused on'} ${r.now.title}${r.now.author ? ` by ${r.now.author}` : ''}.` : 'No music yet.', r.people ? `${r.people} ${r.people === 1 ? 'person is' : 'people are'} listening.` : 'Nobody’s here right now.'].filter(Boolean).join(' '));
     if (r.plan && !r.plan.started) { drawParty(r.plan, r); syncClock(3); } else if (r.full) problem('full');
   });
   if (socket.connected) return peek();
@@ -76,7 +81,7 @@ function drawParty(plan, r = null) {
   $('#joinCover').hidden = !!plan;
   $('#joinDate').hidden = !plan;
   $('#joinComing').hidden = !plan;
-  $('#joinGo').textContent = party ? 'I’m coming' : 'Join and listen';
+  $('#joinGo').textContent = party ? 'I’m coming' : guest ? 'Add songs' : 'Join and listen';
   $('#joinIn').hidden = !party;
   $('#joinYes').hidden = !yes;
   if (!plan) return;
@@ -125,7 +130,13 @@ on('room:error', ({ message, reason, code: c }) => {
   $('#joinGo').disabled = false;
   problem(reason, message);
 });
-on('room:entered', () => dialog.open && dialog.close());
+on('room:entered', () => {
+  if (dialog.open) dialog.close();
+  if (!guest) return;
+  guest = false; // only for the room it was scanned for
+  setRemote(true, { keep: false });
+  go('search');
+});
 
 on('app:ready', () => {
   const c = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);

@@ -1,0 +1,15 @@
+  <div class="film-pick" id="filmPick" hidden>
+    <p><b id="filmWho"></b> <span id="filmWhat"></span></p>
+    <p class="muted">Pick your own copy to watch in step. It stays on your device.</p>
+    <button type="button" class="btn primary" id="filmChoose"><svg class="i s"><use href="#i-file"/></svg>Choose your copy</button>
+  </div>
+  <div class="film-bar" id="filmBar" hidden>
+    <button type="button" class="icon" id="filmPlay" aria-label="Pause"><svg class="i fill"><use href="#i-pause"/></svg></button>
+    <span class="grow"></span>
+    <button type="button" class="btn small" id="filmSubs">Subtitles</button>
+    <button type="button" class="icon" id="filmWide" aria-label="Full screen"><svg class="i"><use href="#i-big"/></svg></button>
+  </div>
+  <div class="film-chat" id="filmChat" aria-hidden="true"></div>
+  <div class="floats" id="filmFloats" aria-hidden="true"></div>
+  <input type="file" id="filmFile" accept="video/*,.mkv,.mp4,.m4v,.webm,.mov" hidden>
+  <input type="file" id="subsFile" accept=".srt,.vtt,text/vtt" hidden>

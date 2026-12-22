@@ -1,7 +1,7 @@
 // The whole app, used by several people in real Chrome windows: phones and laptops, each with their own
 // storage, taps and sound. Only the internet is replaced (generated tones, a stand-in YouTube player).
 //   xvfb-run -a node tests/browser/app.mjs            add a word to run only sections containing it
-import { writeFileSync } from 'node:fs';
+import { copyFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startChrome } from './chrome.mjs';
@@ -22,7 +22,7 @@ const J = fn => fn; // marks code that runs in the page
 
 const playing = p => p.until(J(() => window.__jam.S.room && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.3 && !window.__jam.syncInfo().hush), `${p.name}: music`);
 /** When each person's song started, on this computer's clock. The difference is what an ear would hear. */
-const startedAt = p => p.run(J(() => { const j = window.__jam, y = window.__yt; const t = j.deck() === 'youtube' ? y.getCurrentTime() : j.deck() === 'loud' ? j.loudTime() : j.audio.currentTime; return performance.timeOrigin + performance.now() - t * 1000; }));
+const startedAt = p => p.run(J(() => { const j = window.__jam, y = window.__yt; const t = j.deck() === 'youtube' ? y.getCurrentTime() : j.deck() === 'video' ? document.querySelector('#fileVideo').currentTime : j.deck() === 'loud' ? j.loudTime() : j.audio.currentTime; return performance.timeOrigin + performance.now() - t * 1000; }));
 const spread = async people => { const s = await Promise.all(people.map(startedAt)); return Math.round(Math.max(...s) - Math.min(...s)); };
 const add = (p, tracks, mode = 'queue') => p.run(J((t, m) => new Promise(r => window.__jam.socket.timeout(5000).emit('song:add', { tracks: t, mode: m }, (e, x) => r(x)))), [].concat(tracks), mode);
 const code = p => p.run(J(() => window.__jam.S.roomCode));
@@ -421,6 +421,54 @@ await section('Songs from your own phone', async () => {
   await host.run(J(() => window.__jam.go('library')));
   await wait(1600);
   check((await host.text('#libBody')).includes('1 song'), 'the song is still in “From this device” after a refresh');
+});
+
+await section('A film everyone has', async () => {
+  const mine = path.join(tmpdir(), 'Sholay.1975.1080p.x264.webm'), theirs = path.join(tmpdir(), 'sholay copy.webm'), other = path.join(tmpdir(), 'sholay directors cut.webm');
+  for (const [from, to] of [['film', mine], ['film', theirs], ['film-longer', other]]) copyFileSync(new URL(`../fixtures/${from}.webm`, import.meta.url), to);
+  const { host, friends: [phone] } = await room(['Priya'], { songs: [] });
+  for (const p of [host, phone]) { await p.send('DOM.enable'); await p.send('Page.setInterceptFileChooserDialog', { enabled: true }); }
+  const pick = async (p, file) => { const { root } = await p.send('DOM.getDocument'), { nodeId } = await p.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#filmFile' }); await p.send('DOM.setFileInputFiles', { nodeId, files: [file] }); };
+  await menu(host, 'Watch a film together');
+  await host.tap('#filmStart');
+  await pick(host, mine);
+  await host.until(J(() => window.__jam.deck() === 'video' && document.querySelector('#fileVideo').currentTime > 0.5), 'the film', 15000);
+  check((await host.text('#nowTitle')) === 'Sholay (1975)', 'a film from your own device plays, with a tidy name', await host.text('#nowTitle'));
+  await phone.until(J(() => !document.querySelector('#filmPick').hidden), 'the question');
+  check((await phone.text('#filmPick')).startsWith('Asha is playing “Sholay (1975)”') && await phone.run(J(() => window.__jam.S.room.media.url === '')), 'friends are asked for their own copy; nothing is sent to them');
+  if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/film-pick.png`);
+  await phone.tap('#filmChoose');
+  await pick(phone, other);
+  await phone.until(J(() => document.querySelector('dialog.confirm')?.textContent.includes('13 s longer')), 'the warning');
+  check(true, 'a different cut is noticed by its length');
+  await phone.run(J(() => [...document.querySelectorAll('dialog.confirm button')].find(b => b.textContent === 'Cancel').click()));
+  await phone.tap('#filmChoose');
+  await pick(phone, theirs);
+  await phone.until(J(() => window.__jam.deck() === 'video' && document.querySelector('#fileVideo').currentTime > 1), 'their copy', 15000);
+  await wait(3500);
+  const ms = await spread([host, phone]);
+  check(ms < 90, 'both watch the same moment', `${ms} ms apart`);
+  if (process.env.SHOTS) { await host.shot(`${process.env.SHOTS}/film-laptop.png`); await phone.shot(`${process.env.SHOTS}/film-phone.png`); }
+  await host.tap('#playBtn');
+  await phone.until(J(() => document.querySelector('#fileVideo').paused), 'the pause');
+  check(true, 'the host’s pause stops the film for everyone');
+});
+
+await section('Guests at a party', async () => {
+  const { host, code: c } = await room([]);
+  await host.tap('#inviteBtn');
+  await host.tap('#inviteKind [data-v="guest"]');
+  check((await host.text('#inviteNote')).includes('their phones stay silent'), 'an invite can be just for adding songs');
+  await host.tap('#inviteDialog [data-close]');
+  const guest = await join('Zoya', { phone: true, url: `${BASE}/r/${c}?guest=1` });
+  await guest.until(J(() => document.querySelector('#joinGo').textContent === 'Add songs'), 'the guest invite');
+  await guest.tap('#joinGo');
+  await guest.until(J(() => window.__jam.S.roomCode && document.body.dataset.view === 'search'), 'the search page');
+  await guest.type('#searchInput', 'mira');
+  await guest.tap('#searchResults .song .acts .icon');
+  await host.until(J(() => window.__jam.S.room.queue.some(q => q.by === 'Zoya')), 'the guest’s song');
+  check(await guest.run(J(() => window.__jam.audio.paused && window.__jam.local.remote)) && await host.run(J(() => window.__jam.S.room.users.find(u => u.name === 'Zoya').status === 'remote')), 'scan, name, search: songs go in, and the guest’s phone stays silent');
+  check(await guest.run(J(() => localStorage.getItem('jam:remote') !== '1')), 'only for this party, not for good');
 });
 
 await section('YouTube', async () => {

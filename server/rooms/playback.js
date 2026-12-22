@@ -120,7 +120,7 @@ async function onEnd(room, id, at) {
 }
 
 // ---------- autoplay: picks are chosen early, so phones can load them and know what's next ----------
-const wantsPicks = room => room.settings.autoplay && room.media && !room.media.live && !room.media.hidden && room.settings.repeat === 'off';
+const wantsPicks = room => room.settings.autoplay && room.media && room.media.src !== 'copy' && !room.media.live && !room.media.hidden && room.settings.repeat === 'off';
 /** `again`: someone's likes just came in, so picks nobody asked for make way (not the one phones are about to start). */
 export async function topUp(room, { again = false } = {}) {
   const m = room.media;
@@ -229,7 +229,7 @@ export function register(on) {
   // One person's word is enough only if they're a host; otherwise two people have to agree.
   on('media:info', async (r, p, reply, user) => {
     const d = Number(p.duration), m = r.media;
-    if (!m || p.id !== m.id || m.live || m.hidden || !(d >= 1 && d < 86400)) return reply({ ok: false });
+    if (!m || p.id !== m.id || m.live || m.hidden || m.src === 'copy' || !(d >= 1 && d < 86400)) return reply({ ok: false }); // (everyone's copy of a film is a little different)
     if (m.duration && Math.abs(m.duration - d) < 0.06) return reply({ ok: true });
     r.reports = r.reports?.id === m.id ? r.reports : { id: m.id, by: new Map() };
     r.reports.by.set(user.clientId, d);
@@ -244,7 +244,7 @@ export function register(on) {
   // A song that won't play for most of the room is skipped, whoever is host. If it's only one phone, the others keep it.
   on('media:failed', async (r, p, reply, user) => {
     const m = r.media;
-    if (!m || p.id !== m.id || gameOn(r)) return reply({ ok: false });
+    if (!m || p.id !== m.id || m.src === 'copy' || gameOn(r)) return reply({ ok: false });
     r.failed = r.failed?.id === m.id ? r.failed : { id: m.id, by: new Set() };
     r.failed.by.add(user.clientId);
     reply({ ok: true });

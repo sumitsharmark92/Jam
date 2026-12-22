@@ -23,10 +23,18 @@ function fileTrack(p) {
   return { src: 'file', ref, type: 'audio', bg: true, title: clean(p.title, 200) || 'Untitled', author: clean(p.author, 100), duration, size, mime, art, artBig: art, url: '', alt: [], page: '', genre: '' };
 }
 
+/** A film that everyone plays from their own copy. Only its name and length are known here, so friends can find theirs. */
+function copyTrack(p) {
+  const ref = String(p.ref || ''), duration = Number(p.duration);
+  if (!/^[a-f0-9]{32}$/.test(ref) || !(duration > 5 && duration < 8 * 3600)) return null;
+  return { src: 'copy', ref, type: 'video', bg: true, title: clean(p.title, 120) || 'A film', author: '', duration, art: '', artBig: '', url: '', alt: [], page: '', genre: '' };
+}
+
 /** The trusted version of what the browser asked to add: looked up again from the source when it can be. */
 async function trusted(p) {
   if (!p || typeof p !== 'object') return null;
   if (p.src === 'file') return fileTrack(p);
+  if (p.src === 'copy') return copyTrack(p);
   if (p.src === 'link') return sources.readLink(p.ref || p.url).track || null;
   if (!sources.KNOWN_SOURCES.includes(p.src)) return null;
   return sources.track(p.src, String(p.ref || '')).catch(() => null);

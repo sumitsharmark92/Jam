@@ -18,7 +18,7 @@ const draw = () => $$('#reacts button').forEach(b => {
   b.setAttribute('aria-label', n ? `${name}, ${n}` : name);
 });
 socket.on('react', ({ emoji, name, pid, count, id }) => {
-  for (const layer of [$('#floats'), $('#bigFloats')]) if (layer?.offsetParent) floatReaction(layer, emoji, pid === S.myPid ? 'You' : name);
+  for (const layer of [$('#floats'), $('#bigFloats'), $('#filmFloats')]) if (layer?.offsetParent) floatReaction(layer, emoji, pid === S.myPid ? 'You' : name);
   if (id != null && id === S.room?.media?.id) { counts[emoji] = count; draw(); }
 });
 on('render', () => { counts = { ...(S.room.songReactions || {}) }; draw(); });

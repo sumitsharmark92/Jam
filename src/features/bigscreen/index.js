@@ -20,7 +20,7 @@ async function toggle(show = !open) {
   big.hidden = !show;
   document.body.classList.toggle('big-on', show);
   if (show) {
-    $('#bigQr').replaceChildren(qr(inviteLink()));
+    $('#bigQr').replaceChildren(qr(inviteLink({ guest: true })));
     setText($('#bigCode'), S.roomCode);
     draw();
     $('#bigClose').focus();

@@ -16,5 +16,8 @@ export const slim = t => ({
 /** Everything the server needs to add this song. */
 export const forServer = t => (t.src === 'file'
   ? { src: 'file', ref: t.ref, title: t.title, author: t.author, duration: t.duration, size: t.size, mime: t.mime, art: t.art }
+  : t.src === 'copy' ? { src: 'copy', ref: t.ref, title: t.title, duration: t.duration }
   : { src: t.src, ref: t.ref });
+/** Lives on people's own devices, so it can't be liked or kept in a playlist. */
+export const ownFile = t => t?.src === 'file' || t?.src === 'copy';
 export const playsLocked = t => t?.src !== 'youtube';

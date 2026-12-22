@@ -11,6 +11,8 @@ import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
 import { isPhone } from '../../utils/links.js';
 import { store } from '../../utils/storage.js';
+import { ownFile } from '../../utils/media.js';
+import { getCopy } from '../../engine/copies.js';
 import { canSetVolume, failed, goLive, isPlaying, listening, local, needsTap, nowPlaying, pressNext, pressPlay, pressPrevious, setVolume, toggleMute } from '../../engine/index.js';
 import { fileProgress, getFile } from '../../engine/files.js';
 import { showTab } from '../shell/index.js';
@@ -27,7 +29,7 @@ function drawStage(m) {
   $('#roomView').classList.toggle('video', video || screen);
   document.body.classList.toggle('watching', type === 'youtube');
   $('#ytHolder').hidden = type !== 'youtube';
-  $('#fileVideo').hidden = type !== 'video';
+  $('#fileVideo').hidden = type !== 'video' || (m.src === 'copy' && !getCopy(m.ref));
   $('#stageCover').hidden = type !== 'audio' || screen || waiting();
   $('#gameStage').hidden = type !== 'game' || screen;
   $('#stageCover').classList.toggle('blank', !m);
@@ -98,7 +100,7 @@ function draw() {
   $('#repeatOne').hidden = repeat !== 'one';
   $('#optionsPip').hidden = !(local.sleepAt || local.sleepAfterSong || local.remote || local.delay);
   const like = $('#likeBtn'), liked = !!m && isLiked(m);
-  like.hidden = !m || !!m.hidden || m.src === 'file';
+  like.hidden = !m || !!m.hidden || ownFile(m);
   like.setAttribute('aria-pressed', String(liked));
   like.setAttribute('aria-label', liked ? 'Remove from liked songs' : 'Save to liked songs');
 

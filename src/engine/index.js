@@ -18,6 +18,7 @@ import { loud, loudDeck, loudReady, prepareLoud } from './loud.js';
 import { onVideo, videoDeck, warmYouTube, youtubeDeck } from './video.js';
 import { clearPrefetch, isReady, prepare } from './prefetch.js';
 import { fetchFile, getFile } from './files.js';
+import { getCopy } from './copies.js';
 import { clearLockScreen, onLockScreen, showOnLockScreen } from './lockscreen.js';
 import { onTick, wakeIn } from './ticker.js';
 
@@ -149,6 +150,7 @@ function change(p, want, key, now) {
     lockScreen(p);
     return;
   }
+  if (item.src === 'copy' && !getCopy(item.ref)) { if (deck) unload(); lockScreen(p); return; } // a film: the stage asks for their own copy
   if (deck && deck !== want) deck.stop();
   deck = want;
   loadedKey = key;
@@ -250,7 +252,7 @@ function fail(item, message, why = '') {
   problem = why || message;
   emit('engine:failed', { item, message });
   emit('engine:change');
-  if (!gameRunning()) setTimeout(() => { if (S.room?.media?.id === item.id) ask('media:failed', { id: item.id, why }); }, 2500);
+  if (!gameRunning() && item.src !== 'copy') setTimeout(() => { if (S.room?.media?.id === item.id) ask('media:failed', { id: item.id, why }); }, 2500);
 }
 
 function lockScreen(p) {
@@ -278,6 +280,8 @@ export function stopForMe(why = 'me') {
   tick();
   emit('engine:change');
 }
+/** Try the same thing afresh, for example with another file. */
+export function again() { failedId = null; unload(); goLive(); }
 /** Join back in, live. Call it from a tap when you can. */
 export function goLive() {
   blocked = false; failedId = null;
@@ -294,7 +298,8 @@ export function setVolume(v) {
   applyVolume(); emit('engine:change');
 }
 export function toggleMute() { local.muted = !local.muted; if (!local.muted && local.volume === 0) local.volume = 0.6; applyVolume(); emit('engine:change'); return local.muted; }
-export function setRemote(on_) { local.remote = on_; store.set('jam:remote', on_ ? '1' : '0'); if (!on_) unlockAudio(); local.stopped = null; blocked = false; tick(); emit('engine:change'); }
+/** `keep` false: only for this visit, as when someone scans the code on a TV. */
+export function setRemote(on_, { keep = true } = {}) { local.remote = on_; if (keep) store.set('jam:remote', on_ ? '1' : '0'); if (!on_) unlockAudio(); local.stopped = null; blocked = false; tick(); emit('engine:change'); }
 export function setDelay(ms) { local.delay = Math.max(-500, Math.min(500, Math.round(ms))); store.set('jam:delay', String(local.delay)); lastSeek = 0; emit('engine:change'); }
 /** Sleep timer: minutes from now, 'song' for the end of this song, or 0 to switch it off. */
 export function setSleep(v) {
@@ -379,7 +384,7 @@ on('engine:change', wakeLock);
 // ---------- joining and leaving ----------
 on('room:joining', () => { unlockAudio(); });
 on('room:entered', () => { hereSince = serverNow(); local.stopped = null; blocked = false; failedId = null; if (S.room?.media?.type === 'youtube') warmYouTube(); if (!synced()) syncClock().then(tick); });
-on('room:left', () => { hereSince = Infinity; unload(); keepAwake(false); clearPrefetch(); clearLockScreen(); local.stopped = null; local.sleepAt = 0; local.sleepAfterSong = false; blocked = false; failedId = null; });
+on('room:left', () => { hereSince = Infinity; local.remote = store.get('jam:remote') === '1'; unload(); keepAwake(false); clearPrefetch(); clearLockScreen(); local.stopped = null; local.sleepAt = 0; local.sleepAfterSong = false; blocked = false; failedId = null; });
 
 /** Where this device is, for coming back after a lost connection. */
 export function whereAmI() {
