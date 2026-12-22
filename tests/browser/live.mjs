@@ -72,17 +72,20 @@ try {
 
   // ---------- search, and a YouTube video ----------
   await friend.run(() => window.__jam.go('search'));
+  const t3 = Date.now();
   await friend.type('#searchInput', 'arijit');
-  await friend.until(() => document.querySelectorAll('#searchResults li, #searchOut li, .view li').length > 5, 'search results', 15000);
-  check(true, 'search finds real songs');
-  await wait(1500);
+  await friend.until(() => [...document.querySelectorAll('#searchResults li b')].filter(b => b.textContent.trim()).length > 5, 'search results', 20000);
+  check(true, 'search finds real songs', `${((Date.now() - t3) / 1000).toFixed(1)} s`);
+  await wait(1800);
   await shot(friend, 'search');
   await friend.run(() => window.__jam.go('room'));
   await send(phone, 'song:add', { url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE', mode: 'now' });
   const video = await until(() => friend.run(() => window.__jam.deck() === 'youtube' && document.querySelector('.yt iframe') !== null), { what: 'YouTube', timeout: 15000 }).then(() => true, () => false);
   await wait(6000);
-  check(video, 'a pasted YouTube link opens YouTube’s own player', await friend.run(() => window.__jam.S.room.media?.title || ''));
+  check(video, 'a pasted YouTube link opens YouTube’s own player');
   await shot(friend, 'youtube');
+  // YouTube often refuses to play for machines in data centres, so this only says what it did.
+  console.log(`     then: ${await friend.run(() => { const j = window.__jam; return j.S.room.media?.type === 'youtube' ? `playing, ${Math.round(document.querySelector('.yt').offsetWidth)} px wide` : `didn’t play here (${j.problem()})`; })}`);
   await send(phone, 'song:add', { tracks: (await json('/api/browse?shelf=genre:lofi')).items.slice(0, 3).map(t => ({ src: t.src, ref: t.ref })), mode: 'now' });
   await phone.until(playing, 'songs again after the video', 30000);
 
