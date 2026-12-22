@@ -10,7 +10,7 @@ import { until, wait } from '../helpers.mjs';
 export const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
 const PATHS = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 
-export async function startChrome({ port = 9333, userAgent = ANDROID, size = '430,900', headless = false, args = [] } = {}) {
+export async function startChrome({ port = 9333, userAgent = ANDROID, size = '430,900', headless = false, internet = false, args = [] } = {}) {
   const bin = PATHS.find(p => p && existsSync(p));
   if (!bin) throw new Error('Chrome not found. Set CHROME_PATH.');
   const dir = mkdtempSync(path.join(tmpdir(), 'jam-chrome-'));
@@ -36,7 +36,7 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
         if (request.url.startsWith('https://www.youtube.com/iframe_api')) page.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }], body: Buffer.from(fakeYouTube).toString('base64') }).catch(() => {});
         else page.send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }).catch(() => {});
       });
-      await page.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
+      if (!internet) await page.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
       await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: phone });
       await page.send('Emulation.setUserAgentOverride', { userAgent: phone ? ANDROID : (await browser.send('Browser.getVersion')).userAgent.replace('Headless', '') });
       if (phone) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });

@@ -13,7 +13,7 @@ android {
         versionCode 1
         versionName '1.0'
         // Your JamRoom web address, e.g. gradle assembleRelease -PjamHost=jamroom.example.com
-        buildConfigField 'String', 'JAM_HOST', "\"${project.findProperty('jamHost') ?: 'jamroom-one.vercel.app'}\""
+        buildConfigField 'String', 'JAM_HOST', "\"${project.findProperty('jamHost') ?: 'sumit-labs.me'}\""
     }
 
     buildFeatures {

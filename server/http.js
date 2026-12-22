@@ -65,7 +65,7 @@ export function crossSite(req, res) {
 
 export function configHandler(req, res) {
   json(res, 200, {
-    version: config.version, iceServers: iceServers(), turn: config.turnUrls.length > 0, googleClientId: googleClientId || null, analytics: config.onVercel,
+    version: config.version, iceServers: iceServers(), turn: config.turnUrls.length > 0, googleClientId: googleClientId || null, analytics: config.analytics,
     sources: sources.status(), sync: store.enabled && !!googleClientId,
   });
 }
@@ -185,8 +185,24 @@ export async function reportHandler(req, res) {
 // ---------- operations ----------
 /** The process is up. */
 export const healthHandler = (req, res) => json(res, 200, { ok: true, version: config.version });
-/** Ready for people: storage answers (or isn't used). Load balancers should use this one. */
+/** Opens a live connection the way this website's visitors do, to check that the live server is up and lets them in. */
+async function liveCheck(origin) {
+  const t0 = Date.now();
+  return new Promise(done => {
+    const ws = new WebSocket(`${config.liveUrl.replace(/^http/, 'ws')}/api/socket-io?EIO=4&transport=websocket`, { headers: { origin } });
+    const end = (ok, why) => { clearTimeout(timer); try { ws.close(); } catch { /* already closed */ } done({ ok, ms: Date.now() - t0, ...(why ? { why } : {}) }); };
+    const timer = setTimeout(() => end(false, 'no answer in 8 seconds: it may be asleep, try again in a minute'), 8000);
+    ws.onmessage = ({ data }) => { if (String(data).startsWith('0{')) ws.send('40'); else if (String(data).startsWith('40')) end(true); };
+    ws.onerror = () => end(false, 'refused: check that SITE_URL on the live server has this address');
+  });
+}
+/** Ready for people: storage answers (or isn't used), and so does the live server if it's elsewhere. Load balancers should use this one. */
 export async function readyHandler(req, res) {
+  if (config.liveUrl) {
+    const site = `https://${String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim()}`;
+    const live = await liveCheck(site).catch(e => ({ ok: false, why: e.message }));
+    return json(res, live.ok ? 200 : 503, { ok: live.ok, live, sources: sources.status(), turn: config.turnUrls.length > 0 });
+  }
   const ok = await store.healthy();
   json(res, ok ? 200 : 503, { ok, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
 }

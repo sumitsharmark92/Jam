@@ -7,7 +7,7 @@ import { APP, cached, fetchJson, remember, recall } from './util.js';
 
 // People sometimes upload other artists' recordings there. Titles copied from file-sharing sites and film
 // labels are the usual sign: bitrates, website names, file names full of underscores, "latest Hindi songs".
-const LOOKS_COPIED = /\b(?:64|96|128|160|192|256|320)\s?k(?:bps)?\b|mp3[_ -]?\d+ ?k|\bfull (?:video|song|audio|album)\b|\blyrical\b|official (?:video|audio|music video)|pagal ?world|dj ?punjab|mr-?jatt|dj ?maza|webmusic|mp3 ?(?:cut|juice|skull|direct)|jukebox|\bt-?series\b|zee music|sony music|\byrf\b|\bvevo\b|\b[\w-]{2,}\.(?:net|com|org|info|xyz|in)\b|\b(?:latest|new|top|best|old) (?:hindi|punjabi|bollywood|tamil|telugu|indian|urdu|english) (?:songs?|hits)\b|(?:[^\W_]+_+){3}/i;
+const LOOKS_COPIED = /\b(?:64|96|128|160|192|256|320)\s?k(?:bps)?\b|mp3[_ -]?\d+ ?k|\bfull (?:video|song|audio|album)\b|\blyrical\b|official (?:video|audio|music video)|pagal ?world|dj ?punjab|mr-?jatt|dj ?maza|webmusic|mp3 ?(?:cut|juice|skull|direct)|jukebox|\bt-?series\b|zee music|sony music|\byrf\b|\bvevo\b|\b[\w-]{2,}\.(?:net|com|org|info|xyz|in)\b|\b(?:latest|new|top|best|old) (?:hindi|punjabi|bollywood|tamil|telugu|indian|urdu|english) (?:songs?|hits)\b|(?:[^\W_]+_+){3}|\bfrom (?:the )?(?:movie|film)\b|\bfrom \w+ (?:hindi|tamil|telugu|punjabi|malayalam)\b/i;
 // Accounts named after a whole genre collect songs; they don't make them.
 const COLLECTOR = /^(?:latest |new |best |top |all )?(?:hindi|punjabi|bollywood|tamil|telugu|indian|desi|urdu|haryanvi|bhojpuri)[ _-]?(?:songs?|hits|music|gaane|mp3)(?: \w+)?$/i;
 export const looksCopied = (title, uploader = '') => LOOKS_COPIED.test(title) || COLLECTOR.test(uploader.trim());
@@ -34,17 +34,20 @@ function toTrack(t, host) {
   const stream = h => `${h}/v1/tracks/${t.id}/stream?app_name=${APP}`;
   return {
     src: 'audius', ref: t.id, type: 'audio', bg: true, title,
-    author: clean(t.user?.name || t.user?.handle, 100), duration: Math.max(0, Number(t.duration) || 0),
+    author: clean(t.user?.name || t.user?.handle, 100), artist: clean(t.user?.id, 20), duration: Math.max(0, Number(t.duration) || 0),
     art: httpsUrl(t.artwork?.['480x480'] || t.artwork?.['150x150']), artBig: httpsUrl(t.artwork?.['1000x1000'] || t.artwork?.['480x480']),
     url: stream(host), alt: others.map(stream), page: t.permalink ? `https://audius.co${t.permalink}` : 'https://audius.co',
     genre: clean(t.genre, 40), mood: clean(t.mood, 40), tags: clean(t.tags, 200), bpm: Math.round(Number(t.bpm) || 0),
   };
 }
+// One copied song, and nothing else by that account is trusted either.
+const copiers = new Set();
+export const trusted = t => !copiers.has(t.artist);
 function toTracks({ data, host }) {
   const list = Array.isArray(data) ? data : [];
-  // One copied song in the list, and nothing else by that account is trusted either.
-  const copiers = new Set(list.filter(t => looksCopied(clean(t?.title, 200), t?.user?.name)).map(t => t?.user?.id).filter(Boolean));
-  return remember(list.filter(t => !copiers.has(t?.user?.id)).map(t => toTrack(t, host)).filter(Boolean));
+  for (const t of list) if (t?.user?.id && looksCopied(clean(t.title, 200), t.user.name)) copiers.add(t.user.id);
+  if (copiers.size > 5000) copiers.clear();
+  return remember(list.map(t => toTrack(t, host)).filter(t => t && trusted(t)));
 }
 
 export const search = (q, limit = 14) => cached(`audius:s:${q.toLowerCase()}`, 10 * 60000,

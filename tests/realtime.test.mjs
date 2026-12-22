@@ -473,6 +473,13 @@ describe('website and live server on different hosts', () => {
     assert.match(plain, /You’re invited to a JamRoom/);
     assert.ok(plain.includes(`/?room=${state.code}`));
     await lonely.stop();
+    // The website can tell whether its visitors get through to the live server.
+    const refused = await fetch(`${site.base}/readyz`);
+    assert.equal(refused.status, 503, 'this website isn’t on the live server’s list');
+    assert.match((await refused.json()).live.why, /SITE_URL/);
+    const friend = await startServer(4118, { SITE_URL: 'https://localhost:4119' }), welcome = await startServer(4119, { LIVE_URL: friend.base });
+    assert.equal((await (await fetch(`${welcome.base}/readyz`)).json()).live.ok, true);
+    await friend.stop(); await welcome.stop();
   });
   test('files passed on through the server stop at the daily limit, and people are told', async () => {
     const small = await startServer(4117, { RELAY_MB_PER_DAY: '0.1' });

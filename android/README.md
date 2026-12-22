@@ -2,7 +2,7 @@
 
 Phone browsers (Chrome, Firefox, Samsung Internet, Safari) cannot capture the screen, so a website alone can't share a phone screen. This small app fixes that on Android 8.0 and newer:
 
-- It opens your JamRoom site in a full-screen WebView, so every feature works as on the website. Set the address when building: `gradle assembleRelease -PjamHost=your-site.vercel.app` (or the `JAM_HOST` repository variable on GitHub). Without it, it opens jamroom-one.vercel.app.
+- It opens your JamRoom site in a full-screen WebView, so every feature works as on the website. Set the address when building: `gradle assembleRelease -PjamHost=your-site.vercel.app` (or the `JAM_HOST` repository variable on GitHub). Without it, it opens sumit-labs.me.
 - **Share my screen** asks Android's built-in permission ("Start recording or casting?"), then captures the whole phone screen with the MediaProjection API.
 - Frames (JPEG, about 9 per second, 540 px short side) go to the page through `window.JamAndroid`, which relays them to everyone in the room. Viewers on any device see it live.
 - Sharing keeps running while you switch to other apps (foreground service with a **Stop sharing** notification).

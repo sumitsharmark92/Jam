@@ -1,10 +1,8 @@
 # Builds the JamRoom Android app and publishes jamroom.apk as a GitHub release.
 name: Build Android app
 
+# Runs only when you start it: GitHub, Actions, "Build Android app", Run workflow.
 on:
-  push:
-    branches: [main]
-    paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,7 +25,7 @@ jobs:
 
       - name: Build APK
         working-directory: android
-        run: gradle assembleRelease --no-daemon -PjamHost=${{ vars.JAM_HOST || 'jamroom-one.vercel.app' }}
+        run: gradle assembleRelease --no-daemon -PjamHost=${{ vars.JAM_HOST || 'sumit-labs.me' }}
 
       - name: Rename
         run: cp android/app/build/outputs/apk/release/app-release.apk jamroom.apk

@@ -52,7 +52,7 @@ export async function browse(shelf) {
   if (kind === 'desi') {
     const found = await Promise.all(DESI.map(q => quiet(audius.search(q, 30), 'audius')));
     if (found.every(l => !l)) throw new Error('Audius didn’t answer');
-    const lists = found.map(l => (l || []).filter(t => songLength(t) && IS_DESI.test(`${t.title} ${t.author} ${t.tags}`)));
+    const lists = found.map(l => (l || []).filter(t => songLength(t) && audius.trusted(t) && IS_DESI.test(`${t.title} ${t.author} ${t.tags}`)));
     const seen = new Set(), perArtist = new Map(), mixed = [];
     for (let i = 0; i < 30; i++) for (const l of lists) {
       const t = l[i], n = t ? perArtist.get(t.author) || 0 : 0;

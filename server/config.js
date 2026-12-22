@@ -9,6 +9,7 @@ export const config = {
   version: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
   port: num(env.PORT, 3000),
   onVercel: !!env.VERCEL,
+  analytics: !!env.VERCEL && env.VERCEL_ANALYTICS === '1', // visitor counts by Vercel, without cookies; turn it on there too
   redisUrl: env.REDIS_URL || env.KV_URL || env.UPSTASH_REDIS_URL || '',
   logLevel: env.LOG_LEVEL || (env.NODE_ENV === 'test' ? 'error' : 'info'),
   metricsToken: env.METRICS_TOKEN || '',

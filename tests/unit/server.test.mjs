@@ -16,11 +16,11 @@ test('guesses: spelling slips are fine, wrong songs are not', () => {
 test('copied uploads are left out, artists’ own songs stay', () => {
   for (const [title, by] of [
     ['Yasir Hussain Parmish Verma Latest Punjabi Songs New Punjabi Songs (mp3cut.net)', 'YKK'], ['Bollywood_Mashup___Hindi_Mashup__Best_Of_2022_Mashup', 'NFThunk'],
-    ['295 - Sidhu Moose Wala', 'Punjabi Songs'], ['Tum Hi Ho 320Kbps', 'x'], ['Kesariya (Full Video)', 'x'], ['Song - PagalWorld.com', 'x'], ['Zee Music Company presents', 'x'], ['Anything', 'Best Hindi Songs'],
+    ['295 - Sidhu Moose Wala', 'Punjabi Songs'], ['Tum Hi Ho 320Kbps', 'x'], ['Kesariya (Full Video)', 'x'], ['Song - PagalWorld.com', 'x'], ['Zee Music Company presents', 'x'], ['Anything', 'Best Hindi Songs'], ['Kaavaalaa from jailer tamil', 'x'], ['Theme from the movie Rockstar', 'x'],
   ]) assert.ok(looksCopied(title, by), title);
   for (const [title, by] of [
     ['Bombay Tu Hi Re x ATTLAS (Bollywood Mashup)', 'PARTYPREET'], ['punjabi_lover', 'thegabrutracks'], ['Shayad | Arijit Singh song Cover | Daksh Kalra', 'Daksh Kalra'], ['Mr. Brightside (edit)', 'DJ In'],
-    ['Punjabi MC - Beware Of The Boys [BERGE Remix]', 'BERGE'], ['Love For The Game (Short Mix)', 'Crypto Ravers'], ['Best Of Me', 'Hindi Zahra'], ['Vol. 2', 'Indian Ocean'],
+    ['Punjabi MC - Beware Of The Boys [BERGE Remix]', 'BERGE'], ['Love For The Game (Short Mix)', 'Crypto Ravers'], ['Best Of Me', 'Hindi Zahra'], ['Postcards from Delhi', 'x'], ['Vol. 2', 'Indian Ocean'],
   ]) assert.ok(!looksCopied(title, by), title);
 });
 test('clues show only first letters', () => assert.equal(maskTitle('Tum Hi Ho (Official Video)'), 'T__  H_  H_'));
