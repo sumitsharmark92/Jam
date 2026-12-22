@@ -163,12 +163,13 @@ try {
   await ear.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('jam:name', 'Meera') } catch {}" });
   await ear.send('Page.navigate', { url: `http://localhost:${PORT}/?room=${party.code}` });
   await ear.until(() => !!document.querySelector('#joinDialog')?.open, 'the invite');
+  await ear.run(() => { window.__jam.audio.crossOrigin = 'anonymous'; }); // lets the ear hear the first song too, which comes straight from its address
   await ear.tap('#joinGo');
   await ear.until(() => window.__jam.S.roomCode && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5, 'music after one tap');
   await ear.run(listen);
   await other.show();
   const quiet = [], from = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 6; i++) {
     await until(() => ear.run(() => window.__jam.syncInfo().ready), { what: 'the next song to load early', timeout: 20000 });
     const { id, duration } = await ear.run(() => { const m = window.__jam.plan().item; return { id: m.id, duration: m.duration }; });
     await dj.ask('player:seek', { position: duration - 3.5 });
@@ -177,11 +178,11 @@ try {
     await until(() => ear.run(was => { const t = window.__jam.audio.currentTime; return window.__jam.plan().item.id !== was && t > 0.6 && t < 6; }, id), { what: 'the next song', timeout: 9000 });
     await wait(300);
     const x = await ear.run(() => ({ quiet: window.__quiet, from: window.__from[0] }));
-    if (i) { quiet.push(x.quiet.reduce((a, b) => a + b, 0)); from.push(x.from); } // the first change only warms up
+    quiet.push(x.quiet.reduce((a, b) => a + b, 0)); from.push(x.from);
   }
   const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1];
-  check(middle(quiet) < 120 && Math.max(...quiet) < 300, 'the silence between two songs is a blink', `middle ${middle(quiet)} ms, longest ${Math.max(...quiet)} ms of ${quiet.length} changes`);
-  check(middle(from) < 30, 'every song starts from its first note', `middle ${middle(from)} ms in, latest ${Math.max(...from)} ms`);
+  check(middle(quiet) < 120 && Math.max(...quiet) < 300, 'the silence between two songs is a blink', `${quiet.join(', ')} ms`);
+  check(middle(from) < 30, 'every song starts from its first note', `${from.join(', ')} ms in`);
   dj.close();
 } catch (e) { console.error(e); failed++; } finally {
   await chrome.stop();

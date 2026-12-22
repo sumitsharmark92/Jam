@@ -1,8 +1,10 @@
 # JamRoom for Android
 
+**Optional, and not built or tried on a phone yet for version 4 of the site.** Music on a locked phone doesn't need it: the website does that by itself. This app is only for sharing a phone's screen.
+
 Phone browsers (Chrome, Firefox, Samsung Internet, Safari) cannot capture the screen, so a website alone can't share a phone screen. This small app fixes that on Android 8.0 and newer:
 
-- It opens your JamRoom site in a full-screen WebView, so every feature works as on the website. Set the address when building: `gradle assembleRelease -PjamHost=your-site.vercel.app` (or the `JAM_HOST` repository variable on GitHub). Without it, it opens sumit-labs.me.
+- It opens your JamRoom site in a full-screen WebView, so it's the same JamRoom. Set the address when building: `gradle assembleRelease -PjamHost=your-site.vercel.app` (or the `JAM_HOST` repository variable on GitHub). Without it, it opens sumit-labs.me.
 - **Share my screen** asks Android's built-in permission ("Start recording or casting?"), then captures the whole phone screen with the MediaProjection API.
 - Frames (JPEG, about 9 per second, 540 px short side) go to the page through `window.JamAndroid`, which relays them to everyone in the room. Viewers on any device see it live.
 - Sharing keeps running while you switch to other apps (foreground service with a **Stop sharing** notification).
@@ -12,7 +14,7 @@ Plain Java, no libraries: the APK is small and builds fast.
 
 ## Build
 
-**Automatically (recommended):** push this repository to GitHub. The workflow in `.github/workflows/android.yml` builds the app and attaches `jamroom.apk` to a new GitHub release.
+**On GitHub (easiest):** Actions, **Build Android app**, **Run workflow**. It builds the app and attaches `jamroom.apk` to a new release. The button appears once the code is on the `main` branch.
 
 **Android Studio:** open the `android` folder, let it sync, then Build → Build APK(s).
 

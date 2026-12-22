@@ -16,10 +16,6 @@ jobs:
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services:
-      redis:
-        image: redis:7-alpine
-        ports: ['6379:6379']
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -27,8 +23,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - run: sudo apt-get install -y -q redis-server # the tests start their own, because one of them switches it off
       - run: npm test
-        env: { REDIS_TEST_URL: 'redis://localhost:6379' }
       - run: npm audit --omit=dev --audit-level=high
 
   browsers:

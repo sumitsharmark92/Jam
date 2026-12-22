@@ -100,7 +100,7 @@ try {
     await wait(12000);
     const seen = await empty.run(() => window.seen.join(', '));
     await shot(empty, 'youtube-plain');
-    check(/error/.test(seen), 'YouTube refuses this machine even on an empty page, so this run can’t judge videos', `site: ${await friend.run(() => window.__jam.problem())}; empty page: ${seen}`);
+    check(!/state 1(,|$)/.test(seen), 'YouTube doesn’t play for this machine even on an empty page, so this run can’t judge videos', `site: ${await friend.run(() => window.__jam.problem())}; empty page: ${seen || 'nothing'}`);
     await empty.quit(); plain.close();
   }
   await send(phone, 'song:add', { tracks: (await json('/api/browse?shelf=genre:lofi')).items.slice(0, 3).map(t => ({ src: t.src, ref: t.ref })), mode: 'now' });
@@ -111,6 +111,8 @@ try {
     const a = window.__jam.audio, w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'])));
     let last = a.currentTime, at = performance.now(), quiet = 0;
     window.__gaps = [];
+    window.__from = [];
+    a.addEventListener('playing', () => window.__from.push(Math.round(a.currentTime * 1000)));
     w.onmessage = () => { const n = a.currentTime, t = performance.now(); if (a.paused || n === last) quiet += t - at; else { if (quiet > 120) window.__gaps.push(Math.round(quiet)); quiet = 0; } last = n; at = t; };
   });
   const other = await chrome.tab('about:blank');
@@ -121,12 +123,15 @@ try {
   await until(async () => (await phone.run(look)).ready, { what: 'the next song to load early', timeout: 90000 });
   check(true, 'the next real song is already on the phone');
   const length = await phone.run(() => window.__jam.S.room.media.duration), before = s.id;
-  await phone.run(() => { window.__gaps.length = 0; });
+  await phone.run(() => { window.__gaps.length = 0; window.__from.length = 0; });
   await send(phone, 'player:seek', { position: length - 8 });
   await until(async () => { const x = await phone.run(look); return x.id !== before && x.playing && x.t > 2; }, { what: 'the next song', timeout: 30000 });
   await wait(1500);
   s = await phone.run(look);
   check(s.hidden && s.blob, `the next song starts by itself, still locked: ${s.song}`, `${s.gaps.length ? `${s.gaps.join(', ')} ms of silence` : 'no silence over 120 ms'}, drift ${s.drift} ms`);
+  const first = await phone.run(() => ({ from: window.__from[0], says: window.__jam.S.room.media.duration, is: window.__jam.audio.duration }));
+  check(first.from < 60, 'from its first note', `${first.from} ms in`);
+  check(Math.abs(first.says - first.is) < 0.1, 'the room knows its real length, so its ending isn’t cut off', `${first.is.toFixed(2)} s`);
 
   // ---------- radio ----------
   const { items } = await json('/api/browse?shelf=radio:bollywood');
