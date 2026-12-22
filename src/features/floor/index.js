@@ -19,6 +19,11 @@ const MAX = 40;
 const MOVES = [['jump', 'Jump', 1100], ['spin', 'Spin', 1300], ['wave', 'Wave', 1800], ['clap', 'Clap', 1600], ['arms', 'Arms up', 2400]];
 let open = false, places = new Map(), lock = null, lamps = null;
 const figures = new Map(); // pid -> element
+const seats = new Map(); // pid -> their number, for people who haven't walked anywhere yet
+function seat(pid) {
+  if (!seats.has(pid)) { const taken = new Set(seats.values()); let n = 0; while (taken.has(n)) n++; seats.set(pid, n); }
+  return seats.get(pid);
+}
 
 async function show(yes = !open) {
   if (yes === open || (yes && !S.roomCode)) return;
@@ -30,7 +35,7 @@ async function show(yes = !open) {
   if (!yes) {
     lock?.release().catch(() => {}); lock = null;
     if (document.fullscreenElement === view) document.exitFullscreen().catch(() => {});
-    crowd.replaceChildren(); figures.clear();
+    crowd.replaceChildren(); figures.clear(); seats.clear();
     return;
   }
   if (S.isCtl && matchMedia('(min-width: 900px)').matches) view.requestFullscreen?.().catch(() => {});
@@ -74,9 +79,8 @@ function draw() {
   const art = m && !m.hidden ? m : { title: S.room.name };
   for (const [node, big] of [[$('#floorCover'), true], [$('#discA'), false], [$('#discB'), false]]) paintCover(node, art, { big, lazy: false });
   scene.classList.toggle('still', !isPlaying());
-  for (const [pid, d] of figures) if (!list.some(u => u.pid === pid)) { d.remove(); figures.delete(pid); }
-  const order = [...list].sort((a, b) => (a.pid < b.pid ? -1 : 1));
-  order.forEach((u, i) => {
+  for (const [pid, d] of figures) if (!list.some(u => u.pid === pid)) { d.remove(); figures.delete(pid); seats.delete(pid); }
+  for (const u of [...list].sort((a, b) => a.joined - b.joined)) {
     const sig = `${u.name}|${u.face}|${u.photo}`;
     let d = figures.get(u.pid);
     if (!d || d.dataset.sig !== sig) {
@@ -88,8 +92,8 @@ function draw() {
     d.classList.toggle('me', u.pid === S.myPid);
     d.classList.toggle('away', ['away', 'offline'].includes(u.status));
     d.classList.toggle('dj', u.pid === dj);
-    stand(d, places.get(u.pid) || spot(u.pid, i));
-  });
+    stand(d, places.get(u.pid) || spot(seat(u.pid)));
+  }
   if (changed('floor-song', [m?.id, isPlaying(), S.room.at])) tempo();
 }
 function stand(d, { x, y }) {

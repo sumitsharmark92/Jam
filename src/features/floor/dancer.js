@@ -24,8 +24,5 @@ export function dancer(u) {
   d.dataset.pid = u.pid;
   return d;
 }
-/** Where someone stands until they pick a spot: spread out evenly, the same on every screen. */
-export function spot(pid, i) {
-  const h = hash(pid) % 97;
-  return { x: 8 + ((i * 61.8 + h) % 84), y: 12 + ((i * 38.2 + h * 0.7) % 80) };
-}
+/** Where the nth person stands until they pick a spot: spread evenly, however many come. */
+export const spot = n => ({ x: 9 + ((0.2 + n * 0.7548776662) % 1) * 82, y: 14 + ((0.55 + n * 0.569840291) % 1) * 78 });
