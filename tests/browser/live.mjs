@@ -2,6 +2,7 @@
 // when this file changes, or when you start "Live site" under Actions.
 //   xvfb-run -a node tests/browser/live.mjs https://sumit-labs.me [folder for pictures]
 import { mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { startChrome } from './chrome.mjs';
 import { until, wait } from '../helpers.mjs';
 
@@ -84,11 +85,19 @@ try {
   await wait(6000);
   check(video, 'a pasted YouTube link opens YouTube’s own player');
   await shot(friend, 'youtube');
-  // YouTube sometimes refuses to play for machines in data centres, so this only says what it did.
-  const yt = () => { const j = window.__jam, y = window.YT?.get?.('ytPlayer'); return `${j.S.room.media?.type} state ${y?.getPlayerState?.()} at ${y?.getCurrentTime?.()?.toFixed?.(1)} of ${y?.getDuration?.()} rate ${y?.getPlaybackRate?.()} muted ${y?.isMuted?.()} problem “${j.problem?.() || ''}” sync ${JSON.stringify(j.syncInfo())}`; };
-  for (let i = 0; i < 7; i++) { console.log(`     youtube, laptop: ${await friend.run(yt)}`); if (i % 3 === 0) console.log(`     youtube, phone:  ${await phone.run(yt)}`); await wait(2500); }
-  await shot(friend, 'youtube2');
-  await shot(phone, 'youtube-phone');
+  const played = await until(() => friend.run(() => window.YT?.get?.('ytPlayer')?.getCurrentTime?.() > 1), { what: 'the video', timeout: 12000 }).then(() => true, () => false);
+  if (played) check(true, 'and the video plays');
+  else {
+    // YouTube often refuses data-centre machines. An empty page with the same video tells whether it's the machine or the site.
+    const page = `<!doctype html><title>plain</title><div id="p"></div><script src="https://www.youtube.com/iframe_api"></script><script>window.seen=[];function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'M7lc1UVf-VE',playerVars:{autoplay:1,mute:1},events:{onStateChange:e=>seen.push('state '+e.data),onError:e=>seen.push('error '+e.data)}})}</script>`;
+    const plain = createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(page); }).listen(4300);
+    const empty = await chrome.person('http://localhost:4300');
+    await wait(12000);
+    const seen = await empty.run(() => window.seen.join(', '));
+    await shot(empty, 'youtube-plain');
+    check(/error/.test(seen), 'YouTube refuses this machine even on an empty page, so this run can’t judge videos', `site: ${await friend.run(() => window.__jam.problem())}; empty page: ${seen}`);
+    await empty.quit(); plain.close();
+  }
   await send(phone, 'song:add', { tracks: (await json('/api/browse?shelf=genre:lofi')).items.slice(0, 3).map(t => ({ src: t.src, ref: t.ref })), mode: 'now' });
   await phone.until(playing, 'songs again after the video', 30000);
 
