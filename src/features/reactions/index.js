@@ -12,7 +12,11 @@ let counts = {};
 /** Says which second of the song it's for: the one this person just heard. */
 export const react = emoji => socket.emit('react', { emoji, at: nowPlaying()?.duration ? Math.round(position() * 10) / 10 : null });
 $('#reacts').append(...REACTIONS.map(([e, name]) => { const b = btn('', e, () => react(e), { aria: name }); b.dataset.e = e; b.append(el('span')); return b; }));
-const draw = () => $$('#reacts button').forEach(b => setText(b.querySelector('span'), counts[b.dataset.e] ? String(Math.min(999, counts[b.dataset.e])) : ''));
+const draw = () => $$('#reacts button').forEach(b => {
+  const n = counts[b.dataset.e] ? String(Math.min(999, counts[b.dataset.e])) : '', name = REACTIONS.find(r => r[0] === b.dataset.e)[1];
+  setText(b.querySelector('span'), n);
+  b.setAttribute('aria-label', n ? `${name}, ${n}` : name);
+});
 socket.on('react', ({ emoji, name, pid, count, id }) => {
   for (const layer of [$('#floats'), $('#bigFloats')]) if (layer?.offsetParent) floatReaction(layer, emoji, pid === S.myPid ? 'You' : name);
   if (id != null && id === S.room?.media?.id) { counts[emoji] = count; draw(); }

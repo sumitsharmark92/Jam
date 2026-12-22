@@ -1,6 +1,6 @@
 {
   "name": "jamroom",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "private": true,
   "type": "module",
   "description": "Listen together in perfect sync, even with the phone locked: songs, radio, your own files, YouTube, chat, voice and games.",

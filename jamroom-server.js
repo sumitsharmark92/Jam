@@ -53,7 +53,7 @@ const io = new Server(server, SOCKET_OPTIONS);
 if (store.enabled) io.adapter(createAdapter(store.redis(), store.duplicate()));
 attachJam(io);
 await shareSecret();
-server.listen(config.port, () => log.info('started', { port: config.port, version: config.version, storage: store.enabled ? 'redis' : 'memory' }));
+server.listen(config.port, () => log.info('started', { port: config.port, version: config.version, storage: store.enabled ? 'redis' : 'memory', signsWith: config.sessionSecret ? 'SESSION_SECRET' : 'a secret of its own' }));
 
 // Deploys and restarts: tell the other copies, let browsers reconnect to them, then exit.
 let closing = false;

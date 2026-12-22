@@ -2,7 +2,7 @@
    Mostly dark, because the screen stays on for as long as the party lasts. */
 .loud { position: fixed; inset: 0; z-index: 120; background: var(--bg); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .8rem; padding: calc(.8rem + var(--safe-t)) 1.2rem calc(1.2rem + var(--safe-b)); }
 .loud[hidden] { display: none; }
-.loud h2 { font-size: var(--fs-lg); font-weight: 700; }
+.loud h2 { font-size: var(--fs-lg); font-weight: 700; white-space: nowrap; }
 .loud-cone { --size: min(86vw, 54dvh); position: relative; width: var(--size); height: var(--size); margin: auto; border-radius: 50%; background: var(--surface); display: grid; place-items: center; }
 .loud-cone::before { content: ''; position: absolute; inset: 17%; border-radius: 50%; background: var(--surface-2); }
 .loud-cone .glow { position: absolute; inset: 17%; border-radius: 50%; background: var(--accent); opacity: calc(var(--level, 0) * .9); }

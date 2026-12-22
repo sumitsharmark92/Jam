@@ -11,7 +11,7 @@
 .party-when { font-size: var(--fs-lg); font-weight: 650; }
 .party-coming { display: flex; align-items: center; gap: .7rem; } .party-coming .pack { display: flex; flex: none; } .party-coming .pack:empty { display: none; }
 .party-coming .face { box-shadow: 0 0 0 3px var(--sleeve); } .party-coming .face + .face { margin-left: -11px; }
-.party-acts { flex-wrap: wrap; } .room .party-acts .btn:not(.primary) { background: var(--sleeve-2); }
+.party-acts { max-width: 100%; } .room .party-acts .btn:not(.primary) { background: var(--sleeve-2); }
 
 /* A page from a tear-off calendar. */
 .date-page { flex: none; width: 58px; aspect-ratio: 1; border-radius: var(--r-s); overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; background: var(--text); color: var(--bg); font-size: .68rem; line-height: 1; font-weight: 700; container-type: inline-size; }
@@ -22,6 +22,9 @@
 #partyAt { color-scheme: dark; margin-top: .3rem; }
 @media (max-width: 899px) {
   .party { gap: .6rem; } .party-acts .btn { padding: 0 .85rem; }
+}
+@media (max-width: 380px) { .party-acts .btn .i { display: none; } }
+@media (max-width: 899px) {
   .sheet .party { display: none; }
   .sheet .room:not(.video) .party-clock span { display: none; }
 }

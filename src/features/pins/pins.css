@@ -12,4 +12,6 @@
 /* Chat: the pin button, what's pinned, and the time in front of a remark. */
 #pinBtn[hidden] { display: none; }
 #pinBtn[aria-pressed="true"] { color: var(--accent); }
-.m-at { font-size: var(--fs-xs); font-weight: 700; padding: .06rem .4rem; margin-right: .4rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
+.m-at { display: inline-grid; place-items: center; min-height: 28px; font-size: var(--fs-xs); font-weight: 700; padding: 0 .55rem; margin-right: .4rem; border-radius: 14px; background: var(--accent-soft); color: var(--accent); vertical-align: middle; }
+@media (max-width: 899px) { .room.video .line-bar { height: 46px; --y: 28px; } }
+@media (max-width: 899px) and (max-height: 640px) { .line-bar { height: 46px; --y: 28px; } }

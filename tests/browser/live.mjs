@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { startChrome } from './chrome.mjs';
-import { until, wait } from '../helpers.mjs';
+import { person, until, wait } from '../helpers.mjs';
 
 const SITE = (process.argv[2] || 'https://sumit-labs.me').replace(/\/+$/, ''), out = process.argv[3] || '';
 if (out) mkdirSync(out, { recursive: true });
@@ -147,6 +147,55 @@ try {
   await wait(1500);
   await shot(phone, 'radio');
   check((await phone.run(look)).playing || heard.at(-1).endsWith('(silent)'), 'unlocked again: still playing');
+
+  // ---------- pins and group picks, with real songs ----------
+  const real = (await json('/api/browse?shelf=trending')).items.filter(t => t.duration > 100 && t.duration < 300), ref = t => ({ src: t.src, ref: t.ref, title: t.title, author: t.author });
+  await send(phone, 'song:add', { tracks: real.slice(0, 3).map(ref), mode: 'now' });
+  await phone.until(playing, 'songs again after the radio', 30000);
+  await send(phone, 'player:seek', { position: 30 });
+  await friend.run(() => window.__jam.go('room'));
+  await wait(1500);
+  await friend.tap('#reacts [data-e="🔥"]');
+  await phone.until(() => document.querySelector('.pin'), 'the pin', 8000);
+  check(true, 'a reaction stays on the line at its second');
+  await send(phone, 'taste:add', { songs: real.slice(4, 8).map(ref) });
+  await send(friend, 'taste:add', { songs: real.slice(6, 10).map(ref) });
+  const { picks = [] } = await send(friend, 'taste:picks', { for: 'live' });
+  check(picks[0]?.fans.length === 2, 'group picks start with songs both like', picks.slice(0, 3).map(p => `${p.title}: ${p.fans.join(' and ')}`).join(' | '));
+
+  // ---------- loud mode: two real devices' sound clocks, real MP3s ----------
+  const openLoud = async p => { await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Loud mode').click()); };
+  await openLoud(phone);
+  await phone.until(() => !document.querySelector('#loudView').hidden, 'loud mode', 10000);
+  await friend.until(() => window.__jam.S.room.loud, 'the news'); await openLoud(friend);
+  for (const p of [phone, friend]) await p.until(() => window.__jam.deck() === 'loud' && window.__jam.loudTime() > 1, 'the loud player', 40000);
+  await wait(9000);
+  const at = () => performance.timeOrigin + performance.now() - window.__jam.loudTime() * 1000, [x, y] = await Promise.all([phone.run(at), friend.run(at)]);
+  check(Math.abs(x - y) < 15, 'loud mode plays a real song on two devices as one', `${Math.abs(x - y).toFixed(1)} ms apart by their sound cards’ clocks`);
+  await shot(phone, 'loud');
+
+  // ---------- a planned party ----------
+  const live = await phone.run(() => document.querySelector('meta[name="jam-live-url"]').content), web = { extraHeaders: { origin: SITE } };
+  const host_ = person(live || SITE, 'Meera', undefined, web), guest = person(live || SITE, 'Kabir', undefined, web), start = Date.now() + 14000;
+  const made = await host_.create({ roomName: 'Test party', plan: { at: Date.now() + 3 * 86400000, tz: 'Asia/Kolkata' } });
+  check(made.ok, 'a party can be planned', made.error);
+  const { link } = host_.room.plan, invite = await (await fetch(`${SITE}/r/${made.state.code}?${link}`)).text();
+  check(/<title>Test party: \w+day/.test(invite), 'its link says when it is', (/<title>([^<]*)/.exec(invite) || [])[1]);
+  const ics = await fetch(`${SITE}/calendar?code=${made.state.code}&${link}`), text = await ics.text();
+  check(/^text\/calendar/.test(ics.headers.get('content-type')) && text.includes('SUMMARY:Test party') && text.includes('TRIGGER:-PT10M'), 'and it goes into a calendar, with a reminder');
+  const seen = await chrome.person(`${SITE}/?room=${made.state.code}&${link}`, { phone: true });
+  await seen.until(() => document.querySelector('#joinGo').textContent === 'I’m coming', 'the party invite', 20000);
+  await wait(900);
+  await shot(seen, 'party');
+  await seen.quit();
+  await guest.ask('room:rsvp', { code: made.state.code, name: 'Kabir', clientId: guest.clientId, party: Object.fromEntries(new URLSearchParams(link)) });
+  await host_.sees(r => r.plan.count === 2, 'the guest list');
+  await host_.ask('song:add', { track: ref(real[1]) });
+  await host_.ask('room:plan', { at: start, tz: 'Asia/Kolkata' });
+  await host_.sees(r => r.media, 'the party starting by itself', 25000);
+  check(host_.room.at === start && Date.now() < start + 300, 'and at its time the music starts by itself', `told ${start - Date.now()} ms ahead`);
+  await host_.ask('room:end'); host_.close(); guest.close();
+
   await send(phone, 'room:end', {});
   check(!phone.errors.length && !friend.errors.length, 'no errors on the pages', [...phone.errors, ...friend.errors].join(' | ').slice(0, 400));
 } catch (e) { console.error(e); failed++; } finally { await chrome.stop(); }

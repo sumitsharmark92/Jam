@@ -32,6 +32,18 @@ guests[0].socket.emit('presence:status', { status: 'pocket' });
 guests[4].socket.emit('presence:status', { status: 'stopped', position: 4 });
 for (const [g, t] of [[0, 'this song!! 🔥'], [1, 'whoever added Monsoon Math has excellent taste'], [2, 'queue the slow one next pls'], [0, 'on the metro, phone in my pocket and it’s still going 😭'], [3, '🔥🔥🔥'], [1, '@Asha can we do a round of Guess the Song after this?']]) { await guests[g].ask('chat:send', { text: t }); }
 
+// Group picks and pins on the line, with names long enough to be a nuisance.
+const likes = (...n) => n.map(i => ({ src: 'audius', ref: `fake${i}`, title: ['Slow Rain', 'Night Bus Home', 'Marigold', 'Paper Kites'][i], author: ['Mira Vale', 'Kavi Rao', 'The Terrace', 'Anaya Sen'][i] }));
+await guests[1].ask('taste:add', { songs: likes(0, 1, 3) }); await guests[0].ask('taste:add', { songs: likes(1, 3) }); await host.ask('taste:add', { songs: likes(3) });
+for (const [g, e] of [[0, '🔥'], [1, '🔥'], [2, '💃'], [3, '😭']]) { guests[g].socket.emit('react', { emoji: e }); await wait(700); }
+await guests[1].ask('chat:send', { text: 'this part, every single time, makes me want to move to the mountains and never come back', pin: { id: host.room.media.id, at: 6 } });
+// A planned party with a long name.
+const planner = person(BASE, 'Meera Krishnamurthy');
+const { state: party } = await planner.create({ face: '🦉', roomName: 'Priyanka’s thirtieth, on the rooftop', plan: { at: Date.now() + 3 * 86400000 + 4000000, tz: 'Asia/Kolkata' } });
+for (const [n, f] of [['Kabir', '🐼'], ['Zoya', '🎧'], ['Venkataraghavan', '🥭']]) { const g = person(BASE, n); await g.ask('room:rsvp', { code: party.code, name: n, face: f, clientId: g.clientId }); g.close(); }
+await planner.ask('song:add', { tracks: [song(1), song(2)] });
+const partyLink = `${BASE}/?room=${party.code}&${planner.room.plan.link}`;
+
 const audit = async (p, name, { phone }) => {
   const r = await p.run(isPhone => {
     const seen = e => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && s.visibility !== 'hidden' && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; };
@@ -102,9 +114,25 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   if (w === 390) await checkAxe(p, `${size} listening options`);
   await p.run(() => document.querySelector('#listenDialog').close());
   await p.quit();
+  // A party: the invite, saying yes, the shelf on Home, and the waiting room.
+  const g = await chrome.person(partyLink, { name: '', phone, width: w, height: h });
+  await g.until(() => !document.querySelector('#joinDate').hidden, 'the party invite'); await wait(500);
+  await audit(g, `${size} party invite`, { phone });
+  if (w === 390 || w === 1440) await checkAxe(g, `${size} party invite`);
+  await g.type('#joinNameInput', 'Sumit'); await g.tap('#joinGo');
+  await g.until(() => !document.querySelector('#joinYes').hidden, 'being on the list'); await wait(300);
+  await audit(g, `${size} party yes`, { phone });
+  await g.tap('#joinDialog [data-close]'); await wait(400);
+  await audit(g, `${size} home with a party`, { phone });
+  if (w === 390) await checkAxe(g, `${size} home with a party`);
+  await g.tap('#partyCards .hit'); await g.tap('#joinWait');
+  await g.until(() => document.body.classList.contains('waiting'), 'the waiting room'); await wait(700);
+  await audit(g, `${size} waiting room`, { phone });
+  if (w === 390 || w === 1440) await checkAxe(g, `${size} waiting room`);
+  await g.quit();
 }
-// Host-only screens, once small and once large.
-for (const [w, h] of [[360, 740], [1440, 900]].filter(([w]) => wanted(w))) {
+// Host-only screens, twice small and once large.
+for (const [w, h] of [[320, 568], [360, 740], [1440, 900]].filter(([w]) => wanted(w))) {
   const phone = w < 900;
   const p = await chrome.person(BASE, { name: 'Sumit', face: '🦊', phone, width: w, height: h });
   await p.tap('#startBtn'); await p.until(() => window.__jam.S.roomCode, 'a room'); await wait(500);
@@ -119,6 +147,24 @@ for (const [w, h] of [[360, 740], [1440, 900]].filter(([w]) => wanted(w))) {
   await audit(p, `${w} game`, { phone }); await checkAxe(p, `${w} game`);
   await p.tap('#gChoices button'); await wait(700);
   await audit(p, `${w} game answer`, { phone });
+  await p.run(() => new Promise(r => window.__jam.socket.timeout(4000).emit('game:stop', {}, r))); await wait(500);
+  await p.run(() => { document.body.classList.remove('sheet'); window.__jam.go('room'); }); await wait(400);
+  await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Loud mode').click());
+  await p.until(() => !document.querySelector('#loudView').hidden, 'loud mode'); await wait(500);
+  await audit(p, `${w} loud mode`, { phone }); await checkAxe(p, `${w} loud mode`);
+  await p.tap('#loudAdd'); await wait(300); await audit(p, `${w} loud mode, add a phone`, { phone });
+  await p.tap('#loudClose'); await wait(300);
+  // Planning a party, and its host's waiting room.
+  await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].at(-1).click()); await wait(500);
+  if (await p.run(() => document.querySelector('#recapDialog').open)) await p.tap('#recapLeave');
+  await p.until(() => !window.__jam.S.roomCode, 'having left');
+  await p.tap('#planBtn'); await wait(500);
+  await audit(p, `${w} plan a party`, { phone }); await checkAxe(p, `${w} plan a party`);
+  await p.type('#partyName', 'Saturday on the terrace with cousins'); await p.tap('#partyGo');
+  await p.until(() => document.querySelector('#inviteDialog').open, 'the invite'); await wait(400);
+  await audit(p, `${w} party invite dialog`, { phone });
+  await p.run(() => document.querySelector('#inviteDialog').close()); await wait(500);
+  await audit(p, `${w} my party`, { phone });
   await p.quit();
 }
 const page = await chrome.person(`${BASE}/privacy`, { phone: true });

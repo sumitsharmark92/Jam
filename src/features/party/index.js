@@ -79,7 +79,7 @@ export function comingLine({ coming = [], count = 0 }) {
   const names = coming.map(c => (c.pid === S.myPid ? 'you' : c.name)).sort((a, b) => (b === 'you') - (a === 'you')), more = count - Math.min(2, names.length);
   const text = !count ? 'Nobody has said yes yet.' : names.length === 1 ? `${names[0] === 'you' ? 'You’re' : `${names[0]} is`} coming.`
     : `${[...names.slice(0, 2).map((n, i) => (i === 0 && n === 'you' ? 'You' : n)), more > 0 ? `${more} more` : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')} are coming.`;
-  return [el('span', 'pack', ...coming.slice(0, 6).map(c => face(c, 34))), el('span', null, text)];
+  return [el('span', 'pack', ...coming.slice(0, 4).map(c => face(c, 34))), el('span', null, text)];
 }
 function draw() {
   const w = waiting() && !gameRunning();
