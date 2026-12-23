@@ -137,6 +137,13 @@ await section('Pause just for me', async () => {
   await phone.until(J(() => window.__jam.local.stopped === 'me'), 'the sleep timer');
   await playing(host);
   check(await phone.run(J(() => window.__jam.audio.paused)), 'the sleep timer stops one phone, not the room');
+  await phone.run(J(() => window.__jam.socket.io.nsps['/'].listeners('hello').forEach(f => f({ version: 'newer' }))));
+  await wait(500);
+  const shown = J(() => document.querySelector('#toast').classList.contains('show')), was = await phone.run(shown);
+  await phone.tap('#playBtn'); // the message lies over it, so this tap lands on the message
+  const gone = !(await phone.run(shown));
+  await wait(300); await phone.tap('#playBtn'); await playing(phone);
+  check(was && gone, 'a tap puts a message away, and the button under it works again');
 });
 
 await section('Chat', async () => {
@@ -641,6 +648,22 @@ await section('Earbuds on a phone', async () => {
   await both('loudspeaker', 'both moving back', 12000);
   await phone.tap('#voiceLeave'); await wait(1200);
   check(await phone.run(music) === 'loudspeaker' && await phone.run(voices) === '', 'and taking them out brings both back to the phone');
+
+  // Earbuds we can't recognise, while a friend's shared screen makes a sound, too.
+  await phone.run(J(() => {
+    const c = new AudioContext(), way = c.createMediaStreamDestination(), tone = c.createOscillator(), screen = document.createElement('video');
+    tone.connect(way); tone.start(); document.body.append(screen); screen.id = 'aScreen'; screen.srcObject = way.stream; return screen.play();
+  }));
+  for (const [what, how] of [['under a name nobody knows', () => { window.__phone.rename('Airdopes 141'); window.__phone.connect(); }], ['in a browser that hides the names', () => { window.__phone.nameless = true; window.__phone.connect(); }]]) {
+    await phone.run(how);
+    await phone.tap('#voiceJoin');
+    await phone.until(J(() => [...document.querySelectorAll('audio[data-peer]')].some(a => !a.paused && a.currentTime > 0.2)), 'the friend’s voice', 15000);
+    check(await both('earbuds, as a call', 'everything on the call link'), `earbuds ${what}: you hear your friend, a shared screen and the music`);
+    await phone.tap('#voiceLeave');
+    await phone.until(J(() => window.__phone.music() === 'earbuds' && window.__phone.voices() === 'earbuds'), 'the music link again', 6000);
+    await phone.run(J(() => window.__phone.disconnect()));
+  }
+  await phone.run(J(() => { document.querySelector('#aScreen').remove(); window.__phone.nameless = false; window.__phone.rename('Bluetooth headset'); }));
 
   // A way out that broke without a word: the button in “Listening on this device”, and pausing and playing.
   await phone.run(J(() => { window.__phone.connect(); window.__phone.lose(); }));

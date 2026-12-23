@@ -8,12 +8,12 @@
 // window.__phone.where(element) says where that sound is heard.
 {
   const NAMES = { default: 'Default', speakerphone: 'Speakerphone', earpiece: 'Headset earpiece', bluetooth: 'Bluetooth headset' };
-  const phone = window.__phone = { earbuds: false, calling: false, device: 'speakerphone', asked: '', opened: [], allowed: false };
+  const phone = window.__phone = { earbuds: false, calling: false, device: 'speakerphone', asked: '', opened: [], allowed: false, nameless: false };
   const mics = new Set(), kinds = new Map(), stale = new WeakSet(), from = new WeakMap();
   const devices = () => ['default', 'speakerphone', 'earpiece', ...(phone.earbuds ? ['bluetooth'] : [])];
   const pick = () => { phone.device = phone.asked && phone.asked !== 'default' ? phone.asked : phone.earbuds ? 'bluetooth' : 'speakerphone'; };
   const md = navigator.mediaDevices, realOpen = md.getUserMedia.bind(md);
-  md.enumerateDevices = async () => devices().map(id => ({ kind: 'audioinput', groupId: '', deviceId: phone.allowed ? id : '', label: phone.allowed ? NAMES[id] : '' })).slice(0, phone.allowed ? 9 : 1);
+  md.enumerateDevices = async () => devices().map(id => ({ kind: 'audioinput', groupId: '', deviceId: phone.allowed ? id : '', label: phone.allowed && !phone.nameless ? NAMES[id] : '' })).slice(0, phone.allowed ? 9 : 1);
   md.addEventListener = () => {}; // Android has no devicechange
   md.getUserMedia = async want => {
     if (!want.audio) return realOpen(want);
@@ -51,7 +51,9 @@
   phone.jumps = 0;
   document.addEventListener('seeking', e => { if (e.target.id === 'jamAudio') phone.jumps++; }, true);
   phone.music = () => phone.where(document.querySelector('#jamAudio'));
-  phone.voices = () => [...document.querySelectorAll('audio[data-peer], audio[data-speaker]')].map(phone.where).join();
+  /** Friends' voices and shared screens: everything live that makes a sound. */
+  phone.voices = () => [...new Set([...document.querySelectorAll('audio, video')].filter(e => !e.muted && e.srcObject?.getAudioTracks().length).map(phone.where))].join();
+  phone.rename = name => { NAMES.bluetooth = name; };
   /** The way out broke without anyone noticing: the player runs on, silently. */
   phone.lose = () => kinds.set(document.querySelector('#jamAudio'), 'lost');
   phone.connect = () => { phone.earbuds = true; if (mics.size) pick(); };

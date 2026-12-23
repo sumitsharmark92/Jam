@@ -54,12 +54,37 @@ const audit = async (p, name, { phone }) => {
     // Buttons and labels that stick out of the panel, dialog or view they belong to, and views that scroll sideways.
     const out = [...root.querySelectorAll('button, b, p, h1, h2, input, .face')].filter(e => seen(e) && !e.closest('.strip, .chips.scroll, .sr, .hero-line, .floats, #big')).filter(e => { const box = e.closest('.voice, .notice, .chat-form, .panel, dialog, .room, .view, .mini, .nav'); if (!box) return false; const a = e.getBoundingClientRect(), c = box.getBoundingClientRect(); return a.right > c.right + 1 || a.left < c.left - 1; }).map(e => `${e.id || e.className || e.textContent.slice(0, 20)}`);
     for (const v of root.querySelectorAll('.view, .panel, .dlg-body')) if (seen(v) && v.scrollWidth > v.clientWidth + 1) out.push(`${v.id || v.className} scrolls sideways`);
-    return { wide: document.documentElement.scrollWidth - innerWidth, small, cut, out };
+    // Text that's hard to read: its colour against what's behind it. axe gives up on colours written as oklch, so this measures them.
+    const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgba = c => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = c; dot.fillRect(0, 0, 1, 1); const d = dot.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+    const mix = (top, under) => [0, 1, 2].map(i => top[i] * top[3] + under[i] * (1 - top[3]));
+    const light = c => { const [r, g, k] = c.map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * k; };
+    const opacity = e => { let o = 1; for (let x = e; x; x = x.parentElement) o *= getComputedStyle(x).opacity; return o; };
+    /** What's painted behind an element, or null where a picture or a gradient makes it impossible to say. */
+    const behind = (e, x, y) => {
+      const pile = document.elementsFromPoint(x, y), layers = [];
+      if (!pile.includes(e)) return null; // something lies over it
+      for (const l of pile.slice(pile.indexOf(e))) { const s = getComputedStyle(l); if (s.backgroundImage !== 'none' || /^(IMG|VIDEO|CANVAS|IFRAME|svg)$/.test(l.tagName)) return null; const c = rgba(s.backgroundColor); c[3] *= opacity(l); if (c[3]) layers.push(c); if (c[3] > 0.99) break; }
+      return layers.reverse().reduce((under, c) => mix(c, under), [0, 0, 0]);
+    };
+    const dim = [];
+    for (const e of root.querySelectorAll('*')) {
+      const text = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim();
+      if (!/[\p{L}\p{N}]/u.test(text) || !seen(e) || e.closest('.sr, :disabled, svg, option') || opacity(e) < 1) continue;
+      const range = document.createRange(); range.selectNodeContents(e);
+      const r = range.getBoundingClientRect(), under = behind(e, r.x + Math.min(r.width / 2, 12), r.y + r.height / 2);
+      if (!under) continue;
+      const s = getComputedStyle(e), a = light(mix(rgba(s.color), under)), z = light(under), ratio = (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05);
+      const size = parseFloat(s.fontSize), large = size >= 24 || (size >= 18.6 && s.fontWeight >= 700);
+      if (ratio < (large ? 3 : 4.5) - 0.05) dim.push(`“${text.slice(0, 28)}” ${ratio.toFixed(1)} to 1`);
+    }
+    return { wide: document.documentElement.scrollWidth - innerWidth, small, cut, out, dim };
   }, phone);
   check(r.wide <= 0, name, `${r.wide}px too wide`);
   check(!r.small.length, `${name}, touch targets`, r.small.slice(0, 4).join('; '));
   check(!r.cut.length, `${name}, cut text`, r.cut.slice(0, 4).join('; '));
   check(!r.out.length, `${name}, sticking out`, r.out.slice(0, 4).join('; '));
+  check(!r.dim.length, `${name}, readable text`, r.dim.slice(0, 6).join('; '));
   if (out) await p.shot(`${out}/${name.replace(/[ ,]+/g, '-')}.png`);
 };
 const checkAxe = async (p, name) => {
@@ -109,6 +134,16 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await host.ask('song:add', { track: song(4), mode: 'now' });
   await p.until(() => window.__jam.deck() === 'audio', 'the song again');
   await wait(400);
+  // Two moments without music, each with one button that brings it back: my own pause, and a page that was refreshed.
+  await p.tap('#playBtn'); await p.until(() => !document.querySelector('#notice').hidden, 'my own pause'); await wait(300);
+  await audit(p, `${size} paused just for me`, { phone });
+  if (w === 390 || w === 1440) await checkAxe(p, `${size} paused just for me`);
+  await p.tap('#noticeActions button'); await p.until(() => !window.__jam.audio.paused, 'the music again');
+  await p.open(await p.run(() => location.href));
+  await p.until(() => !document.querySelector('#notice').hidden && document.querySelector('#noticeText').textContent.includes('needs a tap'), 'the browser asking for a tap', 15000); await wait(300);
+  await audit(p, `${size} needs a tap`, { phone });
+  if (w === 390 || w === 1440) await checkAxe(p, `${size} needs a tap`);
+  await p.tap('#noticeActions button'); await p.until(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.3, 'the music after the tap');
   // On air, with a hand up: one more row in the room.
   await host.ask('show:start'); await guests[1].ask('show:ask');
   await p.until(() => !document.querySelector('#onAir').hidden, 'the lamp'); await wait(300);

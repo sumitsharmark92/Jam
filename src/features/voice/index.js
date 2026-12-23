@@ -8,7 +8,7 @@ import { on } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { socket, ask } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
-import { microphones, openMicrophone, restartVoices, watchEarbuds } from '../../utils/microphone.js';
+import { microphones, openMicrophone, watchEarbuds } from '../../utils/microphone.js';
 import { afterMicrophone } from '../../engine/index.js';
 
 let stream = null;              // my microphone
@@ -137,8 +137,6 @@ async function listMics() {
   }));
   $('#voiceMic').hidden = mics.length < 2;
 }
-/** Voices and music start again, for when the phone sends sounds somewhere else now. */
-async function renew() { await restartVoices([...peers.values()].map(p => p.audio)); afterMicrophone({ changed: true }); }
 
 async function join() {
   // Start the audio meter inside the tap, so the browser lets it run.
@@ -168,15 +166,15 @@ async function join() {
   renderBox();
   listMics();
   unwatch = watchEarbuds(() => { picked = ''; changeMic(); });
-  if (how.earbuds && how.call) renew(); else setTimeout(() => afterMicrophone({ changed: how.earbuds }), 700);
+  setTimeout(() => { if (inVoice()) afterMicrophone({ changed: how.moved || how.earbuds }); }, how.moved ? 0 : 700);
 }
-/** Closes the microphone. In call mode, songs that started meanwhile would now come out of the ear speaker, so the music starts again. */
+/** Closes the microphone. In call mode, sounds that started meanwhile would now come out of the ear speaker, so they start again. */
 function shut() {
   const { call } = how;
   stream.getTracks().forEach(t => t.stop());
   stream = null; how = {}; picked = '';
   unwatch?.(); unwatch = null;
-  setTimeout(() => { if (!inVoice()) afterMicrophone({ changed: call }); }, 500);
+  setTimeout(() => { if (!inVoice()) afterMicrophone({ changed: call }); }, 300);
 }
 function leave({ tell = true } = {}) {
   if (!inVoice()) return;
@@ -209,7 +207,7 @@ function changeMic() {
     for (const { pc } of peers.values()) pc.getSenders().find(s => s.track?.kind === 'audio')?.replaceTrack(track).catch(() => {});
     meters.set(socket.id, meterFor(socket.id, stream));
     renderBox(); listMics();
-    if (before.earbuds || how.earbuds) renew();
+    if (before.earbuds || how.earbuds || how.moved) afterMicrophone({ changed: true });
   });
 }
 

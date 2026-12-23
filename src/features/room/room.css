@@ -5,7 +5,7 @@
 .room-id { flex: 1; min-width: 0; display: grid; min-height: 44px; align-content: center; }
 .room-id b { font-weight: 700; line-height: 1.2; }
 .room-id span { font-size: var(--fs-sm); color: var(--muted); }
-.room .btn.small { background: var(--sleeve-2); }
+.room .btn.small:not(.primary) { background: var(--sleeve-2); }
 
 .now { flex: 1; min-height: 0; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 1.2rem 2.4rem; }
 .now-info { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; align-content: center; }

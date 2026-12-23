@@ -12,6 +12,7 @@ import { go } from '../core/views.js';
 import { store } from '../utils/storage.js';
 import { playable } from '../utils/media.js';
 import { isPhone } from '../utils/links.js';
+import { restartStreams } from '../utils/microphone.js';
 import { endsAt, positionAt, project, upcoming } from '../../shared/timeline.js';
 import { audioDeck, audioElement, keepAwake, keepingAwake, onAudio, unlockAudio } from './audio.js';
 import { loud, loudDeck, loudReady, prepareLoud, renewLoud } from './loud.js';
@@ -326,8 +327,12 @@ export function freshSound() {
 }
 /** “No sound here?” */
 export function soundAgain() { if (local.remote) setRemote(false); else if (local.stopped || blocked) goLive({ fresh: true }); else freshSound(); }
-/** The microphone went on or off. If the phone stopped the music for it, carry on; if it changed where sounds go, start afresh. */
-export function afterMicrophone({ changed }) {
+/**
+ * The microphone went on or off. If the phone stopped the music for it, carry on.
+ * If it changed where sounds go, all of them start again: voices and shared screens, then the music.
+ */
+export async function afterMicrophone({ changed }) {
+  if (changed) await restartStreams();
   if (local.stopped === 'system' && Date.now() - stoppedWhen < 4000) goLive();
   else if (changed) freshSound();
 }

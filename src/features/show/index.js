@@ -11,7 +11,7 @@ import { knock } from '../../ui/knock.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
 import { meter, wakeMeters } from '../../utils/meter.js';
-import { openMicrophone, restartVoices, watchEarbuds } from '../../utils/microphone.js';
+import { openMicrophone, watchEarbuds } from '../../utils/microphone.js';
 import { every, pace } from '../../engine/ticker.js';
 import { afterMicrophone, duckTo, local } from '../../engine/index.js';
 import { needName } from '../me/index.js';
@@ -69,11 +69,9 @@ async function openMic() {
   mine = meter(mic);
   mic.getAudioTracks()[0].addEventListener('ended', () => leave());
   unwatch = watchEarbuds(changeMic);
-  if (how.earbuds && how.call) renew(); else setTimeout(() => { if (mic) afterMicrophone({ changed: how.earbuds }); }, 700);
+  setTimeout(() => { if (mic) afterMicrophone({ changed: how.moved || how.earbuds }); }, how.moved ? 0 : 700);
   return true;
 }
-/** Voices and music start again, for when the phone sends sounds somewhere else now (utils/microphone.js). */
-async function renew() { await restartVoices([...ins.values()].map(c => c.audio)); afterMicrophone({ changed: true }); }
 /** Earbuds came or went: the microphone opens another way. */
 async function changeMic() {
   if (!mic) return;
@@ -86,10 +84,10 @@ async function changeMic() {
   track.addEventListener('ended', () => leave());
   mine?.stop(); mine = meter(mic);
   for (const pc of outs.values()) pc.getSenders()[0]?.replaceTrack(track).catch(() => {});
-  renew();
+  afterMicrophone({ changed: true });
 }
 function closeMic() {
-  if (mic) { const { call } = how; unwatch?.(); unwatch = null; how = {}; setTimeout(() => { if (!mic) afterMicrophone({ changed: call }); }, 500); }
+  if (mic) { const { call } = how; unwatch?.(); unwatch = null; how = {}; setTimeout(() => { if (!mic) afterMicrophone({ changed: call }); }, 300); }
   mic?.getTracks().forEach(t => t.stop());
   mine?.stop();
   mic = mine = null;

@@ -9,6 +9,7 @@ export function toast(text, { action = null, ms = action ? 6000 : 3400 } = {}) {
   const top = $$open();
   if (t.parentElement !== top) top.append(t);
   t.classList.add('show');
+  t.onclick = hide; // it may lie over a button
   clearTimeout(timer);
   timer = setTimeout(hide, ms);
 }
