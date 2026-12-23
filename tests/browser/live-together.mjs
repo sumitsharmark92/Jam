@@ -1,5 +1,6 @@
-// The second half of the live-site test: friends, a guest, a radio show, the dance floor, and a jam with the internet
+// The second half of the live-site test: friends, a guest, a radio show, earbuds, the dance floor, and a jam with the internet
 // really switched off. live.mjs runs it against the real site; it works against any address, a local one included.
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { startChrome } from './chrome.mjs';
@@ -74,19 +75,33 @@ export async function together({ chrome, site, check, shot, songs, find = 'love'
   await host.tap('dialog.confirm .primary');
   await phone.until(J(() => document.querySelector('#onAir').hidden && window.__jam.audio.volume > 0.9), 'the end of the show', 12000);
 
+  // ---------- Bluetooth earbuds, on a phone that pretends to have them ----------
+  const buds = await chrome.person(`${site}/r/${code}`, { name: 'Kabir', phone: true, before: readFileSync(new URL('./pretend-phone.js', import.meta.url), 'utf8') });
+  await buds.run(J(() => window.__phone.connect()));
+  await buds.tap('#joinGo');
+  await buds.until(playing, 'music in the earbuds', 30000);
+  for (const p of [host, buds]) { await p.tap('#tab-people'); await p.tap('#voiceJoin'); await wait(500); }
+  const heard = J(() => window.__phone.music() === 'earbuds' && window.__phone.voices() === 'earbuds' && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.3);
+  await buds.until(heard, 'voice and music in the earbuds', 30000).catch(() => {});
+  check(await buds.run(heard), 'with Bluetooth earbuds and voice on, the friend and the music are both heard', await buds.run(J(() => `on a pretend phone; music: ${window.__phone.music()}, voice: ${window.__phone.voices() || 'none'}`)));
+  await buds.tap('#voiceLeave'); await wait(2500);
+  check(await buds.run(J(() => window.__phone.music() === 'earbuds' && !window.__jam.audio.paused)), 'and after leaving voice the music plays on in the earbuds');
+  await host.tap('#voiceLeave');
+
   // ---------- the dance floor ----------
   await menu(host, 'Dance floor');
-  await host.until(J(() => document.querySelectorAll('.dancer').length === 3), 'everyone on the floor', 12000);
+  await host.until(J(() => document.querySelectorAll('.dancer').length === 4), 'everyone on the floor', 12000);
   await menu(phone, 'Dance floor');
-  await phone.until(J(() => document.querySelectorAll('.dancer').length === 3), 'the floor on the phone', 12000);
+  await phone.until(J(() => document.querySelectorAll('.dancer').length === 4), 'the floor on the phone', 12000);
   await phone.tap('#floorMoves button:nth-child(5)');
   await host.until(J(() => [...document.querySelectorAll('.dancer.arms')].some(d => d.textContent.includes('Priya'))), 'the move', 10000);
   check(true, 'the dance floor: everyone is on it, and a move shows on the other screen');
   await wait(600);
   await shot(host, 'floor');
   await host.run(J(() => window.__jam.socket.emitWithAck('room:end', {}).then(() => {})));
-  check(![host, phone, guest].some(p => p.errors.length), 'no errors on these pages', [host, phone, guest].flatMap(p => p.errors).join(' | ').slice(0, 400));
-  for (const p of [host, phone, guest]) await p.quit();
+  const all = [host, phone, guest, buds];
+  check(!all.some(p => p.errors.length), 'no errors on these pages', all.flatMap(p => p.errors).join(' | ').slice(0, 400));
+  for (const p of all) await p.quit();
 }
 
 /** A browser whose whole internet goes through one small door here, so that it can be shut. */
