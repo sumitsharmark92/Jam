@@ -19,6 +19,7 @@ const MAX_LISTENERS = 30;          // one phone can't send its voice to a whole 
 const ins = new Map();             // speaker -> { pc, audio, meter, loudAt, tries, timer }: voices I hear
 const outs = new Map();            // listener -> connection: who hears me
 let mic = null, mine = null, mineAt = 0, muted = false, blocked = false;
+let heard = false;                 // the room has seen me on air. Until then, my open microphone is only waiting for the server's yes
 const send = (to, data) => socket.emit('rtc:signal', { to, data: { ...data, ch: 'show' } });
 const connection = () => new RTCPeerConnection({ iceServers: S.config.iceServers });
 const show = () => S.room?.show || null;
@@ -73,6 +74,7 @@ function closeMic() {
   mic = mine = null;
   for (const pc of outs.values()) pc.close();
   outs.clear();
+  heard = false;
 }
 async function goOnAir(event) {
   if (mic || !await openMic()) return;
@@ -166,7 +168,8 @@ function draw() {
 on('render', () => {
   const s = show();
   pace(s ? 100 : 250);
-  if (!s) { if (mic) closeMic(); for (const id of ins.keys()) hangUp(id); seen.clear(); blocked = false; duckTo(1); draw(); return; }
+  if (airing()) heard = true; else if (heard) closeMic(); // off air means the microphone is off, however it came about
+  if (!s) { for (const id of ins.keys()) hangUp(id); seen.clear(); blocked = false; duckTo(1); draw(); return; }
   listen();
   draw();
   if (!S.isCtl) return;
@@ -195,6 +198,7 @@ export const airItem = u => (!S.isCtl || !show() || u.id === socket.id ? null : 
 on('room:joining', wakeMeters);
 on('room:left', () => { closeMic(); for (const id of [...ins.keys()]) hangUp(id); seen.clear(); duckTo(1); pace(); draw(); });
 // A new connection id: whoever was on air says so again, and everyone asks for the voices afresh.
+socket.on('disconnect', () => { heard = false; });
 on('room:rejoined', async () => {
   for (const id of [...ins.keys()]) hangUp(id);
   if (!mic) return listen();

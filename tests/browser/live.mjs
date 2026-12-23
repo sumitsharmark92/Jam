@@ -30,7 +30,7 @@ chrome.person = async (...a) => { const p = await open(...a); pages.push(p); ret
 /** What each open page looks like and knows, when something went wrong. */
 async function lookAround() {
   for (const [i, p] of pages.entries()) {
-    const now = await p.run(() => JSON.stringify({ view: document.body.dataset.view, room: !!window.__jam?.S.roomCode, connected: window.__jam?.connected?.(), socket: window.__jam?.socket.connected, toast: document.querySelector('#toast')?.textContent, note: document.querySelector('#noticeText')?.textContent, says: document.querySelector('#homeError')?.textContent, open: [...document.querySelectorAll('dialog[open]')].map(d => d.id || d.className) })).catch(() => '');
+    const now = await p.run(() => JSON.stringify({ view: document.body.dataset.view, room: !!window.__jam?.S.roomCode, connected: window.__jam?.connected?.(), socket: window.__jam?.socket.connected, toast: document.querySelector('#toast')?.textContent, note: document.querySelector('#noticeText')?.textContent, says: document.querySelector('#homeError')?.textContent, starting: document.querySelector('#startBtn')?.disabled, open: [...document.querySelectorAll('dialog[open]')].map(d => d.id || d.className) })).catch(() => '');
     if (now) { console.log(`     page ${i}: ${now} ${p.errors.join(' | ').slice(0, 300)}`); await shot(p, `fail-${i}`).catch(() => {}); }
   }
 }

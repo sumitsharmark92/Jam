@@ -57,6 +57,7 @@ To try it on your phone, open `http://<your computer's address>:3000` on the sam
 npm run check          # code mistakes, build, and the server's tests
 npm run test:phone     # music on a locked phone, in real Chrome
 npm run test:app       # the whole app, several people in real browsers
+npm run test:far       # the same with a server far away: finds mistakes in timing
 npm run test:screens   # nine screen sizes and accessibility
 npm run test:load      # a thousand people at once
 ```

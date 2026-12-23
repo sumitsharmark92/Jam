@@ -194,6 +194,29 @@ try {
   await part.send('Page.navigate', { url: 'about:blank' });
   big.close();
 
+  // ---------- a radio show, heard on a locked phone ----------
+  const talker = await chrome.person(`http://localhost:${PORT}`, { name: 'Nila' });
+  await talker.tap('#startBtn');
+  await talker.until(() => window.__jam.S.roomCode, 'a room');
+  await talker.run(t => window.__jam.socket.emitWithAck('room:settings', { repeat: 'one' }).then(() => window.__jam.socket.emitWithAck('song:add', { track: t, mode: 'now' })).then(() => {}), song(4));
+  const ride = await chrome.tab(`http://localhost:${PORT}/?room=${await talker.run(() => window.__jam.S.roomCode)}`, { before: "localStorage.setItem('jam:name','Omar')" });
+  await ride.tap('#joinGo');
+  await ride.until(() => window.__jam.S.roomCode && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5, 'music after one tap');
+  await other.show();
+  await ride.until(() => document.hidden, 'the phone being locked');
+  await talker.tap('#roomMenuBtn');
+  await talker.run(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Go on air').click());
+  await talker.tap('dialog.confirm .primary');
+  await ride.until(() => [...document.querySelectorAll('audio[data-speaker]')].some(a => !a.paused && a.currentTime > 0.3), 'the voice', 15000);
+  await ride.until(() => window.__jam.audio.volume < 0.35, 'the music dipping', 5000);
+  check(await ride.run(() => document.hidden && !window.__jam.audio.paused), 'a radio show that starts after the phone was locked is heard, and the music dips under the voice');
+  await talker.tap('#airMute');
+  const hushed = Date.now();
+  await ride.until(() => window.__jam.audio.volume > 0.95, 'the music coming back', 6000);
+  check(Date.now() - hushed < 4000, 'and comes back soon after they stop', `${((Date.now() - hushed) / 1000).toFixed(1)} s`);
+  await ride.send('Page.navigate', { url: 'about:blank' });
+  await talker.quit();
+
   // ---------- between songs, measured in the sound itself ----------
   // Another locked phone, with an ear on its sound: it counts silent samples in the audio thread.
   const dj = person(`http://localhost:${PORT}`, 'Ravi', 'host-2');

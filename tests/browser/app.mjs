@@ -1,19 +1,22 @@
 // The whole app, used by several people in real Chrome windows: phones and laptops, each with their own
 // storage, taps and sound. Only the internet is replaced (generated tones, a stand-in YouTube player).
 //   xvfb-run -a node tests/browser/app.mjs            add a word to run only sections containing it
+//   LAG=120 xvfb-run -a node tests/browser/app.mjs    the same with a server that's far away (120 ms each way)
 import { copyFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startChrome } from './chrome.mjs';
 import { startFakeMusic } from '../fake-music.mjs';
 import { person, startServer, until, wait } from '../helpers.mjs';
+import { slowLine } from '../slow-line.mjs';
 
 const only = process.argv[2] || '';
 let failed = 0, passed = 0;
 const check = (ok, label, note = '') => { if (ok) passed++; else failed++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' && note !== undefined ? ` (${note})` : ''}`); return ok; };
-const PORT = 4220, BASE = `http://localhost:${PORT}`;
+const PORT = 4220, LAG = Number(process.env.LAG) || 0, BASE = `http://localhost:${LAG ? 4222 : PORT}`;
 const music = await startFakeMusic(4221);
 let server = await startServer(PORT, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000' });
+const line = LAG && await slowLine(4222, PORT, LAG);
 const chrome = await startChrome({ port: 9355, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
 const everyone = [];
 const join = async (name, opts = {}) => { const p = await chrome.person(opts.url || BASE, { name, ...opts }); p.name = name; everyone.push(p); return p; };
@@ -84,7 +87,7 @@ await section('Friends join and stay in step', async () => {
   check(three.ok, 'three devices play the same moment', three.note);
   check(await phone.run(J(() => document.querySelectorAll('#lineFaces .pack .face').length === 3)), 'everyone’s face rides the line');
   const late = await join('Meera', { phone: true, url: `${BASE}/r/${c}` });
-  await late.until(J(() => document.querySelector('#joinDialog').open && document.querySelector('#joinHost').textContent.includes('Asha')), 'the invite page');
+  await late.until(J(() => document.querySelector('#joinDialog')?.open && document.querySelector('#joinHost').textContent.includes('Asha')), 'the invite page');
   check((await late.text('#joinLine')).includes('Neon Autorickshaw'), 'the invite page shows who’s hosting and what’s on');
   await late.tap('#joinGo');
   await playing(late);
@@ -582,6 +585,28 @@ await section('A radio show', async () => {
   check((await laptop.run(J(() => !window.__jam.audio.paused))), 'the show ends, the music plays on');
 });
 
+await section('Going on air from far away', async () => {
+  const slow = await slowLine(4223, PORT, 150);
+  try {
+    const host = await join('Asha', { url: 'http://localhost:4223' });
+    await host.tap('#startBtn');
+    await host.until(J(() => window.__jam.S.roomCode), 'a room');
+    await add(host, [song(4), song(9)], 'now'); await playing(host);
+    const c = await code(host), laptop = await join('Kabir', { url: `${BASE}/?room=${c}` });
+    await laptop.tap('#joinGo'); await playing(laptop);
+    // A lively room: news keeps coming in, also between the microphone opening and the server's yes.
+    const lively = person(BASE, 'Dev');
+    await lively.join(c);
+    let on = true;
+    const news = (async () => { for (let i = 0; on; i++) { lively.socket.emit('presence:status', { status: i % 2 ? 'listening' : 'pocket' }); await wait(40); } })();
+    await menu(host, 'Go on air');
+    await host.tap('dialog.confirm .primary');
+    await laptop.until(J(() => [...document.querySelectorAll('audio[data-speaker]')].some(a => !a.paused && a.currentTime > 0.3)), 'the voice', 8000);
+    on = false; await news; lively.close();
+    check(await host.run(J(() => !document.querySelector('#airMute').hidden)), 'news that arrives while the server says yes doesn’t switch the microphone off');
+  } finally { slow.close(); }
+});
+
 await section('Voice after a lost signal', async () => {
   const { host, friends: [laptop] } = await room(['Rohan'], { phones: false });
   for (const p of [host, laptop]) { await p.tap('#tab-people'); await p.tap('#voiceJoin'); await p.until(J(() => document.querySelector('#voiceBox').classList.contains('live')), `${p.name} on voice`, 15000); }
@@ -787,6 +812,7 @@ await section('Server restart', async () => {
 
 await chrome.stop();
 await server.stop().catch(() => {});
+if (line) line.close();
 music.close();
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nAll ${passed} checks passed`);
 process.exit(failed ? 1 : 0);

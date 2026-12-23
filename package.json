@@ -1,6 +1,6 @@
 {
   "name": "jamroom",
-  "version": "4.2.0",
+  "version": "4.2.1",
   "private": true,
   "type": "module",
   "description": "Listen together in perfect sync, even with the phone locked: songs, radio, your own files, YouTube, chat, voice and games.",
@@ -12,6 +12,7 @@
     "test": "node --test --test-reporter=spec \"tests/unit/*.test.mjs\" tests/realtime.test.mjs tests/two-servers.test.mjs",
     "test:phone": "node tests/browser/locked-phone.mjs",
     "test:app": "node tests/browser/app.mjs",
+    "test:far": "LAG=120 node tests/browser/app.mjs",
     "test:screens": "node tests/browser/screens.mjs",
     "test:load": "node tests/load.mjs",
     "check": "npm run lint && npm run build && npm test"

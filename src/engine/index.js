@@ -76,18 +76,24 @@ function deckFor(item) {
   if (loud.on && !document.hidden && loudReady(item)) return loudDeck;
   return audioDeck;
 }
-let ducked = 1, duckGoal = 1, duckTimer = null;
+let ducked = 1, duckGoal = 1, duckAt = 0, duckTimer = null;
 /** Turns the music down while someone talks (0 to 1), smoothly. Phones that don't let pages set the volume ignore it. */
 export function duckTo(v) {
   if (v === duckGoal) return;
-  duckGoal = v;
+  duckGoal = v; duckAt = performance.now();
   clearInterval(duckTimer);
-  duckTimer = setInterval(() => {
-    ducked = Math.abs(duckGoal - ducked) < 0.06 ? duckGoal : ducked + (duckGoal - ducked) * (duckGoal < ducked ? 0.45 : 0.16);
-    deck?.volume(local.volume * ducked);
-    if (ducked === duckGoal) clearInterval(duckTimer);
-  }, 50);
+  duckTimer = setInterval(glide, 50);
 }
+/** Steps by the time that has passed, not by how often it's called: a locked phone slows page timers to once a second. */
+function glide() {
+  if (ducked === duckGoal) return;
+  const now = performance.now(), part = 1 - Math.exp((duckAt - now) / (duckGoal < ducked ? 85 : 290));
+  duckAt = now;
+  ducked = Math.abs(duckGoal - ducked) < 0.06 ? duckGoal : ducked + (duckGoal - ducked) * part;
+  deck?.volume(local.volume * ducked);
+  if (ducked === duckGoal) clearInterval(duckTimer);
+}
+every(100, glide);
 function applyVolume(d = deck) { d?.volume(local.volume * ducked); d?.mute(local.muted || (loud.quiet && d !== loudDeck)); }
 function unload() {
   if (deck) deck.stop();
