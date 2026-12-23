@@ -118,4 +118,4 @@ Two people who add each other share a random key, kept only in their browsers. W
 
 ## Adding a music source
 
-Write `server/sources/<name>.js` with `search`, `track` and, if it has one, `trending`, each returning songs shaped like the ones in `audius.js`. Set `bg: false` if its rules don't allow playing in the background. Then list it in `server/sources/index.js`. Only add sources whose terms allow this kind of use.
+Write `server/sources/<name>.js` with `search`, `track` and, if it has one, `trending`, each returning songs shaped like the ones in `audius.js`. Set `bg: false` if its rules don't allow playing in the background. Ask it no faster than it allows (`turn()` in `audius.js`). Then list it in `server/sources/index.js`. Only add sources whose terms allow this kind of use.
