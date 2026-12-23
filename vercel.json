@@ -61,7 +61,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "autoplay=(self \"https://www.youtube.com\"), encrypted-media=(self \"https://www.youtube.com\"), fullscreen=(self \"https://www.youtube.com\"), picture-in-picture=(self \"https://www.youtube.com\"), screen-wake-lock=(self), display-capture=(self), camera=(), microphone=(self), geolocation=(), payment=()"
+          "value": "autoplay=(self \"https://www.youtube.com\"), encrypted-media=(self \"https://www.youtube.com\"), fullscreen=(self \"https://www.youtube.com\"), picture-in-picture=(self \"https://www.youtube.com\"), screen-wake-lock=(self), display-capture=(self), camera=(self), microphone=(self), geolocation=(), payment=()"
         }
       ]
     },

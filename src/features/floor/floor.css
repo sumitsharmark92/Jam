@@ -22,13 +22,13 @@
 
 .dancer { --size: min(38cqh, 26cqw); --depth: calc(.6 + var(--y) * .004); position: absolute; left: 0; top: 0; width: var(--size); height: calc(var(--size) * 1.36); margin: calc(var(--size) * -1.31) 0 0 calc(var(--size) / -2); transform-origin: 50% 100%; transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * 1cqh)) scale(var(--depth)); transition: transform 1s var(--ease); pointer-events: none; --cloth: oklch(74% .13 var(--dh)); --deep: oklch(42% .09 var(--dh)); --skin: oklch(80% .06 var(--dh)); }
 .fig { position: relative; height: 100%; transform-origin: 50% 100%; animation: bounce var(--beat) var(--sync) ease-in-out infinite; }
-.cut { position: absolute; left: 0; bottom: 0; width: 100%; overflow: visible; }
-.cut path, .cut circle { stroke-linecap: round; stroke-linejoin: round; } .cut .cloth { fill: var(--cloth); } .cut .line { fill: none; stroke: var(--deep); stroke-width: 3; }
-.cut .arm path { stroke: var(--cloth); stroke-width: 12; fill: none; } .cut .arm.l path { stroke: color-mix(in oklab, var(--cloth), #000 14%); } .cut .arm circle { fill: var(--skin); }
-.cut .leg path { stroke: var(--deep); stroke-width: 13; fill: none; } .cut .leg .shoe { stroke: var(--text); stroke-width: 8; }
-.cut .arm.l { transform-origin: 40px 62px; animation: armL calc(var(--beat) * 2) var(--sync) ease-in-out infinite; } .cut .arm.r { transform-origin: 80px 62px; animation: armR calc(var(--beat) * 2) var(--sync) ease-in-out infinite; }
-.cut .leg.l { transform-origin: 50px 104px; animation: step calc(var(--beat) * 2) var(--sync) ease-in-out infinite; } .cut .leg.r { transform-origin: 70px 104px; animation: step calc(var(--beat) * 2) calc(var(--sync) - var(--beat)) ease-in-out infinite; }
-.cut .trunk { transform-origin: 60px 104px; animation: sway calc(var(--beat) * 2) var(--sync) ease-in-out infinite; }
+.cutout { position: absolute; left: 0; bottom: 0; width: 100%; overflow: visible; }
+.cutout path, .cutout circle { stroke-linecap: round; stroke-linejoin: round; } .cutout .cloth { fill: var(--cloth); } .cutout .line { fill: none; stroke: var(--deep); stroke-width: 3; }
+.cutout .arm path { stroke: var(--cloth); stroke-width: 12; fill: none; } .cutout .arm.l path { stroke: color-mix(in oklab, var(--cloth), #000 14%); } .cutout .arm circle { fill: var(--skin); }
+.cutout .leg path { stroke: var(--deep); stroke-width: 13; fill: none; } .cutout .leg .shoe { stroke: var(--text); stroke-width: 8; }
+.cutout .arm.l { transform-origin: 40px 62px; animation: armL calc(var(--beat) * 2) var(--sync) ease-in-out infinite; } .cutout .arm.r { transform-origin: 80px 62px; animation: armR calc(var(--beat) * 2) var(--sync) ease-in-out infinite; }
+.cutout .leg.l { transform-origin: 50px 104px; animation: step calc(var(--beat) * 2) var(--sync) ease-in-out infinite; } .cutout .leg.r { transform-origin: 70px 104px; animation: step calc(var(--beat) * 2) calc(var(--sync) - var(--beat)) ease-in-out infinite; }
+.cutout .trunk { transform-origin: 60px 104px; animation: sway calc(var(--beat) * 2) var(--sync) ease-in-out infinite; }
 .head { position: absolute; left: 50%; top: 0; transform-origin: 50% 90%; margin-left: calc(var(--size) * -.25); animation: nod calc(var(--beat) * 2) var(--sync) ease-in-out infinite; } .head .face { width: calc(var(--size) * .5) !important; height: calc(var(--size) * .5) !important; font-size: calc(var(--size) * .27) !important; box-shadow: 0 0 0 calc(var(--size) * .035) var(--cloth); }
 .dancer::before { content: ''; position: absolute; left: 16%; right: 16%; bottom: -2.5%; height: 8%; border-radius: 50%; background: rgb(0 0 0 / .2); }
 .dancer .who { position: absolute; left: 50%; bottom: -1.75em; transform: translateX(-50%); width: max-content; max-width: 9em; text-align: center; padding: 0 .6em; border-radius: 1em; font-size: calc(.82rem / var(--depth)); font-weight: 650; background: color-mix(in oklab, var(--bg) 55%, transparent); }
@@ -63,6 +63,6 @@
 @media (min-width: 900px) { .floor-join { position: absolute; left: 1.6rem; bottom: 1.4rem; display: flex; gap: .9rem; align-items: center; } .floor-join .qr { width: 104px; padding: 7px; } .floor-join > span { display: grid; } .floor-join .num { font-stretch: 75%; font-weight: 800; font-size: 1.9rem; line-height: 1.1; letter-spacing: .05em; } }
 @media (max-width: 899px) { .floor-scene { --horizon: 36%; } .floor-poster { top: calc(var(--horizon) - 24cqh); width: min(24cqh, 40cqw); } .dancer { --size: min(27cqh, 31cqw); } .stack { --w: 11cqw; } .floor-moves { gap: .35rem; padding: 0 .6rem; } .floor-moves .btn { flex: 1 1 auto; padding: 0 .3rem; min-width: 0; font-size: var(--fs-sm); } .dancer.dj { transform: translate(50cqw, -6.5cqh) scale(.8); } }
 /* The music is paused, or someone asked for less motion: people stand, and moves become a small hop of the name. */
-.still .fig, .still .cut *, .still .head, .still .disc .cover, .still .stack i, .still .floor-plane i { animation-play-state: paused; }
-.calm .floor :is(.fig, .cut *, .head, .disc .cover, .stack i, .floor-plane i) { animation: none !important; } .calm .dancer { transition: none; }
-@media (prefers-reduced-motion: reduce) { .floor :is(.fig, .cut *, .head, .disc .cover, .stack i, .floor-plane i) { animation: none !important; } .dancer { transition: none; } }
+.still .fig, .still .cutout *, .still .head, .still .disc .cover, .still .stack i, .still .floor-plane i { animation-play-state: paused; }
+.calm .floor :is(.fig, .cutout *, .head, .disc .cover, .stack i, .floor-plane i) { animation: none !important; } .calm .dancer { transition: none; }
+@media (prefers-reduced-motion: reduce) { .floor :is(.fig, .cutout *, .head, .disc .cover, .stack i, .floor-plane i) { animation: none !important; } .dancer { transition: none; } }

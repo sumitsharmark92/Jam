@@ -20,6 +20,7 @@
 #shelves { min-height: 100dvh; } /* the footer waits below until the shelves have loaded */
 .in-room #start, .in-room #hero { display: none; }
 .start { display: grid; grid-template-columns: auto auto minmax(0, 320px); gap: .7rem; align-items: center; justify-content: start; }
+.start .link { grid-column: 1 / -1; justify-self: start; min-height: 40px; }
 .start .error { grid-column: 1 / -1; min-height: 0; } .start .error:empty { display: none; }
 .code { display: flex; gap: .4rem; position: relative; }
 .code input { min-height: 54px !important; padding-right: 5rem !important; } .code input:not(:placeholder-shown) { letter-spacing: .08em; font-weight: 650; }

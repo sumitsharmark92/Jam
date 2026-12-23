@@ -109,6 +109,18 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await host.ask('song:add', { track: song(4), mode: 'now' });
   await p.until(() => window.__jam.deck() === 'audio', 'the song again');
   await wait(400);
+  // On air, with a hand up: one more row in the room.
+  await host.ask('show:start'); await guests[1].ask('show:ask');
+  await p.until(() => !document.querySelector('#onAir').hidden, 'the lamp'); await wait(300);
+  await audit(p, `${size} on air`, { phone });
+  if (w === 390) await checkAxe(p, `${size} on air`);
+  await host.ask('show:end'); await wait(200);
+  // The dance floor, with a crowd.
+  await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Dance floor').click());
+  await p.until(() => document.querySelectorAll('.dancer').length > 6, 'the dance floor'); await wait(1200);
+  await audit(p, `${size} dance floor`, { phone });
+  if (w === 390 || w === 1440) await checkAxe(p, `${size} dance floor`);
+  await p.tap('#floorClose'); await wait(200);
   await p.tap('#optionsBtn'); await wait(400);
   await audit(p, `${size} listening options`, { phone });
   if (w === 390) await checkAxe(p, `${size} listening options`);
@@ -123,7 +135,15 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await g.until(() => !document.querySelector('#joinYes').hidden, 'being on the list'); await wait(300);
   await audit(g, `${size} party yes`, { phone });
   await g.tap('#joinDialog [data-close]'); await wait(400);
+  // Friends on Home: one listening, one with a long name, one away.
+  await g.run(() => localStorage.setItem('jam:friends', JSON.stringify([['a', 'Kabir', '🐼'], ['b', 'Venkataraghavan', '🥭'], ['c', 'Zoya', '🎧']].map(([k, name, face]) => ({ key: k.repeat(32), pid: `friend-${k}-00000`.slice(0, 12), name, face, at: 1 })))));
+  await g.open(partyLink.replace('/?', '/?x=1&').replace('room=', 'none=')); await wait(900);
+  const pals = [person(BASE, 'Kabir'), person(BASE, 'Venkataraghavan')];
+  await pals[0].ask('friends:hello', { keys: ['a'.repeat(32)], name: 'Kabir', face: '🐼', state: { room: 'Terrace', people: 3, playing: true, open: 'ask', song: { title: 'Neon Autorickshaw, the very long rooftop version', author: 'Delhi Static' } } });
+  await pals[1].ask('friends:hello', { keys: ['b'.repeat(32)], name: 'Venkataraghavan', face: '🥭', state: { open: 'ask' } });
+  await g.until(() => document.querySelectorAll('.friend-face.on').length === 2, 'friends online'); await wait(300);
   await audit(g, `${size} home with a party`, { phone });
+  pals.forEach(x => x.close());
   if (w === 390) await checkAxe(g, `${size} home with a party`);
   await g.tap('#partyCards .hit'); await g.tap('#joinWait');
   await g.until(() => document.body.classList.contains('waiting'), 'the waiting room'); await wait(700);
@@ -158,6 +178,9 @@ for (const [w, h] of [[320, 568], [360, 740], [1440, 900]].filter(([w]) => wante
   await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].at(-1).click()); await wait(500);
   if (await p.run(() => document.querySelector('#recapDialog').open)) await p.tap('#recapLeave');
   await p.until(() => !window.__jam.S.roomCode, 'having left');
+  await p.tap('#offlineBtn'); await wait(500);
+  await audit(p, `${w} jam without internet`, { phone }); await checkAxe(p, `${w} jam without internet`);
+  await p.run(() => document.querySelector('#offlineDialog').close()); await wait(200);
   await p.tap('#planBtn'); await wait(500);
   await audit(p, `${w} plan a party`, { phone }); await checkAxe(p, `${w} plan a party`);
   await p.type('#partyName', 'Saturday on the terrace with cousins'); await p.tap('#partyGo');

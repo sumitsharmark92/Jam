@@ -2,11 +2,49 @@
 // Sends: live:waiting (the live server is taking a while), live:over. Listens: live:cancel
 import { emit, on } from './bus.js';
 import { toast } from '../ui/toast.js';
+import { S } from './state.js';
 
 const LIVE = (document.querySelector('meta[name="jam-live-url"]')?.content || '').trim();
-export const socket = window.io(LIVE || undefined, {
+const net = window.io(LIVE || undefined, {
   path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'], reconnectionDelay: 400, reconnectionDelayMax: 4000,
 });
+// Everything in the app talks to this one object. Usually that's the live server. In a jam without internet it's a
+// line to a friend's phone (features/offline), and nothing else has to know.
+let line = null;
+const heard = new Map(); // event -> who listens
+const tell = (event, ...args) => { for (const f of [...(heard.get(event) || [])]) f(...args); };
+const failing = (ms, args) => { // what socket.timeout(ms).emit() promises: an answer or an error, never silence
+  const cb = args.at(-1);
+  if (typeof cb !== 'function') return args;
+  let done = false;
+  const late = setTimeout(() => { if (!done) { done = true; cb(new Error('timeout')); } }, ms);
+  return [...args.slice(0, -1), (...r) => { if (done) return; done = true; clearTimeout(late); cb(null, ...r); }];
+};
+export const socket = {
+  get connected() { return line ? line.connected : net.connected; },
+  get id() { return line ? line.id : net.id; },
+  on(event, fn) {
+    if (!heard.has(event)) { heard.set(event, []); net.on(event, (...a) => { if (!line) tell(event, ...a); }); }
+    heard.get(event).push(fn);
+    return socket;
+  },
+  off(event, fn) { heard.set(event, (heard.get(event) || []).filter(f => f !== fn && f.fn !== fn)); return socket; },
+  once(event, fn) { const f = (...a) => { socket.off(event, f); fn(...a); }; f.fn = fn; return socket.on(event, f); },
+  emit(event, ...args) { if (line) line.emit(event, args); else net.emit(event, ...args); return socket; },
+  emitWithAck: (event, ...args) => new Promise(done => socket.emit(event, ...args, done)),
+  timeout: ms => ({ emit(event, ...args) { if (line) line.emit(event, failing(ms, args)); else net.timeout(ms).emit(event, ...args); } }),
+  volatile: { emit(event, ...args) { if (line) line.emit(event, args); else net.volatile.emit(event, ...args); } },
+  connect() { if (!line) net.connect(); },
+};
+/** Switches to a friend's phone, or back to the live server with null. */
+export function attachLine(next) {
+  if (line && line !== next) { const old = line; line = null; old.close(); tell('disconnect', 'offline jam over'); }
+  line = next;
+  S.offline = !!line;
+  if (line || net.connected) tell('connect');
+}
+/** News from a friend's phone comes in here. */
+export const fromLine = (event, ...args) => tell(event, ...args);
 /** A free live server goes to sleep when nobody is listening. Opening the page already starts waking it. */
 export const canSleep = !!LIVE;
 if (LIVE) fetch(`${LIVE}/healthz`, { cache: 'no-store' }).catch(() => {});

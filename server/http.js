@@ -32,7 +32,7 @@ export const securityHeaders = {
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
-  'Permissions-Policy': 'autoplay=(self "https://www.youtube.com"), encrypted-media=(self "https://www.youtube.com"), fullscreen=(self "https://www.youtube.com"), picture-in-picture=(self "https://www.youtube.com"), screen-wake-lock=(self), display-capture=(self), camera=(), microphone=(self), geolocation=(), payment=()',
+  'Permissions-Policy': 'autoplay=(self "https://www.youtube.com"), encrypted-media=(self "https://www.youtube.com"), fullscreen=(self "https://www.youtube.com"), picture-in-picture=(self "https://www.youtube.com"), screen-wake-lock=(self), display-capture=(self), camera=(self), microphone=(self), geolocation=(), payment=()',
 };
 
 const json = (res, status, body, cache = 'no-store') => {

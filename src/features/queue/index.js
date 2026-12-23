@@ -104,7 +104,7 @@ $('#queueList').addEventListener('pointerdown', e => {
   li.addEventListener('pointercancel', end, { once: true });
 });
 
-$('#queueAdd').onclick = () => go('search');
+$('#queueAdd').onclick = () => (S.offline ? emit('files:pick') : go('search'));
 $('#queueFiles').onclick = () => { if (S.room.settings.public) return toast('Your own files can be played only in private rooms.'); emit('files:pick'); };
 $('#queueMore').onclick = e => openMenu(e.currentTarget, [
   { label: 'Shuffle the queue', icon: 'shuffle', run: () => say('queue:shuffle', {}, () => toast('Queue shuffled')) },

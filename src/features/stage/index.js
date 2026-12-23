@@ -80,7 +80,7 @@ function draw() {
   const by = $('#nowBy');
   if (changed('by', [m?.id, m?.author, m?.hidden, !!m, waiting(), S.room.hostName])) {
     if (!m && waiting()) by.replaceChildren(S.role === 'owner' ? 'Your party' : `Hosted by ${S.room.hostName || 'a friend'}`);
-    else if (!m) by.replaceChildren(btn('btn primary', 'Find music', () => go('search')));
+    else if (!m) by.replaceChildren(btn('btn primary', S.offline ? 'Pick songs from this phone' : 'Find music', () => (S.offline ? emit('files:pick') : go('search'))));
     else if (S.room.media?.page && m.id === S.room.media.id && !m.hidden) { const a = el('a', null, m.author || 'Open the original'); a.href = S.room.media.page; a.target = '_blank'; a.rel = 'noopener noreferrer'; by.replaceChildren(a); } else by.replaceChildren(m.hidden ? 'Listen closely' : m.author || '');
   }
   if (changed('tag', [m?.id, m?.hidden, m?.by, people().length, m?.auto])) drawTag(m);
@@ -159,7 +159,7 @@ $('#repeatBtn').onclick = () => {
   ask('room:settings', { repeat: next }).then(r => (r.ok ? toast({ off: 'Repeat is off', all: 'Repeating the whole queue', one: 'Repeating this song' }[next]) : reply(r)));
 };
 $('#optionsBtn').onclick = () => emit('listening:open');
-$('#shareSongBtn').onclick = () => go('search');
+$('#shareSongBtn').onclick = () => (S.offline ? emit('files:pick') : go('search'));
 $('#nextAll').onclick = () => showTab('queue');
 $('#queueBtn').onclick = () => showTab('queue');
 $('#likeBtn').onclick = () => { const m = nowPlaying(); if (m) toast(toggleLike({ ...m, art: m.art }) ? 'Saved to your liked songs' : 'Removed from liked songs'); };

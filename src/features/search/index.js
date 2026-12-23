@@ -27,6 +27,7 @@ const BROWSE = [
   ['Genres', [['Trending', 'trending', 78], ['Desi', 'desi', 40], ['Lo-fi', 'genre:lofi', 300], ['Hip-hop', 'genre:hiphop', 20], ['Electronic', 'genre:electronic', 255], ['House', 'genre:house', 330], ['Pop', 'genre:pop', 355], ['Rock', 'genre:rock', 130], ['R&B and soul', 'genre:rnb', 290], ['Ambient', 'genre:ambient', 205], ['Jazz', 'genre:jazz', 55], ['Acoustic', 'genre:acoustic', 100], ['Techno', 'genre:techno', 270], ['World', 'genre:world', 165]]],
 ];
 function drawStart() {
+  if (S.offline) return $('#searchStart').replaceChildren(empty('No internet here', 'Play the songs that are on your phones.', btn('btn primary', 'Pick songs from this phone', () => emit('files:pick'))));
   const box = $('#searchStart'), list = recent();
   box.replaceChildren(
     ...(list.length ? [el('div', null, el('h2', null, 'Searched lately'), el('ul', null, ...list.map(q => {

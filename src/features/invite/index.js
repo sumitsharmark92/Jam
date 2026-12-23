@@ -3,7 +3,7 @@
 import './invite.css';
 import { renderSVG } from 'uqr';
 import { $, btn, dialogSetup, setText } from '../../ui/dom.js';
-import { on } from '../../core/bus.js';
+import { on, emit } from '../../core/bus.js';
 import { S, waiting } from '../../core/state.js';
 import { toast } from '../../ui/toast.js';
 import { needName } from '../me/index.js';
@@ -15,9 +15,9 @@ const dialog = dialogSetup($('#inviteDialog'));
 /** A party's link carries its time and name, so it still works if the server forgets the room before then. */
 export const inviteLink = ({ short = false, guest = false } = {}) => `${location.origin}/r/${S.roomCode}${guest ? '?guest=1' : S.room?.plan && !short ? `?${S.room.plan.link}` : ''}`;
 let guests = false; // the link in the dialog is for people who only add songs
-/** A QR code as an SVG element. */
-export function qr(text) {
-  const doc = new DOMParser().parseFromString(renderSVG(text, { border: 0, ecc: 'M' }), 'image/svg+xml');
+/** A QR code as an SVG element. ecc: how much damage it survives; codes with a lot in them use 'L' to stay readable. */
+export function qr(text, ecc = 'M') {
+  const doc = new DOMParser().parseFromString(renderSVG(text, { border: 0, ecc }), 'image/svg+xml');
   return document.importNode(doc.documentElement, true);
 }
 export async function copyLink() {
@@ -39,6 +39,7 @@ function kind(guest) {
 $('#inviteKind').onclick = e => { const b = e.target.closest('button'); if (b) kind(b.dataset.v === 'guest'); };
 function open() {
   if (!S.roomCode) return;
+  if (S.offline) return emit('offline:add'); // no link works here: friends are scanned in
   needName('Friends will see this name when they join.', () => {
     $('#inviteKind').hidden = waiting();
     kind(false);

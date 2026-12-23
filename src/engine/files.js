@@ -53,7 +53,7 @@ export function fetchFile(item) {
       const r = await ask('file:find', { id: item.ref });
       for (const from of r?.from || []) {
         found = true;
-        for (const route of [direct, relayed]) {
+        for (const route of S.offline ? [relayed] : [direct, relayed]) { // without internet we already have a line between the phones
           job.got = 0;
           try {
             const blob = await route(from, item, job);

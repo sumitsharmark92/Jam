@@ -37,7 +37,7 @@ export function attachJam(io) {
   // Another copy changed what's playing (or the game): load it now, so this copy's timers are right even if that copy dies.
   io.on('room:changed', code => { const r = rooms.get(code); if (r?.users.size) setTimeout(() => refresh(r).catch(() => {}), 20); });
   io.on('room:ended', code => { store.noteEnded(code); const r = rooms.get(code); if (r) forget(r); });
-  setInterval(() => lifecycle.sweep().catch(e => log.warn('sweep', { message: e.message })), config.beatMs).unref();
+  setInterval(() => lifecycle.sweep().catch(e => log.warn('sweep', { message: e.message })), config.beatMs).unref?.();
   io.on('connection', socket => {
     count('connections');
     const ctx = {

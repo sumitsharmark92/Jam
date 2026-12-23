@@ -7,7 +7,8 @@
 //   2. assembles src/index.html, replacing <!-- @include features/x/y.html --> with that file
 //   3. bundles src/main.js and every feature it imports into one fingerprinted app.<hash>.js,
 //      and all their CSS into app.<hash>.css (in import order)
-//   4. adds the Socket.IO client, then writes the service worker with the new file names
+//   4. bundles the jam without internet (src/offline: the server's room code, for a phone) into offline.<hash>.js
+//   5. adds the Socket.IO client, then writes the service worker with the new file names
 // A missing include or a broken import stops the build, so a mistake never reaches the live site.
 import { context } from 'esbuild';
 import { createHash } from 'node:crypto';
@@ -43,6 +44,24 @@ function checkRegistry() {
   }
 }
 
+/** The jam without internet: the live server's own room code (server/rooms), with stand-ins for what only a server has. */
+const STANDINS = { 'node:crypto': 'crypto', 'node:async_hooks': 'node', 'node:fs': 'node', ioredis: 'node', 'server/config.js': 'config', 'server/log.js': 'log', 'server/sources/index.js': 'sources', 'server/sources/radio.js': 'sources' };
+const offline = await context({
+  entryPoints: { offline: `${SRC}/offline/main.js` },
+  bundle: true, minify: true, format: 'iife', target: ['es2020'], outdir: `${OUT}/assets`, entryNames: '[name].[hash]', write: false, logLevel: 'silent',
+  define: { __VERSION__: JSON.stringify(version) },
+  inject: [`${SRC}/offline/shims/buffer.js`],
+  plugins: [{
+    name: 'standins',
+    setup(build) {
+      const shim = name => ({ path: path.resolve(SRC, 'offline/shims', `${name}.js`) });
+      build.onResolve({ filter: /^(node:|ioredis$)/ }, a => STANDINS[a.path] && shim(STANDINS[a.path]));
+      build.onResolve({ filter: /\.js$/ }, a => { const to = path.relative('.', path.resolve(a.resolveDir, a.path)).split(path.sep).join('/'); return STANDINS[to] && !a.importer.includes('shims') ? shim(STANDINS[to]) : undefined; });
+    },
+  }],
+});
+let offlineFile = '';
+
 const esbuild = await context({
   entryPoints: { app: `${SRC}/main.js` },
   bundle: true,
@@ -65,8 +84,9 @@ async function buildOnce() {
   mkdirSync(`${OUT}/assets`, { recursive: true });
   cpSync(PUBLIC, OUT, { recursive: true });
 
-  const result = await esbuild.rebuild();
+  const [result, extra] = await Promise.all([esbuild.rebuild(), offline.rebuild()]);
   const assets = {};
+  for (const f of extra.outputFiles) { writeFileSync(f.path, f.contents); offlineFile = `/assets/${path.basename(f.path)}`; }
   for (const f of result.outputFiles) {
     writeFileSync(f.path, f.contents);
     const name = path.basename(f.path);
@@ -81,6 +101,7 @@ async function buildOnce() {
     if (!assets[name]) throw new Error(`index.html asks for @asset:${name}, which the build doesn't make`);
     return assets[name];
   });
+  html = html.replace('<meta name="jam-offline" content="">', `<meta name="jam-offline" content="${offlineFile}">`);
   // Point phones to the Android app only when the APK is part of the site.
   html = html.replace('<meta name="jam-apk" content="">', `<meta name="jam-apk" content="${existsSync(`${PUBLIC}/jamroom.apk`) ? '1' : ''}">`);
   html = html.replace('<meta name="jam-live-url" content="">', `<meta name="jam-live-url" content="${LIVE_URL}">`);
@@ -92,7 +113,7 @@ async function buildOnce() {
   }
 
   // Service worker: caches the app shell so it opens instantly and works offline.
-  const shell = ['/', assets['app.js'], assets['app.css'], assets['socket.io.js'], '/fonts/bricolage-latin-wdth.woff2', '/manifest.webmanifest', '/icons/icon-192.png', '/offline.html', '/pages.css'];
+  const shell = ['/', assets['app.js'], assets['app.css'], assets['socket.io.js'], '/fonts/bricolage-latin-wdth.woff2', '/manifest.webmanifest', '/icons/icon-192.png', '/offline.html', '/pages.css', offlineFile, '/ear.js', '/chirp.mp3'];
   const sw = readFileSync(`${SRC}/sw.js`, 'utf8').replace('__VERSION__', hash(JSON.stringify(shell) + html)).replace('__SHELL__', JSON.stringify(shell));
   writeFileSync(`${OUT}/sw.js`, sw);
 
@@ -109,7 +130,7 @@ function explain(e) {
 
 if (!WATCH) {
   try { await buildOnce(); } catch (e) { explain(e); process.exitCode = 1; }
-  await esbuild.dispose();
+  await Promise.all([esbuild.dispose(), offline.dispose()]);
 } else {
   try { await buildOnce(); } catch (e) { explain(e); }
   // Rebuild on every save in src/ or public/.

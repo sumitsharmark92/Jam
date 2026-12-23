@@ -1,0 +1,22 @@
+<dialog id="offlineDialog" class="offline" aria-labelledby="offlineTitle">
+  <div class="dlg-head"><h2 id="offlineTitle">Jam without internet</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <div class="off-step" data-step="intro">
+      <p>Put your phones on the same hotspot or Wi-Fi. It doesn’t need to reach the internet.</p>
+      <p class="muted">One phone starts the jam and the others scan its code. You play songs that are on your phones.</p>
+      <button type="button" class="btn primary big" id="offStart">Start a jam here</button>
+      <button type="button" class="btn big" id="offJoin">Join a friend’s</button>
+    </div>
+    <div class="off-step" data-step="show" hidden>
+      <p id="offShowText"></p>
+      <div class="qr" id="offQr" role="img" aria-label="Code for your friend to scan"></div>
+      <button type="button" class="btn primary big" id="offNext">Now scan theirs</button>
+    </div>
+    <div class="off-step" data-step="scan" hidden>
+      <p id="offScanText"></p>
+      <div class="off-camera"><video id="offVideo" playsinline muted></video></div>
+    </div>
+    <div class="off-step" data-step="wait" hidden><p id="offWaitText"></p></div>
+    <p class="error" id="offError" role="alert"></p>
+  </div>
+</dialog>

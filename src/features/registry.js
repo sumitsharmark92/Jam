@@ -29,6 +29,7 @@ import './game/index.js';
 import './share/index.js';
 import './loud/index.js';
 import './film/index.js';
+import './offline/index.js';
 import './settings/index.js';
 import './recap/index.js';
 import './bigscreen/index.js';

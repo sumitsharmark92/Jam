@@ -118,6 +118,7 @@ $('#filePicker').addEventListener('change', async e => {
   }
   await loadMine();
   if (!good.length) return toast(problem || 'Couldn’t read those files.', { ms: 6000 });
+  if (S.offline && S.roomCode) return addSongs(good); // without internet these are the only songs there are
   const what = good.length === 1 ? `“${good[0].title}”` : `${good.length} songs`;
   toast(problem || `Added ${what}`, S.roomCode ? { action: { label: 'Play in the room', run: () => addSongs(good) } } : { action: { label: 'Play', run: () => addSongs(good, 'now') } });
 });

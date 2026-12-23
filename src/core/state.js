@@ -11,6 +11,7 @@ export const S = {
   session: store.get('jam:session') || '',
   profile: store.json('jam:profile', null),
   role: 'member',
+  offline: false,      // in a jam without internet: the room lives on a friend's phone (or this one)
   isCtl: false,        // owner, host or co-host: may control playback
   config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], googleClientId: '', analytics: false, turn: false, sources: { youtube: false }, sync: false },
 };

@@ -709,6 +709,61 @@ await section('Big screen', async () => {
   check(await host.run(J(() => document.querySelector('#big').hidden)), 'and it closes');
 });
 
+await section('A jam without internet', async () => {
+  // Both visited before, so the service worker has the app. Then the server disappears, and everything else with it.
+  const host = await join('Asha', { face: '🦊', phone: true }), friend = await join('Priya', { phone: true });
+  for (const p of [host, friend]) await p.until(J(async () => (await caches.keys()).length > 0 && !!(await caches.match(document.querySelector('meta[name="jam-offline"]').content)) && !!navigator.serviceWorker.controller), `${p.name}: the app being kept`, 20000);
+  const wavs = [0, 5].map(i => path.join(tmpdir(), `Offline Song ${i}.wav`));
+  for (const [i, f] of wavs.entries()) writeFileSync(f, Buffer.from(await (await fetch(`${music.url}/tone-${[0, 5][i]}.mp3`)).arrayBuffer()));
+  await server.stop();
+  try {
+    // A camera that sees whatever is on the other phone's screen: its picture is drawn from the other page's code.
+    const camera = J(() => {
+      const c = Object.assign(document.createElement('canvas'), { width: 640, height: 640 }), x = c.getContext('2d');
+      window.__see = null;
+      setInterval(() => { x.fillStyle = '#ddd'; x.fillRect(0, 0, 640, 640); if (window.__see) x.drawImage(window.__see, 90, 90, 460, 460); }, 80);
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async o => (o.video ? c.captureStream(15) : real(o));
+    });
+    const see = async (eye, screen) => {
+      const svg = await screen.run(J(() => { const s = document.querySelector('#offQr svg').cloneNode(true); s.setAttribute('width', 400); s.setAttribute('height', 400); return new XMLSerializer().serializeToString(s); }));
+      await eye.run(J(s => new Promise(done => { const i = new Image(); i.onload = () => { window.__see = i; done(); }; i.src = `data:image/svg+xml,${encodeURIComponent(s)}`; })), svg);
+    };
+    for (const p of [host, friend]) { await p.open(BASE); await p.run(camera); }
+    check(await host.run(J(() => !window.__jam.socket.connected && !!document.querySelector('#offlineBtn').offsetParent)), 'with no server and no internet, the app still opens');
+    await host.tap('#offlineBtn'); await host.tap('#offStart');
+    await host.until(J(() => window.__jam.S.offline && window.__jam.S.roomCode && !document.querySelector('[data-step="show"]').hidden), 'the host’s code', 15000);
+    if (process.env.SHOTS) await host.shot(`${process.env.SHOTS}/offline-code.png`);
+    await friend.tap('#offlineBtn'); await friend.tap('#offJoin');
+    await friend.until(J(() => !document.querySelector('[data-step="scan"]').hidden), 'the camera');
+    await see(friend, host);
+    await friend.until(J(() => !document.querySelector('[data-step="show"]').hidden), 'the friend’s code', 12000);
+    await host.tap('#offNext');
+    await see(host, friend);
+    await friend.until(J(() => window.__jam.S.offline && window.__jam.S.roomCode), 'being in the room', 20000);
+    await host.until(J(() => window.__jam.S.room.users.length === 2), 'two people');
+    check((await code(host)) === await code(friend), 'two scans, and a friend is in the room that lives on the host’s phone');
+    await host.send('DOM.enable');
+    const { root } = await host.send('DOM.getDocument'), { nodeId } = await host.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#filePicker' });
+    await host.send('DOM.setFileInputFiles', { nodeId, files: wavs });
+    await playing(host); await playing(friend);
+    await wait(3000);
+    const ms = await spread([host, friend]);
+    check(ms < 60, 'songs go from phone to phone and play in step', `${ms} ms apart`);
+    await friend.tap('#tab-chat'); await friend.type('#chatInput', 'no bars, still music'); await friend.tap('#chatSend');
+    await host.until(J(() => [...document.querySelectorAll('.m-text')].some(m => m.textContent.includes('no bars'))), 'the message');
+    await friend.run(J(() => history.back())); await wait(500);
+    await friend.tap('#reacts [data-e="🔥"]');
+    await host.until(J(() => document.querySelector('.pin')), 'the pin');
+    check(true, 'chat, reactions and pins work as always');
+    await host.run(J(() => window.__jam.socket.emitWithAck('media:next')));
+    await friend.until(J(() => window.__jam.plan().item?.title === 'Offline Song 5' && window.__jam.audio.currentTime > 0.6), 'the next song', 20000);
+    check(true, 'and so does the queue');
+    if (process.env.SHOTS) await friend.shot(`${process.env.SHOTS}/offline-room.png`);
+    await host.run(J(() => window.__jam.socket.emit('room:leave', {})));
+  } finally { server = await startServer(PORT, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000' }); }
+});
+
 await section('Server restart', async () => {
   const { host, friends: [phone] } = await room(['Priya'], { songs: [song(4), song(9), song(7)] });
   await add(phone, [song(2)]);

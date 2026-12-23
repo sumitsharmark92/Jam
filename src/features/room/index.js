@@ -73,9 +73,9 @@ function enter(res, { then = null, code = '' } = {}) {
   emit('room:entering', res);
   merge(res.state, true);
   tabSession.set('jam:in', S.roomCode);
-  rememberRoom(S.roomCode, S.room.name);
+  if (!S.offline) rememberRoom(S.roomCode, S.room.name);
   const party = linkFor(S.roomCode);
-  history.replaceState(history.state, '', `/?room=${S.roomCode}${party ? `&${party}` : ''}`);
+  history.replaceState(history.state, '', S.offline ? '/' : `/?room=${S.roomCode}${party ? `&${party}` : ''}`);
   go('room', { focus: true });
   emit('room:entered', res);
   if (then) then();
@@ -106,6 +106,7 @@ function leave() { socket.emit('room:leave', {}); goOut(); }
 on('room:leave', leave);
 export const askToLeave = () => { if (!request('leave:request')) leave(); };
 socket.on('room:kicked', ({ by }) => { goOut(); toast(`${by} removed you from the room.`, { ms: 6000 }); });
+on('offline:lost', () => { goOut(); toast('Lost your friend’s phone. Scan again to come back in.', { ms: 6000 }); });
 socket.on('room:ended', ({ by }) => { goOut(); toast(`${by} ended the room. Thanks for listening!`, { ms: 6000 }); });
 
 // ---------- live updates and coming back ----------

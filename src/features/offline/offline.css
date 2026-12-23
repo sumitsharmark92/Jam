@@ -1,0 +1,5 @@
+.off-step { display: grid; gap: .9rem; } .off-step[hidden] { display: none; }
+.offline .qr { width: min(100%, 330px); margin: 0 auto; }
+.off-camera { position: relative; width: min(100%, 340px); aspect-ratio: 1; margin: 0 auto; border-radius: var(--r-m); overflow: hidden; background: #000; }
+.off-camera video { width: 100%; height: 100%; object-fit: cover; }
+.off-camera::after { content: ''; position: absolute; inset: 14%; border: 3px solid var(--text); border-radius: var(--r-l); opacity: .8; }
