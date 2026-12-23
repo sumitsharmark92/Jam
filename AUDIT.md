@@ -22,6 +22,7 @@ A real Chrome on one of GitHub's computers visited sumit-labs.me with real music
 | Friends, a guest who only adds songs, a radio show, the dance floor | worked |
 | The site with the internet really switched off | opened, two phones joined by scanning, a song played 0 to 3 thousandths apart |
 | Chat, search, reactions on the line, group picks, invite preview, www address | worked |
+| The first visitor while the free live server sleeps (once) | was told it's waking up, and the song started by itself 18 seconds after the page was opened |
 
 YouTube couldn't be judged there. It refuses that computer, even on an empty page.
 
@@ -74,7 +75,6 @@ Times leave out the internet between people. The free server is slower than this
 - **Films in MP4.** The test films are WebM. MP4 plays where the browser can play it, which is nearly everywhere; MKV mostly isn't.
 - **YouTube playing on the real site**, see above.
 - **Voice, radio shows and screen sharing between two different networks.** Without a TURN server some strict networks will block them.
-- **The free server waking from real sleep.** The waking message was tested with a server that was off.
 - **Google sign-in, Jamendo and YouTube search**, which need keys that aren't set.
 - **The Docker image and the Android app**, which were never built.
 

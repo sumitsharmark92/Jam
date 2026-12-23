@@ -15,7 +15,7 @@ Why two hosts: the website opens instantly from Vercel, but Vercel ends every li
 
 Neither account has a paid plan, and nothing here needs a card. Don't add one to Render: without a card it can't charge you, it only pauses. The limits to know:
 
-- **The live server sleeps** after 15 minutes without anyone. The next person waits about a minute while it wakes; the site shows "Waking up" and then opens the room by itself. While people are listening it stays awake.
+- **The live server sleeps** after 15 minutes without anyone. The next person waits up to a minute while it wakes (18 seconds when we tried it); the site shows "Waking up" and then opens the room by itself. While people are listening it stays awake.
 - **Rooms can be forgotten.** Free storage is in memory, so if Render restarts it, old rooms are gone. Rooms in use come back from people's phones.
 - **5 GB of traffic a month** on Render. Music doesn't count, because phones fetch it straight from Audius and the stations. Only songs from people's own phones that can't travel directly go through the server, and `RELAY_MB_PER_DAY` caps those at 120 MB a day.
 - **Vercel Hobby** is for personal, non-commercial sites.

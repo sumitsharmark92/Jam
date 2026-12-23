@@ -20,7 +20,7 @@ jobs:
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
       - run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/browser/live.mjs https://sumit-labs.me pictures
-        env: { PICTURES_IN_LOG: '1', ONLY: wake }
+        env: { PICTURES_IN_LOG: '1' }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pictures, path: pictures, if-no-files-found: ignore }
