@@ -2,6 +2,7 @@
 // when this file changes, or when you start "Live site" under Actions.
 //   xvfb-run -a node tests/browser/live.mjs https://sumit-labs.me [folder for pictures]
 //   ONLY=rest TIMES=9 in front of it repeats just the second half, for something that fails now and then
+//   ONLY=wake, after 15 quiet minutes, sees what the first visitor sees while the free live server wakes up
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -43,7 +44,20 @@ async function rest() {
   writeFileSync(song, tune());
   await withoutInternet({ site: SITE, check, shot, files: [song] });
 }
+/** The first visitor after a quiet spell: one tap on a song, and then patience. */
+async function firstVisitor() {
+  const t0 = Date.now(), seconds = () => ((Date.now() - t0) / 1000).toFixed(0), p = await chrome.person(SITE, { name: 'Asha', phone: true });
+  await p.until(() => document.querySelectorAll('.strip .card .hit').length > 12, 'shelves', 30000);
+  await p.tap('#shelves .shelf .card .hit');
+  const told = await until(() => p.run(() => document.querySelector('#wakeDialog').open), { what: 'the waking message', timeout: 5000 }).then(() => true, () => false);
+  if (told) { check(true, 'the live server is asleep, and the page says it’s waking up', `after ${seconds()} s`); await shot(p, 'waking'); } else console.log('     the live server was awake, so there was nothing to see');
+  await p.until(playing, 'music', 130000);
+  check(await p.run(() => !document.querySelector('#wakeDialog').open), 'one tap was enough: the song starts by itself', `${seconds()} s after opening the page`);
+  await wait(1500); await shot(p, 'woken');
+  check(!p.errors.length, 'no errors on the page', p.errors.join(' | ').slice(0, 300));
+}
 try {
+  if (process.env.ONLY === 'wake') { await firstVisitor(); throw null; }
   if (process.env.ONLY === 'rest') {
     for (let i = 0; i < (Number(process.env.TIMES) || 1); i++) {
       await rest().catch(async e => { console.error(e); failed++; await lookAround(); });
