@@ -10,7 +10,7 @@ import { tint } from '../../ui/art.js';
 import { toast } from '../../ui/toast.js';
 import { store } from '../../utils/storage.js';
 import { isIOS } from '../../utils/links.js';
-import { isPlaying, local, nowPlaying, setDelay, setRemote, setSleep, syncInfo } from '../../engine/index.js';
+import { isPlaying, local, nowPlaying, setDelay, setRemote, setSleep, soundAgain, syncInfo } from '../../engine/index.js';
 import { setTaste, tasteOn } from '../picks/index.js';
 import { openness, setFriendPrefs, showing } from '../friends/store.js';
 
@@ -108,6 +108,7 @@ $('#sleepChips').addEventListener('click', e => { const b = e.target.closest('.c
 $('#delay').oninput = e => { setDelay(Number(e.target.value)); drawListen(); };
 $('#delayLess').onclick = () => { setDelay(local.delay - 20); drawListen(); };
 $('#delayMore').onclick = () => { setDelay(local.delay + 20); drawListen(); };
+$('#soundAgain').onclick = () => { soundAgain(); drawListen(); toast('Started again. Still nothing? Turn up the volume on your earbuds or speaker.', { ms: 6000 }); };
 $('#remoteOnly').onchange = e => { setRemote(e.target.checked); drawListen(); };
 on('listening:open', () => { drawListen(); listen.showModal(); });
 on('listening:sound', () => setRemote(false));

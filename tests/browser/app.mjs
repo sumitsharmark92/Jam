@@ -2,7 +2,7 @@
 // storage, taps and sound. Only the internet is replaced (generated tones, a stand-in YouTube player).
 //   xvfb-run -a node tests/browser/app.mjs            add a word to run only sections containing it
 //   LAG=120 xvfb-run -a node tests/browser/app.mjs    the same with a server that's far away (120 ms each way)
-import { copyFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startChrome } from './chrome.mjs';
@@ -323,6 +323,12 @@ await section('Loud mode', async () => {
   await wait(4000);
   const apart = await settle(all, { good: 5, most: 5 });
   check(apart.ok, 'three devices play the same moment, by their sound cards’ own clocks', apart.note);
+  // A cable, a Bluetooth speaker: the sound of one device moves somewhere else.
+  await third.run(J(() => { window.__made = 0; const Real = window.AudioContext; window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__made++; } }; navigator.mediaDevices.dispatchEvent(new Event('devicechange')); }));
+  await third.until(J(() => window.__made === 1 && window.__jam.deck() === 'loud' && document.querySelector('#toast').textContent.includes('moved to another')), 'a new way out');
+  await wait(2500);
+  const moved = await settle(all, { good: 5, most: 5 });
+  check(moved.ok, 'when its sound moves to another speaker, a phone starts again there, in step', moved.note);
   // Lining up by ear, with a pretend room: phone 2 is heard 60 ms late, phone 3 is 25 ms early.
   await phone.run(J(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -607,6 +613,64 @@ await section('Going on air from far away', async () => {
   } finally { slow.close(); }
 });
 
+await section('Earbuds on a phone', async () => {
+  const pretend = readFileSync(new URL('./pretend-phone.js', import.meta.url), 'utf8');
+  const { host, code: c } = await room();
+  const phone = await join('Priya', { phone: true, url: `${BASE}/?room=${c}`, before: pretend });
+  const music = J(() => window.__phone.music()), voices = J(() => window.__phone.voices());
+  const both = async (where, what, timeout = 9000) => { await phone.until(`() => window.__phone.music() === '${where}' && window.__phone.voices() === '${where}' && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.2`, what, timeout); return true; };
+  await phone.tap('#joinGo'); await playing(phone);
+  await phone.run(J(() => window.__phone.connect()));
+  await host.tap('#tab-people'); await host.tap('#voiceJoin'); await wait(400);
+  await phone.tap('#tab-people'); await phone.tap('#voiceJoin');
+  check(await both('earbuds', 'voice and music in the earbuds', 15000), 'on voice with Bluetooth earbuds, you hear your friend and the music');
+  check(await phone.run(J(() => !window.__phone.calling && /full sound/.test(document.querySelector('#voiceNote').textContent) && !document.querySelector('#voiceNote').hidden)), 'the phone doesn’t switch to call quality, and says which microphone it uses');
+  await wait(1200);
+  await phone.run(J(() => { const s = document.querySelector('#voiceMic'); s.value = [...s.options].find(o => /Earbuds/.test(o.textContent)).value; s.dispatchEvent(new Event('change')); }));
+  check(await both('earbuds, as a call', 'both on the call link'), 'choosing the earbuds’ own microphone still plays both, in call quality');
+  await phone.tap('#voiceLeave');
+  await phone.until(J(() => window.__phone.music() === 'earbuds'), 'the music back on the music link', 6000);
+  check(await phone.run(music) === 'earbuds', 'after leaving voice the music has its full sound again');
+  await phone.run(J(() => window.__phone.disconnect()));
+  await phone.tap('#voiceJoin');
+  await both('loudspeaker', 'both on the loudspeaker', 15000);
+  check(await phone.run(J(() => window.__phone.calling)), 'without earbuds, echo cancelling is on');
+  await phone.run(J(() => window.__phone.connect()));
+  check(await both('earbuds', 'both moving to the earbuds', 12000), 'earbuds connected in the middle of a talk get both, too');
+  await phone.run(J(() => window.__phone.disconnect()));
+  await both('loudspeaker', 'both moving back', 12000);
+  await phone.tap('#voiceLeave'); await wait(1200);
+  check(await phone.run(music) === 'loudspeaker' && await phone.run(voices) === '', 'and taking them out brings both back to the phone');
+
+  // A way out that broke without a word: the button in “Listening on this device”, and pausing and playing.
+  await phone.run(J(() => { window.__phone.connect(); window.__phone.lose(); }));
+  await phone.run(J(() => document.querySelector('#soundAgain').click()));
+  await phone.until(J(() => window.__phone.music() === 'earbuds'), 'sound after “Start the sound again”', 5000);
+  await phone.run(J(() => window.__phone.lose()));
+  await phone.tap('#tab-play');
+  await phone.tap('#playBtn'); await wait(400); await phone.tap('#playBtn');
+  await phone.until(J(() => window.__phone.music() === 'earbuds' && !window.__jam.audio.paused), 'sound after pausing and playing', 5000);
+  check(true, 'silent for no reason: “Start the sound again” helps, and so does pausing and playing');
+
+  // Slow earbuds: over half a second until a sound comes out.
+  await phone.run(J(() => { window.__phone.late = 0.6; window.__phone.jumps = 0; }));
+  await wait(11000);
+  const slow = await phone.run(J(() => ({ jumps: window.__phone.jumps, drift: Math.abs(window.__jam.syncInfo().drift) })));
+  check(slow.jumps <= 3 && slow.drift < 60, 'slow earbuds settle instead of jumping on and on', `${slow.jumps} jumps, ${slow.drift} ms from the room`);
+});
+await section('On air with earbuds', async () => {
+  const pretend = readFileSync(new URL('./pretend-phone.js', import.meta.url), 'utf8');
+  const host = await join('Asha', { phone: true, before: pretend });
+  await host.tap('#startBtn');
+  await host.until(J(() => window.__jam.S.roomCode), 'a room');
+  await host.run(J(() => window.__phone.connect()));
+  await add(host, [song(4), song(9)], 'now'); await playing(host);
+  await menu(host, 'Go on air');
+  await host.tap('dialog.confirm .primary');
+  await host.until(J(() => window.__jam.S.room.show && window.__phone.music() === 'earbuds' && !window.__jam.audio.paused), 'the music while on air', 9000);
+  await wait(1200);
+  check(await host.run(J(() => window.__phone.music() === 'earbuds' && !window.__phone.calling)), 'hosts with Bluetooth earbuds hear the music while they’re on air');
+});
 await section('Voice after a lost signal', async () => {
   const { host, friends: [laptop] } = await room(['Rohan'], { phones: false });
   for (const p of [host, laptop]) { await p.tap('#tab-people'); await p.tap('#voiceJoin'); await p.until(J(() => document.querySelector('#voiceBox').classList.contains('live')), `${p.name} on voice`, 15000); }

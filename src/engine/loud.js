@@ -6,8 +6,10 @@
 //   - what no clock can know (a slow amplifier, a Bluetooth speaker) is measured by ear, see hearChirps()
 // It needs the screen on. With the phone locked, the engine goes back to the ordinary player.
 import { serverNow, syncClock } from '../core/clock.js';
+import { emit } from '../core/bus.js';
 import { store } from '../utils/storage.js';
 import { isPhone } from '../utils/links.js';
+import { openMicrophone } from '../utils/microphone.js';
 import { keyOf } from '../utils/media.js';
 import { bytesOf } from './prefetch.js';
 import { getFile } from './files.js';
@@ -20,8 +22,8 @@ export const loudPossible = () => !!(window.AudioContext && window.OfflineAudioC
 
 // ---------- the chain: song, side, effect, loudness, volume ----------
 let ctx = null, split, left, right, effect, duck, squeeze, volume, chirp = null;
-function build() {
-  ctx = new AudioContext({ latencyHint: 'playback' });
+function build(context = new AudioContext({ latencyHint: 'playback' })) {
+  ctx = context;
   split = ctx.createChannelSplitter(2);
   left = ctx.createGain(); right = ctx.createGain(); effect = ctx.createGain(); duck = ctx.createGain(); volume = ctx.createGain();
   squeeze = ctx.createDynamicsCompressor(); // small speakers sound louder when quiet parts come up a little
@@ -46,6 +48,30 @@ export async function startLoud() {
   if (loud.on) syncClock(6);
   return loud.on;
 }
+/**
+ * The sound moved to another device: earbuds, a cable. The old chain may carry on where nobody hears it, and even say
+ * that it's running. So a new one is built there, and the old one ends once the new one runs.
+ */
+let renewing = false, renewedAt = -1e9;
+export async function renewLoud() {
+  if (!ctx || renewing) return;
+  renewing = true;
+  const old = ctx, level = volume.gain.value, hushed = duck.gain.value, next = new AudioContext({ latencyHint: 'playback' });
+  await Promise.race([next.resume(), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+  // Get to know its clock first, so the song starts there on the right sample.
+  const known = [];
+  for (let i = 0; i < 22 && next.state === 'running'; i++) { await new Promise(r => setTimeout(r, 50)); if (i > 7) known.push(clocksOf(next)); }
+  if (next.state === 'running' && ctx === old) {
+    silence(); now = null;
+    build(next);
+    volume.gain.value = level; duck.gain.value = hushed;
+    heardAt.splice(0, Infinity, ...known.map(k => k.heard)); madeAt.splice(0, Infinity, ...known.map(k => k.made));
+    setTimeout(() => old.close().catch(() => {}), 200);
+    emit('loud:moved');
+  } else next.close().catch(() => {});
+  moved = 0; renewing = false; renewedAt = performance.now();
+}
+navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (loud.on) renewLoud(); });
 export function stopLoud() { loud.on = false; loud.quiet = false; loudDeck.stop(); songs.clear(); ctx?.suspend().catch(() => {}); }
 setInterval(() => { if (loud.on && !document.hidden) syncClock(5); }, 4000);
 
@@ -53,13 +79,21 @@ setInterval(() => { if (loud.on && !document.hidden) syncClock(5); }, 4000);
 const page = [], heardAt = [], madeAt = [];
 const keep = (list, v) => { list.push(v); if (list.length > 32) list.shift(); };
 const middle = list => { const s = [...list].sort((a, b) => a - b); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : 0; };
-function readClocks() {
-  const p = performance.now(), c = ctx.currentTime * 1000, s = ctx.getOutputTimestamp?.();
-  keep(page, serverNow() - p);
-  keep(madeAt, c - p);
+function clocksOf(context) {
+  const p = performance.now(), c = context.currentTime * 1000, s = context.getOutputTimestamp?.();
   const told = s?.performanceTime > 0 && s.contextTime > 0 && Math.abs(s.performanceTime - p) < 1000 && Math.abs(s.contextTime * 1000 - c) < 1000; // some browsers answer with zeros or nonsense
-  keep(heardAt, told ? s.contextTime * 1000 - s.performanceTime : c - p - (ctx.outputLatency || ctx.baseLatency || 0) * 1000);
+  return { page: serverNow() - p, made: c - p, heard: told ? s.contextTime * 1000 - s.performanceTime : c - p - (context.outputLatency || context.baseLatency || 0) * 1000 };
 }
+function readClocks() {
+  const { page: at, made, heard } = clocksOf(ctx);
+  keep(page, at);
+  keep(madeAt, made);
+  // Every way out has its own delay. When it jumps and stays there, or the clock stands still, the sound has moved.
+  moved = heardAt.length > 8 && Math.abs(heard - middle(heardAt)) > 45 ? moved + 1 : 0;
+  if (moved > 3 && performance.now() - renewedAt > 15000) renewLoud();
+  keep(heardAt, heard);
+}
+let moved = 0;
 /** The sound-clock second at which something must be placed to be heard at this server time. */
 const soundTime = server => (server - loud.trim - middle(page) + middle(heardAt)) / 1000;
 /** The server time at which what's placed at this sound-clock second is heard (as far as the room is concerned). */
@@ -177,7 +211,7 @@ export function chirpAt(server) {
   s.start(Math.max(ctx.currentTime, soundTime(server) - CHIRP.lead));
 }
 /** Asks for the microphone, raw: anything a phone does to make voices nicer would ruin the chirps. */
-export const openMicrophone = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+export const openEar = async () => (await openMicrophone({ raw: true })).stream;
 /** Records until the last chirp and says how late each was: [{ id, off (ms), score }]. The recording is thrown away. */
 export async function hearChirps(stream, { at, slot, passes, order }) {
   await ctx.audioWorklet.addModule('/ear.js');

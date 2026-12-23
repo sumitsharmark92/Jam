@@ -1,2 +1,2 @@
 .voice { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: .7rem .8rem; border-radius: var(--r-m); background: var(--surface-2); margin-bottom: .8rem; } .voice p { font-size: var(--fs-sm); }
-.voice.live p { color: var(--good); } .voice select { min-height: 36px; font-size: var(--fs-sm) !important; }
+.voice.live #voiceState { color: var(--good); } .voice select { min-height: 36px; font-size: var(--fs-sm) !important; }

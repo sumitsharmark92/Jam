@@ -70,6 +70,8 @@ export const youtubeDeck = {
   playing() { return [1, 3].includes(state()); },
   waiting() { return state() === 3; },
   loaded() { return [1, 2, 3, 5].includes(state()); },
+  /** Same video, from scratch (see the ordinary player's). */
+  reload(at, play = true) { if (item && yt) return this.load(item, at, play); },
   /** Closes a small gap by playing a little fast or slow for a moment. Smoother than jumping. */
   nudge(diff) {
     if (nudgeTimer || !yt?.setPlaybackRate) return;
@@ -100,6 +102,7 @@ export const videoDeck = {
   },
   play() { vWant = true; v.play().catch(e => { if (e.name === 'NotAllowedError') { vWant = false; handlers.blocked(); } }); },
   pause() { vWant = false; v.pause(); },
+  reload(at, play = true) { if (vItem) return this.load(vItem, at, play); },
   seek(t) { try { v.currentTime = t; } catch { /* not seekable */ } },
   time() { return v.currentTime || 0; },
   duration() { return Number.isFinite(v.duration) ? v.duration : 0; },

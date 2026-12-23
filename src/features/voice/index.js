@@ -1,6 +1,6 @@
 // Voice chat: real peer-to-peer audio (WebRTC) between everyone who joins voice, up to 8 people.
 // Uses the room's STUN/TURN settings; no extra service needed. The server only relays the setup
-// messages, and only between people in the same room. Music keeps playing; echo cancellation is on.
+// messages, and only between people in the same room. The music keeps playing: utils/microphone.js sees to that.
 // Listens: render, people:drawn, room:left, room:rejoined
 import './voice.css';
 import { $, $$, el, setText } from '../../ui/dom.js';
@@ -8,8 +8,12 @@ import { on } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { socket, ask } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
+import { microphones, openMicrophone, restartVoices, watchEarbuds } from '../../utils/microphone.js';
+import { afterMicrophone } from '../../engine/index.js';
 
 let stream = null;              // my microphone
+let how = {}, picked = '';      // how it was opened (earbuds? call mode?), and which one I chose from the list
+let unwatch = null, changing = null;
 let muted = false;
 const peers = new Map();        // socket id -> { pc, audio, meter }
 let audioCtx = null;
@@ -30,6 +34,8 @@ function renderBox() {
   else setState(S.room?.voice?.length ? `${S.room.voice.length} in voice. Join them.` : 'Talk over the music. Up to 8 people.');
   $('#voiceMute').textContent = muted ? 'Unmute' : 'Mute';
   $('#voiceMute').setAttribute('aria-pressed', String(muted));
+  $('#voiceNote').hidden = !live || !how.earbuds;
+  setText($('#voiceNote'), how.call ? 'Your earbuds’ microphone is on. Until you leave voice, music sounds like a phone call.' : 'You’re talking into the phone, so your earbuds keep the music’s full sound. On a speaker, mute yourself to avoid an echo.');
 }
 
 // ---------- speaking indicator ----------
@@ -121,22 +127,18 @@ socket.on('rtc:signal', ({ from, data }) => {
 });
 
 // ---------- joining and leaving ----------
-async function getMic(deviceId) {
-  return navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-}
 async function listMics() {
-  try {
-    const mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
-    const current = stream?.getAudioTracks()[0]?.getSettings().deviceId;
-    $('#voiceMic').replaceChildren(...mics.map((d, i) => {
-      const o = el('option', null, d.label || `Microphone ${i + 1}`);
-      o.value = d.deviceId;
-      o.selected = d.deviceId === current;
-      return o;
-    }));
-    $('#voiceMic').hidden = mics.length < 2;
-  } catch { /* device list unavailable */ }
+  const mics = await microphones(), current = stream?.getAudioTracks()[0]?.getSettings().deviceId;
+  $('#voiceMic').replaceChildren(...mics.map(({ id, name }) => {
+    const o = el('option', null, name);
+    o.value = id;
+    o.selected = id === current;
+    return o;
+  }));
+  $('#voiceMic').hidden = mics.length < 2;
 }
+/** Voices and music start again, for when the phone sends sounds somewhere else now. */
+async function renew() { await restartVoices([...peers.values()].map(p => p.audio)); afterMicrophone({ changed: true }); }
 
 async function join() {
   // Start the audio meter inside the tap, so the browser lets it run.
@@ -145,7 +147,8 @@ async function join() {
   $('#voiceJoin').disabled = true;
   setState('Asking for your microphone…');
   try {
-    stream = await getMic();
+    how = await openMicrophone();
+    stream = how.stream;
   } catch (e) {
     $('#voiceJoin').disabled = false;
     stream = null;
@@ -155,7 +158,7 @@ async function join() {
   }
   const r = await ask('voice:join', {});
   $('#voiceJoin').disabled = false;
-  if (!r?.ok) { stream.getTracks().forEach(t => t.stop()); stream = null; renderBox(); return toast(r?.error || 'Couldn’t join voice.'); }
+  if (!r?.ok) { shut(); renderBox(); return toast(r?.error || 'Couldn’t join voice.'); }
   muted = false;
   const m = meterFor(socket.id, stream);
   if (m) meters.set(socket.id, m);
@@ -164,12 +167,21 @@ async function join() {
   r.peers.forEach(id => connect(id, true));
   renderBox();
   listMics();
+  unwatch = watchEarbuds(() => { picked = ''; changeMic(); });
+  if (how.earbuds && how.call) renew(); else setTimeout(() => afterMicrophone({ changed: how.earbuds }), 700);
+}
+/** Closes the microphone. In call mode, songs that started meanwhile would now come out of the ear speaker, so the music starts again. */
+function shut() {
+  const { call } = how;
+  stream.getTracks().forEach(t => t.stop());
+  stream = null; how = {}; picked = '';
+  unwatch?.(); unwatch = null;
+  setTimeout(() => { if (!inVoice()) afterMicrophone({ changed: call }); }, 500);
 }
 function leave({ tell = true } = {}) {
   if (!inVoice()) return;
   [...peers.keys()].forEach(drop);
-  stream.getTracks().forEach(t => t.stop());
-  stream = null;
+  shut();
   meters.clear(); speaking.clear(); markSpeaking();
   clearInterval(meterTimer); meterTimer = null;
   if (tell) socket.emit('voice:leave');
@@ -181,22 +193,30 @@ function toggleMute() {
   stream.getAudioTracks().forEach(t => { t.enabled = !muted; });
   renderBox();
 }
-async function switchMic() {
-  try {
-    const next = await getMic($('#voiceMic').value);
-    const track = next.getAudioTracks()[0];
+/** Another microphone, or the same one opened another way because earbuds came or went. */
+function changeMic() {
+  changing = (changing || Promise.resolve()).then(async () => {
+    if (!inVoice()) return;
+    const before = how;
+    stream.getTracks().forEach(t => t.stop()); // first: a phone only leaves call mode once every microphone is closed
+    try { how = await openMicrophone({ id: picked }); } catch {
+      try { picked = ''; how = await openMicrophone(); toast('Couldn’t switch to that microphone.'); } catch { leave(); return toast('Your microphone went away, so you left voice.'); }
+    }
+    if (!inVoice()) return how.stream.getTracks().forEach(t => t.stop()); // left meanwhile
+    stream = how.stream;
+    const [track] = stream.getAudioTracks();
     track.enabled = !muted;
-    for (const { pc } of peers.values()) pc.getSenders().find(s => s.track?.kind === 'audio')?.replaceTrack(track);
-    stream.getTracks().forEach(t => t.stop());
-    stream = next;
+    for (const { pc } of peers.values()) pc.getSenders().find(s => s.track?.kind === 'audio')?.replaceTrack(track).catch(() => {});
     meters.set(socket.id, meterFor(socket.id, stream));
-  } catch { toast('Couldn’t switch to that microphone.'); }
+    renderBox(); listMics();
+    if (before.earbuds || how.earbuds) renew();
+  });
 }
 
 $('#voiceJoin').onclick = join;
 $('#voiceLeave').onclick = () => leave();
 $('#voiceMute').onclick = toggleMute;
-$('#voiceMic').onchange = switchMic;
+$('#voiceMic').onchange = e => { picked = e.target.value; changeMic(); };
 navigator.mediaDevices?.addEventListener?.('devicechange', () => inVoice() && listMics());
 socket.on('voice:kicked', () => { leave({ tell: false }); toast('The host muted you, so you left voice.'); });
 

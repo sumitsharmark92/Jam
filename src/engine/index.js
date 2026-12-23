@@ -14,7 +14,7 @@ import { playable } from '../utils/media.js';
 import { isPhone } from '../utils/links.js';
 import { endsAt, positionAt, project, upcoming } from '../../shared/timeline.js';
 import { audioDeck, audioElement, keepAwake, keepingAwake, onAudio, unlockAudio } from './audio.js';
-import { loud, loudDeck, loudReady, prepareLoud } from './loud.js';
+import { loud, loudDeck, loudReady, prepareLoud, renewLoud } from './loud.js';
 import { onVideo, videoDeck, warmYouTube, youtubeDeck } from './video.js';
 import { clearPrefetch, isReady, prepare } from './prefetch.js';
 import { fetchFile, getFile } from './files.js';
@@ -36,7 +36,7 @@ let deck = null;                 // audioDeck, videoDeck or youtubeDeck
 let loadedKey = '', loadedAt = 0; // which item is loaded, and for which start
 let blocked = false, failedId = null;
 let lastSeek = 0, seekLag = 0.05, startLag = 0.04, started = 0, switchLag = 0.08, switched = 0, drift = 0, hushSince = 0, hiddenSince = 0;
-let frozenAt = -1, frozenSince = 0;
+let frozenAt = -1, frozenSince = 0, seen = 0;
 
 const reportOnce = new Map();
 const once = (what, id) => { if (reportOnce.get(what) === id) return false; reportOnce.set(what, id); return true; };
@@ -237,18 +237,22 @@ function follow(p, now) {
   const diff = d.time() - expected; // + means we're ahead of the room
   drift = diff;
   const off = Math.abs(diff);
+  // Learn how slowly this device starts, changes song and jumps, once the sound is moving. Bluetooth can take over half a second.
+  const flowing = d.time() - seen > 0.02 && d.time() - seen < 1; seen = d.time();
+  const learn = (lag, share, most) => (off > 1.5 ? lag : Math.max(0, Math.min(most, lag - diff * share)));
+  if (started && t - started > 300 && (flowing || t - started > 2000)) { if (flowing) startLag = learn(startLag, 0.5, 0.8); started = 0; }
+  if (switched && t - switched > 300 && (flowing || t - switched > 2000)) { if (flowing && d.fine) switchLag = learn(switchLag, off > 0.2 ? 0.9 : 0.6, 1.2); switched = 0; }
   const jumpAt = d.fine ? (document.hidden ? 1 : 0.4) : 0.9;
   if (off > jumpAt) {
     if (t - lastSeek < 2500) return;
-    // Seeking takes a moment, so aim a little ahead; the aim gets better each time.
+    // Jumping takes a moment, so aim a little ahead. If the last jump landed too late, aim that much further.
+    if (d.fine && t - lastSeek < 5000) seekLag = learn(seekLag, 1, 1.5);
     d.rate(1);
     d.seek(expected + (d.fine ? seekLag : 0.25));
     lastSeek = t;
     return;
   }
-  if (started && t - started > 300) { if (t - started < 900) startLag = Math.max(0, Math.min(0.25, startLag - diff * 0.5)); started = 0; } // learn how slowly this device starts
-  if (switched && t - switched > 300) { if (t - switched < 900 && d.fine) switchLag = Math.max(0, Math.min(0.35, switchLag - diff * 0.6)); switched = 0; }
-  if (t - lastSeek > 400 && t - lastSeek < 1400 && d.fine && lastSeek) seekLag = Math.max(0, Math.min(0.4, seekLag - diff * 0.3));
+  if (flowing && t - lastSeek > 400 && t - lastSeek < 1400 && d.fine && lastSeek) seekLag = learn(seekLag, 0.3, 1.5);
   if (d.fine) {
     // Close small gaps by playing a touch faster or slower. Nobody can hear it.
     if (off > 0.022) d.rate(1 - Math.max(-0.06, Math.min(0.06, diff * (off > 0.12 ? 0.5 : 0.35))));
@@ -290,22 +294,43 @@ let lockShown = false;
 function clearIfShown() { if (lockShown) { clearLockScreen(); lockShown = false; } }
 
 // ---------- just for me ----------
+let stoppedWhen = 0;
 export function stopForMe(why = 'me') {
   if (local.stopped) return;
-  local.stopped = why;
+  local.stopped = why; stoppedWhen = Date.now();
   local.stoppedAt = position();
   deck?.pause();
   tick();
   emit('engine:change');
 }
+/**
+ * The same place in the song, through a new way out of this device. A phone decides where a sound goes when it starts
+ * (utils/microphone.js explains), so when something changed, or it's silent for no reason, the sound has to start again.
+ */
+export function freshSound() {
+  const p = plan(), now = serverNow();
+  if (loud.on) renewLoud();
+  if (!deck?.reload || !deck.item || p?.item?.id !== deck.item.id) return;
+  const on_ = p.play.playing && !local.stopped, soon = p.play.at > now + 30; // about to start: the timer that's running will do it
+  deck.reload(p.item.live ? 0 : local.stopped ? local.stoppedAt : on_ && !soon ? position() + local.delay / 1000 + switchLag : Math.max(0, p.play.position), on_ && !soon);
+  applyVolume();
+  drift = 0; frozenAt = -1; lastSeek = switched = performance.now();
+}
+/** “No sound here?” */
+export function soundAgain() { if (local.remote) setRemote(false); else if (local.stopped || blocked) goLive({ fresh: true }); else freshSound(); }
+/** The microphone went on or off. If the phone stopped the music for it, carry on; if it changed where sounds go, start afresh. */
+export function afterMicrophone({ changed }) {
+  if (local.stopped === 'system' && Date.now() - stoppedWhen < 4000) goLive();
+  else if (changed) freshSound();
+}
 /** Try the same thing afresh, for example with another file. */
 export function again() { failedId = null; unload(); goLive(); }
-/** Join back in, live. Call it from a tap when you can. */
-export function goLive() {
+/** Join back in, live. Call it from a tap when you can. `fresh` also opens the sound anew. */
+export function goLive({ fresh = false } = {}) {
   blocked = false; failedId = null;
   local.stopped = null;
   const d = deck, p = plan();
-  if (d?.item && p?.item && d.item.id === p.item.id && p.play.playing) { if (!p.item.live) d.seek(position() + 0.05); else d.reload?.(0); d.play(); lastSeek = performance.now(); }
+  if (d?.item && p?.item && d.item.id === p.item.id && p.play.playing) { if (d.reload && (p.item.live || fresh)) d.reload(p.item.live ? 0 : position() + switchLag); else d.seek(position() + 0.05); d.play(); lastSeek = performance.now(); }
   tick();
   emit('engine:change');
 }
@@ -337,12 +362,14 @@ export const canSetVolume = (() => { const v = audioElement.volume; audioElement
 
 // ---------- controls: buttons, keys, lock screen and clicks on the video all end up here ----------
 export function pressPlay() {
-  if (blocked || local.stopped) return goLive();
+  // Pausing and playing is what people do when they hear nothing. So the button also opens the sound anew.
+  if (blocked || local.stopped) return goLive({ fresh: true });
   if (failed()) return;
   if (S.isCtl && !gameRunning()) {
     const playing = isPlaying();
     // Offline, a host's button still works for themselves.
     if (!socket.connected) return playing ? stopForMe() : goLive();
+    if (!playing && deck === audioDeck && isReady(deck.item)) freshSound();
     ask(playing ? 'player:pause' : 'player:play');
   } else if (isPlaying()) stopForMe(); else goLive();
 }

@@ -11,14 +11,16 @@ import { knock } from '../../ui/knock.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
 import { meter, wakeMeters } from '../../utils/meter.js';
+import { openMicrophone, restartVoices, watchEarbuds } from '../../utils/microphone.js';
 import { every, pace } from '../../engine/ticker.js';
-import { duckTo, local } from '../../engine/index.js';
+import { afterMicrophone, duckTo, local } from '../../engine/index.js';
 import { needName } from '../me/index.js';
 
 const MAX_LISTENERS = 30;          // one phone can't send its voice to a whole stadium
 const ins = new Map();             // speaker -> { pc, audio, meter, loudAt, tries, timer }: voices I hear
 const outs = new Map();            // listener -> connection: who hears me
 let mic = null, mine = null, mineAt = 0, muted = false, blocked = false;
+let how = {}, unwatch = null;      // how the microphone was opened: with earbuds around, in call mode?
 let heard = false;                 // the room has seen me on air. Until then, my open microphone is only waiting for the server's yes
 const send = (to, data) => socket.emit('rtc:signal', { to, data: { ...data, ch: 'show' } });
 const connection = () => new RTCPeerConnection({ iceServers: S.config.iceServers });
@@ -58,7 +60,7 @@ function hangUp(id) {
 async function openMic() {
   wakeMeters();
   if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) { toast('This browser can’t do this. Try Chrome, Edge, Firefox or Safari.'); return false; }
-  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) {
+  try { how = await openMicrophone(); mic = how.stream; } catch (e) {
     mic = null;
     toast(e.name === 'NotAllowedError' ? 'Microphone blocked. Allow it in your browser’s site settings, then try again.' : e.name === 'NotFoundError' ? 'No microphone found.' : 'Couldn’t start your microphone.', { ms: 6000 });
     return false;
@@ -66,9 +68,28 @@ async function openMic() {
   muted = false;
   mine = meter(mic);
   mic.getAudioTracks()[0].addEventListener('ended', () => leave());
+  unwatch = watchEarbuds(changeMic);
+  if (how.earbuds && how.call) renew(); else setTimeout(() => { if (mic) afterMicrophone({ changed: how.earbuds }); }, 700);
   return true;
 }
+/** Voices and music start again, for when the phone sends sounds somewhere else now (utils/microphone.js). */
+async function renew() { await restartVoices([...ins.values()].map(c => c.audio)); afterMicrophone({ changed: true }); }
+/** Earbuds came or went: the microphone opens another way. */
+async function changeMic() {
+  if (!mic) return;
+  mic.getTracks().forEach(t => t.stop());
+  try { how = await openMicrophone(); } catch { return leave(); }
+  if (!mic) return how.stream.getTracks().forEach(t => t.stop()); // off air meanwhile
+  mic = how.stream;
+  const [track] = mic.getAudioTracks();
+  track.enabled = !muted;
+  track.addEventListener('ended', () => leave());
+  mine?.stop(); mine = meter(mic);
+  for (const pc of outs.values()) pc.getSenders()[0]?.replaceTrack(track).catch(() => {});
+  renew();
+}
 function closeMic() {
+  if (mic) { const { call } = how; unwatch?.(); unwatch = null; how = {}; setTimeout(() => { if (!mic) afterMicrophone({ changed: call }); }, 500); }
   mic?.getTracks().forEach(t => t.stop());
   mine?.stop();
   mic = mine = null;

@@ -12,7 +12,7 @@ import { face } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
 import { nowPlaying, refreshLoud } from '../../engine/index.js';
-import { adjustTrim, chirpAt, circleLevel, hearChirps, loud, loudPossible, openMicrophone, startLoud, stopLoud } from '../../engine/loud.js';
+import { adjustTrim, chirpAt, circleLevel, hearChirps, loud, loudPossible, openEar, startLoud, stopLoud } from '../../engine/loud.js';
 import { trimsFrom } from '../../engine/chirp.js';
 import { qr } from '../invite/index.js';
 
@@ -92,6 +92,7 @@ function offer(l) {
   toast(`${l.phones[0].name} is making one big speaker out of the phones there.`, { action: { label: 'Use this phone', run: joinLoud }, ms: 12000 });
 }
 on('render', draw);
+on('loud:moved', () => { if (loud.on && people().length > 1) toast('The sound of this phone moved to another speaker or earbuds. Line up the phones again.', { ms: 7000 }); });
 on('engine:change', () => { if (loud.on) setText($('#loudNote'), note()); });
 
 /** The sound passing by: the screen of the phone that has it lights up. */
@@ -120,7 +121,7 @@ $('#loudAdd').onclick = () => {
 let microphone = null;
 $('#loudTune').onclick = async () => {
   result = '';
-  try { microphone = await openMicrophone(); } catch (e) {
+  try { microphone = await openEar(); } catch (e) {
     return toast(e.name === 'NotAllowedError' ? 'This phone needs its microphone to hear the others. Allow it in the browser’s site settings.' : 'No microphone here. Try it from another phone.', { ms: 6000 });
   }
   const r = await ask('loud:tune');

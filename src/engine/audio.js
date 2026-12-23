@@ -72,8 +72,8 @@ export const audioDeck = {
   rate(r) { if (Math.abs(el.playbackRate - r) > 0.0005) el.playbackRate = r; },
   volume(v) { el.volume = v; },
   mute(m) { el.muted = m; },
-  /** Same song, fresh connection: for a stream that froze. */
-  reload(at) { const src = el.src; setSource(src, at); return start(); },
+  /** Same song, from scratch: for a stream that froze, or when the phone sends new sounds somewhere else than old ones. */
+  reload(at, play = true) { if (mode !== 'song' || !el.getAttribute('src')) return; setSource(el.src, at); if (play) return start(); want = false; el.load(); },
   stop() { want = false; mode = 'idle'; item = null; el.pause(); el.removeAttribute('src'); el.load(); },
 };
 
@@ -101,7 +101,8 @@ el.addEventListener('loadedmetadata', () => {
   if (!item.live && startAt > 0.05 && Math.abs(el.currentTime - startAt) > 0.5) try { el.currentTime = startAt; } catch { /* not seekable */ }
 });
 el.addEventListener('durationchange', () => { if (mode === 'song' && Number.isFinite(el.duration) && el.duration > 0) handlers.duration(item, el.duration); });
-el.addEventListener('timeupdate', () => { if (mode === 'song') handlers.progress(); });
+let lastTime = 0, brokeAt = -1e9;
+el.addEventListener('timeupdate', () => { if (mode === 'song') { lastTime = el.currentTime; handlers.progress(); } });
 el.addEventListener('ended', () => { want = false; if (mode === 'song') handlers.progress(); });
 // A pause we didn't ask for: a phone call, unplugged headphones, or the system's own controls.
 el.addEventListener('pause', () => {
@@ -112,6 +113,8 @@ el.addEventListener('pause', () => {
 el.addEventListener('play', () => { if (mode !== 'idle' && !want) { want = true; handlers.play(); } });
 el.addEventListener('error', () => {
   if (mode !== 'song' || !el.getAttribute('src')) return;
+  // Not the song's fault: the way out broke, as when earbuds connect at the wrong moment. Open it again.
+  if (/audio.?render/i.test(el.error?.message) && performance.now() - brokeAt > 3000) { brokeAt = performance.now(); const again = want; setSource(el.src, lastTime); if (again) start(); return; }
   const next = urls.shift();
   if (next) { const again = want; setSource(next, startAt); if (again) start(); return; } // the next mirror
   handlers.error(item);
