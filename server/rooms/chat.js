@@ -1,5 +1,6 @@
 // Chat: messages, replies, reactions to messages, typing, and reactions to the song.
 import { clean } from '../text.js';
+import { mask } from '../../shared/words.js';
 import { bucket } from '../limits.js';
 import { count } from '../log.js';
 import * as store from '../store.js';
@@ -7,9 +8,18 @@ import { net, can, canControl, exclusive, touch, PERM_ERRORS } from './model.js'
 import { pushMessage } from './state.js';
 import { handleGuess } from './game.js';
 import { momentIn, pinReaction, pinRemark, remarkAt, unpin } from './pins.js';
+import * as saving from '../saving.js';
 
 export const REACTIONS = ['❤️', '🔥', '😂', '😮', '😢', '💃'];
 const CHAT_REACTIONS = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
+
+/** Takes a message out of the room for everyone. */
+export function removeMessage(r, msg) {
+  r.messages = r.messages.filter(m => m !== msg);
+  if (msg.pin) unpin(r, msg.id);
+  net.io.to(r.code).emit('chat:removed', { id: msg.id });
+  touch(r);
+}
 
 export function register(on, socket, { room, me }) {
   const chatWait = bucket(10, 2);   // bursts of 10, then 2 a second
@@ -31,13 +41,14 @@ export function register(on, socket, { room, me }) {
     const orig = p.replyTo ? r.messages.find(m => m.id === p.replyTo && !m.system) : null;
     const now = Date.now(), pin = remarkAt(r, p.pin);
     const msg = {
-      id: `m${now}${Math.random().toString(36).slice(2, 7)}`, cid: clean(p.cid, 40), pid: user.pid, name: user.name, photo: user.photo || '', face: user.face || '',
-      text, ts: now, replyTo: orig ? { id: orig.id, name: orig.name, text: orig.text.slice(0, 80) } : null, reactions: {}, ...(pin ? { pin } : {}),
+      id: `m${now}${Math.random().toString(36).slice(2, 7)}`, cid: clean(p.cid, 40), pid: user.pid, name: user.name, ...(user.user ? { user: user.user } : {}), photo: user.photo || '', face: user.face || '',
+      text: mask(text), ts: now, replyTo: orig ? { id: orig.id, name: orig.name, text: orig.text.slice(0, 80) } : null, reactions: {}, ...(pin ? { pin } : {}),
     };
     if (pin) pinRemark(r, pin, msg);
     r.stats.messages++;
     count('messages');
     pushMessage(r, msg);
+    saving.said(r, msg, user);
     touch(r);
     reply({ ok: true, id: msg.id });
   });
@@ -50,6 +61,7 @@ export function register(on, socket, { room, me }) {
     msg.reactions[p.emoji] = list.includes(user.pid) ? list.filter(x => x !== user.pid) : [...list, user.pid].slice(-200);
     if (!msg.reactions[p.emoji].length) delete msg.reactions[p.emoji];
     net.io.to(r.code).emit('chat:update', { id: msg.id, reactions: msg.reactions });
+    saving.reacted(r, msg);
     touch(r); reply({ ok: true });
   });
 
@@ -57,10 +69,9 @@ export function register(on, socket, { room, me }) {
     const msg = r.messages.find(m => m.id === p.id && !m.system);
     if (!msg) return reply({ ok: false, error: 'That message is gone.' });
     if (msg.pid !== user.pid && !canControl(r, user.clientId)) return reply({ ok: false, error: 'You can delete only your own messages.' });
-    r.messages = r.messages.filter(m => m !== msg);
-    if (msg.pin) unpin(r, msg.id);
-    net.io.to(r.code).emit('chat:removed', { id: msg.id });
-    touch(r); reply({ ok: true });
+    removeMessage(r, msg);
+    saving.unsaid(r, msg.id);
+    reply({ ok: true });
   });
 
   socket.on('chat:typing', () => {

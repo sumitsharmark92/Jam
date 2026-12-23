@@ -21,4 +21,5 @@ export function rememberRoom(code, name) {
   list.unshift({ code, name, at: Date.now() });
   store.set('jam:recent', JSON.stringify(list.slice(0, 6)));
 }
+export const setRecentRooms = list => store.set('jam:recent', JSON.stringify(list.slice(0, 6)));
 export const recentRooms = () => store.json('jam:recent', []).filter(r => Date.now() - r.at < 30 * 86400000);

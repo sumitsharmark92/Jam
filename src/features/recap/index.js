@@ -90,8 +90,8 @@ async function draw(r) {
   if (r.moment) { x.fillText(wrap(x, `Best moment: ${fmt(r.moment.at)} of ${cleanTitle(r.moment.title)} ${r.moment.emoji}`, W - L * 2, 1)[0], L, Math.min(y, H - 190)); y = Math.min(y, H - 190) + 56; }
   x.fillStyle = text;
   if (extras.length) x.fillText(wrap(x, extras.join(',  '), W - L * 2, 1)[0], L, Math.min(y, H - 130));
-  set(800, 46); x.fillStyle = accent; x.fillText('JamRoom', L, H - 62);
-  const jw = x.measureText('JamRoom').width;
+  set(800, 46); x.fillStyle = accent; x.fillText('Humtaal', L, H - 62);
+  const jw = x.measureText('Humtaal').width;
   set(500, 32, 'normal'); x.fillStyle = soft; x.fillText(location.host, L + jw + 22, H - 62);
 }
 
@@ -109,7 +109,7 @@ on('leave:request', () => { open({ leaving: true }); return true; });
 
 $('#recapLeave').onclick = () => { dialog.close(); emit('room:leave'); };
 const blob = () => new Promise(res => $('#recapCanvas').toBlob(res, 'image/png'));
-const fileName = () => `jamroom-${data?.code || 'recap'}.png`;
+const fileName = () => `humtaal-${data?.code || 'recap'}.png`;
 async function download() {
   const a = el('a');
   a.href = URL.createObjectURL(await blob()); a.download = fileName();
@@ -120,7 +120,7 @@ $('#recapDownload').onclick = download;
 $('#recapShare').onclick = async () => {
   const file = new File([await blob()], fileName(), { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Our JamRoom recap', text: `${data.room}: ${data.songs} songs, ${data.minutes} minutes together.` }); return; }
+    try { await navigator.share({ files: [file], title: 'Our Humtaal recap', text: `${data.room}: ${data.songs} songs, ${data.minutes} minutes together.` }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   await download();

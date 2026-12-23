@@ -1,11 +1,11 @@
 // Moving around the app: Home, Search, Library and Room, plus the phone's bottom sheet.
 // The phone's back button steps back through these instead of leaving the site.
-// Sends: view:change (name), sheet:change (open or not)
+// Sends: view:change (name), view:back (the state we stepped back to, in the same view), sheet:change (open or not)
 import { $, $$ } from '../ui/dom.js';
 import { emit } from './bus.js';
 
 export const phone = matchMedia('(max-width: 899px)');
-const VIEWS = ['home', 'search', 'library', 'room'];
+const VIEWS = ['home', 'search', 'library', 'room', 'history', 'admin'], UNDER = { history: 'library', admin: 'home' }; // which tab those belong to
 const scroll = {};
 let view = 'home', sheet = false;
 export const currentView = () => view;
@@ -33,7 +33,7 @@ function draw(next, nextSheet) {
   document.body.dataset.view = view;
   document.body.classList.toggle('sheet', sheet);
   $$('[data-panel-view]').forEach(p => { p.hidden = p.dataset.panelView !== view; });
-  $$('[data-go]').forEach(b => { if (b.dataset.go === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $$('[data-go]').forEach(b => { if (b.dataset.go === (UNDER[view] || view)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (changed) { box.scrollTop = scroll[view] || 0; emit('view:change', view); }
   if (sheetChanged) emit('sheet:change', sheet);
 }
@@ -57,7 +57,7 @@ window.addEventListener('popstate', e => {
   const s = e.state || { view: 'home' };
   const wanted = VIEWS.includes(s.view) ? s.view : 'home';
   const next = wanted === 'room' && !document.body.classList.contains('in-room') ? 'home' : wanted;
-  if (next !== view) morph(() => draw(next, !!s.sheet && next === 'room')); else draw(next, !!s.sheet);
+  if (next !== view) morph(() => draw(next, !!s.sheet && next === 'room')); else { draw(next, !!s.sheet); emit('view:back', s); }
 });
 phone.addEventListener('change', () => { if (!phone.matches && sheet) draw(view, false); });
 export function startViews() {

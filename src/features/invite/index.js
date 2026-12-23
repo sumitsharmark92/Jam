@@ -57,5 +57,5 @@ on('invite:open', open);
 $('#inviteBtn').onclick = open;
 $('#inviteCopy').onclick = copyLink;
 $('#inviteShare').onclick = async () => {
-  try { await navigator.share({ title: S.room.name, text: waiting() ? `${S.room.name}: ${when(S.room.plan.at)}. Are you coming?` : `Listen with me on JamRoom. Room code ${S.roomCode}`, url: inviteLink({ guest: guests }) }); dialog.close(); } catch (e) { if (e.name !== 'AbortError') copyLink(); }
+  try { await navigator.share({ title: S.room.name, text: waiting() ? `${S.room.name}: ${when(S.room.plan.at)}. Are you coming?` : `Listen with me on Humtaal. Room code ${S.roomCode}`, url: inviteLink({ guest: guests }) }); dialog.close(); } catch (e) { if (e.name !== 'AbortError') copyLink(); }
 };

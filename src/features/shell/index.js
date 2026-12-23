@@ -4,6 +4,7 @@ import './shell.css';
 import { $, $$, btn, el, setIcon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, people, waiting } from '../../core/state.js';
+import { mayJoin } from '../../core/account.js';
 import { closeSheet, currentView, go, openSheet, phone, sheetOpen } from '../../core/views.js';
 import { recentRooms } from '../../utils/storage.js';
 import { paintCover } from '../../ui/art.js';
@@ -84,12 +85,14 @@ function drawNav() {
   $('#navRooms').hidden = !rooms.length;
   $('#navRoomList').replaceChildren(...rooms.map(r => el('li', null, btn('cut', r.name || r.code, () => emit('join:open', r.code), { aria: `Go to ${r.name || r.code}` }))));
   $('#navFace').replaceChildren(face({ name: S.profile?.name || S.myName || '?', face: S.myFace, photo: S.profile?.photo, pid: S.myPid }));
-  setText($('#navName'), S.profile?.name || S.myName || 'Set your name');
+  setText($('#navName'), S.profile?.name || S.myName || (mayJoin() ? 'Set your name' : 'Sign in'));
 }
 on('app:ready', drawNav);
 on('room:entered', drawNav);
 on('room:left', drawNav);
 on('me:change', drawNav);
+on('account:change', drawNav);
+on('rooms:known', drawNav);
 $('#navMe').onclick = () => emit('me:open');
 
 // ---------- mini player ----------

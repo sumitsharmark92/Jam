@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16130e">
+  <title>Delete your account, Humtaal</title>
+  <meta name="description" content="Delete your Humtaal account and everything kept with it, without the app.">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/pages.css">
+  <script type="module" src="/pages.js"></script>
+</head>
+<body><main>
+<a class="home" href="/">Humtaal</a>
+<h1>Delete your account</h1>
+<p>You can do it here, without the app. In the app it’s under your name, then “Your data”.</p>
+<h2>What is deleted, right away and for good</h2>
+<ul>
+  <li>Your user ID, name, face, password and recovery code</li>
+  <li>Every message you wrote, for everyone who could read it</li>
+  <li>Your history, library, playlists, friends and blocked people</li>
+</ul>
+<h2>What stays</h2>
+<ul>
+  <li>Songs that played in shared rooms stay in your friends’ history, without your name.</li>
+  <li>Reports about you stay until they’re a year old.</li>
+</ul>
+<form id="deleteForm" novalidate>
+  <label>User ID<input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="72" required></label>
+  <label class="tick"><input name="sure" type="checkbox" required> I understand that this can’t be undone</label>
+  <p class="say" role="alert"></p>
+  <button class="btn danger">Delete my account</button>
+</form>
+<p>Forgot your password? <a href="/?account=forgot">Set a new one</a> with your recovery code first, or <a href="/contact">write to us</a>.</p>
+</main></body>
+</html>

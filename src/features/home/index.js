@@ -4,6 +4,7 @@ import './home.css';
 import { $, btn, el } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
+import { mayJoin } from '../../core/account.js';
 import { socket } from '../../core/socket.js';
 import { currentView } from '../../core/views.js';
 import { cover } from '../../ui/art.js';
@@ -120,7 +121,7 @@ const RIDERS = [['🦊', 'Asha', 'Asha’s phone is locked. Still playing.'], ['
 let heroTimer;
 function hero() {
   clearInterval(heroTimer);
-  const known = recentRooms().length > 0;
+  const known = recentRooms().length > 0 && mayJoin();
   $('#hero').hidden = known;
   if (known || currentView() !== 'home') return;
   const box = $('#heroLine');
@@ -142,14 +143,18 @@ function hero() {
   if (!calm) heroTimer = setInterval(step, 260);
 }
 
+$('#signUpBtn').onclick = () => emit('account:open', { step: 'up' });
+$('#signInBtn').onclick = () => emit('account:open', { step: 'in' });
+on('account:change', () => { ready(); if (currentView() === 'home') refresh(); });
 const drawMe = () => $('#homeMe').replaceChildren(face({ name: S.profile?.name || S.myName || '?', face: S.myFace, photo: S.profile?.photo, pid: S.myPid }, 38));
 $('#homeMe').onclick = () => emit('me:open');
 on('me:change', drawMe);
 function refresh() { if (currentView() !== 'home') return clearInterval(heroTimer); drawRecent(); drawLive(); drawYours(); hero(); }
 on('view:change', refresh);
 on('room:left', refresh);
+on('rooms:known', refresh);
 socket.on('connect', () => { if (!S.roomCode) { drawLive(); drawRecent(); } });
-socket.on('connect_error', () => { if (!S.roomCode && currentView() === 'home') say(navigator.onLine ? 'Connecting to JamRoom…' : 'You’re offline. Connect to the internet to start a room.'); });
+socket.on('connect_error', () => { if (!S.roomCode && currentView() === 'home') say(navigator.onLine ? 'Connecting to Humtaal…' : 'You’re offline. Connect to the internet to start a room.'); });
 socket.on('connect', () => { if (/^(Connecting|You’re offline)/.test($('#homeError').textContent)) say(''); });
 
 // ---------- install as an app ----------

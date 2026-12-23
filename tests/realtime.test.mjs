@@ -799,7 +799,7 @@ describe('website and live server on different hosts', () => {
     const { state } = await p.create({ roomName: 'Terrace' });
     await p.ask('song:add', { track: fake(4), mode: 'now' });
     const page = await (await fetch(`${site.base}/r/${state.code}`)).text();
-    assert.match(page, /Join “Terrace” on JamRoom/);
+    assert.match(page, /Join “Terrace” on Humtaal/);
     assert.match(page, /Playing now: Neon Autorickshaw/);
     const info = await (await fetch(`${live.base}/api/room/${state.code}`)).json();
     assert.deepEqual(Object.keys(info.room).sort(), ['name', 'now'], 'no more than a preview needs');
@@ -810,7 +810,7 @@ describe('website and live server on different hosts', () => {
     p.close();
     const lonely = await startServer(4116, { LIVE_URL: 'http://localhost:4199' }); // nobody there
     const plain = await (await fetch(`${lonely.base}/r/${state.code}`)).text();
-    assert.match(plain, /You’re invited to a JamRoom/);
+    assert.match(plain, /You’re invited to Humtaal/);
     assert.ok(plain.includes(`/?room=${state.code}`));
     const asleep = await (await fetch(lonely.base + invite)).text();
     assert.match(asleep, /og:title" content="You’re invited: \w+day/, 'the time is in the link');

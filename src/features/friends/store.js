@@ -5,6 +5,8 @@ import { store } from '../../utils/storage.js';
 
 const KEY = 'jam:friends';
 export const friends = () => store.json(KEY, []);
+/** All of them at once, from your account. */
+export const setFriends = list => save(list);
 const save = list => { store.set(KEY, JSON.stringify(list.slice(0, 200))); emit('friends:change'); };
 export const isFriend = pid => friends().some(f => f.pid === pid);
 export const addFriend = f => save([{ key: f.key, pid: f.pid, name: f.name, face: f.face || '', at: Date.now() }, ...friends().filter(x => x.pid !== f.pid && x.key !== f.key)]);

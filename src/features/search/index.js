@@ -1,5 +1,5 @@
 // Search: songs (Audius), stations, YouTube and pasted links, plus genres and languages to browse.
-// Also takes links shared to JamRoom from other apps (installed on Android).
+// Also takes links shared to Humtaal from other apps (installed on Android).
 // Listens: view:change, app:ready
 import './search.css';
 import { $, $$, btn, el, icon } from '../../ui/dom.js';
@@ -140,7 +140,7 @@ $('#searchKinds').addEventListener('click', e => {
 on('view:change', v => { if (v === 'search') { if (!input.value && !out.childElementCount) drawStart(); if (!phone.matches) input.focus({ preventScroll: true }); } });
 configReady.then(() => { if (currentView() === 'search' && !input.value) drawStart(); });
 
-// Shared from another app: "Share, JamRoom" on a YouTube video lands here.
+// Shared from another app: "Share, Humtaal" on a YouTube video lands here.
 on('app:ready', () => {
   const p = new URLSearchParams(location.search);
   if (!p.has('share')) return;

@@ -1,4 +1,4 @@
-// The promise of JamRoom, tested: the music keeps playing when the phone is locked.
+// The promise of Humtaal, tested: the music keeps playing when the phone is locked.
 // Real Chrome, a tab that is really hidden, a real server, other people in the room.
 //   xvfb-run -a node tests/browser/locked-phone.mjs          about 3 minutes
 //   xvfb-run -a node tests/browser/locked-phone.mjs --long    adds 8 minutes in the background

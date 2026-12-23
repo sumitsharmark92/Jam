@@ -1,4 +1,4 @@
-# How JamRoom works
+# How Humtaal works
 
 ## The one big idea
 
@@ -30,12 +30,15 @@ src/                 the website
   offline/           the live server's room code, packed for a phone (jam without internet)
   ui/                shared pieces: colours and type (base.css), menus, faces, covers
   utils/             small helpers without any interface
-shared/timeline.js   the timeline maths, for server and browser
+shared/              the timeline maths and the word filter, for server and browser
 server/              the live server
   rooms/             what happens in rooms: playback, queue, chat, people, game, plans, shows
   friends.js         who is online among friends. Keeps nothing
+  accounts.js        who somebody is: checks the token their browser got when they signed in
+  saving.js          writes what happens in rooms to the database, a few seconds at a time
   sources/           where music comes from: audius, radio, youtube, jamendo
   store.js           Redis, when there is one
+supabase/            the database: tables, rules, and the sign-up function
 api/                 the same routes as small Vercel Functions
 jamroom-server.js    website and live server as one program
 build.mjs            src/ and public/ into dist/
@@ -77,7 +80,7 @@ When the screen locks, a phone goes back to the ordinary player, which may run i
 
 Android treats an open microphone as a phone call. Bluetooth earbuds have one link for music and one for calls, and while the call link is open the music link is parked. A song that was already playing stays on the parked link, so you'd hear your friends but no music.
 
-`src/utils/microphone.js` avoids the call. With Bluetooth earbuds it opens the phone's own microphone with echo cancelling off, and the music keeps its full sound. When earbuds come or go during a talk, it opens the microphone the other way. A phone decides where a sound goes when that sound starts, so afterwards voices, shared screens and music start again (`afterMicrophone()` in `src/engine/index.js`). Some browsers hide the names of microphones. If JamRoom can't tell whether there are earbuds, it starts the sounds again to be safe. The same happens when someone presses pause and play, or **Start the sound again**.
+`src/utils/microphone.js` avoids the call. With Bluetooth earbuds it opens the phone's own microphone with echo cancelling off, and the music keeps its full sound. When earbuds come or go during a talk, it opens the microphone the other way. A phone decides where a sound goes when that sound starts, so afterwards voices, shared screens and music start again (`afterMicrophone()` in `src/engine/index.js`). Some browsers hide the names of microphones. If Humtaal can't tell whether there are earbuds, it starts the sounds again to be safe. The same happens when someone presses pause and play, or **Start the sound again**.
 
 No test computer has earbuds. `tests/browser/pretend-phone.js` stands in for them. It follows Chrome's own rules for where each sound goes.
 
@@ -96,9 +99,28 @@ A party's day, name and host are inside its link, sealed with `SESSION_SECRET`. 
 
 `core/socket.js` is the only place that knows the difference, so no feature had to change. Two phones find each other by scanning a code from each other's screen (`link.js`): it holds what WebRTC needs to connect them over the hotspot. Songs, chat and votes then go through that connection.
 
-## Friends without accounts
+## Accounts and saved history
 
-Two people who add each other share a random key, kept only in their browsers. While both are online they wait at the same address on the server, which is a hash of that key, and tell each other what they're playing. The server passes it on and keeps nothing. Joining a friend always takes a yes, unless they've said friends can walk in.
+Accounts are on when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set. Without them everyone is a guest with a name, and everything else works the same. Tests run both ways.
+
+```
+ browser ── user ID and password ──► Supabase Auth ── signed token ──► browser
+ browser ── token ──► live server   (checks the signature, never sees a password)
+ live server ── what happened in rooms, every 10 s ──► database
+ browser ── "my history, please", with the token ──► database
+```
+
+- **No email needed.** Supabase Auth wants one, so the sign-up function makes one up from the user ID (`sumit@users.sumit-labs.me`). Nothing is ever sent there.
+- **The database has three doors** and no others: `api` for people, `record` for the live server, `account` for the sign-up function. Each checks who's asking before anything else. See [supabase/README.md](supabase/README.md).
+- **You can read what you could see at the time.** `visits` notes when somebody was in a room. History shows the chat and songs of those moments, never what was said before or after.
+- **Rooms don't wait for the database.** `saving.js` collects changes and sends them together. If the database is away, it keeps them and tries again, and the music doesn't notice.
+- **Big steps ask for the password again:** a new recovery code, deleting an account, suspending someone.
+- **The word filter** (`shared/words.js`) runs on the live server before anyone sees a message or a name. The database has the same list for names and user IDs.
+
+## Friends
+
+
+Two people who add each other share a random key, kept in their browsers (and, with accounts, in their own saved library). While both are online they wait at the same address on the server, which is a hash of that key, and tell each other what they're playing. The server passes it on and keeps nothing. Joining a friend always takes a yes, unless they've said friends can walk in.
 
 ## Rules the code follows
 

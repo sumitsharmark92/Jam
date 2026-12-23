@@ -293,7 +293,7 @@ function lockScreen(p) {
   const video = item.type === 'youtube';
   showOnLockScreen({
     title: item.hidden ? 'Guess the Song' : video ? `Video in the room: ${item.title}` : item.title,
-    artist: video ? 'Open JamRoom to watch. Music goes on with the next song.' : !play.playing ? 'Paused by the host' : local.stopped ? 'Paused for you. Play to join back in.' : item.author || S.room.name,
+    artist: video ? 'Open Humtaal to watch. Music goes on with the next song.' : !play.playing ? 'Paused by the host' : local.stopped ? 'Paused for you. Play to join back in.' : item.author || S.room.name,
     art: item.hidden ? '' : item.artBig || (item.src === 'file' ? item.art : item.art) || '', live: item.live, playing,
     position: local.stopped ? local.stoppedAt : Math.max(0, positionAt(play, serverNow())), duration: video ? 0 : item.duration || 0,
   });

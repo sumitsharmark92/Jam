@@ -1,8 +1,10 @@
-// JamRoom's realtime server. Every feature lives in server/rooms/; this file connects them to Socket.IO.
+// Humtaal's realtime server. Every feature lives in server/rooms/; this file connects them to Socket.IO.
 // Used by the Vercel Function (api/socket-io.js) and by the always-on server (jamroom-server.js).
 import * as store from './store.js';
 import { config } from './config.js';
 import { shareSecret, signInWithGoogle } from './auth.js';
+import { accountsOn, letIn, signIn } from './accounts.js';
+import { saveNow, startSaving } from './saving.js';
 import { bucket, visitor } from './limits.js';
 import { log, count, gauge, timing } from './log.js';
 import { rooms, net, hooks, canControl, exclusive, forget, gameOn, refresh } from './rooms/model.js';
@@ -20,10 +22,11 @@ import * as plan from './rooms/plan.js';
 import * as loudMode from './rooms/loud.js';
 import * as show from './rooms/show.js';
 import * as floor from './rooms/floor.js';
+import * as safety from './rooms/safety.js';
 import * as friends from './friends.js';
 
 // Add a feature: give it a register(on, socket, ctx) function and list it here.
-const FEATURES = [lifecycle, playback, queue, chat, people, game, share, taste, plan, loudMode, show, floor, friends];
+const FEATURES = [lifecycle, playback, queue, chat, people, game, share, taste, plan, loudMode, show, floor, safety, friends];
 
 hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); plan.armPlan(room); } };
 hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };
@@ -32,6 +35,8 @@ gauge('people', () => [...rooms.values()].reduce((n, r) => n + r.users.size, 0))
 
 export function attachJam(io) {
   net.io = io;
+  letIn(io);
+  startSaving({ rooms: () => rooms.values(), closed: ids => safety.closed(ids).catch(e => log.error('closed', e)), removed: ids => safety.removed(ids).catch(e => log.error('removed', e)), gone: ids => safety.gone(ids).catch(e => log.error('gone', e)) });
   store.startBeating();
   store.onBack(() => shareSecret().then(() => lifecycle.resync()));
   // Another copy changed what's playing (or the game): load it now, so this copy's timers are right even if that copy dies.
@@ -44,7 +49,7 @@ export function attachJam(io) {
       ip: visitor(socket.handshake), ack: cb => (typeof cb === 'function' ? cb : () => {}),
       room: () => rooms.get(socket.data.room), me: () => ctx.room()?.users.get(socket.id), allowJoin: () => lifecycle.allowJoin(ctx.ip),
     };
-    socket.emit('hello', { version: config.version });
+    socket.emit('hello', { version: config.version, accounts: accountsOn, user: socket.data.account?.username || null });
 
     // Whatever a browser sends, a mistake in one handler must never stop the server for everyone. Floods are ignored.
     const listen = socket.on.bind(socket), flood = bucket(1500, 150);
@@ -92,6 +97,10 @@ export function attachJam(io) {
       } catch (e) { ctx.ack(cb)({ ok: false, error: e.message }); }
     });
 
+    // Signing in or out while already connected.
+    socket.on('account:in', async (p, cb) => ctx.ack(cb)(await signIn(socket, p?.token)));
+    socket.on('account:out', async cb => { await lifecycle.leaveRoom(socket); socket.data.account = null; ctx.ack(cb)({ ok: true }); });
+
     for (const f of FEATURES) f.register(on, socket, ctx);
     socket.on('disconnect', () => { count('disconnects'); if (!net.closing) lifecycle.dropped(socket).catch(e => log.error('leave', e)); });
   });
@@ -99,6 +108,6 @@ export function attachJam(io) {
 /** This copy is stopping (a deploy or restart). Its people aren't leaving, they're about to reconnect: no goodbyes. */
 export async function stopping() {
   net.closing = true;
-  await store.stopBeating();
+  await Promise.all([store.stopBeating(), saveNow()]);
 }
 export const roomPreview = lifecycle.preview;

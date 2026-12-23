@@ -60,7 +60,7 @@ $('#partyForm').addEventListener('submit', async e => {
 export function calendarMenu(anchor, { code, name, at, link }) {
   const stamp = ms => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, ''), url = `${location.origin}/r/${code}?${link}`;
   openMenu(anchor, [
-    { label: 'Google Calendar', icon: 'calendar', run: () => window.open(`https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: name, dates: `${stamp(at)}/${stamp(at + 3 * 3600000)}`, details: `Listen together on JamRoom: ${url}` })}`, '_blank', 'noopener') },
+    { label: 'Google Calendar', icon: 'calendar', run: () => window.open(`https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: name, dates: `${stamp(at)}/${stamp(at + 3 * 3600000)}`, details: `Listen together on Humtaal: ${url}` })}`, '_blank', 'noopener') },
     { label: 'Apple, Outlook and others', icon: 'calendar', run: () => { location.href = `/calendar?code=${code}&${link}`; } },
   ], { label: 'Add to a calendar' });
 }
@@ -96,7 +96,7 @@ function draw() {
   setText($('#partyWhen'), when(plan.at));
   if (changed('coming', [plan.coming, plan.count, S.myPid])) $('#partyComing').replaceChildren(...comingLine(plan));
   const n = S.room.queue.length;
-  setText($('#partyNote'), n ? `${n} ${n === 1 ? 'song is' : 'songs are'} waiting. The first starts at ${when(plan.at).split(', ').pop()}, even with your phone locked.` : 'Add songs for the night. If nobody does, JamRoom picks the first one.');
+  setText($('#partyNote'), n ? `${n} ${n === 1 ? 'song is' : 'songs are'} waiting. The first starts at ${when(plan.at).split(', ').pop()}, even with your phone locked.` : 'Add songs for the night. If nobody does, Humtaal picks the first one.');
 }
 on('render', draw);
 on('screen:placed', draw);

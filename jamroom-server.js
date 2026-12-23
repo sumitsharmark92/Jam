@@ -1,4 +1,4 @@
-// JamRoom as one always-on server (Railway, Render, Fly.io, Docker, a VPS or your laptop):
+// Humtaal as one always-on server (Railway, Render, Fly.io, Docker, a VPS or your laptop):
 // serves the website from dist/ and runs the realtime server. `npm run build && npm start`.
 import http from 'node:http';
 import path from 'node:path';
@@ -21,8 +21,10 @@ app.disable('x-powered-by');
 app.set('trust proxy', true);
 app.use(compression());
 const headers = { ...h.securityHeaders };
-// Tests play their tones from another local address; a real site never needs this.
-if (config.fakeMusic) headers['Content-Security-Policy'] = headers['Content-Security-Policy'].replace(/(img-src|media-src|connect-src)/g, `$1 ${config.fakeMusic}`);
+// Tests play their tones from another local address, and keep accounts at one; a real site never needs this.
+const allow = (where, url) => { headers['Content-Security-Policy'] = headers['Content-Security-Policy'].replace(where, `$1 ${url}`); };
+if (config.fakeMusic) allow(/(img-src|media-src|connect-src)/g, config.fakeMusic);
+if (/^http:\/\/localhost/.test(config.supabaseUrl)) allow(/(connect-src)/, config.supabaseUrl);
 app.use((req, res, next) => { for (const [k, v] of Object.entries(headers)) res.setHeader(k, v); next(); });
 app.use((req, res, next) => { if (!h.crossSite(req, res)) next(); });
 // Express doesn't notice when an async route fails. Then nobody would answer the browser.

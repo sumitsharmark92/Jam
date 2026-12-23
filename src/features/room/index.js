@@ -7,7 +7,8 @@ import './room.css';
 import { $, $$, setText } from '../../ui/dom.js';
 import { on, emit, request } from '../../core/bus.js';
 import { S, can, people, waiting } from '../../core/state.js';
-import { socket, ask, live } from '../../core/socket.js';
+import { socket, ask, introduce, live } from '../../core/socket.js';
+import { loadMe, mayJoin } from '../../core/account.js';
 import { forgetClock, serverNow, syncClock } from '../../core/clock.js';
 import { currentView, go } from '../../core/views.js';
 import { toast } from '../../ui/toast.js';
@@ -21,7 +22,7 @@ import { linkFor, partyParams } from '../party/store.js';
 import { endShow, startShow } from '../show/index.js';
 
 const HOME_TITLE = document.title;
-const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach JamRoom. Check your connection and try again.' };
+const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach Humtaal. Check your connection and try again.' };
 const identity = () => ({ name: S.profile?.name || S.myName || 'Guest', face: S.myFace, clientId, session: S.session });
 let revs = {}, pass = '';
 socket.on('pass', p => { if (p.code === S.roomCode) pass = p.pass; }); // my role changed
@@ -58,7 +59,7 @@ function recolor() {
   if (key === tinted) return;
   tinted = key;
   tint(m, S.room?.theme);
-  document.title = m && !m.hidden ? `${m.title}, ${S.room.name}` : S.room ? `${S.room.name} on JamRoom` : HOME_TITLE;
+  document.title = m && !m.hidden ? `${m.title}, ${S.room.name}` : S.room ? `${S.room.name} on Humtaal` : HOME_TITLE;
 }
 on('engine:change', () => S.room && recolor());
 
@@ -85,11 +86,16 @@ async function knock(event, payload) {
   emit('room:joining'); // inside the tap: this is what lets the browser play sound later
   const up = await live();
   if (up !== true) return up === 'cancelled' ? CANCELLED : OFFLINE;
-  const r = await ask(event, { ...identity(), ...payload });
+  const me = await introduce();
+  if (me !== true) return me;
+  let r = await ask(event, { ...identity(), ...payload });
+  if (r?.reason === 'sign_in' && await introduce({ again: true }) === true) r = await ask(event, { ...identity(), ...payload }); // it had forgotten us
   return r?.offline ? OFFLINE : r;
 }
-on('room:create', async (o = {}) => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan }), o));
-on('room:join', async code => enter(await knock('room:join', { code, party: partyParams(code) }), { code }));
+/** Everyone in a room has an account. Whoever doesn't makes one first, and then goes where they were going. */
+const withAccount = (why, code, then) => (mayJoin() ? then() : emit('account:open', { why, then, cancelled: () => emit('room:error', { ...CANCELLED, message: '', code }) }));
+on('room:create', (o = {}) => withAccount('to start a room', '', async () => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan }), o)));
+on('room:join', code => withAccount('to join', code, async () => enter(await knock('room:join', { code, party: partyParams(code) }), { code })));
 
 function goOut(message = '') {
   S.room = null; S.roomCode = null; S.isCtl = false; S.role = 'member'; tinted = '';
@@ -107,6 +113,8 @@ on('room:leave', leave);
 export const askToLeave = () => { if (!request('leave:request')) leave(); };
 socket.on('room:kicked', ({ by }) => { goOut(); toast(`${by} removed you from the room.`, { ms: 6000 }); });
 on('offline:lost', () => { goOut(); toast('Lost your friend’s phone. Scan again to come back in.', { ms: 6000 }); });
+socket.on('account:closed', () => { goOut(); toast('This account can’t be in rooms any more.', { ms: 8000 }); loadMe(); });
+on('account:ended', () => { if (S.roomCode && !S.offline) leave(); });
 socket.on('room:ended', ({ by }) => { goOut(); toast(`${by} ended the room. Thanks for listening!`, { ms: 6000 }); });
 
 // ---------- live updates and coming back ----------
@@ -130,12 +138,13 @@ async function comeBack() {
   if (!S.roomCode || backing || S.myId === socket.id) return;
   backing = true;
   const code = S.roomCode;
-  const r = await ask('room:join', { code, ...identity(), restore: restoreInfo(), party: partyParams(code) });
+  let r = await ask('room:join', { code, ...identity(), restore: restoreInfo(), party: partyParams(code) });
+  if (r?.reason === 'sign_in' && await introduce({ again: true }) === true) r = await ask('room:join', { code, ...identity(), restore: restoreInfo(), party: partyParams(code) });
   backing = false;
   if (S.roomCode !== code) return;
   if (r?.offline) return void setTimeout(comeBack, 1500);
   if (!r?.ok) {
-    if (r?.reason === 'slow_down') return void setTimeout(comeBack, 5000);
+    if (['slow_down', 'accounts_down', 'sign_in'].includes(r?.reason) && mayJoin()) return void setTimeout(comeBack, 5000); // the music plays on meanwhile
     goOut();
     return toast(r?.reason === 'not_found' ? 'That room has ended.' : r?.error || 'Lost the room.', { ms: 6000 });
   }
@@ -156,7 +165,7 @@ socket.on('disconnect', reason => {
 window.addEventListener('online', () => { if (!socket.connected) socket.connect(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !socket.connected) socket.connect(); });
 socket.on('hello', ({ version }) => {
-  if (version && version !== __VERSION__) toast('JamRoom has been updated.', { action: { label: 'Refresh', run: () => location.reload() }, ms: 15000 });
+  if (version && version !== __VERSION__) toast('Humtaal has been updated.', { action: { label: 'Refresh', run: () => location.reload() }, ms: 15000 });
 });
 
 setInterval(() => { if (S.room && !document.hidden) emit('tick'); }, 250);
@@ -174,6 +183,7 @@ $('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
   can('add') && { label: 'Watch a film together', icon: 'film', run: () => emit('film:open') },
   { label: 'Share a screen', icon: 'screen', run: () => emit('screen:open') },
   { label: 'Room recap', icon: 'recap', run: () => emit('recap:open') },
+  S.account && !S.offline && S.role !== 'owner' && { label: 'Report this room', icon: 'flag', run: () => emit('report:open', { kind: 'room', name: S.room.name }) },
   '-',
   { label: 'Leave room', icon: 'leave', run: askToLeave, danger: true },
 ], { label: 'Room options' });

@@ -67,7 +67,7 @@ const SLICES = {
   queue: room => ({ queue: room.queue.map(q => publicItem(q)), auto: room.auto.map(q => publicItem(q)), pending: room.pending.map(q => publicItem(q)) }),
   people: (room, users) => ({
     users: users.map(u => ({
-      id: u.id, pid: u.pid, name: u.name, photo: u.photo || '', face: u.face || '', verified: !!u.verified, role: roleOf(room, u.clientId),
+      id: u.id, pid: u.pid, name: u.name, ...(u.user ? { user: u.user } : {}), photo: u.photo || '', face: u.face || '', verified: !!u.verified, role: roleOf(room, u.clientId),
       muted: room.muted.includes(u.clientId), status: u.dropped ? 'offline' : u.status || 'listening', ...(u.stopped != null ? { stopped: u.stopped } : {}), joined: u.joined || 0,
     })),
   }),

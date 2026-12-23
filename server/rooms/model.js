@@ -40,9 +40,10 @@ export const defaultName = name => (name && name !== 'Guest' ? `${name}’s room
 
 export function newRoom(code, owner) {
   return {
-    code, name: defaultName(owner?.name), autoName: true, theme: 'auto', createdAt: Date.now(), lastActive: Date.now(), rev: 0,
+    code, uid: crypto.randomUUID(), // codes are used again one day, this never is: saved history belongs to it
+    name: defaultName(owner?.name), autoName: true, theme: 'auto', createdAt: Date.now(), lastActive: Date.now(), rev: 0,
     ownerClientId: owner?.clientId || null, hostClientId: owner?.clientId || null, hostName: owner?.name || '',
-    coHosts: [], muted: [], bans: [], banNames: {}, members: owner ? [owner.clientId] : [],
+    coHosts: [], muted: [], bans: [], banNames: {}, members: owner ? [owner.clientId] : [], blocked: [], // blocked: people the owner never wants to see
     settings: defaultSettings(),
     // the timeline (see shared/timeline.js)
     media: null, playing: false, position: 0, at: Date.now(), parked: false, emptySince: null,
@@ -56,7 +57,7 @@ export function newRoom(code, owner) {
   };
 }
 
-const SAVED = ['code', 'name', 'autoName', 'theme', 'createdAt', 'lastActive', 'rev', 'ownerClientId', 'hostClientId', 'hostName', 'coHosts', 'muted', 'bans', 'banNames', 'members',
+const SAVED = ['code', 'uid', 'name', 'autoName', 'theme', 'createdAt', 'lastActive', 'rev', 'ownerClientId', 'hostClientId', 'hostName', 'coHosts', 'muted', 'bans', 'banNames', 'members', 'blocked',
   'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'stats', 'songReactions', 'pins', 'voice', 'sharerId', 'shareMode', 'hostAwaySince', 'plan', 'loud', 'show'];
 
 function snapshot(room) {

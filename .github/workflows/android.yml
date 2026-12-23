@@ -1,4 +1,4 @@
-# Builds the JamRoom Android app and publishes jamroom.apk as a GitHub release.
+# Builds the Humtaal Android app and publishes jamroom.apk as a GitHub release.
 name: Build Android app
 
 # Runs only when you start it: GitHub, Actions, "Build Android app", Run workflow.
@@ -39,5 +39,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v${{ github.run_number }}
-          name: JamRoom for Android (build ${{ github.run_number }})
+          name: Humtaal for Android (build ${{ github.run_number }})
           files: jamroom.apk

@@ -12,6 +12,8 @@ export function rememberParty(p) {
   store.set(KEY, JSON.stringify([...parties().filter(x => x.code !== p.code), { ...old, ...p }].slice(-20)));
   emit('parties:change');
 }
+/** All of them at once, from your account. */
+export function setParties(list) { store.set(KEY, JSON.stringify(list.slice(-20))); emit('parties:change'); }
 export const forgetParty = code => store.set(KEY, JSON.stringify(parties().filter(p => p.code !== code)));
 
 // The invite this page was opened with: ?room=CODE&t=…&n=…&o=…&h=…&z=…&s=…

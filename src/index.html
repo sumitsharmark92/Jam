@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>JamRoom: same song, same second, every phone</title>
+  <title>Humtaal: same song, same second, every phone</title>
   <meta name="description" content="Start a room, share the link and hear the same song at the same second as your friends. Lock your phone and the music keeps playing. Free, nothing to install.">
   <meta name="theme-color" content="#16130e">
   <meta name="color-scheme" content="dark">
   <!-- Leave empty to use this site's own realtime server; set to e.g. https://jamroom.up.railway.app to use a separate one. -->
   <meta name="jam-live-url" content="">
+  <!-- Filled in by the build: where accounts live and its public key, when this site has accounts. -->
+  <meta name="jam-accounts" content="">
   <!-- Filled in by the build: where the code for a jam without internet is (loaded only when someone wants one). -->
   <meta name="jam-offline" content="">
-  <!-- Filled in by the build: "1" when public/jamroom.apk exists. -->
+  <!-- Filled in by the build: "1" when public/humtaal.apk exists. -->
   <meta name="jam-apk" content="">
 
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="JamRoom">
+  <meta property="og:site_name" content="Humtaal">
   <meta property="og:title" content="Same song, same second, every phone">
   <meta property="og:description" content="Start a room, share the link, lock your phone. The music keeps going for everyone.">
   <meta property="og:image" content="/og.png">
@@ -39,6 +41,8 @@
     <!-- @include features/home/home.html -->
     <!-- @include features/search/search.html -->
     <!-- @include features/library/library.html -->
+    <!-- @include features/history/history.html -->
+    <!-- @include features/admin/admin.html -->
     <!-- @include features/room/room.html -->
   </main>
 
@@ -51,7 +55,9 @@
 
 <!-- @include features/join/join.html -->
 <!-- @include features/wake/dialog.html -->
+<!-- @include features/account/dialog.html -->
 <!-- @include features/me/dialog.html -->
+<!-- @include features/safety/dialog.html -->
 <!-- @include features/invite/dialog.html -->
 <!-- @include features/party/dialog.html -->
 <!-- @include features/film/dialog.html -->

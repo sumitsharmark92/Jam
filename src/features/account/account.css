@@ -1,0 +1,15 @@
+/* The account page: the invite page's looks, with two fields. */
+.account .join-text h2:focus { outline: none; }
+.account .field small { min-height: 1.2em; color: var(--muted); }
+.account .field small.good { color: var(--good); } .account .field small.bad { color: var(--danger); }
+.account .field > label { font-size: var(--fs-sm); color: var(--muted); }
+.peekable { position: relative; display: block; } .peekable input { padding-right: 3.2rem !important; } .peekable .icon { position: absolute; right: .15rem; top: 2px; }
+.account .error:empty { display: none; }
+.fine { font-size: var(--fs-sm); color: var(--muted); }
+.acc-more { display: grid; gap: .5rem; justify-items: center; } .acc-more .btn { width: 100%; }
+.acc-code { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: 0; padding: 1.3rem 1rem; border-radius: var(--r-m); background: var(--sleeve-2); font-size: clamp(1.9rem, 9.4vw, 2.7rem); letter-spacing: .02em; line-height: 1.12; user-select: all; }
+.sec-form { display: grid; gap: 1.1rem; grid-template-columns: minmax(0, 1fr); }
+.sec-row { display: flex; align-items: center; gap: 1rem; padding-top: 1.1rem; border-top: 1px solid var(--edge); }
+.sec-row .grow { display: grid; gap: .15rem; } .sec-row b { font-weight: 600; } .sec-row .muted { font-size: var(--fs-sm); line-height: 1.35; }
+.people-rows { display: grid; gap: .3rem; }
+.people-rows .person { padding-inline: 0; }

@@ -5,10 +5,11 @@ import './join.css';
 import { $, btn, dialogSetup, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
-import { ask, canSleep, socket } from '../../core/socket.js';
+import { ask, canSleep, introduce, socket } from '../../core/socket.js';
 import { paintCover, tint } from '../../ui/art.js';
 import { clientId, session as tabSession } from '../../utils/storage.js';
 import { setMe } from '../me/index.js';
+import { accountsOn, mayJoin } from '../../core/account.js';
 import { serverNow, syncClock } from '../../core/clock.js';
 import { calendarMenu, comingLine, datePage } from '../party/index.js';
 import { linkFor, partyFor, partyParams, rememberParty } from '../party/store.js';
@@ -21,12 +22,13 @@ let code = '', party = null; // party: { at, coming, count } while it hasn't sta
 /** Scanned from a TV at a party: this phone only adds songs and votes, and stays silent. */
 let guest = new URLSearchParams(location.search).get('guest') === '1';
 const PROBLEMS = {
+  accounts_down: ['Sign-in isn’t answering', 'Try again in a minute.'],
   not_found: ['This room has ended', 'The code may be wrong, or the host closed the room.'],
   locked: ['This room is locked', 'Only people who’ve been in it can come back. Ask the host to unlock it.'],
   full: ['This room is full', 'Try again in a little while.'],
   banned: ['You can’t join this room', 'The host removed you from it.'],
   slow_down: ['Too many tries', 'Wait a minute, then try again.'],
-  offline: ['Can’t reach JamRoom', 'Check your internet connection and try again.'],
+  offline: ['Can’t reach Humtaal', 'Check your internet connection and try again.'],
 };
 function problem(reason, message) {
   const [title, text] = PROBLEMS[reason] || ['Couldn’t join', message || 'Something went wrong.'];
@@ -36,7 +38,7 @@ function problem(reason, message) {
   setText($('#joinHost'), '');
   setText($('#joinLine'), text);
   $('#joinForm').hidden = true;
-  const again = ['offline', 'full', 'slow_down', 'locked'].includes(reason) || !PROBLEMS[reason];
+  const again = ['offline', 'accounts_down', 'full', 'slow_down', 'locked'].includes(reason) || !PROBLEMS[reason];
   $('#joinHelp').replaceChildren(...(again ? [btn('btn', 'Try again', () => openInvite(code))] : []), btn('btn primary', 'Start your own room', () => { dialog.close(); emit('room:create', {}); }));
 }
 async function openInvite(c) {
@@ -48,14 +50,14 @@ async function openInvite(c) {
   $('#joinHelp').replaceChildren();
   $('#joinError').textContent = '';
   $('#joinGo').disabled = false;
-  $('#joinNameField').hidden = !!S.profile;
+  $('#joinNameField').hidden = !!S.profile || accountsOn();
   $('#joinNameInput').value = S.myName;
   setText($('#joinHost'), `Room ${c}`);
   setText($('#joinName'), 'You’re invited');
   setText($('#joinLine'), ' ');
   paintCover($('#joinCover'), { title: c }, { lazy: false });
   if (!dialog.open) dialog.showModal();
-  if (!S.myName && !S.profile) $('#joinNameInput').focus({ preventScroll: true }); else $('#joinGo').focus({ preventScroll: true });
+  if (!S.myName && !S.profile && !accountsOn()) $('#joinNameInput').focus({ preventScroll: true }); else $('#joinGo').focus({ preventScroll: true });
   const peek = () => socket.timeout(7000).emit('room:peek', { code: c, party: partyParams(c) }, (err, r) => {
     if (code !== c || !dialog.open) return;
     if (err || !r?.ok) return; // the button still works; this was only a preview
@@ -93,6 +95,7 @@ function drawParty(plan, r = null) {
 }
 const me = () => ({ name: S.profile?.name || S.myName || 'Guest', face: S.myFace, clientId, session: S.session });
 async function answer(coming) {
+  await introduce();
   const c = code, r = await ask('room:rsvp', { code: c, ...me(), coming, party: partyParams(c) });
   $('#joinGo').disabled = false;
   if (!r.ok) { $('#joinError').textContent = r.error; return; }
@@ -108,9 +111,11 @@ $('#joinIn').onclick = goIn;
 $('#joinWait').onclick = goIn;
 
 on('join:open', openInvite);
+on('account:change', () => { $('#joinNameField').hidden = !!S.profile || accountsOn(); });
 dialog.addEventListener('close', () => { if (!S.roomCode) { tint(null); if (location.search.includes('room=') && !S.roomCode) history.replaceState(history.state, '', '/'); } });
 
 function nameOk() {
+  if (accountsOn()) return true; // the account has a name
   const name = $('#joinNameInput').value.trim();
   if (!S.profile && !name) { $('#joinError').textContent = 'Type your name so friends know it’s you.'; $('#joinNameInput').focus(); return false; }
   if (!S.profile) setMe({ name });
@@ -120,7 +125,9 @@ $('#joinForm').addEventListener('submit', e => {
   e.preventDefault();
   if (!nameOk()) return;
   $('#joinGo').disabled = true;
-  if (party) answer(true); else emit('room:join', code);
+  if (!party) return emit('room:join', code);
+  if (mayJoin()) return answer(true);
+  emit('account:open', { why: 'to say you’re coming', then: () => answer(true), cancelled: () => { $('#joinGo').disabled = false; } });
 });
 on('room:error', ({ message, reason, code: c }) => {
   if (!c) return;
@@ -142,7 +149,7 @@ on('app:ready', () => {
   const c = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   if (c.length !== 6) return;
   // A refresh inside a room goes straight back in; the browser may ask for one tap before sound.
-  if (tabSession.get('jam:in') === c && (S.myName || S.profile)) {
+  if (tabSession.get('jam:in') === c && (S.myName || S.profile) && mayJoin()) {
     const goBack = () => emit('room:join', c);
     if (socket.connected) goBack(); else socket.once('connect', goBack);
   } else openInvite(c);

@@ -1,6 +1,24 @@
 # What was tested
 
-Version 4.2.6, 23 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 5.0.0, 24 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+
+**Version 5.0.0 isn't online yet.** It was tested on test computers only, with a stand-in for Supabase's sign-in service. The section "The real site" below is about version 4.2.6, which is what sumit-labs.me runs.
+
+## New in 5.0.0: accounts, saved history, safety
+
+| Test | Result |
+|---|---|
+| Database rules, on a real Postgres: who may sign up, who can read what, blocking, reports, the admin, deleting an account, one year | 20 of 20 |
+| Accounts over real connections: genuine and forged tokens, saving, the database being away, suspended accounts, the word filter, closing a room | 13 of 13 |
+| The word filter: every word on the list, words dressed up, innocent words | 6 of 6 |
+| All server tests together | 150 of 150 |
+| Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages | all passed |
+| The whole app with everyone signed in | 185 of 185 |
+| The whole app without accounts | 182 of 184. The two were fixed and passed when run again |
+| Music on a locked phone | 27 of 27 |
+| Nine screen sizes, 320 to 1440 pixels wide | 1175 of 1175 |
+
+One of these tests found a real hole before anyone could use it: a browser could claim someone else's place in a room by naming their account. It's closed, and several versions of the trick are now tests.
 
 ## The real site
 
@@ -82,12 +100,15 @@ Times leave out the internet between people. The free server is slower than this
 - **YouTube playing on the real site**, see above.
 - **Voice, radio shows and screen sharing between two different networks.** Without a TURN server some strict networks will block them.
 - **Google sign-in, Jamendo and YouTube search**, which need keys that aren't set.
-- **The Docker image and the Android app**, which were never built.
+- **Accounts on the real Supabase service.** The stand-in follows its documented answers, but only the real one can confirm it.
+- **The far server with version 5.0.0.** The last full run was with 4.2.6.
+- **The Docker image**, which was never built.
+- **The Android app.** The one in `android/` is an old version that was never built. The new one isn't written yet; see HANDOFF.md.
 
 ## Known limits
 
 - Songs come from Audius, where artists upload their own music, so film songs are mostly covers and remixes. Uploads that look copied are left out, but some will slip through. Original Bollywood is on the radio stations and YouTube.
-- YouTube stops when the phone locks. That's YouTube's rule, and JamRoom follows it.
-- Netflix, Prime Video, Hotstar, Spotify and Apple Music don't let other apps play their films and songs. JamRoom doesn't try to get around that.
+- YouTube stops when the phone locks. That's YouTube's rule, and Humtaal follows it.
+- Netflix, Prime Video, Hotstar, Spotify and Apple Music don't let other apps play their films and songs. Humtaal doesn't try to get around that.
 - The last third of a second of each song is left out on purpose: if a song reached its very end, some phones would put the page to sleep.
 - One free server is one point of failure. If it restarts, phones keep playing and come back by themselves.

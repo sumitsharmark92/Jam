@@ -5,11 +5,12 @@
 import './voice.css';
 import { $, $$, el, setText } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
-import { S } from '../../core/state.js';
+import { S, userById } from '../../core/state.js';
 import { socket, ask } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
 import { microphones, openMicrophone, watchEarbuds } from '../../utils/microphone.js';
 import { afterMicrophone } from '../../engine/index.js';
+import { isBlocked } from '../safety/index.js';
 
 let stream = null;              // my microphone
 let how = {}, picked = '';      // how it was opened (earbuds? call mode?), and which one I chose from the list
@@ -69,6 +70,7 @@ function markSpeaking() {
   $$('#peopleList li').forEach(li => li.classList.toggle('talking', speaking.has(li.dataset.id)));
 }
 on('people:drawn', markSpeaking);
+on('blocked:change', () => { for (const [id, p] of peers) p.audio.muted = isBlocked(userById(id)); });
 
 // ---------- connections ----------
 function connect(id, initiator) {
@@ -76,6 +78,7 @@ function connect(id, initiator) {
   const pc = new RTCPeerConnection(ice());
   const audio = el('audio');
   audio.autoplay = true;
+  audio.muted = isBlocked(userById(id));
   audio.dataset.peer = id;
   document.body.append(audio);
   const peer = { pc, audio };

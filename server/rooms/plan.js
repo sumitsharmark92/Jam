@@ -4,9 +4,10 @@
 // Free storage can be wiped between today and Saturday, so the invite link itself holds what's needed to
 // set the party up again: time, name, host. It's sealed by the server, so nobody can write their own.
 import { seal, sealFits } from '../auth.js';
+import { accountsOn, NEEDS_ACCOUNT } from '../accounts.js';
 import * as sources from '../sources/index.js';
 import * as store from '../store.js';
-import { clean } from '../text.js';
+import { clean, decent } from '../text.js';
 import { log, count } from '../log.js';
 import { LEAD_NEW_MS } from '../../shared/timeline.js';
 import { rooms, allUsers, exclusive, gameOn, getRoom, newRoom, touch } from './model.js';
@@ -53,7 +54,7 @@ export function readLink(code, q, now = Date.now()) {
   const x = { t: String(q.t || ''), n: String(q.n || ''), o: String(q.o || ''), h: String(q.h || ''), z: String(q.z || '') };
   if (!sealFits(String(q.s || ''), sealed(code, x))) return null;
   const plan = { at: parseInt(x.t, 36), tz: cleanZone(x.z), started: false, owner: x.o, coming: {} };
-  return partyOn(plan, now) ? { name: clean(x.n, 40), host: clean(x.h, 24), plan } : null;
+  return partyOn(plan, now) ? { name: decent(x.n, 40), host: decent(x.h, 24), plan } : null;
 }
 /** The room for this code. One that was lost with the storage is set up again from its link. */
 export async function findRoom(code, q) {
@@ -123,8 +124,8 @@ function fold(line) {
 }
 export function calendarFile({ code, name, at, link, site }) {
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JamRoom//Party//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${code}-${stamp(at)}@${site}`, `DTSTAMP:${stamp(Date.now())}`,
-    `DTSTART:${stamp(at)}`, `DTEND:${stamp(at + 3 * 3600 * 1000)}`, `SUMMARY:${icsText(name)}`, `DESCRIPTION:${icsText(`Listen together on JamRoom: ${link}`)}`, `URL:${link}`,
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Humtaal//Party//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${code}-${stamp(at)}@${site}`, `DTSTAMP:${stamp(Date.now())}`,
+    `DTSTART:${stamp(at)}`, `DTEND:${stamp(at + 3 * 3600 * 1000)}`, `SUMMARY:${icsText(name)}`, `DESCRIPTION:${icsText(`Listen together on Humtaal: ${link}`)}`, `URL:${link}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(`${name} starts in 10 minutes`)}`, 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '',
   ].map(fold).join('\r\n');
 }
@@ -137,6 +138,7 @@ export function register(on, socket, ctx) {
     const code = clean(p.code, 6).toUpperCase(), gone = { ok: false, reason: 'not_found', error: 'This party isn’t on any more.' };
     if (!/^[A-Z2-9]{6}$/.test(code)) return reply(gone);
     if (!ctx.allowJoin()) return reply({ ok: false, reason: 'slow_down', error: 'Too many tries. Wait a minute and try again.' });
+    if (accountsOn && !socket.data.account) return reply({ ...NEEDS_ACCOUNT, error: 'Sign in to say you’re coming.' });
     const r = await findRoom(code, p.party), user = identity(socket, p);
     if (!r?.plan) return reply(gone);
     await exclusive(r, () => {

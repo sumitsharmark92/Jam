@@ -1,4 +1,4 @@
-# JamRoom as one container: the website and the live server together.
+# Humtaal as one container: the website and the live server together.
 #   docker build -t jamroom . && docker run -p 3000:3000 jamroom
 FROM node:22-alpine AS build
 WORKDIR /app

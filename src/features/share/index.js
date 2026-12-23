@@ -72,7 +72,7 @@ $('#shareBtn').onclick = async () => {
   if (sharing()) return stop();
   if (!window.JamAndroid && !navigator.mediaDevices?.getDisplayMedia) {
     const apk = $('meta[name="jam-apk"]')?.content === '1' && /Android/i.test(navigator.userAgent);
-    return confirmDialog({ title: 'This browser can’t share its screen', text: apk ? 'The JamRoom app for Android can: it shares your whole phone screen with the room.' : isIOS ? 'iPhone and iPad browsers don’t allow it. Use Chrome, Edge or Firefox on a computer. You can still watch what others share.' : isPhone ? 'Phone browsers don’t allow it. Share from a computer instead. You can still watch what others share.' : 'Use Chrome, Edge or Firefox over a secure (https) connection.', yes: apk ? 'Get the app' : 'OK', no: 'Close' }).then(ok => { if (ok && apk) location.href = '/jamroom.apk'; });
+    return confirmDialog({ title: 'This browser can’t share its screen', text: apk ? 'The Humtaal app for Android can: it shares your whole phone screen with the room.' : isIOS ? 'iPhone and iPad browsers don’t allow it. Use Chrome, Edge or Firefox on a computer. You can still watch what others share.' : isPhone ? 'Phone browsers don’t allow it. Share from a computer instead. You can still watch what others share.' : 'Use Chrome, Edge or Firefox over a secure (https) connection.', yes: apk ? 'Get the app' : 'OK', no: 'Close' }).then(ok => { if (ok && apk) location.href = '/jamroom.apk'; });
   }
   if (!warned && !(await confirmDialog({ title: 'Before you share', text: 'Everyone in this room will see what you share, live. Close anything private first, like messages and passwords. You can stop at any time.', yes: 'Choose what to share' }))) return;
   warned = true;

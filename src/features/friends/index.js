@@ -13,6 +13,7 @@ import { knock } from '../../ui/knock.js';
 import { toast } from '../../ui/toast.js';
 import { isPlaying, nowPlaying } from '../../engine/index.js';
 import { needName } from '../me/index.js';
+import { pidBlocked } from '../safety/index.js';
 import { addFriend, friends, isFriend, openness, removeFriend, renameFriend, showing } from './store.js';
 
 const here = new Map();            // friendship key -> Map(their connection -> what they're doing)
@@ -112,6 +113,7 @@ export function friendItem(u) {
   }) };
 }
 socket.on('friend:offer', async ({ from, pid, name, face: f, key }) => {
+  if (pidBlocked(pid)) return;
   if (isFriend(pid)) return ask('friend:accept', { id: from, key }).then(r => r?.ok && addFriend({ key, pid, name, face: f })); // they lost their list; we haven't
   if (await knock({ who: { pid, name, face: f }, text: 'wants to be friends. You’ll see what each other is playing.', yes: 'Yes' }) !== 'yes') return;
   const r = await ask('friend:accept', { id: from, key });

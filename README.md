@@ -1,6 +1,6 @@
-# JamRoom
+# Humtaal
 
-Listen together: the same song at the same second on every phone, even with the phone locked. No sign-up and nothing to install. Start a room, send the link, press play.
+Listen together: the same song at the same second on every phone, even with the phone locked. Pick a user ID and a password, start a room, send the link, press play.
 
 **Live at [sumit-labs.me](https://sumit-labs.me)**
 
@@ -30,7 +30,11 @@ Listen together: the same song at the same second on every phone, even with the 
 - **Films you all have:** each person picks their own copy, and they play in step, with chat over the picture
 - Chat, voice, screen sharing from a laptop, Guess the Song, a big-screen party view, and a recap at the end
 
-**Friends, without accounts:** add someone you met in a room, see what they're playing on Home, and ask to join. One switch makes you invisible.
+**Your account keeps your things:** the rooms you've been in with their chats and songs for one year, your liked songs, playlists and friends, on every device you sign in on. It needs a user ID and a password, no email and no phone number. A recovery code gets you back in if you forget the password.
+
+**Friends:** add someone you met in a room, see what they're playing on Home, and ask to join. One switch makes you invisible.
+
+**A decent place:** abusive words are dotted out, anyone can report or block someone, and an admin page shows reports, people and rooms. You can take all your data with you or delete your account, in the app or on a web page.
 
 **A party code for guests:** they scan it, add songs and vote, and their phones stay silent.
 
@@ -47,7 +51,7 @@ npm ci
 npm run dev      # http://localhost:3000, rebuilds when you save a file
 ```
 
-Everything works without any settings. `.env.example` lists the optional ones: YouTube search, Google sign-in, Redis, call relays.
+Everything works without any settings, with guests instead of accounts. `.env.example` lists the optional ones: accounts and saved history, YouTube search, Redis, call relays.
 
 To try it on your phone, open `http://<your computer's address>:3000` on the same Wi-Fi. Voice, screen sharing and installing need HTTPS, so those work only on the real site.
 
@@ -56,7 +60,8 @@ To try it on your phone, open `http://<your computer's address>:3000` on the sam
 ```bash
 npm run check          # code mistakes, build, and the server's tests
 npm run test:phone     # music on a locked phone, in real Chrome
-npm run test:app       # the whole app, several people in real browsers
+npm run test:app       # the whole app, several people in real browsers (ACCOUNTS=1 for everyone signed in)
+npm run test:accounts  # signing up, history, reports, the admin's page, deleting an account
 npm run test:far       # the same with a server far away: finds mistakes in timing
 npm run test:screens   # nine screen sizes and accessibility
 npm run test:load      # a thousand people at once
@@ -68,11 +73,11 @@ On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Resu
 
 - **YouTube stops when the phone locks.** YouTube allows playback only while its player can be seen. The app marks those songs "Screen on", and a host can turn on a "Pocket room" that leaves them out.
 - **On an iPhone, use Safari** rather than the Home Screen icon. Apple has open bugs where installed web apps stop between songs.
-- **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste one of their links and JamRoom searches for the song by name instead.
+- **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste one of their links and Humtaal searches for the song by name instead.
 - **Voice, radio shows and screen sharing connect people directly.** A few strict office and college networks block that. A TURN server fixes it (`TURN_URL`).
 - **A radio show has up to 30 listeners per speaker,** because each speaker's own phone sends their voice.
-- **Streaming films can't be shared.** Netflix, Prime Video and others lock their videos, so JamRoom plays files that everyone has.
+- **Streaming films can't be shared.** Netflix, Prime Video and others lock their videos, so Humtaal plays files that everyone has.
 
 ## Find your way around
 
-[ARCHITECTURE.md](ARCHITECTURE.md) is the map of the code and how to add a feature. [DEPLOY.md](DEPLOY.md) is how the site is hosted, how to update it, and how to undo an update. [AUDIT.md](AUDIT.md) is what was tested and what wasn't.
+[PRODUCT.md](PRODUCT.md) is what Humtaal is for and where it's going. [ARCHITECTURE.md](ARCHITECTURE.md) is the map of the code and how to add a feature. [supabase/README.md](supabase/README.md) is the database. [DEPLOY.md](DEPLOY.md) is how the site is hosted, how to update it, and how to undo an update. [AUDIT.md](AUDIT.md) is what was tested and what wasn't.

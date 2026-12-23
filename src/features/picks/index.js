@@ -65,7 +65,7 @@ function draw() {
   box.hidden = alone();
   if (box.hidden || !changed('picks', [picks.map(p => [keyOf(p), p.fans, p.near]), shared, inIt, can('add'), S.room.queue.map(q => q.id)])) return;
   const who = people().filter(u => shared.includes(u.pid) && u.pid !== S.myPid).map(u => u.name);
-  setText($('#picksText'), !some ? 'Add your likes and JamRoom finds songs that fit everyone here.'
+  setText($('#picksText'), !some ? 'Add your likes and Humtaal finds songs that fit everyone here.'
     : inIt ? (who.length ? `From your likes and ${names(who)}’s.` : 'From your likes so far. Your friends can add theirs.') : `${names(who)} added ${who.length > 1 ? 'their' : 'some'} likes. Add yours too.`);
   $('#picksJoin').hidden = inIt;
   $('#picksNote').hidden = inIt;

@@ -5,6 +5,7 @@ import * as store from '../store.js';
 import { net, allUsers, canControl, loud, refresh, roleOf, touch } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { swapSpeaker } from './show.js';
+import * as saving from '../saving.js';
 
 // listening: sound on, app open. pocket: sound on, phone locked or in another app.
 // stopped: paused just for themselves. remote: controls only, no sound here. away: not listening.
@@ -55,6 +56,7 @@ export function register(on, socket, { room, me }) {
     net.io.in(target.id).socketsLeave(r.code);
     r.users.delete(target.id);
     await store.removePresence(r.code, target.id).catch(() => {});
+    saving.left(r, target);
     systemMsg(r, `${user.name} removed ${target.name}`);
     touch(r); loud(r); broadcast(r, 'users', 'people', 'meta'); // loud: the copy that person is connected to must know at once
     reply({ ok: true });

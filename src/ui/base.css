@@ -1,4 +1,4 @@
-/* JamRoom's design system: colour, type, spacing and the shared pieces. Loaded before any feature.
+/* Humtaal's design system: colour, type, spacing and the shared pieces. Loaded before any feature.
    Every surface shares one hue (--h). It follows the cover that's playing, so the room changes colour
    with each song, like a record sleeve. Lightness is fixed, so text contrast never changes. */
 @font-face {
@@ -51,7 +51,7 @@ body {
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow: hidden;
 }
 [hidden], .hidden { display: none !important; }
-.sr { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.sr { position: absolute !important; width: 1px !important; height: 1px; min-height: 0 !important; margin: -1px; padding: 0 !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; border: 0; }
 ul, ol { list-style: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -72,6 +72,10 @@ img { display: block; }
 .grow { flex: 1; min-width: 0; }
 .row { display: flex; align-items: center; gap: .5rem; }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* On a site with accounts: what only members or only visitors see. Nothing flickers while that's being worked out. */
+body[data-account="out"] [data-for="member"], body:not([data-account="out"]) [data-for="visitor"] { display: none !important; }
+body:not([data-account]) .start { visibility: hidden; }
 
 /* Poster lettering: song titles and headlines, set narrow and heavy so long names stay big. */
 .poster { font-stretch: 75%; font-weight: 800; line-height: .96; letter-spacing: -.012em; text-wrap: balance; overflow-wrap: break-word; }

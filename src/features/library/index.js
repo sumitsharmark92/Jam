@@ -4,6 +4,7 @@ import './library.css';
 import { $, btn, confirmDialog, dialogSetup, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
+import { accountsOn, signedIn } from '../../core/account.js';
 import { currentView } from '../../core/views.js';
 import { cover } from '../../ui/art.js';
 import { openMenu } from '../../ui/menu.js';
@@ -42,13 +43,15 @@ function draw() {
       el('ul', 'lib-list',
         item({ name: 'Liked songs', line: lib.liked.length ? count(lib.liked.length) : 'Tap the heart on any song', badge: 'heart', run: () => show('liked') }),
         item({ name: 'From this device', line: mine.length ? count(mine.length) : 'Play your own files with friends', badge: 'file', run: () => show('files') }),
+        ...(signedIn() ? [item({ name: 'Your rooms', line: 'Chats and songs from the last year', badge: 'room', run: () => emit('history:open') })] : []),
         item({ name: 'Listened lately', line: lib.history.length ? count(lib.history.length) : 'Nothing yet', badge: 'hourglass', run: () => show('history') }),
         ...lib.playlists.map(x => item({
           name: x.name, line: count(x.items.length), art: x.items[0] || { title: x.name }, run: () => show(x.id),
-          more: [{ label: 'Rename', icon: 'edit', run: () => ask_(x) }, { label: 'Delete playlist', icon: 'trash', danger: true, run: async () => { if (await confirmDialog({ title: `Delete “${x.name}”?`, text: 'The songs stay in JamRoom; only the playlist goes.', yes: 'Delete playlist', danger: true })) deletePlaylist(x.id); } }],
+          more: [{ label: 'Rename', icon: 'edit', run: () => ask_(x) }, { label: 'Delete playlist', icon: 'trash', danger: true, run: async () => { if (await confirmDialog({ title: `Delete “${x.name}”?`, text: 'The songs stay in Humtaal; only the playlist goes.', yes: 'Delete playlist', danger: true })) deletePlaylist(x.id); } }],
         }))),
       el('div', 'lib-acts', btn('btn', 'New playlist', () => ask_(), { icon: 'plus' })),
-      S.config.sync && !S.session ? el('p', 'muted', 'Your library is kept on this device. ', btn('link', 'Sign in to have it everywhere', () => emit('me:open'))) : el('p', 'muted', S.session && S.config.sync ? 'Synced to your account.' : 'Your library is kept on this device.'));
+      signedIn() || (S.session && S.config.sync) ? el('p', 'muted', 'Kept in your account, on every device you sign in on.')
+        : el('p', 'muted', 'Your library is kept on this device. ', accountsOn() || S.config.sync ? btn('link', 'Sign in to have it everywhere', () => emit('me:open')) : null));
     return;
   }
   if (open === 'files') {
@@ -129,5 +132,6 @@ on('engine:change', () => { const m = nowPlaying(); if (m && m.id !== heard && !
 on('render', () => { const m = nowPlaying(); if (m && m.id !== heard && !m.hidden) { heard = m.id; addHistory(m); } });
 on('view:change', v => { if (v === 'library') draw(); });
 on('library:change', draw);
+on('account:change', draw);
 on('room:entered', draw);
 on('room:left', draw);

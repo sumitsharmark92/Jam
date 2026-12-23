@@ -1,6 +1,6 @@
 {
-  "name": "JamRoom",
-  "short_name": "JamRoom",
+  "name": "Humtaal",
+  "short_name": "Humtaal",
   "description": "Same song, same second, every phone. Listen together, and keep listening with the phone locked.",
   "id": "/",
   "start_url": "/?source=app",
@@ -17,7 +17,7 @@
   ],
   "screenshots": [
     { "src": "/screens/room.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "A room, with friends on the same line" },
-    { "src": "/screens/laptop.png", "sizes": "1440x900", "type": "image/png", "form_factor": "wide", "label": "JamRoom on a laptop" }
+    { "src": "/screens/laptop.png", "sizes": "1440x900", "type": "image/png", "form_factor": "wide", "label": "Humtaal on a laptop" }
   ],
   "share_target": { "action": "/?share=1", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
 }

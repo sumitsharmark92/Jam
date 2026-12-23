@@ -1,6 +1,6 @@
 // Things with a picture: YouTube's own player, and direct video links.
 // YouTube's rules: its player stays visible and uncovered, keeps its own click-to-pause, and stops when
-// the screen is off. JamRoom follows them, so clicks on the video are treated as play and pause here.
+// the screen is off. Humtaal follows them, so clicks on the video are treated as play and pause here.
 import { $ } from '../ui/dom.js';
 import { sourceFor } from './prefetch.js';
 

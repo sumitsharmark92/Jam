@@ -1,7 +1,7 @@
 <section id="homeView" class="home" data-panel-view="home" aria-label="Home">
-  <h1 class="sr">JamRoom</h1>
+  <h1 class="sr">Humtaal</h1>
   <header class="home-top">
-    <span class="mark" aria-hidden="true">JamRoom</span>
+    <span class="mark" aria-hidden="true">Humtaal</span>
     <button type="button" class="home-me" id="homeMe" aria-label="Your name and picture" aria-haspopup="dialog"></button>
   </header>
 
@@ -13,8 +13,10 @@
   </div>
 
   <div class="start" id="start">
-    <button type="button" class="btn primary big" id="startBtn"><svg class="i"><use href="#i-plus"/></svg>Start a room</button>
-    <button type="button" class="btn big" id="planBtn"><svg class="i"><use href="#i-calendar"/></svg>Plan a party</button>
+    <button type="button" class="btn primary big" id="startBtn" data-for="member"><svg class="i"><use href="#i-plus"/></svg>Start a room</button>
+    <button type="button" class="btn big" id="planBtn" data-for="member"><svg class="i"><use href="#i-calendar"/></svg>Plan a party</button>
+    <button type="button" class="btn primary big" id="signUpBtn" data-for="visitor">Create your account</button>
+    <button type="button" class="btn big" id="signInBtn" data-for="visitor">Sign in</button>
     <form id="codeForm" class="code" autocomplete="off">
       <label class="sr" for="codeInput">Room code or invite link</label>
       <input id="codeInput" placeholder="Have a code?" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="200">
@@ -31,9 +33,9 @@
   <div id="shelves" class="shelves"></div>
 
   <footer class="home-foot">
-    <button type="button" class="btn small outline" id="installBtn" hidden>Install JamRoom</button>
-    <a id="androidLink" class="btn small outline" href="/jamroom.apk" download hidden>Android app</a>
+    <button type="button" class="btn small outline" id="installBtn" hidden>Install Humtaal</button>
+    <a id="androidLink" class="btn small outline" href="/humtaal.apk" download hidden>Android app</a>
     <p class="muted">Songs come from <a href="https://audius.co" target="_blank" rel="noopener">Audius</a>, where artists share their own music, and stations from <a href="https://www.radio-browser.info" target="_blank" rel="noopener">Radio Browser</a>.</p>
-    <p class="muted"><a href="/privacy">Privacy</a> <a href="/terms">Terms</a></p>
+    <p class="muted"><a href="/privacy">Privacy</a> <a href="/terms">Terms and rules</a> <a href="/contact">Contact</a></p>
   </footer>
 </section>

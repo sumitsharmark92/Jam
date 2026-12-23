@@ -1,0 +1,12 @@
+<dialog id="reportDialog" aria-labelledby="reportTitle">
+  <div class="dlg-head"><h2 id="reportTitle">Report</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <form class="dlg-body" id="reportForm">
+    <blockquote class="report-quote" id="reportQuote" tabindex="0" aria-label="The message" hidden></blockquote>
+    <fieldset class="field"><legend>What’s wrong?</legend><div class="choices" id="reportReasons"></div></fieldset>
+    <label class="field"><span>Anything to add? (optional)</span><textarea id="reportNote" rows="2" maxlength="500"></textarea></label>
+    <label class="switch" id="reportBlockRow"><b id="reportBlockName">Block them too</b><small>You won’t see what they write, and they can’t join rooms you start.</small><input type="checkbox" id="reportBlock"></label>
+    <p class="muted" id="reportWhere"></p>
+    <p class="error" id="reportError" role="alert"></p>
+    <button class="btn primary" id="reportSend">Send report</button>
+  </form>
+</dialog>

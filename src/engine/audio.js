@@ -1,4 +1,4 @@
-// The sound of JamRoom: one <audio> element for the whole visit.
+// The sound of Humtaal: one <audio> element for the whole visit.
 // Phones let a page keep playing with the screen locked only through an audio element that was started
 // by a tap, so the same element is used for every song and is never replaced.
 import { sourceFor } from './prefetch.js';

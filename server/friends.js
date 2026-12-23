@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { bucket } from './limits.js';
 import { count } from './log.js';
-import { clean, httpsUrl } from './text.js';
+import { clean, decent, httpsUrl } from './text.js';
 import { net, allUsers } from './rooms/model.js';
 import { cleanFace } from './rooms/lifecycle.js';
 
@@ -17,7 +17,7 @@ function cleanState(s) {
   if (!s || typeof s !== 'object') return null;
   const open = ['join', 'ask'].includes(s.open) ? s.open : '', title = clean(s.song?.title, 120);
   return {
-    room: clean(s.room, 40), people: Math.max(0, Math.min(999, Math.round(Number(s.people)) || 0)), playing: !!s.playing, open,
+    room: decent(s.room, 40), people: Math.max(0, Math.min(999, Math.round(Number(s.people)) || 0)), playing: !!s.playing, open,
     song: title ? { title, author: clean(s.song.author, 80), art: httpsUrl(s.song.art) } : null, code: open === 'join' && CODE.test(s.code || '') ? s.code : '',
   };
 }
@@ -33,7 +33,7 @@ export function register(on, socket, { ack }) {
     if (!p || typeof p !== 'object') return ack(cb)({ ok: false });
     const keys = [...new Set(Array.isArray(p.keys) ? p.keys.filter(k => KEY.test(k)) : [])].slice(0, MAX_FRIENDS);
     if (sayWait()) return ack(cb)({ ok: false });
-    me = { name: clean(p.name, 24), face: cleanFace(p.face) };
+    me = { name: decent(p.name, 24), face: cleanFace(p.face) };
     const ids = keys.map(idOf);
     for (const f of mine()) if (!ids.includes(f)) { socket.to(at(f)).emit('friends:gone', { f, from: socket.id }); socket.leave(at(f)); }
     socket.join(ids.map(at));
@@ -45,7 +45,7 @@ export function register(on, socket, { ack }) {
   socket.on('friends:say', (p = {}) => {
     if (sayWait()) return;
     const ids = p?.f ? mine().filter(f => f === p.f) : mine();
-    if (p?.name !== undefined) me = { name: clean(p.name, 24), face: cleanFace(p.face) };
+    if (p?.name !== undefined) me = { name: decent(p.name, 24), face: cleanFace(p.face) };
     tell(ids, 'friends:here', { state: cleanState(p?.state) });
   });
   // Between two friends: may I join, let's jam, come over, yes, not now, goodbye.
@@ -53,7 +53,7 @@ export function register(on, socket, { ack }) {
     const kind = ['ask', 'jam', 'invite', 'yes', 'no', 'bye'].includes(p?.kind) ? p.kind : '';
     if (!kind || !socket.rooms.has(at(p.f))) return ack(cb)({ ok: false });
     if (noteWait()) return ack(cb)({ ok: false, error: 'Give them a moment to answer.' });
-    tell([p.f], 'friends:note', { kind, to: clean(p.to, 40), code: CODE.test(p.code || '') ? p.code : '', room: clean(p.room, 40) });
+    tell([p.f], 'friends:note', { kind, to: decent(p.to, 40), code: CODE.test(p.code || '') ? p.code : '', room: decent(p.room, 40) });
     ack(cb)({ ok: true });
   });
   socket.on('disconnecting', () => tell(mine(), 'friends:gone', {}));

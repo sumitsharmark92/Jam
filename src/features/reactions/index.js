@@ -6,6 +6,7 @@ import { S } from '../../core/state.js';
 import { socket } from '../../core/socket.js';
 import { floatReaction } from '../../ui/effects.js';
 import { nowPlaying, position } from '../../engine/index.js';
+import { pidBlocked } from '../safety/index.js';
 
 const REACTIONS = [['❤️', 'Love it'], ['🔥', 'Fire'], ['😂', 'Funny'], ['😮', 'Wow'], ['😢', 'Sad'], ['💃', 'Dance']];
 let counts = {};
@@ -18,7 +19,7 @@ const draw = () => $$('#reacts button').forEach(b => {
   b.setAttribute('aria-label', n ? `${name}, ${n}` : name);
 });
 socket.on('react', ({ emoji, name, pid, count, id }) => {
-  for (const layer of [$('#floats'), $('#bigFloats'), $('#filmFloats')]) if (layer?.offsetParent) floatReaction(layer, emoji, pid === S.myPid ? 'You' : name);
+  if (!pidBlocked(pid)) for (const layer of [$('#floats'), $('#bigFloats'), $('#filmFloats')]) if (layer?.offsetParent) floatReaction(layer, emoji, pid === S.myPid ? 'You' : name);
   if (id != null && id === S.room?.media?.id) { counts[emoji] = count; draw(); }
 });
 on('render', () => { counts = { ...(S.room.songReactions || {}) }; draw(); });

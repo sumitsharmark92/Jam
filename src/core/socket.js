@@ -3,10 +3,12 @@
 import { emit, on } from './bus.js';
 import { toast } from '../ui/toast.js';
 import { S } from './state.js';
+import { accountsOn, token } from './account.js';
 
 const LIVE = (document.querySelector('meta[name="jam-live-url"]')?.content || '').trim();
 const net = window.io(LIVE || undefined, {
   path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'], reconnectionDelay: 400, reconnectionDelayMax: 4000,
+  auth: say => { token().then(t => say(t ? { token: t } : {}), () => say({})); }, // who you are, proved again on every connection
 });
 // Everything in the app talks to this one object. Usually that's the live server. In a jam without internet it's a
 // line to a friend's phone (features/offline), and nothing else has to know.
@@ -75,3 +77,22 @@ export const ask = (event, payload = {}) => new Promise(res => socket.timeout(10
   (err, r) => res(err ? { ok: false, offline: true, error: 'No answer from the server. Check your connection.' } : r)));
 /** Show the server's error message, if there is one. */
 export const reply = r => { if (r && !r.ok && r.error) toast(r.error); };
+
+// ---------- who the live server thinks we are ----------
+let known = null;   // the user ID it recognised, or null
+let asks = null;    // does it know about accounts? null until it has said hello
+socket.on('hello', h => { known = h.user ?? null; asks = !!h.accounts; });
+socket.on('disconnect', () => { known = null; asks = null; });
+/** Makes sure the live server knows our account before we enter a room. True, or its answer when it doesn't. */
+export async function introduce({ again = false } = {}) {
+  if (!accountsOn() || S.offline || !S.account) return true;
+  if (asks === null) await new Promise(done => { socket.once('hello', done); setTimeout(done, 1500); });
+  if (asks === false || (known === S.account.user && !again)) return true; // a live server without accounts (an older one, for a few minutes) lets everyone in
+  const t = await token();
+  if (!t) return { ok: false, reason: S.account ? 'accounts_down' : 'sign_in', error: S.account ? 'Sign-in isn’t answering right now. Try again in a minute.' : 'Sign in first.' };
+  const r = await ask('account:in', { token: t });
+  if (r?.ok) known = r.user;
+  return r?.ok ? true : r;
+}
+on('account:in', () => { if (net.connected) introduce(); });
+on('account:ended', () => { known = null; if (net.connected) net.emit('account:out', () => {}); });

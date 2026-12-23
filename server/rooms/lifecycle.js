@@ -2,7 +2,7 @@
 import * as store from '../store.js';
 import { config } from '../config.js';
 import { makePass, readPass, readSession, secretLasts } from '../auth.js';
-import { clean, publicId } from '../text.js';
+import { clean, decent, publicId } from '../text.js';
 import { windowLimit } from '../limits.js';
 import { log, count } from '../log.js';
 import { LEAD_RESUME_MS } from '../../shared/timeline.js';
@@ -17,22 +17,37 @@ import { swapPhone } from './loud.js';
 import { swapSpeaker } from './show.js';
 import { armPlan, findRoom, newPlan, partyOn, readLink as readParty, waiting } from './plan.js';
 import { readLink } from '../sources/index.js';
+import { accountsOn, NEEDS_ACCOUNT } from '../accounts.js';
+import * as saving from '../saving.js';
+import { tidy } from './safety.js';
 
-const allowCreate = windowLimit(12, 10 * 60 * 1000);
-export const allowJoin = windowLimit(40, 60 * 1000); // joins and previews: stops people guessing codes
+// By account where there is one, otherwise by address. A whole class can share one address.
+const allowCreate = windowLimit(12, 10 * 60 * 1000), allowCreateHere = windowLimit(accountsOn ? 120 : 12, 10 * 60 * 1000);
+export const allowJoin = windowLimit(accountsOn ? 150 : 40, 60 * 1000); // joins and previews: stops people guessing codes
 const CODE = /^[A-Z2-9]{6}$/;
 
 /** A single emoji for the round picture people wear in the room (some are several characters joined together). */
 // eslint-disable-next-line no-misleading-character-class
 export const cleanFace = f => (typeof f === 'string' && f.length <= 11 && /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]*$/u.test(f) ? f : '');
 
+/** What a browser without an account is known by. Never something that looks like an account: nobody gets its place by naming it. */
+const guestKey = (socket, p) => clean(p.clientId, 64).replace(/^([ag]:)+/, '') || socket.id;
 export function identity(socket, p) {
-  const profile = readSession(p.session);
-  const key = profile ? `g:${profile.sub}` : clean(p.clientId, 64) || socket.id; // signed-in people keep their roles on any device
+  const { account } = socket.data, profile = account ? null : readSession(p.session), guest = guestKey(socket, p);
+  const key = account ? `a:${account.id}` : profile ? `g:${profile.sub}` : guest; // signed-in people keep their roles on any device
   return {
-    id: socket.id, clientId: key, pid: publicId(key), name: clean(profile?.name || p.name, 24) || 'Guest',
+    id: socket.id, clientId: key, pid: publicId(key), name: decent(profile?.name || p.name, 24) || account?.username || 'Guest', ...(account ? { account: account.id, user: account.username } : {}),
     photo: profile?.photo || '', face: cleanFace(p.face), verified: !!profile, joined: Date.now(), status: 'listening', stopped: null, files: [],
   };
+}
+/** Someone who was here as a guest comes back with an account: what was theirs stays theirs. */
+function takeOver(r, from, to) {
+  if (from === to || ![r.ownerClientId, r.hostClientId, ...r.members, ...r.bans].includes(from)) return;
+  if (r.ownerClientId === from) r.ownerClientId = to;
+  if (r.hostClientId === from) r.hostClientId = to;
+  if (r.plan?.owner === publicId(from)) r.plan.owner = publicId(to);
+  if (r.banNames[publicId(from)]) r.banNames = { ...r.banNames, [publicId(to)]: r.banNames[publicId(from)] };
+  for (const k of ['coHosts', 'muted', 'bans', 'members']) r[k] = [...new Set(r[k].map(c => (c === from ? to : c)))];
 }
 
 // The host left: give them time to come back (phones drop out for a moment), then pass control on.
@@ -147,8 +162,9 @@ async function left(room, socket, user, quiet) {
   swapPhone(room, socket.id);
   swapSpeaker(room, socket.id);
   room.skipVotes.delete(user?.clientId);
-  const users = await allUsers(room);
-  if (user && !quiet && !users.some(u => u.clientId === user.clientId)) systemMsg(room, `${user.name} left`, 'leave');
+  const users = await allUsers(room), gone = user && !users.some(u => u.clientId === user.clientId);
+  if (gone) saving.left(room, user);
+  if (gone && !quiet) systemMsg(room, `${user.name} left`, 'leave');
   if (!users.length) {
     if (gameOn(room)) endGame(room, true);
     // Keep the music's clock running a little while: whoever dropped out may be about to reconnect.
@@ -202,6 +218,9 @@ async function enter(socket, r, user, cb, { quiet = false, resume = null, was = 
     r.hostName = user.name;
   } else if (!users.some(u => u.clientId === r.hostClientId)) scheduleHandOver(r);
   else r.hostAwaySince = null;
+  if (user.clientId === r.ownerClientId && socket.data.blocks) r.blocked = socket.data.blocks;
+  tidy(r);
+  saving.entered(r, user);
   if (!quiet && !already) systemMsg(r, `${user.name} joined`, 'join');
   touch(r);
   arm(r);
@@ -242,21 +261,22 @@ function rebuild(code, user, s, party = null) {
   r.rebuilt = true;
   const item = t => {
     const link = t?.src === 'link' ? readLink(t.url).track : null;
-    if (link) return makeItem({ ...link, title: clean(t.title, 200) || link.title, duration: Number(t.duration) || 0 }, { name: clean(t.by, 24), pid: clean(t.byPid, 12) }, { id: Number(t.id) || undefined });
+    if (link) return makeItem({ ...link, title: clean(t.title, 200) || link.title, duration: Number(t.duration) || 0 }, { name: decent(t.by, 24), pid: clean(t.byPid, 12) }, { id: Number(t.id) || undefined });
     if (!['audius', 'radio', 'youtube', 'jamendo', 'file', 'copy'].includes(t?.src) || typeof t.url !== 'string') return null;
     const ok = ['file', 'copy'].includes(t.src) || /^https:\/\//.test(t.url) || (config.fakeMusic && t.url.startsWith(config.fakeMusic));
     if (!ok) return null;
+    const said = ['file', 'copy'].includes(t.src) ? decent : clean; // titles of people's own files were typed by them
     return makeItem({
-      src: t.src, ref: clean(t.ref, 64), type: t.type === 'youtube' ? 'youtube' : t.src === 'copy' ? 'video' : 'audio', bg: t.src !== 'youtube', live: !!t.live, title: clean(t.title, 200), author: clean(t.author, 100),
+      src: t.src, ref: clean(t.ref, 64), type: t.type === 'youtube' ? 'youtube' : t.src === 'copy' ? 'video' : 'audio', bg: t.src !== 'youtube', live: !!t.live, title: said(t.title, 200), author: said(t.author, 100),
       duration: Math.max(0, Math.min(86400, Number(t.duration) || 0)), art: String(t.art || '').slice(0, 30000), artBig: String(t.artBig || t.art || '').slice(0, 30000), url: t.url.slice(0, 1000),
       alt: [], page: '', genre: '', videoId: /^[\w-]{11}$/.test(t.videoId || '') ? t.videoId : undefined, size: Number(t.size) || undefined, mime: clean(t.mime, 30) || undefined,
-    }, { name: clean(t.by, 24), pid: clean(t.byPid, 12) }, { id: Number(t.id) || undefined, auto: !!t.auto });
+    }, { name: decent(t.by, 24), pid: clean(t.byPid, 12) }, { id: Number(t.id) || undefined, auto: !!t.auto });
   };
-  r.name = clean(s.name, 40) || 'JamRoom';
+  r.name = decent(s.name, 40) || 'Humtaal';
   r.autoName = false;
   if (party) {
     r.plan = { ...party.plan, started: Date.now() > party.plan.at };
-    for (const c of Array.isArray(s.coming) ? s.coming.slice(0, 300) : []) if (/^[\w-]{12}$/.test(c?.pid)) r.plan.coming[c.pid] = { name: clean(c.name, 24), face: cleanFace(c.face) };
+    for (const c of Array.isArray(s.coming) ? s.coming.slice(0, 300) : []) if (/^[\w-]{12}$/.test(c?.pid)) r.plan.coming[c.pid] = { name: decent(c.name, 24), face: cleanFace(c.face) };
   }
   if (THEMES.includes(s.theme)) r.theme = s.theme;
   applySettings(r, s.settings || {});
@@ -274,7 +294,7 @@ export function applySettings(r, p) {
   for (const k of ['locked', 'approval', 'public', 'autoplay', 'turns']) if (typeof p[k] === 'boolean') r.settings[k] = p[k];
   if (['any', 'audio'].includes(p.source)) r.settings.source = p.source;
   if (['off', 'one', 'all'].includes(p.repeat)) r.settings.repeat = p.repeat;
-  if (p.description !== undefined) r.settings.description = clean(p.description, 140);
+  if (p.description !== undefined) r.settings.description = decent(p.description, 140);
   if (p.capacity !== undefined) r.settings.capacity = Math.max(2, Math.min(config.maxPeople, Math.round(Number(p.capacity)) || 50));
   if (p.perms && typeof p.perms === 'object') for (const [k, allowed] of Object.entries(PERMS)) if (allowed.includes(p.perms[k])) r.settings.perms[k] = p.perms[k];
 }
@@ -303,6 +323,18 @@ export async function preview(code, party = null) {
   return { ...outsideView(r, peopleIn(users)), locked: !!r.settings.locked, full: peopleIn(users) >= (r.settings.capacity || 50), game: gameOn(r) };
 }
 
+/** Ends a room for everyone in it. */
+export async function endRoom(r, by) {
+  const { code } = r;
+  net.io.to(code).emit('room:ended', { by });
+  saving.ended(r);
+  forget(r);
+  store.noteEnded(code);
+  await store.deleteRoom(code).catch(() => {});
+  if (store.enabled) net.io.serverSideEmit('room:ended', code);
+  net.io.in(code).socketsLeave(code);
+}
+
 /** For events that work outside a room: runs the handler and always answers. */
 export const answering = (socket, { ack }) => (event, handler) => socket.on(event, async (p, cb) => {
   if (typeof p === 'function') { cb = p; p = {}; }
@@ -314,12 +346,13 @@ export function register(on, socket, ctx) {
   const { ip } = ctx, wrap = answering(socket, ctx);
 
   wrap('room:create', async (p, reply) => {
-    if (!allowCreate(ip)) return reply({ ok: false, reason: 'slow_down', error: 'You’ve started a lot of rooms. Wait a few minutes and try again.' });
-    if (rooms.size >= config.maxRooms) return reply({ ok: false, error: 'JamRoom is very busy right now. Try again in a few minutes.' });
+    if (accountsOn && !socket.data.account) return reply({ ...NEEDS_ACCOUNT, error: 'Sign in to start a room.' });
+    if (!allowCreateHere(ip) || (accountsOn && !allowCreate(socket.data.account.id))) return reply({ ok: false, reason: 'slow_down', error: 'You’ve started a lot of rooms. Wait a few minutes and try again.' });
+    if (rooms.size >= config.maxRooms) return reply({ ok: false, error: 'Humtaal is very busy right now. Try again in a few minutes.' });
     if (socket.data.room) await leaveRoom(socket);
     const user = identity(socket, p);
     const r = newRoom(await newCode(), user);
-    if (clean(p.roomName, 40)) { r.name = clean(p.roomName, 40); r.autoName = false; }
+    if (clean(p.roomName, 40)) { r.name = decent(p.roomName, 40); r.autoName = false; }
     applySettings(r, { public: p.privacy === 'public', source: p.source });
     if (p.plan) {
       r.plan = newPlan(p.plan, user);
@@ -334,6 +367,7 @@ export function register(on, socket, ctx) {
   wrap('room:join', async (p, reply) => {
     const code = clean(p.code, 6).toUpperCase();
     if (!CODE.test(code)) return reply({ ok: false, reason: 'bad_code', error: 'Room codes have 6 letters and numbers.' });
+    if (accountsOn && !socket.data.account) return reply(NEEDS_ACCOUNT);
     const back = p.restore && typeof p.restore === 'object' ? p.restore : null; // coming back after a dropped connection
     if (!allowJoin(ip)) return reply({ ok: false, reason: 'slow_down', error: 'Too many tries. Wait a minute and try again.' });
     const user = identity(socket, p);
@@ -347,7 +381,9 @@ export function register(on, socket, ctx) {
     r.usedAt = Date.now();
     if (socket.data.room) await leaveRoom(socket, { quiet: socket.data.room === code });
     await exclusive(r, async () => {
+      if (user.account) takeOver(r, guestKey(socket, p), user.clientId);
       if (r.bans.includes(user.clientId)) return reply({ ok: false, reason: 'banned', error: 'You were removed from this room.' });
+      if (user.user && r.blocked.includes(user.user.toLowerCase())) return reply({ ok: false, reason: 'banned', error: 'You can’t join this room.' });
       if (r.settings.locked && !r.members.includes(user.clientId)) return reply({ ok: false, reason: 'locked', error: 'This room is locked. Ask the host to unlock it.' });
       const others = new Set((await allUsers(r)).map(u => u.clientId).filter(c => c !== user.clientId));
       if (others.size >= r.settings.capacity && !canControl(r, user.clientId)) return reply({ ok: false, reason: 'full', error: 'This room is full right now. Try again later.' });
@@ -373,7 +409,7 @@ export function register(on, socket, ctx) {
   });
 
   on('room:settings', async (r, p, reply) => {
-    if (clean(p.name, 40) && clean(p.name, 40) !== r.name) { r.name = clean(p.name, 40); r.autoName = false; }
+    if (clean(p.name, 40) && decent(p.name, 40) !== r.name) { r.name = decent(p.name, 40); r.autoName = false; }
     if (THEMES.includes(p.theme)) r.theme = p.theme;
     applySettings(r, p);
     if (r.settings.source === 'audio') { r.auto = r.auto.filter(a => a.bg); }
@@ -384,13 +420,7 @@ export function register(on, socket, ctx) {
 
   on('room:end', async (r, p, reply, user) => {
     if (roleOf(r, user.clientId) !== 'owner') return reply({ ok: false, error: 'Only the person who started the room can end it.' });
-    net.io.to(r.code).emit('room:ended', { by: user.name });
-    const { code } = r;
-    forget(r);
-    store.noteEnded(code);
-    await store.deleteRoom(code).catch(() => {});
-    if (store.enabled) net.io.serverSideEmit('room:ended', code);
-    net.io.in(code).socketsLeave(code);
+    await endRoom(r, user.name);
     reply({ ok: true });
   });
 
@@ -398,7 +428,7 @@ export function register(on, socket, ctx) {
 
   // Change your name or face without leaving.
   on('me:update', async (r, p, reply, user) => {
-    if (!user.verified && p.name !== undefined) user.name = clean(p.name, 24) || user.name;
+    if (p.name !== undefined && (user.account || !user.verified)) user.name = decent(p.name, 24) || user.name;
     if (p.face !== undefined) user.face = cleanFace(p.face);
     if (user.clientId === r.hostClientId) r.hostName = user.name;
     if (r.autoName && user.clientId === r.ownerClientId) r.name = defaultName(user.name);

@@ -1,0 +1,63 @@
+<dialog id="accountDialog" class="join account" aria-labelledby="accTitle">
+  <div class="join-body">
+    <button type="button" class="icon join-x" id="accClose" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    <div class="join-text">
+      <h2 class="poster" id="accTitle" tabindex="-1">Make your account</h2>
+      <p id="accLine"></p>
+    </div>
+    <form id="accForm" class="join-form" novalidate>
+      <label class="field" id="accIdField"><span>User ID</span>
+        <input id="accId" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" enterkeyhint="next" aria-describedby="accIdHelp">
+        <small id="accIdHelp" aria-live="polite"></small></label>
+      <label class="field" id="accOwnerField" hidden><span>Owner code</span>
+        <input id="accOwner" name="owner-code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" placeholder="ABCD-EFGH-JKLM-NPQR">
+        <small>The code you were given when Humtaal was set up. It works once.</small></label>
+      <label class="field" id="accCodeField" hidden><span>Recovery code</span>
+        <input id="accCode" name="recovery-code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" placeholder="ABCD-EFGH-JKLM-NPQR" aria-describedby="accCodeHelp">
+        <small id="accCodeHelp">You saw it when you made your account. If it’s lost, the person who runs Humtaal can give you a new one.</small></label>
+      <div class="field"><label for="accPw" id="accPwLabel">Password</label>
+        <span class="peekable"><input id="accPw" name="password" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="72" enterkeyhint="go" aria-describedby="accPwHelp"><button type="button" class="icon" id="accEye" aria-label="Show password" aria-pressed="false"><svg class="i"><use href="#i-eye"/></svg></button></span>
+        <small id="accPwHelp">8 characters or more</small></div>
+      <p class="error" id="accError" role="alert"></p>
+      <button class="btn primary big" id="accGo">Create account</button>
+      <p class="fine" id="accTerms">By making an account you agree to the <a href="/terms" target="_blank" rel="noopener">terms</a> and the <a href="/privacy" target="_blank" rel="noopener">privacy policy</a>, and say that you’re 13 or older.</p>
+      <div class="acc-more"><button type="button" class="btn" id="accSwitch">I have an account</button><button type="button" class="link" id="accForgot" hidden>Forgot your password?</button></div>
+    </form>
+    <div id="accKeep" class="join-form" hidden>
+      <output class="acc-code poster num" id="accRecovery" aria-label="Your recovery code"></output>
+      <div class="row"><button type="button" class="btn grow" id="accCopy"><svg class="i"><use href="#i-copy"/></svg>Copy</button><button type="button" class="btn grow" id="accSave"><svg class="i"><use href="#i-download"/></svg>Save as a file</button></div>
+      <button type="button" class="btn primary big" id="accDone">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="securityDialog" aria-labelledby="secTitle">
+  <div class="dlg-head"><h2 id="secTitle">Password and sign-in</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <form id="secForm" class="sec-form" novalidate>
+      <input class="sr" id="secUser" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+      <label class="field"><span>Password now</span><input id="secOld" type="password" autocomplete="current-password" maxlength="72"></label>
+      <label class="field"><span>New password</span><input id="secNew" type="password" autocomplete="new-password" maxlength="72"><small>8 characters or more</small></label>
+      <p class="error" id="secError" role="alert"></p>
+      <button class="btn primary" id="secGo">Change password</button>
+    </form>
+    <div class="sec-row"><span class="grow"><b>Recovery code</b><span class="muted" id="secCodeLine"></span></span><button type="button" class="btn small" id="secCode">Make a new one</button></div>
+    <div class="sec-row"><span class="grow"><b>Other phones and computers</b><span class="muted">Signs you out everywhere except here.</span></span><button type="button" class="btn small" id="secOthers">Sign out there</button></div>
+  </div>
+</dialog>
+
+<dialog id="againDialog" aria-labelledby="againTitle">
+  <div class="dlg-head"><h2 id="againTitle">Your password</h2></div>
+  <form class="dlg-body" id="againForm" novalidate>
+    <p class="muted" id="againText"></p>
+    <input class="sr" id="againUser" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+    <label class="field"><span>Password</span><input id="againPw" type="password" autocomplete="current-password" maxlength="72"></label>
+    <p class="error" id="againError" role="alert"></p>
+    <div class="row"><button type="button" class="btn quiet" data-close>Cancel</button><span class="grow"></span><button class="btn primary" id="againGo">Continue</button></div>
+  </form>
+</dialog>
+
+<dialog id="blockedDialog" aria-labelledby="blockedTitle">
+  <div class="dlg-head"><h2 id="blockedTitle">Blocked people</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body"><p class="muted">You don’t see what they write, and they can’t join rooms you start. They aren’t told.</p><ul id="blockedList" class="people-rows"></ul></div>
+</dialog>

@@ -30,7 +30,7 @@ const SESSION_DAYS = 30;
 const b64u = buf => Buffer.from(buf).toString('base64url');
 const sign = data => crypto.createHmac('sha256', secret).update(data).digest('base64url');
 
-/** Verifies a Google ID token with Google and returns a signed JamRoom session. */
+/** Verifies a Google ID token with Google and returns a signed Humtaal session. */
 export async function signInWithGoogle(credential) {
   if (!googleClientId) throw new Error('Google sign-in isn’t set up on this server.');
   const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, { signal: AbortSignal.timeout(6000) });
@@ -38,7 +38,7 @@ export async function signInWithGoogle(credential) {
   const t = await r.json();
   const issuerOk = t.iss === 'accounts.google.com' || t.iss === 'https://accounts.google.com';
   if (t.aud !== googleClientId || !issuerOk || Number(t.exp) * 1000 < Date.now() || t.email_verified === 'false') {
-    throw new Error('That sign-in isn’t valid for JamRoom.');
+    throw new Error('That sign-in isn’t valid for Humtaal.');
   }
   const profile = {
     sub: t.sub,

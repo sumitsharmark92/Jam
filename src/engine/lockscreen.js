@@ -34,7 +34,7 @@ function buttons(live) {
 export function showOnLockScreen({ title, artist, art, live, playing, position = 0, duration = 0 }) {
   if (!ms) return;
   buttons(live);
-  const album = S.room ? `${S.room.name} on JamRoom` : 'JamRoom';
+  const album = S.room ? `${S.room.name} on Humtaal` : 'Humtaal';
   const picture = bestPicture(art), key = [title, artist, picture, album].join('|');
   if (key !== shown) {
     shown = key;

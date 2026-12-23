@@ -18,6 +18,12 @@ services:
         generateValue: true
       - key: REDIS_URL
         fromService: { type: keyvalue, name: jamroom-rooms, property: connectionString }
+      - key: SUPABASE_URL # accounts and saved history: see supabase/README.md
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_RECORD_KEY
+        sync: false
       - key: RELAY_MB_PER_DAY # free workspaces include 5 GB of traffic a month
         value: 120
 

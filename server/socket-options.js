@@ -18,5 +18,5 @@ export const SOCKET_OPTIONS = {
   pingInterval: 20000,
   pingTimeout: 40000,
   maxHttpBufferSize: 1e6,
-  allowRequest: (req, done) => { const ok = fromOurSite(req); done(ok ? null : 'This page can’t use JamRoom’s live server', ok); },
+  allowRequest: (req, done) => { const ok = fromOurSite(req); done(ok ? null : 'This page can’t use Humtaal’s live server', ok); },
 };

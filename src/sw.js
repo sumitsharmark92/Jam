@@ -1,6 +1,6 @@
-// JamRoom's service worker: opens instantly from the home screen, shows a friendly page offline,
+// Humtaal's service worker: opens instantly from the home screen, shows a friendly page offline,
 // and opens the right room when a mention notification is tapped.
-const CACHE = 'jamroom-__VERSION__';
+const CACHE = 'humtaal-__VERSION__';
 const SHELL = __SHELL__;
 
 self.addEventListener('install', e => {
@@ -8,7 +8,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k.startsWith('jamroom-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => /^(humtaal|jamroom)-/.test(k) && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {

@@ -9,6 +9,7 @@ import { LEAD_NEW_MS, LEAD_RESUME_MS, endsAt, positionAt, project } from '../../
 import { rooms, allUsers, canControl, can, exclusive, gameOn, hooks, newItemId, peopleIn, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { groupPicks } from './taste.js';
+import * as saving from '../saving.js';
 
 /** After everyone has gone, the music plays on this long, so a short signal drop changes nothing. */
 export const EMPTY_PLAY_MS = 2 * 60 * 1000;
@@ -32,6 +33,7 @@ function noteStart(room, item) {
   if (item.by && !item.auto) room.stats.djs[item.by] = (room.stats.djs[item.by] || 0) + 1;
   count('songs_started');
   if (item.src === 'radio') reportPlay(item.ref);
+  saving.played(room, item);
 }
 
 export function startMedia(room, item, by = '', { at = Date.now() + LEAD_NEW_MS } = {}) {

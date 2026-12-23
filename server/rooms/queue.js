@@ -1,6 +1,6 @@
 // Adding songs and the queue: play now, play next, votes, take turns, approvals, playlists.
 import * as sources from '../sources/index.js';
-import { clean } from '../text.js';
+import { decent } from '../text.js';
 import { takeTurns } from '../../shared/timeline.js';
 import { can, canControl, exclusive, gameOn, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
@@ -20,14 +20,14 @@ function fileTrack(p) {
   if (!(size > 1000 && size <= MAX_FILE) || !(duration > 1 && duration < 6 * 3600)) return null;
   const art = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(p.art || '') && p.art.length < 30000 ? p.art : '';
   const mime = /^audio\/[\w.+-]{2,30}$/.test(p.mime || '') ? p.mime : 'audio/mpeg';
-  return { src: 'file', ref, type: 'audio', bg: true, title: clean(p.title, 200) || 'Untitled', author: clean(p.author, 100), duration, size, mime, art, artBig: art, url: '', alt: [], page: '', genre: '' };
+  return { src: 'file', ref, type: 'audio', bg: true, title: decent(p.title, 200) || 'Untitled', author: decent(p.author, 100), duration, size, mime, art, artBig: art, url: '', alt: [], page: '', genre: '' };
 }
 
 /** A film that everyone plays from their own copy. Only its name and length are known here, so friends can find theirs. */
 function copyTrack(p) {
   const ref = String(p.ref || ''), duration = Number(p.duration);
   if (!/^[a-f0-9]{32}$/.test(ref) || !(duration > 5 && duration < 8 * 3600)) return null;
-  return { src: 'copy', ref, type: 'video', bg: true, title: clean(p.title, 120) || 'A film', author: '', duration, art: '', artBig: '', url: '', alt: [], page: '', genre: '' };
+  return { src: 'copy', ref, type: 'video', bg: true, title: decent(p.title, 120) || 'A film', author: '', duration, art: '', artBig: '', url: '', alt: [], page: '', genre: '' };
 }
 
 /** The trusted version of what the browser asked to add: looked up again from the source when it can be. */

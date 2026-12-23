@@ -22,7 +22,7 @@ async function load() {
     const s = document.createElement('script');
     s.src = $('meta[name="jam-offline"]').content;
     s.onload = ok;
-    s.onerror = () => { s.remove(); no(new Error('This phone doesn’t have the offline part yet. Open JamRoom once with internet, then it’s ready for anywhere.')); };
+    s.onerror = () => { s.remove(); no(new Error('This phone doesn’t have the offline part yet. Open Humtaal once with internet, then it’s ready for anywhere.')); };
     document.head.append(s);
   });
   return window.JamOffline;
@@ -50,7 +50,7 @@ function scan(text, read) {
   setText($('#offScanText'), text);
   step('scan');
   video.play().catch(() => {});
-  return new Promise(done => { stopScan = kit.scan(video, code => { if (!code.startsWith('JAM1')) { setText($('#offError'), 'That’s not a JamRoom code for a jam without internet.'); return false; } done(read(code)); return true; }); });
+  return new Promise(done => { stopScan = kit.scan(video, code => { if (!code.startsWith('JAM1')) { setText($('#offError'), 'That’s not a Humtaal code for a jam without internet.'); return false; } done(read(code)); return true; }); });
 }
 function show(code, text, next) {
   $('#offQr').replaceChildren(qr(code, 'L'));
@@ -69,7 +69,7 @@ $('#offStart').onclick = () => needName('Friends will see this name.', async () 
   line = kit.hostLine(fromLine);
   attachLine(line);
   emit('room:create', { then: () => add() });
-});
+}, { guest: true });
 /** Brings one more phone in: my code, then theirs. */
 async function add() {
   if (!line?.host) return;
@@ -81,7 +81,7 @@ async function add() {
   link?.cancel();
   link = await kit.invite({ ...me(), c: S.roomCode });
   const mine = link;
-  show(mine.code, 'On your friend’s phone: open JamRoom, choose “Jam without internet”, then “Join a friend’s”, and point it at this code.', async () => {
+  show(mine.code, 'On your friend’s phone: open Humtaal, choose “Jam without internet”, then “Join a friend’s”, and point it at this code.', async () => {
     const friend = await scan('Now point this phone at the code on your friend’s phone.', code => mine.accept(code));
     if (link !== mine) return;
     if (!friend) return step('show', 'That wasn’t the right code. Your friend’s phone should show one after scanning yours.');
@@ -119,7 +119,7 @@ $('#offJoin').onclick = () => needName('Friends will see this name.', async () =
     dialog.close();
     emit('room:join', host.note.c);
   } catch (e) { host.cancel(); link = null; closeCamera(); step('intro', e.message); }
-});
+}, { guest: true });
 
 // ---------- the end ----------
 function hangUp() { if (!line) return; line = null; attachLine(null); }

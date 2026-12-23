@@ -20,6 +20,10 @@ export const config = {
   googleClientId: env.GOOGLE_CLIENT_ID || '',
   sessionSecret: env.SESSION_SECRET || '',
   secretFile: env.SECRET_FILE || '.jamroom-secret',
+  // Accounts and saved history (Supabase, see supabase/README.md). The first two are public; the third is a secret of the live server.
+  supabaseUrl: (env.SUPABASE_URL || '').replace(/\/+$/, ''),
+  supabaseKey: env.SUPABASE_PUBLISHABLE_KEY || '',
+  recordKey: env.SUPABASE_RECORD_KEY || '',
   // Music
   youtubeKey: env.YOUTUBE_API_KEY || '',
   audiusHosts: list(env.AUDIUS_API).length ? list(env.AUDIUS_API) : ['https://api.audius.co', 'https://discoveryprovider.audius.co'],
@@ -41,6 +45,7 @@ export const config = {
   hostGraceMs: num(env.JAM_HOST_GRACE_MS, 45000), // how long a host may be gone before someone else takes over
   beatMs: num(env.JAM_BEAT_MS, 15000),            // how often a server copy tells the others it's alive
   dropMs: num(env.JAM_DROP_MS, 12000),            // how long someone keeps their place after losing signal
+  saveMs: num(env.JAM_SAVE_MS, 10000),            // how often what happened in rooms goes to the database
 };
 
 export function iceServers() {

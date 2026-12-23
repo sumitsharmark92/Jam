@@ -1,5 +1,5 @@
 // A stand-in for the internet's music, for tests: 12 short generated tones, an endless "radio" stream and covers.
-//   node tests/fake-music.mjs 4010      then start JamRoom with JAM_FAKE_MUSIC=http://localhost:4010
+//   node tests/fake-music.mjs 4010      then start Humtaal with JAM_FAKE_MUSIC=http://localhost:4010
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

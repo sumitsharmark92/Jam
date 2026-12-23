@@ -1,4 +1,4 @@
-# How JamRoom is hosted
+# How Humtaal is hosted
 
 ## What runs where
 
@@ -7,17 +7,19 @@
 | Website, search, invite previews | Vercel, project `jamroom` | Hobby (free) | [sumit-labs.me](https://sumit-labs.me) |
 | Live server: rooms, sync, chat | Render, service `jamroom-live`, Singapore | Free | jamroom-live.onrender.com |
 | Room storage | Render Key Value, `jamroom-rooms` | Free | only inside Render |
+| Accounts, chats, history | Supabase, project `humtaal`, Mumbai | Free | [supabase/README.md](supabase/README.md) |
 | Domain | Namecheap | already yours | |
 
 Why two hosts: the website opens instantly from Vercel, but Vercel ends every live connection after 5 minutes on its free plan. Render keeps them open.
 
 ## What it costs: nothing
 
-Neither account has a paid plan, and nothing here needs a card. Don't add one to Render: without a card it can't charge you, it only pauses. The limits to know:
+None of these accounts has a paid plan, and nothing here needs a card. Don't add one to Render: without a card it can't charge you, it only pauses. The limits to know:
 
 - **The live server sleeps** after 15 minutes without anyone. The next person waits up to a minute while it wakes (18 seconds when we tried it); the site shows "Waking up" and then opens the room by itself. While people are listening it stays awake.
 - **Rooms can be forgotten.** Free storage is in memory, so if Render restarts it, old rooms are gone. Rooms in use come back from people's phones.
 - **5 GB of traffic a month** on Render. Music doesn't count, because phones fetch it straight from Audius and the stations. Only songs from people's own phones that can't travel directly go through the server, and `RELAY_MB_PER_DAY` caps those at 120 MB a day.
+- **The database pauses after a week without use.** Supabase sends an email first, and nothing is lost: open the project and press Resume. It holds 500 MB; the admin page shows how much is used.
 - **Vercel Hobby** is for personal, non-commercial sites.
 
 ## Update the site
@@ -54,6 +56,8 @@ Set them on the host that needs them, then redeploy. Every setting is explained 
 | `SITE_URL` | Render | which websites may use the live server. Add new addresses here, or their visitors can't connect |
 | `REDIS_URL` | Render | the room storage |
 | `SESSION_SECRET` | Render | signs people's passes and seals links to planned parties. Already set. If it changes, party links sent before stop working |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | both | turn accounts on. Both are public by design |
+| `SUPABASE_RECORD_KEY` | Render only | lets the live server save chats and songs. A secret: the database keeps only its hash |
 | `SITE_OWNER`, `SITE_CONTACT` | Vercel | who runs the site, on the privacy and terms pages |
 | `YOUTUBE_API_KEY` | both | YouTube search (free, from Google Cloud). Pasted links work without it |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Vercel | voice and screen sharing on strict networks |

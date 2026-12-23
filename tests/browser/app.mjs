@@ -2,6 +2,7 @@
 // storage, taps and sound. Only the internet is replaced (generated tones, a stand-in YouTube player).
 //   xvfb-run -a node tests/browser/app.mjs            add a word to run only sections containing it
 //   LAG=120 xvfb-run -a node tests/browser/app.mjs    the same with a server that's far away (120 ms each way)
+//   ACCOUNTS=1 xvfb-run -a node tests/browser/app.mjs the same on a site with accounts, everyone signed in (as it runs online)
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,11 +16,18 @@ let failed = 0, passed = 0;
 const check = (ok, label, note = '') => { if (ok) passed++; else failed++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' && note !== undefined ? ` (${note})` : ''}`); return ok; };
 const PORT = 4220, LAG = Number(process.env.LAG) || 0, BASE = `http://localhost:${LAG ? 4222 : PORT}`;
 const music = await startFakeMusic(4221);
-let server = await startServer(PORT, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000' });
+const accounts = process.env.ACCOUNTS ? await (await import('../pretend-supabase.mjs')).startSupabase(4224) : null;
+const serverEnv = { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
+let server = await startServer(PORT, serverEnv);
 const line = LAG && await slowLine(4222, PORT, LAG);
 const chrome = await startChrome({ port: 9355, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
 const everyone = [];
-const join = async (name, opts = {}) => { const p = await chrome.person(opts.url || BASE, { name, ...opts }); p.name = name; everyone.push(p); return p; };
+/** With accounts: a new one per section, so nobody brings songs or rooms along from an earlier test. */
+let part = 0;
+const idOf = name => `${(name || 'Guest').replace(/[^A-Za-z0-9]/g, '').slice(0, 14)}${part}`;
+const join = async (name, opts = {}) => { const p = await chrome.person(opts.url || BASE, { name, ...opts, before: `${opts.before || ''};${accounts ? await accounts.signedIn(name || 'Guest', { face: opts.face, id: idOf(name) }) : ''}` }); p.name = name; everyone.push(p); return p; };
+/** Someone without a browser window: a connection that joins and talks. */
+const voiceOnly = async name => person(BASE, name, undefined, accounts ? { auth: { token: (await accounts.sessionOf(name, { id: idOf(name) })).access } } : {});
 const song = i => ({ src: 'audius', ref: `fake${i}` });
 const J = fn => fn; // marks code that runs in the page
 
@@ -35,6 +43,7 @@ const menu = async (p, label) => { await p.tap('#roomMenuBtn'); await p.run(J(l 
 async function section(name, fn) {
   if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
   console.log(`\n${name}`);
+  part++;
   const from = everyone.length;
   try { await fn(); } catch (e) { failed++; console.log(`  FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`); for (const p of everyone.slice(from)) await p.shot(`/tmp/fail-${name.replace(/\W+/g, '-')}-${p.name || 'guest'}.png`).catch(() => {}); }
   const errors = everyone.slice(from).flatMap(p => p.errors);
@@ -56,8 +65,8 @@ async function room(names = [], { songs = [song(4), song(9)], hostPhone = false,
 }
 
 await section('First visit', async () => {
-  const a = await join('', { phone: true });
-  check(await a.run(J(() => !document.querySelector('#hero').hidden)), 'a new visitor sees what JamRoom is');
+  const a = await join(accounts ? 'Asha' : '', { phone: true });
+  check(await a.run(J(() => !document.querySelector('#hero').hidden)), 'a new visitor sees what Humtaal is');
   await a.until(J(() => document.querySelectorAll('.strip .card .hit').length > 8), 'shelves');
   await wait(1500);
   const moving = await a.run(J(() => document.getAnimations().length));
@@ -71,9 +80,11 @@ await section('First visit', async () => {
   check((await a.run(J(() => document.documentElement.style.getPropertyValue('--h')))) !== hue, 'the app takes the colour of the cover');
   check(await a.run(J(() => navigator.mediaSession.metadata.title === 'Slow Rain' && navigator.mediaSession.metadata.artwork.length > 0)), 'title and cover are on the lock screen');
   await a.tap('#inviteBtn');
-  check(await a.run(J(() => document.querySelector('#meDialog').open)), 'inviting asks for a name first');
-  await a.type('#meName', 'Asha');
-  await a.tap('#meSave');
+  if (!accounts) { // an account already has a name
+    check(await a.run(J(() => document.querySelector('#meDialog').open)), 'inviting asks for a name first');
+    await a.type('#meName', 'Asha');
+    await a.tap('#meSave');
+  }
   await a.until(J(() => document.querySelector('#inviteDialog').open && document.querySelector('#inviteQr svg path, #inviteQr svg rect')), 'the QR code');
   check((await a.text('#inviteCode')) === await code(a), 'then shows the QR code and room code');
   await a.until(J(() => document.querySelector('#roomName').textContent === 'Asha’s room'), 'the room being named');
@@ -278,11 +289,11 @@ await section('A planned party', async () => {
   check((await host.text('#nowTitle')) === 'Diwali night' && await host.run(J(() => !document.querySelector('#partyClock').hidden && document.querySelector('#stageCover').hidden)), 'the room counts down where the cover would be', await host.text('#partyClock'));
 
   // A friend opens the link on a phone: says yes first, then goes in.
-  const phone = await join('', { phone: true, url: BASE + link });
+  const phone = await join(accounts ? 'Priya' : '', { phone: true, url: BASE + link });
   await phone.until(J(() => document.querySelector('#joinGo').textContent === 'I’m coming' && !document.querySelector('#joinDate').hidden), 'the party invite');
   check((await phone.text('#joinHost')) === 'Asha invited you to' && (await phone.text('#joinName')) === 'Diwali night', 'the invite says who, what and when', await phone.text('#joinLine'));
   if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/party-invite.png`);
-  await phone.type('#joinNameInput', 'Priya');
+  if (!accounts) await phone.type('#joinNameInput', 'Priya');
   await phone.tap('#joinGo');
   await host.until(J(() => document.querySelector('#partyComing').textContent.includes('Priya')), 'Priya on the list');
   check(await phone.run(J(() => !document.querySelector('#joinYes').hidden && document.querySelector('#joinForm').hidden)), '“I’m coming” puts them on the list without going in', await host.text('#partyComing'));
@@ -381,14 +392,14 @@ await section('Loud mode', async () => {
 
 await section('Friends', async () => {
   const { host, friends: [phone, stranger], code: c } = await room(['Priya', 'Kabir']);
-  const pick = (p, name, label) => p.run(J((n, l) => { const li = [...document.querySelectorAll('#peopleList li')].find(x => x.querySelector('b').textContent === n); li.querySelector('.icon').click(); [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click(); }), name, label);
+  const pick = (p, name, label) => p.run(J((n, l) => { const li = [...document.querySelectorAll('#peopleList li')].find(x => x.querySelector('b').firstChild.textContent === n); li.querySelector('.icon').click(); [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click(); }), name, label);
   await host.tap('#tab-people');
   await pick(host, 'Priya', 'Add as a friend');
   await phone.until(J(() => document.querySelector('.knock')?.textContent.includes('Asha wants to be friends')), 'the question');
   if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/friends-knock.png`);
   await phone.tap('.knock .primary');
   await host.until(J(() => document.querySelector('#toast').textContent === 'You and Priya are friends now'), 'the yes');
-  check(await stranger.run(J(() => !localStorage.getItem('jam:friends'))), 'two people become friends when both say yes; nobody else is involved');
+  check(await stranger.run(J(() => !JSON.parse(localStorage.getItem('jam:friends') || '[]').length)), 'two people become friends when both say yes; nobody else is involved');
   // Priya leaves the room, and sees what Asha is playing.
   await phone.tap('#roomMenuBtn');
   await phone.run(J(() => [...document.querySelectorAll('.menu button')].at(-1).click()));
@@ -608,7 +619,7 @@ await section('Going on air from far away', async () => {
     const c = await code(host), laptop = await join('Kabir', { url: `${BASE}/?room=${c}` });
     await laptop.tap('#joinGo'); await playing(laptop);
     // A lively room: news keeps coming in, also between the microphone opening and the server's yes.
-    const lively = person(BASE, 'Dev');
+    const lively = await voiceOnly('Dev');
     await lively.join(c);
     let on = true;
     const news = (async () => { for (let i = 0; on; i++) { lively.socket.emit('presence:status', { status: i % 2 ? 'listening' : 'pocket' }); await wait(40); } })();
@@ -749,7 +760,7 @@ await section('Waking the live server', async () => {
   check(await p.run(J(() => !document.querySelector('#wakeDialog').open && !window.__jam.S.roomCode && !document.querySelector('#startBtn').disabled)), 'and can be cancelled');
   await p.tap('.card .hit');
   await p.until(J(() => document.querySelector('#wakeDialog').open), 'the waking message again');
-  const live = await startServer(4231, { JAM_FAKE_MUSIC: music.url, SITE_URL: 'http://localhost:4230' });
+  const live = await startServer(4231, { ...serverEnv, SITE_URL: 'http://localhost:4230' });
   await playing(p);
   check(await p.run(J(() => !document.querySelector('#wakeDialog').open && document.querySelector('#nowTitle').textContent.length > 0)), 'when it’s up, the room opens and the song starts by itself');
   p.errors = p.errors.filter(e => !/ERR_CONNECTION_REFUSED|WebSocket connection/.test(e)); // that was the sleeping server
@@ -809,7 +820,7 @@ await section('Getting around on a phone', async () => {
 await section('Dance floor', async () => {
   const { host, friends: [phone], code: c } = await room(['Priya'], { songs: [song(4), song(9)] });
   const crowd = [];
-  for (const [n, f] of [['Kabir', '🐼'], ['Meera', '🦉'], ['Dev', '🐸'], ['Zoya', '🎧'], ['Ishaan', '🥭'], ['Nila', '🐳'], ['Rohan', '']]) { const p = person(BASE, n); await p.join(c, { face: f }); crowd.push(p); }
+  for (const [n, f] of [['Kabir', '🐼'], ['Meera', '🦉'], ['Dev', '🐸'], ['Zoya', '🎧'], ['Ishaan', '🥭'], ['Nila', '🐳'], ['Rohan', '']]) { const p = await voiceOnly(n); await p.join(c, { face: f }); crowd.push(p); }
   await menu(host, 'Dance floor');
   await host.until(J(() => document.querySelectorAll('.dancer').length === 9), 'everyone on the floor');
   await menu(phone, 'Dance floor');
@@ -896,7 +907,7 @@ await section('A jam without internet', async () => {
     check(true, 'and so does the queue');
     if (process.env.SHOTS) await friend.shot(`${process.env.SHOTS}/offline-room.png`);
     await host.run(J(() => { window.__jam.socket.emit('room:leave', {}); }));
-  } finally { server = await startServer(PORT, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000' }); }
+  } finally { server = await startServer(PORT, serverEnv); }
 });
 
 await section('Server restart', async () => {
@@ -906,7 +917,7 @@ await section('Server restart', async () => {
   await phone.until(J(() => document.body.classList.contains('offline')), 'noticing');
   check(await phone.run(J(() => !window.__jam.audio.paused && document.querySelector('#noticeText').textContent.startsWith('No connection. The music keeps going'))), 'the music plays on without a server, and says so');
   await wait(1500);
-  server = await startServer(PORT, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000' });
+  server = await startServer(PORT, serverEnv);
   for (const p of [host, phone]) await p.until(J(() => window.__jam.connected() && !document.body.classList.contains('offline')), `${p.name} coming back`, 20000);
   await wait(2500);
   const r = await phone.run(J(() => ({ people: window.__jam.S.room.users.length, queue: window.__jam.S.room.queue.map(q => q.title), playing: !window.__jam.audio.paused })));
@@ -919,5 +930,6 @@ await chrome.stop();
 await server.stop().catch(() => {});
 if (line) line.close();
 music.close();
+if (accounts) await accounts.stop();
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nAll ${passed} checks passed`);
 process.exit(failed ? 1 : 0);

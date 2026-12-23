@@ -1,7 +1,8 @@
-// You: name, face, optional Google sign-in, and deleting your data.
-// Sends: me:change, me:signedin. Listens: me:open ({ why, then })
+// You: name, face, and everything about your account: history, password, blocked people, your data, signing out.
+// On a site without accounts: a name, a face, and optional Google sign-in.
+// Sends: me:change, me:signedin, account:open, account:security, account:blocked, history:open, admin:open. Listens: me:open ({ why, then })
 import './me.css';
-import { $, btn, confirmDialog, dialogSetup, setText } from '../../ui/dom.js';
+import { $, btn, confirmDialog, dialogSetup, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { ask } from '../../core/socket.js';
@@ -10,7 +11,9 @@ import { FACES, face } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
 import { store } from '../../utils/storage.js';
 import { clearSongs } from '../library/files-db.js';
-import { deleteRemoteLibrary, wipeLibrary } from '../library/store.js';
+import { deleteRemoteLibrary, saveLibraryNow, wipeLibrary } from '../library/store.js';
+import { accountsOn, api, mayJoin, saveMe, signOut, signedIn } from '../../core/account.js';
+import { deleteAccount } from '../account/index.js';
 
 const dialog = dialogSetup($('#meDialog'));
 let picked = S.myFace, then = null;
@@ -20,6 +23,11 @@ export function setMe({ name, face: f }) {
   if (name !== undefined) { S.myName = name.trim().slice(0, 24); store.set('jam:name', S.myName); }
   if (f !== undefined) { S.myFace = f; store.set('jam:face', f); }
   if (S.roomCode) ask('me:update', { name: S.myName || undefined, face: S.myFace });
+  if (signedIn()) saveMe({ ...(S.myName ? { name: S.myName } : {}), face: S.myFace }).then(r => {
+    if (r.ok) return;
+    toast(r.error);
+    if (r.reason === 'name' && S.account?.name) setMe({ name: S.account.name }); // back to the one that's allowed
+  });
   emit('me:change');
 }
 function preview() {
@@ -48,8 +56,45 @@ function draw() {
   $('#meNameField').hidden = signed;
   $('#meSigned').hidden = !signed;
   $('#meAccount').hidden = !signed;
-  $('#googleBox').hidden = signed || !S.config.googleClientId;
+  $('#googleBox').hidden = signed || !S.config.googleClientId || accountsOn();
   if (signed) setText($('#meSignedName'), S.profile.name);
+  drawAccount();
+}
+const row = (ic, name, line, run, cls = '') => el('li', `row-item ${cls}`.trim(), icon(ic), el('span', 'grow', el('b', null, name), line && el('span', null, line)), btn('hit', '', run, { aria: name }));
+function drawAccount() {
+  const a = S.account, blocked = a?.blocked?.length || 0;
+  $('#meUser').hidden = $('#meRows').hidden = $('#exportBtn').hidden = !a;
+  setText($('#wipeBtn'), a ? 'Delete my account' : 'Delete my data');
+  if (!a) return;
+  setText($('#meUser'), `Your user ID is ${a.user}`);
+  setText($('#meDataText'), 'Your account keeps your name, face and library, and one year of the rooms you’ve been in, with their chats and songs. Then it’s deleted. Songs from this phone stay on this phone.');
+  const then_ = event => () => { dialog.close(); emit(event); };
+  $('#meRows').replaceChildren(...[
+    a.admin && row('shield', 'Admin', a.reports ? (a.reports === 1 ? '1 report is waiting' : `${a.reports} reports are waiting`) : 'People, rooms and reports', then_('admin:open'), a.reports ? 'new' : ''),
+    row('clock', 'History', 'Your rooms, chats and songs from the last year', then_('history:open')),
+    row('key', 'Password and sign-in', a.ready && !a.code ? 'You have no recovery code yet' : 'Change it, or get a new recovery code', then_('account:security')),
+    row('block', 'Blocked people', blocked ? (blocked === 1 ? '1 person' : `${blocked} people`) : 'Nobody', then_('account:blocked')),
+    row('leave', 'Sign out', 'Your library stays in your account', leave),
+  ].filter(Boolean));
+}
+on('account:change', () => { if (dialog.open) draw(); });
+/** Signs out here. What belongs to the account leaves this device with it. */
+async function leave() {
+  dialog.close();
+  if (S.roomCode && !(await confirmDialog({ title: 'Sign out?', text: 'You’ll leave the room.', yes: 'Sign out' }))) return;
+  if (S.roomCode) emit('room:leave');
+  await saveLibraryNow();
+  await signOut();
+  forgetMe();
+  toast('Signed out');
+}
+/** Clears everything of yours from this device, but not its own settings (volume, motion). */
+function forgetMe() {
+  wipeLibrary();
+  S.myName = ''; S.myFace = '';
+  for (const k of ['name', 'face', 'friends', 'parties', 'recent', 'searches', 'cid', 'owner']) store.del(`jam:${k}`);
+  sessionStorage.removeItem('jam:in');
+  emit('me:change'); emit('friends:change'); emit('parties:change');
 }
 function open({ why = '', then: next = null } = {}) {
   then = next;
@@ -61,9 +106,12 @@ function open({ why = '', then: next = null } = {}) {
   if (!dialog.open) dialog.showModal();
   if (!S.profile && !S.myName) $('#meName').focus();
 }
-on('me:open', o => open(o));
-/** Makes sure friends will see a real name before doing something with them. */
-export function needName(why, next) { if (S.myName || S.profile) next(); else open({ why, then: next }); }
+on('me:open', o => (mayJoin() ? open(o) : emit('account:open', {})));
+/** Makes sure friends will see a real name before doing something with them. `guest`: a name is enough, no account needed. */
+export function needName(why, next, { guest = false } = {}) {
+  if (!guest && !mayJoin()) return emit('account:open', { then: next });
+  if (S.myName || S.profile) next(); else open({ why, then: next });
+}
 $('#meForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#meName').value.trim();
@@ -105,7 +153,25 @@ $('#signOutBtn').onclick = () => {
   draw(); preview(); emit('me:change');
   toast('Signed out');
 };
+$('#exportBtn').onclick = async () => {
+  $('#exportBtn').disabled = true;
+  const r = await api('export');
+  $('#exportBtn').disabled = false;
+  if (!r.ok) return toast(r.error);
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }));
+  a.download = `humtaal-${S.account.user}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
 $('#wipeBtn').onclick = async () => {
+  if (signedIn()) {
+    dialog.close();
+    if (!(await deleteAccount())) return;
+    await clearSongs().catch(() => {});
+    forgetMe();
+    return toast('Your account is deleted.', { ms: 6000 });
+  }
   if (!(await confirmDialog({ title: 'Delete your data?', text: 'This clears your name, face, library, saved files and recent rooms from this browser, and your synced library if you’re signed in. It can’t be undone.', yes: 'Delete everything', danger: true }))) return;
   await deleteRemoteLibrary();
   wipeLibrary();

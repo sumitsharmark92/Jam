@@ -3,7 +3,7 @@
 import { config } from '../config.js';
 import { count, timing } from '../log.js';
 
-export const APP = 'JamRoom';
+export const APP = 'Humtaal';
 const UA = `${APP}/${config.version} (group listening web app)`;
 
 export async function fetchJson(url, { timeout = 6000, headers = {}, source = 'http' } = {}) {

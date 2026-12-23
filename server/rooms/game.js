@@ -2,7 +2,7 @@
 // tap: pick one of four answers. type: write the song or artist. Faster answers and streaks score more.
 // Clips come only from sources that allow hidden playback (never YouTube, whose video must be visible).
 import * as sources from '../sources/index.js';
-import { clean, shuffle, answerParts, isCorrectGuess, maskTitle } from '../text.js';
+import { clean, decent, shuffle, answerParts, isCorrectGuess, maskTitle } from '../text.js';
 import { LEAD_NEW_MS, positionAt } from '../../shared/timeline.js';
 import { log, count } from '../log.js';
 import { rooms, allUsers, can, exclusive, gameOn, newItemId, touch, PERM_ERRORS } from './model.js';
@@ -174,7 +174,7 @@ export function register(on) {
       } else {
         const category = clean(p.query, 60);
         if (!category) return fail('Pick a category or type an artist.');
-        label = category;
+        label = decent(category, 60);
         pool = (await sources.gamePool(category)).map(t => makeItem(t));
         if (pool.length < need) return fail('Couldn’t find enough songs. Try another category.');
       }

@@ -20,6 +20,9 @@ const SRC = 'src', PUBLIC = 'public', OUT = 'dist';
 // Where the live server is, when it isn't this same site (see DEPLOY.md), and who runs the site (for the privacy page).
 const LIVE_URL = (process.env.LIVE_URL || '').replace(/\/+$/, ''), OWNER = process.env.SITE_OWNER || '', CONTACT = process.env.SITE_CONTACT || '';
 if (LIVE_URL && !/^https?:\/\/[\w.:-]+$/.test(LIVE_URL)) throw new Error('LIVE_URL should look like https://live.example.com');
+// Where accounts live (Supabase). Both values are public; see supabase/README.md.
+const ACCOUNTS = process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY ? `${process.env.SUPABASE_URL.replace(/\/+$/, '')} ${process.env.SUPABASE_PUBLISHABLE_KEY}` : '';
+if (/service_role|sb_secret_/.test(ACCOUNTS)) throw new Error('SUPABASE_PUBLISHABLE_KEY holds a secret key. Use the publishable one: this value goes into the page.');
 const text = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const WATCH = process.argv.includes('--watch');
@@ -45,7 +48,7 @@ function checkRegistry() {
 }
 
 /** The jam without internet: the live server's own room code (server/rooms), with stand-ins for what only a server has. */
-const STANDINS = { 'node:crypto': 'crypto', 'node:async_hooks': 'node', 'node:fs': 'node', ioredis: 'node', 'server/config.js': 'config', 'server/log.js': 'log', 'server/sources/index.js': 'sources', 'server/sources/radio.js': 'sources' };
+const STANDINS = { 'node:crypto': 'crypto', 'node:async_hooks': 'node', 'node:fs': 'node', ioredis: 'node', 'server/config.js': 'config', 'server/log.js': 'log', 'server/accounts.js': 'accounts', 'server/saving.js': 'accounts', 'server/sources/index.js': 'sources', 'server/sources/radio.js': 'sources' };
 const offline = await context({
   entryPoints: { offline: `${SRC}/offline/main.js` },
   bundle: true, minify: true, format: 'iife', target: ['es2020'], outdir: `${OUT}/assets`, entryNames: '[name].[hash]', write: false, logLevel: 'silent',
@@ -103,8 +106,10 @@ async function buildOnce() {
   });
   html = html.replace('<meta name="jam-offline" content="">', `<meta name="jam-offline" content="${offlineFile}">`);
   // Point phones to the Android app only when the APK is part of the site.
-  html = html.replace('<meta name="jam-apk" content="">', `<meta name="jam-apk" content="${existsSync(`${PUBLIC}/jamroom.apk`) ? '1' : ''}">`);
+  html = html.replace('<meta name="jam-apk" content="">', `<meta name="jam-apk" content="${existsSync(`${PUBLIC}/humtaal.apk`) ? '1' : ''}">`);
   html = html.replace('<meta name="jam-live-url" content="">', `<meta name="jam-live-url" content="${LIVE_URL}">`);
+  html = html.replace('<meta name="jam-accounts" content="">', `<meta name="jam-accounts" content="${text(ACCOUNTS)}">`);
+  if (ACCOUNTS) html = html.replace('</title>', `</title>\n  <link rel="preconnect" href="${ACCOUNTS.split(' ')[0]}" crossorigin>`);
   if (LIVE_URL) html = html.replace('</title>', `</title>\n  <link rel="preconnect" href="${LIVE_URL}">`);
   writeFileSync(`${OUT}/index.html`, html);
   if (OWNER) for (const page of ['privacy.html', 'terms.html']) {

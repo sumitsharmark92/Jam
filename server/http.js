@@ -5,6 +5,8 @@ import * as sources from './sources/index.js';
 import { roomPreview } from './jam.js';
 import { calendarFile, cleanZone } from './rooms/plan.js';
 import { googleClientId, readSession } from './auth.js';
+import { accountsOn } from './accounts.js';
+import { savingState } from './saving.js';
 import { windowLimit, visitor } from './limits.js';
 import { log, metricsText, count } from './log.js';
 import { clean } from './text.js';
@@ -70,6 +72,7 @@ export function configHandler(req, res) {
   json(res, 200, {
     version: config.version, iceServers: iceServers(), turn: config.turnUrls.length > 0, googleClientId: googleClientId || null, analytics: config.analytics,
     sources: sources.status(), sync: store.enabled && !!googleClientId,
+    accounts: accountsOn ? { url: config.supabaseUrl, key: config.supabaseKey } : null, // both are meant to be public
   });
 }
 
@@ -162,10 +165,10 @@ export async function calendarHandler(req, res) {
   const code = codeOf(req), party = partyIn(req), { origin, host } = siteOf(req);
   if (code.length !== 6 || !party || !allowPeek(visitor(req))) return json(res, 400, { ok: false });
   const room = await lookAt(code, party).catch(() => null);
-  const text = calendarFile({ code, name: room?.name || 'JamRoom party', at: room?.plan?.at || parseInt(party.t, 36), link: `${origin}/r/${code}?${new URLSearchParams(party)}`, site: host });
+  const text = calendarFile({ code, name: room?.name || 'Humtaal party', at: room?.plan?.at || parseInt(party.t, 36), link: `${origin}/r/${code}?${new URLSearchParams(party)}`, site: host });
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-  res.setHeader('Content-Disposition', 'inline; filename="jamroom-party.ics"');
+  res.setHeader('Content-Disposition', 'inline; filename="humtaal-party.ics"');
   res.setHeader('Cache-Control', 'no-store');
   res.end(text);
 }
@@ -177,8 +180,8 @@ export async function inviteHandler(req, res, codeParam) {
   // The live server may be asleep. Then the time is taken from the link, but not its names: those could be anyone's words.
   const at = room ? room.plan?.at : party && parseInt(party.t, 36), soon = at > Date.now() && !room?.plan?.started;
   const when = soon ? longDate(at, cleanZone(room?.plan?.tz || party?.z)) : '';
-  const title = soon ? `${room ? `${room.name}: ` : 'You’re invited: '}${when}` : room ? `Join “${room.name}” on JamRoom` : 'You’re invited to a JamRoom';
-  const desc = soon ? `${room?.host ? `${room.host} is throwing a listening party.` : 'A listening party on JamRoom.'} Say you’re coming and add songs. It starts by itself, for everyone at once.`
+  const title = soon ? `${room ? `${room.name}: ` : 'You’re invited: '}${when}` : room ? `Join “${room.name}” on Humtaal` : 'You’re invited to Humtaal';
+  const desc = soon ? `${room?.host ? `${room.host} is throwing a listening party.` : 'A listening party on Humtaal.'} Say you’re coming and add songs. It starts by itself, for everyone at once.`
     : room?.now ? `Playing now: ${room.now.title}${room.now.author ? ` by ${room.now.author}` : ''}. Tap to listen together, in sync.` : 'Listen together, in sync. Lock your phone and it keeps playing.';
   const image = /^https:/.test(room?.now?.art || '') ? room.now.art.split('#')[0] : `${origin}/og.png`;
   const extra = ['loud', 'guest'].filter(k => query(req).get(k) === '1').map(k => `&${k}=1`).join(''); // "Add a phone", "Scan to add songs"
@@ -192,7 +195,7 @@ export async function inviteHandler(req, res, codeParam) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="JamRoom">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Humtaal">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(`${origin}/r/${code}${rest.replace('&', '?')}`)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}">
@@ -201,7 +204,7 @@ export async function inviteHandler(req, res, codeParam) {
 <meta http-equiv="refresh" content="0;url=${esc(target)}">
 <link rel="icon" href="/icons/icon-192.png">
 </head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#16130e;color:#f6f2ea;font:18px system-ui,sans-serif">
-<p>Opening JamRoom… <a style="color:#f2b544" href="${esc(target)}">Continue</a></p>
+<p>Opening Humtaal… <a style="color:#f2b544" href="${esc(target)}">Continue</a></p>
 </body></html>`);
 }
 
@@ -239,8 +242,8 @@ export async function readyHandler(req, res) {
     const live = await liveCheck(site).catch(e => ({ ok: false, why: e.message }));
     return json(res, live.ok ? 200 : 503, { ok: live.ok, live, sources: sources.status(), turn: config.turnUrls.length > 0 });
   }
-  const ok = await store.healthy();
-  json(res, ok ? 200 : 503, { ok, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
+  const ok = await store.healthy(), saving = savingState();
+  json(res, ok ? 200 : 503, { ok, accounts: accountsOn, saving, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
 }
 /** /api/sources: can this server reach real music, and can browsers load it early? Open it after a deploy. */
 export const sourcesHandler = async (req, res) => json(res, 200, await sources.check().catch(e => ({ error: e.message })));
