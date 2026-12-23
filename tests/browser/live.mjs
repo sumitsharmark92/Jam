@@ -25,7 +25,15 @@ const look = () => { const j = window.__jam, i = j.plan()?.item; return { hidden
 const startedAt = () => performance.timeOrigin + performance.now() - window.__jam.audio.currentTime * 1000;
 const send = (p, event, payload) => p.run((e, x) => new Promise(r => window.__jam.socket.timeout(15000).emit(e, x, (err, a) => r(err ? { ok: false, error: 'no answer' } : a))), event, payload);
 
-const chrome = await startChrome({ internet: true });
+const chrome = await startChrome({ internet: true }), pages = [], open = chrome.person;
+chrome.person = async (...a) => { const p = await open(...a); pages.push(p); return p; };
+/** What each open page looks like and knows, when something went wrong. */
+async function lookAround() {
+  for (const [i, p] of pages.entries()) {
+    const now = await p.run(() => JSON.stringify({ view: document.body.dataset.view, room: !!window.__jam?.S.roomCode, connected: window.__jam?.connected?.(), socket: window.__jam?.socket.connected, toast: document.querySelector('#toast')?.textContent, note: document.querySelector('#noticeText')?.textContent, says: document.querySelector('#homeError')?.textContent, open: [...document.querySelectorAll('dialog[open]')].map(d => d.id || d.className) })).catch(() => '');
+    if (now) { console.log(`     page ${i}: ${now} ${p.errors.join(' | ').slice(0, 300)}`); await shot(p, `fail-${i}`).catch(() => {}); }
+  }
+}
 const ref = t => ({ src: t.src, ref: t.ref, title: t.title, author: t.author });
 /** Things to do together, then a jam with the internet switched off. */
 async function rest() {
@@ -212,6 +220,6 @@ try {
   check(!phone.errors.length && !friend.errors.length, 'no errors on the pages', [...phone.errors, ...friend.errors].join(' | ').slice(0, 400));
 
   await rest();
-} catch (e) { if (e) { console.error(e); failed++; } } finally { await chrome.stop(); }
+} catch (e) { if (e) { console.error(e); failed++; await lookAround(); } } finally { await chrome.stop(); }
 console.log(failed ? `\n${failed} problem(s)` : '\nThe live site works');
 process.exit(failed ? 1 : 0);
