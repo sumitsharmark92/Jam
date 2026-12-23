@@ -1,6 +1,7 @@
 // The real site, with real music from the real internet, in real Chrome. Run it after a deploy; GitHub does it
 // when this file changes, or when you start "Live site" under Actions.
 //   xvfb-run -a node tests/browser/live.mjs https://sumit-labs.me [folder for pictures]
+//   ONLY=rest TIMES=9 in front of it repeats just the second half, for something that fails now and then
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -43,7 +44,7 @@ async function rest() {
   await withoutInternet({ site: SITE, check, shot, files: [song] });
 }
 try {
-  if (process.env.ONLY === 'rest') { // only the second half, as often as TIMES says: for something that fails now and then
+  if (process.env.ONLY === 'rest') {
     for (let i = 0; i < (Number(process.env.TIMES) || 1); i++) {
       await rest().catch(async e => { console.error(e); failed++; await lookAround(); });
       for (const p of pages.splice(0)) await p.quit().catch(() => {});
