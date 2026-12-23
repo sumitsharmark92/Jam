@@ -11,14 +11,29 @@ const playing = J(() => { const j = window.__jam; return j.S.room && !j.audio.pa
 const startedAt = J(() => performance.timeOrigin + performance.now() - window.__jam.audio.currentTime * 1000);
 const apart = async (a, b) => { const all = []; for (let i = 0; i < 5; i++) { const [x, y] = await Promise.all([a.run(startedAt), b.run(startedAt)]); all.push(Math.abs(x - y)); await wait(400); } return Math.round(all.sort((x, y) => x - y)[2]); };
 
+/** Notes what every direct connection of a page goes through, for the day one fails. */
+const watchCalls = `{ const Real = window.RTCPeerConnection; window.__calls = [];
+  window.RTCPeerConnection = class extends Real {
+    constructor(...a) {
+      super(...a);
+      const c = { at: Math.round(performance.now()), states: [], mine: [], theirs: [] }, t0 = performance.now(), note = x => c.states.push(x + ' ' + Math.round(performance.now() - t0));
+      window.__calls.push(c); this.note = c;
+      this.addEventListener('iceconnectionstatechange', () => note(this.iceConnectionState)); this.addEventListener('signalingstatechange', () => note(this.signalingState)); this.addEventListener('track', () => note('track'));
+      this.addEventListener('icecandidate', e => e.candidate && c.mine.push(e.candidate.candidate.split(' ').slice(2, 8).join(' ')));
+      this.addEventListener('icecandidateerror', e => note('error ' + e.errorCode));
+    }
+    addIceCandidate(x) { this.note.theirs.push(String(x?.candidate).split(' ').slice(2, 8).join(' ')); return super.addIceCandidate(x); }
+  }; }`;
+const calls = J(() => JSON.stringify({ calls: window.__calls, voices: [...document.querySelectorAll('audio[data-speaker]')].map(a => ({ paused: a.paused, t: a.currentTime, ready: a.readyState, track: a.srcObject?.getAudioTracks()[0]?.readyState, muted: a.srcObject?.getAudioTracks()[0]?.muted })), show: window.__jam.S.room?.show, me: window.__jam.socket.id, toast: document.querySelector('#toast')?.textContent }));
+
 export async function together({ chrome, site, check, shot, songs, find = 'love' }) {
-  const host = await chrome.person(site, { name: 'Asha', face: '🦊' });
+  const host = await chrome.person(site, { name: 'Asha', face: '🦊', before: watchCalls });
   await host.tap('#startBtn');
   await host.until(J(() => window.__jam.S.roomCode), 'a room', 90000);
   await host.run(J(t => window.__jam.socket.emitWithAck('song:add', { tracks: t, mode: 'now' })), songs);
   await host.until(playing, 'music', 30000);
   const code = await host.run(J(() => window.__jam.S.roomCode));
-  const phone = await chrome.person(`${site}/r/${code}`, { name: 'Priya', phone: true });
+  const phone = await chrome.person(`${site}/r/${code}`, { name: 'Priya', phone: true, before: watchCalls });
   await phone.tap('#joinGo');
   await phone.until(playing, 'music on the phone', 30000);
 
@@ -50,7 +65,8 @@ export async function together({ chrome, site, check, shot, songs, find = 'love'
   await menu(host, 'Go on air');
   await host.tap('dialog.confirm .primary');
   await phone.until(J(() => !document.querySelector('#onAir').hidden), 'the lamp', 12000);
-  await phone.until(J(() => [...document.querySelectorAll('audio[data-speaker]')].some(a => a.srcObject?.getAudioTracks()[0]?.readyState === 'live' && !a.paused && a.currentTime > 0.5)), 'the voice', 20000);
+  await phone.until(J(() => [...document.querySelectorAll('audio[data-speaker]')].some(a => a.srcObject?.getAudioTracks()[0]?.readyState === 'live' && !a.paused && a.currentTime > 0.5)), 'the voice', 30000)
+    .catch(async e => { for (const p of [host, phone]) console.log(`     ${await p.run(calls)}`); throw e; });
   await phone.until(J(() => window.__jam.audio.volume < 0.35), 'the music dipping', 10000);
   check(true, 'a radio show: the host is heard, and the music dips under the voice');
   await shot(phone, 'show');

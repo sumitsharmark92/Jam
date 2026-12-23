@@ -26,7 +26,16 @@ const startedAt = () => performance.timeOrigin + performance.now() - window.__ja
 const send = (p, event, payload) => p.run((e, x) => new Promise(r => window.__jam.socket.timeout(15000).emit(e, x, (err, a) => r(err ? { ok: false, error: 'no answer' } : a))), event, payload);
 
 const chrome = await startChrome({ internet: true });
+const ref = t => ({ src: t.src, ref: t.ref, title: t.title, author: t.author });
+/** Things to do together, then a jam with the internet switched off. */
+async function rest() {
+  const { items } = await json('/api/browse?shelf=trending'), song = path.join(tmpdir(), 'Tune.wav');
+  await together({ chrome, site: SITE, check, shot, songs: items.filter(t => t.duration > 100 && t.duration < 300).slice(10, 13).map(ref) });
+  writeFileSync(song, tune());
+  await withoutInternet({ site: SITE, check, shot, files: [song] });
+}
 try {
+  if (process.env.ONLY === 'rest') { await rest(); throw null; }
   // ---------- the servers ----------
   let ready = await json('/readyz');
   for (let i = 0; i < 12 && !ready.ok; i++) { await wait(10000); ready = await json('/readyz'); } // it may have been asleep
@@ -152,7 +161,7 @@ try {
   check((await phone.run(look)).playing || heard.at(-1).endsWith('(silent)'), 'unlocked again: still playing');
 
   // ---------- pins and group picks, with real songs ----------
-  const real = (await json('/api/browse?shelf=trending')).items.filter(t => t.duration > 100 && t.duration < 300), ref = t => ({ src: t.src, ref: t.ref, title: t.title, author: t.author });
+  const real = (await json('/api/browse?shelf=trending')).items.filter(t => t.duration > 100 && t.duration < 300);
   await send(phone, 'song:add', { tracks: real.slice(0, 3).map(ref), mode: 'now' });
   await phone.until(playing, 'songs again after the radio', 30000);
   await send(phone, 'player:seek', { position: 30 });
@@ -202,11 +211,7 @@ try {
   await send(phone, 'room:end', {});
   check(!phone.errors.length && !friend.errors.length, 'no errors on the pages', [...phone.errors, ...friend.errors].join(' | ').slice(0, 400));
 
-  // ---------- things to do together, and a jam with the internet switched off ----------
-  await together({ chrome, site: SITE, check, shot, songs: real.slice(10, 13).map(ref) });
-  const song = path.join(tmpdir(), 'Tune.wav');
-  writeFileSync(song, tune());
-  await withoutInternet({ site: SITE, check, shot, files: [song] });
-} catch (e) { console.error(e); failed++; } finally { await chrome.stop(); }
+  await rest();
+} catch (e) { if (e) { console.error(e); failed++; } } finally { await chrome.stop(); }
 console.log(failed ? `\n${failed} problem(s)` : '\nThe live site works');
 process.exit(failed ? 1 : 0);
