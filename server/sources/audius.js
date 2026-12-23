@@ -13,14 +13,25 @@ const COLLECTOR = /^(?:latest |new |best |top |all )?(?:hindi|punjabi|bollywood|
 export const looksCopied = (title, uploader = '') => LOOKS_COPIED.test(title) || COLLECTOR.test(uploader.trim());
 const NOT_MUSIC = new Set(['Podcasts', 'Audiobooks', 'Comedy', 'Spoken Word']);
 
+// Audius answers about ten questions a second. So they go out one after the other, a little apart, and when it still
+// says "too many" (429), they're asked again a moment later.
+const GAP_MS = 110;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let nextAt = 0;
+const turn = () => { const now = Date.now(), at = Math.max(now, nextAt); nextAt = at + GAP_MS; return wait(at - now); };
 async function get(path, params = {}) {
-  const qs = new URLSearchParams({ ...params, app_name: APP });
+  const qs = new URLSearchParams([...Object.entries(params).flatMap(([k, v]) => [v].flat().map(x => [k, x])), ['app_name', APP]]);
   let last;
-  for (const host of config.audiusHosts) {
-    try {
-      const j = await fetchJson(`${host}/v1${path}?${qs}`, { source: 'audius', headers: config.audiusKey ? { 'x-api-key': config.audiusKey } : {} });
-      return { host, data: j.data };
-    } catch (e) { last = e; if (e.status === 404) break; }
+  for (let round = 0; round < 3; round++) {
+    for (const host of config.audiusHosts) {
+      await turn();
+      try {
+        const j = await fetchJson(`${host}/v1${path}?${qs}`, { source: 'audius', headers: config.audiusKey ? { 'x-api-key': config.audiusKey } : {} });
+        return { host, data: j.data };
+      } catch (e) { last = e; if (e.status === 404 || e.status === 400) throw e; }
+    }
+    if (last.status !== 429) break;
+    await wait(500 * (round + 1) + Math.random() * 400);
   }
   throw last;
 }
@@ -67,6 +78,10 @@ export const search = (q, limit = 14) => cached(`audius:s:${q.toLowerCase()}`, 1
 
 export const trending = ({ genre = '', time = 'week' } = {}) => cached(`audius:t:${genre}:${time}`, 15 * 60000,
   async () => toTracks(await get('/tracks/trending', { time, limit: 100, ...(genre ? { genre } : {}) })));
+
+/** The most played songs of these moods. */
+export const byMood = moods => cached(`audius:m:${moods.join()}`, 60 * 60000,
+  async () => toTracks(await get('/tracks/search', { mood: moods, sort_method: 'popular', limit: 100 })));
 
 export async function track(ref) {
   if (!/^[A-Za-z0-9]{3,20}$/.test(ref)) return null;

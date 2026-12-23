@@ -64,7 +64,8 @@ try {
   check(src.songs?.first?.ok && src.songs.first.loadsEarly, 'Audius songs answer and can load early', `${src.songs?.count} songs, ${src.songs?.first?.ms} ms`);
   check(src.bollywood?.first?.ok, 'Bollywood radio answers', `${src.bollywood?.count} stations`);
   const kinds = ['trending', 'desi', 'mood:chill', 'mood:focus', 'mood:party', 'mood:romance', 'genre:lofi', 'genre:electronic', 'genre:hiphop', 'radio:bollywood', 'radio:punjabi', 'radio:tamil', 'radio:india'];
-  const full = await Promise.all(kinds.map(async s => [s, (await json(`/api/browse?shelf=${s}`).catch(() => ({}))).items?.length || 0]));
+  const full = [];
+  for (let i = 0; i < kinds.length; i += 4) full.push(...await Promise.all(kinds.slice(i, i + 4).map(async s => [s, (await json(`/api/browse?shelf=${s}`).catch(() => ({}))).items?.length || 0]))); // a few at a time, as they load when you scroll
   check(full.every(([, n]) => n >= 6), 'every shelf on Home has music', full.map(([s, n]) => `${s} ${n}`).join(', '));
 
   // ---------- a first visit on a phone ----------

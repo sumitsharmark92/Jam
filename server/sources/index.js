@@ -62,9 +62,12 @@ export async function browse(shelf) {
   }
   if (kind === 'genre' && GENRES[name]) return (await audius.trending({ genre: GENRES[name], time: 'month' })).filter(songLength).slice(0, 40);
   if (kind === 'mood' && MOODS[name]) {
-    const [month, ever] = await Promise.all([audius.trending({ time: 'month' }), quiet(audius.trending({ time: 'allTime' }), 'audius')]);
-    const seen = new Set();
-    return [...month, ...(ever || [])].filter(t => songLength(t) && MOODS[name].includes(t.mood) && !seen.has(t.ref) && seen.add(t.ref)).slice(0, 40);
+    const [month, played] = await Promise.all([quiet(audius.trending({ time: 'month' }), 'audius'), quiet(audius.byMood(MOODS[name]), 'audius')]);
+    if (!month && !played) throw new Error('Audius didn’t answer');
+    const fits = list => { const seen = new Set(); return list.filter(t => songLength(t) && MOODS[name].includes(t.mood) && !seen.has(t.ref) && seen.add(t.ref)); };
+    const from = Math.floor(Date.now() / 86400000) * 7 % (played?.length || 1), today = played ? [...played.slice(from), ...played.slice(0, from)] : []; // the most played ones hardly change, so start somewhere else every day
+    const list = fits([...(month || []), ...today]);
+    return (list.length >= 12 ? list : fits([...list, ...(await quiet(audius.trending({ time: 'allTime' }), 'audius') || [])])).slice(0, 40);
   }
   if (kind === 'radio') {
     if (LANGS.includes(name)) return (await radio.byLanguage(name)).slice(0, 40);

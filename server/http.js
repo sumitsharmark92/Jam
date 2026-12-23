@@ -87,11 +87,15 @@ export async function searchHandler(req, res) {
 /** /api/browse?shelf=trending | desi | genre:lofi | mood:party | radio:hindi */
 export async function browseHandler(req, res) {
   if (!allowSearch(visitor(req))) return json(res, 429, { ok: false, error: 'Too many requests. Wait a few seconds.' });
+  const shelf = clean(query(req).get('shelf'), 40);
   try {
-    const items = await sources.browse(clean(query(req).get('shelf'), 40));
+    const items = await sources.browse(shelf);
     if (!items) return json(res, 404, { ok: false, error: 'No such shelf.' });
     json(res, 200, { ok: true, items }, items.length ? 'public, s-maxage=900, stale-while-revalidate=86400' : 'no-store');
-  } catch { json(res, 502, { ok: false, error: 'Couldn’t load music right now. Try again in a minute.' }); }
+  } catch (e) {
+    log.warn('shelf_failed', { shelf, message: e.message });
+    json(res, 502, { ok: false, error: 'Couldn’t load music right now. Try again in a minute.' });
+  }
 }
 
 // ---------- library sync for signed-in people ----------
