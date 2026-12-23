@@ -43,7 +43,13 @@ async function rest() {
   await withoutInternet({ site: SITE, check, shot, files: [song] });
 }
 try {
-  if (process.env.ONLY === 'rest') { await rest(); throw null; }
+  if (process.env.ONLY === 'rest') { // only the second half, as often as TIMES says: for something that fails now and then
+    for (let i = 0; i < (Number(process.env.TIMES) || 1); i++) {
+      await rest().catch(async e => { console.error(e); failed++; await lookAround(); });
+      for (const p of pages.splice(0)) await p.quit().catch(() => {});
+    }
+    throw null;
+  }
   // ---------- the servers ----------
   let ready = await json('/readyz');
   for (let i = 0; i < 12 && !ready.ok; i++) { await wait(10000); ready = await json('/readyz'); } // it may have been asleep
