@@ -65,14 +65,15 @@ export async function gone(ids) {
   for (const pid of fresh) left.add(pid);
   for (const r of rooms.values()) if (r.messages.some(m => left.has(m.pid))) await exclusive(r, () => tidy(r));
 }
-/** Takes out messages by people whose account is gone. */
-export function tidy(r) { if (left.size) for (const m of r.messages.filter(x => left.has(x.pid))) removeMessage(r, m); }
+/** Takes out what was deleted while this room was asleep: messages, and everything by people whose account is gone. */
+export function tidy(r) { if (left.size || done.size) for (const m of r.messages.filter(x => left.has(x.pid) || done.has(x.id))) removeMessage(r, m); }
 
-/** These messages were deleted by whoever wrote them or by the admin: take them out of rooms that are still open. */
+/** These messages were deleted by whoever wrote them or by the admin: they leave the rooms that are open, and those that are opened later. */
 const done = new Set();
 export async function removed(ids) {
   const fresh = [...ids].filter(id => !done.has(id));
   if (!fresh.length) return;
   for (const id of fresh) done.add(id);
-  for (const r of rooms.values()) if (r.messages.some(m => fresh.includes(m.id))) await exclusive(r, () => { for (const m of r.messages.filter(x => fresh.includes(x.id))) removeMessage(r, m); });
+  while (done.size > 50000) done.delete(done.values().next().value);
+  for (const r of rooms.values()) if (r.messages.some(m => done.has(m.id))) await exclusive(r, () => tidy(r));
 }

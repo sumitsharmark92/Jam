@@ -4,10 +4,12 @@
 import { PGlite } from '@electric-sql/pglite';
 import crypto from 'node:crypto';
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { accountFunction } from '../supabase/functions/account/account.js';
 
-const SQL = readFileSync(new URL('../supabase/migrations/20261224000100_humtaal.sql', import.meta.url), 'utf8');
+// Every migration in order, except the nightly timer: that needs an extension PGlite doesn't have.
+const DIR = new URL('../supabase/migrations/', import.meta.url);
+const SQL = readdirSync(DIR).filter(f => f.endsWith('.sql') && !f.endsWith('_cleaning.sql')).sort().map(f => readFileSync(new URL(f, DIR), 'utf8'));
 const AUTH = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role auth_admin nologin;
   create schema auth;
@@ -26,7 +28,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}) {
   const db = new PGlite();
   await db.exec(AUTH);
-  await db.exec(SQL);
+  for (const file of SQL) await db.exec(file);
   await db.query("insert into app.keys (name, hash) values ('live', $1), ('owner', $2)", [sha(LIVE_KEY), sha(OWNER_CODE.replaceAll('-', ''))]);
   await db.query("insert into app.settings values ('owner_id', $1)", [ownerId]);
 

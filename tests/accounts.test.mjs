@@ -109,6 +109,25 @@ test('chats and songs are saved, with who was there', async () => {
   asha.close(); bilal.close();
 });
 
+test('what’s said in the very moment someone leaves isn’t theirs to read', async t => {
+  // On this server's clock, leaving and the next message nearly always share a tick.
+  const coarse = await startServer(4275, { ...env(), NODE_OPTIONS: '--import=./tests/coarse-clock.mjs' });
+  const [asha, bilal] = ['Asha', 'Bilal'].map(n => person(coarse.base, n, undefined, { auth: { token: tokens[n].access_token } }));
+  t.after(() => { asha.close(); bilal.close(); return coarse.stop(); });
+  for (let i = 0; i < 6; i++) {
+    await asha.create({ roomName: `Moment ${i}` });
+    await bilal.join(asha.room.code);
+    await bilal.ask('chat:send', { text: `bye ${i}` });
+    await bilal.ask('room:leave');
+    await asha.ask('chat:send', { text: `private ${i}` });
+  }
+  await until(async () => await count("app.messages where text like 'private %'") === 6, { what: 'the messages' });
+  const read = async (who, q) => (await s.api(tokens[who].access_token, 'history.chat', { q })).messages.map(m => m.text).sort();
+  assert.deepEqual(await read('Bilal', 'private'), []);
+  assert.equal((await read('Bilal', 'bye')).length, 6, 'his own last words are his to read');
+  assert.equal((await read('Asha', 'private')).length, 6);
+});
+
 test('while the database is away, rooms work and nothing is lost', async () => {
   const asha = join('Asha');
   await asha.create({ roomName: 'Offline database' });
@@ -254,6 +273,31 @@ test('a room made as a guest stays yours once you have an account', async () => 
     for (const x of [back, other, again]) x.close();
     await now.stop();
   } finally { redis.kill(); }
+});
+
+test('a deleted message doesn’t come back when its room is opened again', async t => {
+  if (spawnSync('redis-server', ['--version']).status !== 0) return;
+  const redis = spawn('redis-server', ['--port', '6399', '--save', '', '--appendonly', 'no', '--loglevel', 'warning'], { stdio: 'ignore' });
+  t.after(() => redis.kill());
+  await wait(300);
+  const shared = { ...env(), REDIS_URL: 'redis://127.0.0.1:6399' }, signedIn = { auth: { token: tokens.Asha.access_token } };
+  const first = await startServer(4276, shared);
+  const asha = person(first.base, 'Asha', undefined, signedIn);
+  await asha.create({ roomName: 'Asleep' });
+  const { id } = await asha.ask('chat:send', { text: 'I wish I hadn’t said this' });
+  await asha.ask('chat:send', { text: 'good night' });
+  await until(async () => await count('app.messages where id = $1', id) === 1, { what: 'the message to be saved' });
+  asha.close();
+  await first.stop();
+  // Nobody is there, the server is off, and she deletes it on the history page.
+  assert.equal((await s.api(tokens.Asha.access_token, 'message.delete', { id })).ok, true);
+  const second = await startServer(4277, shared);
+  t.after(() => second.stop());
+  await until(async () => (await (await fetch(`${second.base}/readyz`)).json()).saving.last !== null, { what: 'the server to have asked what was deleted' });
+  const back = person(second.base, 'Asha', undefined, signedIn);
+  t.after(() => back.close());
+  assert.equal((await back.join(asha.room.code)).ok, true);
+  assert.deepEqual(back.chat.filter(m => !m.system).map(m => m.text), ['good night']);
 });
 
 test('stopping the server saves the last seconds first', async () => {

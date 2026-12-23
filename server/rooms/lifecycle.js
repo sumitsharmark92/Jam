@@ -7,7 +7,7 @@ import { windowLimit } from '../limits.js';
 import { log, count } from '../log.js';
 import { LEAD_RESUME_MS } from '../../shared/timeline.js';
 import {
-  rooms, net, PERMS, THEMES, EMPTY_KEEP_MS, agree, allUsers, canControl, defaultName, exclusive, forget, freshStats, gameOn, getRoom, newCode, newRoom, peopleIn, refresh, roleOf, touch,
+  rooms, net, PERMS, THEMES, EMPTY_KEEP_MS, agree, allUsers, canControl, defaultName, exclusive, forget, freshStats, gameOn, getRoom, moment, newCode, newRoom, peopleIn, refresh, roleOf, touch,
 } from './model.js';
 import { HOST_GRACE_MS, broadcast, outsideView, stateMessage, systemMsg } from './state.js';
 import { arm, makeItem, settle, topUp } from './playback.js';
@@ -136,14 +136,14 @@ export async function leaveRoom(socket, { quiet = false } = {}) {
   socket.data.code = null;
   if (!room) return;
   socket.leave(code);
-  const user = room.users.get(socket.id);
+  const at = moment(room), user = room.users.get(socket.id);
   clearTimeout(room.timers[`drop:${socket.id}`]);
   delete room.timers[`drop:${socket.id}`];
   if (!user) return; // already replaced by a newer connection
   room.users.delete(socket.id);
   await store.removePresence(code, socket.id).catch(() => {});
   net.io.to(code).emit('user:left', { id: socket.id });
-  await exclusive(room, () => left(room, socket, user, quiet));
+  await exclusive(room, () => left(room, socket, user, quiet, at));
 }
 /** An empty room stays in memory for a while. Without storage, a planned party stays until its evening is over. */
 function keepAwhile(room) {
@@ -151,7 +151,7 @@ function keepAwhile(room) {
   const keep = store.enabled || !partyOn(room.plan) ? EMPTY_KEEP_MS : Math.min(2 ** 31 - 1, room.plan.at - Date.now() + EMPTY_KEEP_MS);
   room.timers.forget = setTimeout(() => { if (!room.users.size) { if (!store.enabled && partyOn(room.plan)) keepAwhile(room); else forget(room); } }, Math.max(EMPTY_KEEP_MS, keep));
 }
-async function left(room, socket, user, quiet) {
+async function left(room, socket, user, quiet, at) {
   const { code } = room;
   if (room.sharerId === socket.id) {
     room.sharerId = null; room.shareMode = null;
@@ -163,7 +163,7 @@ async function left(room, socket, user, quiet) {
   swapSpeaker(room, socket.id);
   room.skipVotes.delete(user?.clientId);
   const users = await allUsers(room), gone = user && !users.some(u => u.clientId === user.clientId);
-  if (gone) saving.left(room, user);
+  if (gone) saving.left(room, user, at);
   if (gone && !quiet) systemMsg(room, `${user.name} left`, 'leave');
   if (!users.length) {
     if (gameOn(room)) endGame(room, true);

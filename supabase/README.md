@@ -5,6 +5,7 @@ A Supabase project: Supabase Auth keeps passwords and sign-ins, Postgres keeps e
 ```
 migrations/…_humtaal.sql    tables, rules and the three doors
 migrations/…_cleaning.sql   every night, whatever is older than a year is deleted
+migrations/…_stronger.sql   exact history, saving that can be repeated, deleted things that stay deleted
 functions/account/          signing up, and a new password with a recovery code
 ```
 
@@ -22,7 +23,7 @@ Supabase's own public sign-up is turned away by a trigger, because accounts need
 
 ## Setting up a new project
 
-1. Create the project. Run the two files in `migrations/`, in order.
+1. Create the project. Run the files in `migrations/`, in order.
 2. Deploy `functions/account` with JWT checks **off**: people who sign up don't have a token yet, and the function checks everything itself.
 3. Make a long random key for the live server, and put only its hash in the database:
 

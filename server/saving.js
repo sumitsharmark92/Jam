@@ -2,14 +2,17 @@
 // it to the database every few seconds, so a slow or sleeping database never holds up a room. Off without accounts.
 //
 // Voice, screens, files from people's own phones, and jams without internet are never saved.
+import crypto from 'node:crypto';
 import { config } from './config.js';
 import { log, count, gauge } from './log.js';
+import { moment } from './rooms/model.js';
 
 export const savingOn = !!(config.supabaseUrl && config.supabaseKey && config.recordKey);
 const EVERY_MS = config.saveMs, BEAT_MS = 60000;
 const MOST = 5000; // messages and songs kept waiting while the database is out of reach
 const waiting = new Map(); // a room's lasting id -> what happened there since the last save
 let reports = [], timer = null, busy = null, trouble = 0, lastSaved = 0, started = false;
+let heard; // how far the database has told this server what was deleted
 const accounts = new Map(); // public id -> account id, to say who added a song after they've left
 const hooks = { rooms: () => [], closed: () => {}, removed: () => {}, gone: () => {} };
 /** Tells this file where the rooms are, and what to do when accounts are closed or deleted, or a message is deleted. */
@@ -39,7 +42,8 @@ export const entered = ifOn((room, user) => {
   const now = Date.now();
   changes(room).entered.push({ u: user.account, since: Math.min(now, room.messages[0]?.ts ?? now), at: now }); // they were shown the messages from before
 });
-export const left = ifOn((room, user) => { if (user.account) changes(room).left.push({ u: user.account, at: Date.now() }); });
+/** `at`: the room's moment when they left. What's said from then on isn't theirs to read. */
+export const left = ifOn((room, user, at) => { if (user.account) changes(room).left.push({ u: user.account, at }); });
 export const said = ifOn((room, msg, user) => {
   if (user.account) changes(room).messages.push({ id: msg.id, u: user.account, at: msg.ts, text: msg.text, ...(msg.replyTo ? { re: msg.replyTo.id } : {}), ...(msg.pin ? { pin: msg.pin } : {}) });
 });
@@ -54,15 +58,15 @@ export const played = ifOn((room, item) => {
   if (item.hidden || item.src === 'game') return;
   const art = String(item.art || ''), url = String(item.page || item.url || '');
   changes(room).plays.push({
-    id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`, u: accounts.get(item.byPid) || null, at: Date.now(),
+    id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`, u: accounts.get(item.byPid) || null, at: moment(room),
     song: { src: item.src, ref: String(item.ref || '').slice(0, 1000), type: item.type, title: item.title, author: item.author || '', duration: Math.round(item.duration || 0), art: art.startsWith('https:') ? art.slice(0, 600) : '', ...(item.live ? { live: true } : {}), ...(url.startsWith('https:') && !['file', 'copy'].includes(item.src) ? { url: url.slice(0, 1000) } : {}) },
   });
 });
 export const ended = ifOn(room => { changes(room).ended = Date.now(); });
-export const report = ifOn((room, r) => { changes(room); reports.push(r); count('reports'); if (!busy) { clearTimeout(timer); timer = setTimeout(save, 500); } });
+export const report = ifOn((room, r) => { changes(room); reports.push({ ref: crypto.randomUUID(), ...r }); count('reports'); if (!busy) { clearTimeout(timer); timer = setTimeout(save, 500); } });
 
 const roomPart = ({ room, ...happened }) => ({
-  id: room.uid, code: room.code, name: room.name, owner: /^a:/.test(room.ownerClientId || '') ? room.ownerClientId.slice(2) : null, public: !!room.settings.public, created: room.createdAt,
+  id: room.uid, code: room.code, name: room.name, owner: /^a:/.test(room.ownerClientId || '') ? room.ownerClientId.slice(2) : null, public: !!room.settings.public, created: room.createdAt, at: Math.max(Date.now(), room.clock),
   here: [...new Set([...room.users.values()].map(u => u.account).filter(Boolean))],
   ...Object.fromEntries(Object.entries(happened).filter(([, v]) => (v && typeof v === 'object' ? Object.keys(v).length : v))),
 });
@@ -98,8 +102,9 @@ async function save(ms = 15000) {
     waiting.clear();
     reports = [];
     try {
-      const a = await send({ at: Date.now(), rooms: batch.map(roomPart), reports: sent, ...(started ? {} : { start: true }) }, ms);
+      const a = await send({ at: Date.now(), rooms: batch.map(roomPart), reports: sent, ...(started ? { heard } : { start: true }) }, ms);
       started = true;
+      ({ heard } = a);
       if (trouble) log.info('saving_again', { after: trouble });
       trouble = 0;
       lastSaved = Date.now();

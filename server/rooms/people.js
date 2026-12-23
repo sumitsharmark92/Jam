@@ -2,7 +2,7 @@
 import { makePass } from '../auth.js';
 import { publicId } from '../text.js';
 import * as store from '../store.js';
-import { net, allUsers, canControl, loud, refresh, roleOf, touch } from './model.js';
+import { net, allUsers, canControl, loud, moment, refresh, roleOf, touch } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { swapSpeaker } from './show.js';
 import * as saving from '../saving.js';
@@ -54,9 +54,10 @@ export function register(on, socket, { room, me }) {
     r.banNames = { ...r.banNames, [publicId(target.clientId)]: target.name };
     net.io.to(target.id).emit('room:kicked', { by: user.name });
     net.io.in(target.id).socketsLeave(r.code);
+    const at = moment(r);
     r.users.delete(target.id);
     await store.removePresence(r.code, target.id).catch(() => {});
-    saving.left(r, target);
+    saving.left(r, target, at);
     systemMsg(r, `${user.name} removed ${target.name}`);
     touch(r); loud(r); broadcast(r, 'users', 'people', 'meta'); // loud: the copy that person is connected to must know at once
     reply({ ok: true });

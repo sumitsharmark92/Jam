@@ -41,7 +41,7 @@ export const defaultName = name => (name && name !== 'Guest' ? `${name}’s room
 export function newRoom(code, owner) {
   return {
     code, uid: crypto.randomUUID(), // codes are used again one day, this never is: saved history belongs to it
-    name: defaultName(owner?.name), autoName: true, theme: 'auto', createdAt: Date.now(), lastActive: Date.now(), rev: 0,
+    name: defaultName(owner?.name), autoName: true, theme: 'auto', createdAt: Date.now(), lastActive: Date.now(), rev: 0, clock: 0,
     ownerClientId: owner?.clientId || null, hostClientId: owner?.clientId || null, hostName: owner?.name || '',
     coHosts: [], muted: [], bans: [], banNames: {}, members: owner ? [owner.clientId] : [], blocked: [], // blocked: people the owner never wants to see
     settings: defaultSettings(),
@@ -57,7 +57,7 @@ export function newRoom(code, owner) {
   };
 }
 
-const SAVED = ['code', 'uid', 'name', 'autoName', 'theme', 'createdAt', 'lastActive', 'rev', 'ownerClientId', 'hostClientId', 'hostName', 'coHosts', 'muted', 'bans', 'banNames', 'members', 'blocked',
+const SAVED = ['code', 'uid', 'name', 'autoName', 'theme', 'createdAt', 'lastActive', 'rev', 'clock', 'ownerClientId', 'hostClientId', 'hostName', 'coHosts', 'muted', 'bans', 'banNames', 'members', 'blocked',
   'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'stats', 'songReactions', 'pins', 'voice', 'sharerId', 'shareMode', 'hostAwaySince', 'plan', 'loud', 'show'];
 
 function snapshot(room) {
@@ -68,7 +68,9 @@ function snapshot(room) {
   return s;
 }
 function applySnapshot(room, s) {
+  const clock = Math.max(room.clock, s.clock || 0); // never backwards, whichever copy was ahead
   for (const k of SAVED) if (k !== 'code' && s[k] !== undefined) room[k] = s[k];
+  room.clock = clock;
   const base = defaultSettings();
   room.settings = { ...base, ...s.settings, perms: { ...base.perms, ...(s.settings?.perms || {}) } };
   room.stats = { ...freshStats(), ...s.stats };
@@ -162,6 +164,10 @@ export function forget(room) {
   room.timers = {};
   rooms.delete(room.code);
 }
+
+/** The room's own clock, for everything that ends up in someone's history. It never shows the same moment twice, so there's
+ *  no doubt what came first: what somebody said, or somebody leaving. */
+export const moment = room => (room.clock = Math.max(Date.now(), room.clock + 1));
 
 // ---------- people and permissions ----------
 export async function allUsers(room) {

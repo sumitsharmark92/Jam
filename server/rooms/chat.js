@@ -4,7 +4,7 @@ import { mask } from '../../shared/words.js';
 import { bucket } from '../limits.js';
 import { count } from '../log.js';
 import * as store from '../store.js';
-import { net, can, canControl, exclusive, touch, PERM_ERRORS } from './model.js';
+import { net, can, canControl, exclusive, moment, touch, PERM_ERRORS } from './model.js';
 import { pushMessage } from './state.js';
 import { handleGuess } from './game.js';
 import { momentIn, pinReaction, pinRemark, remarkAt, unpin } from './pins.js';
@@ -39,7 +39,7 @@ export function register(on, socket, { room, me }) {
     if (guessing && await handleGuess(r, user, text)) return reply({ ok: true, guessed: true, cid: p.cid });
     if (!mayChat) return reply({ ok: true, wrong: true }); // a wrong guess, not a chat message
     const orig = p.replyTo ? r.messages.find(m => m.id === p.replyTo && !m.system) : null;
-    const now = Date.now(), pin = remarkAt(r, p.pin);
+    const now = moment(r), pin = remarkAt(r, p.pin);
     const msg = {
       id: `m${now}${Math.random().toString(36).slice(2, 7)}`, cid: clean(p.cid, 40), pid: user.pid, name: user.name, ...(user.user ? { user: user.user } : {}), photo: user.photo || '', face: user.face || '',
       text: mask(text), ts: now, replyTo: orig ? { id: orig.id, name: orig.name, text: orig.text.slice(0, 80) } : null, reactions: {}, ...(pin ? { pin } : {}),
