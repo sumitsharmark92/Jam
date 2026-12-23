@@ -62,9 +62,9 @@ export async function browse(shelf) {
   }
   if (kind === 'genre' && GENRES[name]) return (await audius.trending({ genre: GENRES[name], time: 'month' })).filter(songLength).slice(0, 40);
   if (kind === 'mood' && MOODS[name]) {
-    const [month, year] = await Promise.all([audius.trending({ time: 'month' }), quiet(audius.trending({ time: 'year' }), 'audius')]);
+    const [month, ever] = await Promise.all([audius.trending({ time: 'month' }), quiet(audius.trending({ time: 'allTime' }), 'audius')]);
     const seen = new Set();
-    return [...month, ...(year || [])].filter(t => songLength(t) && MOODS[name].includes(t.mood) && !seen.has(t.ref) && seen.add(t.ref)).slice(0, 40);
+    return [...month, ...(ever || [])].filter(t => songLength(t) && MOODS[name].includes(t.mood) && !seen.has(t.ref) && seen.add(t.ref)).slice(0, 40);
   }
   if (kind === 'radio') {
     if (LANGS.includes(name)) return (await radio.byLanguage(name)).slice(0, 40);

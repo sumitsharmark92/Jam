@@ -30,6 +30,12 @@ export function withoutArtist(title, artist) {
   if (!artist || !title.toLowerCase().startsWith(artist.toLowerCase())) return title;
   return title.slice(artist.length).match(/^(?:\s+[-–—|]+\s+|\s*[:|]\s*)(\S.*)$/)?.[1] || title;
 }
+/** A cover's address. Its spare servers come after the #, which browsers never send: src/utils/pictures.js tries them. */
+function picture(artwork, ...sizes) {
+  const url = httpsUrl(sizes.map(s => artwork?.[s]).find(Boolean)), spare = Array.isArray(artwork?.mirrors) ? artwork.mirrors : [];
+  const hosts = [...new Set(spare.map(m => /^https:\/\/([\w.-]{4,80})\/?$/.exec(m)?.[1]).filter(h => h && !url.startsWith(`https://${h}/`)))].slice(0, 3);
+  return url && hosts.length ? `${url}#${hosts.join(',')}` : url;
+}
 function toTrack(t, host) {
   if (!t?.id || !/^[A-Za-z0-9]{3,20}$/.test(t.id)) return null;
   if (t.is_delete || t.is_unlisted || t.is_available === false || t.is_streamable === false || t.is_stream_gated || t.access?.stream === false) return null;
@@ -41,7 +47,7 @@ function toTrack(t, host) {
   return {
     src: 'audius', ref: t.id, type: 'audio', bg: true, title: withoutArtist(title, by),
     author: by, artist: clean(t.user?.id, 20), duration: Math.max(0, Number(t.duration) || 0),
-    art: httpsUrl(t.artwork?.['480x480'] || t.artwork?.['150x150']), artBig: httpsUrl(t.artwork?.['1000x1000'] || t.artwork?.['480x480']),
+    art: picture(t.artwork, '480x480', '150x150'), artBig: picture(t.artwork, '1000x1000', '480x480'),
     url: stream(host), alt: others.map(stream), page: t.permalink ? `https://audius.co${t.permalink}` : 'https://audius.co',
     genre: clean(t.genre, 40), mood: clean(t.mood, 40), tags: clean(t.tags, 200), bpm: Math.round(Number(t.bpm) || 0),
   };

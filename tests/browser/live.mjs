@@ -63,6 +63,9 @@ try {
   const src = await json('/api/sources');
   check(src.songs?.first?.ok && src.songs.first.loadsEarly, 'Audius songs answer and can load early', `${src.songs?.count} songs, ${src.songs?.first?.ms} ms`);
   check(src.bollywood?.first?.ok, 'Bollywood radio answers', `${src.bollywood?.count} stations`);
+  const kinds = ['trending', 'desi', 'mood:chill', 'mood:focus', 'mood:party', 'mood:romance', 'genre:lofi', 'genre:electronic', 'genre:hiphop', 'radio:bollywood', 'radio:punjabi', 'radio:tamil', 'radio:india'];
+  const full = await Promise.all(kinds.map(async s => [s, (await json(`/api/browse?shelf=${s}`).catch(() => ({}))).items?.length || 0]));
+  check(full.every(([, n]) => n >= 6), 'every shelf on Home has music', full.map(([s, n]) => `${s} ${n}`).join(', '));
 
   // ---------- a first visit on a phone ----------
   const t0 = Date.now();
@@ -72,8 +75,14 @@ try {
   await wait(7000);
   const shelves = await phone.run(() => [...document.querySelectorAll('#shelves .shelf')].map(s => `${s.querySelector('h2').textContent}: ${s.querySelectorAll('.card').length}`));
   console.log(`     ${shelves.join(' | ')}`);
-  const covers = await phone.run(() => { const all = [...document.querySelectorAll('#shelves .strip')].slice(0, 3).flatMap(s => [...s.querySelectorAll('img')].slice(0, 4)); return { all: all.length, ok: all.filter(i => i.naturalWidth > 0).length }; });
-  check(covers.ok >= covers.all * 0.6, 'covers load', `${covers.ok} of ${covers.all} in view`);
+  // Covers live on many small servers. How many come from the first one named, and how many after trying the spare ones?
+  const arts = (await json('/api/browse?shelf=trending')).items.map(t => t.art).filter(Boolean);
+  const covers = await phone.run(async list => {
+    const load = url => new Promise(done => { const i = new Image(), end = v => { i.src = ''; done(v); }; i.onload = () => done(true); i.onerror = () => done(false); setTimeout(end, 6000, false); i.src = url; });
+    const tries = await Promise.all(list.map(async art => { const [url, spare] = art.split('#'); let n = 1; for (const u of [url, ...(spare ? spare.split(',').map(h => url.replace(/^https:\/\/[^/]+/, `https://${h}`)) : [])]) { if (await load(u)) return n; n++; } return 0; }));
+    return { all: list.length, first: tries.filter(n => n === 1).length, some: tries.filter(Boolean).length, spare: list.filter(a => a.includes('#')).length, seen: [...document.querySelectorAll('#shelves .strip:not(.stations) .card')].slice(0, 3).filter(c => c.querySelector('img')?.naturalWidth > 0).length };
+  }, arts);
+  check(covers.some >= covers.all * 0.9 && covers.seen === 3, 'covers load', `${covers.some} of ${covers.all}, ${covers.first} of them from the first server; ${covers.spare} have spare ones`);
   await shot(phone, 'home');
 
   const t1 = Date.now();

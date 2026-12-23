@@ -3,6 +3,7 @@
 //   Guests: pause and play are just for you; next is a vote to skip.
 import { S, can } from '../core/state.js';
 import { isIOS } from '../utils/links.js';
+import { bestPicture } from '../utils/pictures.js';
 
 const ms = 'mediaSession' in navigator ? navigator.mediaSession : null;
 let shown = '';
@@ -34,10 +35,10 @@ export function showOnLockScreen({ title, artist, art, live, playing, position =
   if (!ms) return;
   buttons(live);
   const album = S.room ? `${S.room.name} on JamRoom` : 'JamRoom';
-  const key = [title, artist, art, album].join('|');
+  const picture = bestPicture(art), key = [title, artist, picture, album].join('|');
   if (key !== shown) {
     shown = key;
-    const artwork = art ? [{ src: art, sizes: '480x480' }] : [];
+    const artwork = picture ? [{ src: picture, sizes: '480x480' }] : [];
     artwork.push({ src: `${location.origin}/icons/icon-512.png`, sizes: '512x512', type: 'image/png' });
     try { ms.metadata = new MediaMetadata({ title, artist, album, artwork }); } catch { /* bad artwork address */ }
   }

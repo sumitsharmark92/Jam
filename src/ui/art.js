@@ -1,6 +1,7 @@
 // Covers, and the colour a cover gives to the app.
 import { el } from './dom.js';
 import { hueOf } from './faces.js';
+import { loadPicture } from '../utils/pictures.js';
 
 /** A square cover. Without a picture (or if it fails to load) it shows initials on a colour of its own. */
 export function cover(item, { big = false, small = false, lazy = true } = {}) {
@@ -22,9 +23,8 @@ export function paintCover(c, item, { big = false, small = false, lazy = true } 
   const img = el('img');
   img.alt = ''; img.decoding = 'async'; img.draggable = false;
   if (lazy) img.loading = 'lazy';
-  img.onerror = () => img.remove();
-  img.src = src;
   c.append(img);
+  loadPicture(img, src, () => img.remove());
 }
 
 // ---------- colour ----------
@@ -54,8 +54,7 @@ export function tint(item, theme = 'auto') {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => { let v = fallback; try { v = dominant(img) || [78, 0.02]; } catch { /* picture host doesn't share pixels */ } known.set(src, v); if (asked === src) apply(v); };
-  img.onerror = () => { known.set(src, fallback); if (asked === src) apply(fallback); };
-  img.src = src;
+  loadPicture(img, src, () => { known.set(src, fallback); if (asked === src) apply(fallback); });
 }
 /** The most present strong colour, as OKLCH hue and chroma. Null for black-and-white covers. */
 function dominant(img) {

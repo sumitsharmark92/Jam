@@ -6,6 +6,7 @@ import { on, emit } from '../../core/bus.js';
 import { ask, reply } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
 import { fmt } from '../../utils/format.js';
+import { loadPicture } from '../../utils/pictures.js';
 
 const FONT = 'Bricolage, system-ui, sans-serif';
 const dialog = dialogSetup($('#recapDialog'));
@@ -35,7 +36,7 @@ function wrap(x, text, maxW, maxLines) {
 const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
 const color = v => { const d = document.createElement('canvas').getContext('2d'); d.fillStyle = v; return d.fillStyle; };
 const paint = l => { const h = css('--h'), c = Number(css('--c')); return color(`oklch(${l}% ${(c * (l < 40 ? 0.45 : 1)).toFixed(3)} ${h})`); };
-const picture = src => new Promise(done => { if (!src) return done(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); i.onerror = () => done(null); i.src = src; setTimeout(() => done(null), 4000); });
+const picture = src => new Promise(done => { if (!src) return done(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); loadPicture(i, src, () => done(null)); setTimeout(() => done(null), 8000); });
 
 async function draw(r) {
   const c = $('#recapCanvas'), x = c.getContext('2d');
