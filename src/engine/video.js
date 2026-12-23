@@ -109,6 +109,7 @@ export const videoDeck = {
   playing() { return !v.paused && !v.ended; },
   waiting() { return !v.paused && v.readyState < 3; },
   loaded() { return v.readyState >= 2; },
+  has(t) { const b = v.buffered; for (let i = 0; i < b.length; i++) if (b.start(i) <= t && b.end(i) >= Math.min(t + 0.5, this.duration() || Infinity)) return true; return false; },
   rate(r) { if (Math.abs(v.playbackRate - r) > 0.0005) v.playbackRate = r; },
   volume(x) { v.volume = x; },
   mute(m) { v.muted = m; },

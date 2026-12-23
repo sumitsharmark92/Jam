@@ -35,7 +35,7 @@ export const local = {
 let deck = null;                 // audioDeck, videoDeck or youtubeDeck
 let loadedKey = '', loadedAt = 0; // which item is loaded, and for which start
 let blocked = false, failedId = null;
-let lastSeek = 0, seekLag = 0.05, startLag = 0.04, started = 0, switchLag = 0.08, switched = 0, drift = 0, hushSince = 0, hiddenSince = 0;
+let lastSeek = 0, jumped = 0, seekLag = 0.05, startLag = 0.04, started = 0, switchLag = 0.08, switched = 0, drift = 0, hushSince = 0, hiddenSince = 0;
 let frozenAt = -1, frozenSince = 0, seen = 0;
 
 const reportOnce = new Map();
@@ -68,6 +68,12 @@ function headStart(now) {
   if (deck === loudDeck) return next && next.id !== p.item?.id && loudReady(next) ? 400 : 0; // placed early on the sound card's clock
   return next && next.id !== p.item?.id && next.type === 'audio' && isReady(next) ? switchLag * 1000 : 0;
 }
+
+/**
+ * Is the music from here on already on this device? Then a late start is the device's own, and worth remembering for next time.
+ * A slow download isn't: learning from it would start the next song too early.
+ */
+const onHand = (d, at = d.time()) => (d.has ? isReady(d.item) || d.has(at) : d.loaded());
 
 function deckFor(item) {
   if (item.type === 'youtube') return youtubeDeck;
@@ -180,7 +186,7 @@ function change(p, want, key, now) {
   applyVolume(want);
   if (!soon && !document.hidden && want.kind !== 'youtube') {
     want.load(item, at, false);
-    wakeIn('start', wait - startLag * 1000, () => { if (loadedKey === key && !local.stopped) { want.play(); started = performance.now(); } });
+    wakeIn('start', wait - startLag * 1000, () => { if (loadedKey === key && !local.stopped) { started = onHand(want) ? performance.now() : 0; want.play(); } });
   } else if (!soon && document.hidden && want === audioDeck) {
     // Locked phone: silence would let the system stop us, so run the song muted until its start.
     want.load(item, at, true);
@@ -190,7 +196,7 @@ function change(p, want, key, now) {
     // Loading takes a blink: start where the room will be by then. With a head start, that's the very first note.
     const blink = want.kind === 'youtube' ? 0.2 : Math.max(0, switchLag - Math.max(0, wait) / 1000);
     want.load(item, play.playing && !item.live ? at + blink : at, play.playing);
-    switched = performance.now();
+    switched = isReady(item) ? performance.now() : 0;
   }
   lastSeek = performance.now();
   lockScreen(p);
@@ -215,7 +221,7 @@ function follow(p, now) {
       loadedAt = play.at;
       if (d.playing() && !document.hidden) d.pause();
       if (!item.live && Math.abs(d.time() - play.position) > 0.08) d.seek(play.position);
-      wakeIn('start', play.at - now - startLag * 1000, () => { if (deck === d && !local.stopped) { d.play(); started = performance.now(); } });
+      wakeIn('start', play.at - now - startLag * 1000, () => { if (deck === d && !local.stopped) { started = onHand(d) ? performance.now() : 0; d.play(); } });
     }
     return;
   }
@@ -240,19 +246,21 @@ function follow(p, now) {
   // Learn how slowly this device starts, changes song and jumps, once the sound is moving. Bluetooth can take over half a second.
   const flowing = d.time() - seen > 0.02 && d.time() - seen < 1; seen = d.time();
   const learn = (lag, share, most) => (off > 1.5 ? lag : Math.max(0, Math.min(most, lag - diff * share)));
-  if (started && t - started > 300 && (flowing || t - started > 2000)) { if (flowing) startLag = learn(startLag, 0.5, 0.8); started = 0; }
+  if (started && t - started > 300 && (flowing || t - started > 2000)) { if (flowing) startLag = learn(startLag, 0.5, d.fine ? 0.8 : 0.25); started = 0; }
   if (switched && t - switched > 300 && (flowing || t - switched > 2000)) { if (flowing && d.fine) switchLag = learn(switchLag, off > 0.2 ? 0.9 : 0.6, 1.2); switched = 0; }
   const jumpAt = d.fine ? (document.hidden ? 1 : 0.4) : 0.9;
   if (off > jumpAt) {
     if (t - lastSeek < 2500) return;
     // Jumping takes a moment, so aim a little ahead. If the last jump landed too late, aim that much further.
-    if (d.fine && t - lastSeek < 5000) seekLag = learn(seekLag, 1, 1.5);
+    if (jumped && t - jumped < 5000) seekLag = learn(seekLag, 1, 1.5);
+    const to = expected + (d.fine ? seekLag : 0.25);
+    jumped = d.fine && onHand(d, to) ? t : 0;
     d.rate(1);
-    d.seek(expected + (d.fine ? seekLag : 0.25));
+    d.seek(to);
     lastSeek = t;
     return;
   }
-  if (flowing && t - lastSeek > 400 && t - lastSeek < 1400 && d.fine && lastSeek) seekLag = learn(seekLag, 0.3, 1.5);
+  if (jumped && flowing && t - jumped > 400 && t - jumped < 1400) seekLag = learn(seekLag, 0.3, 1.5);
   if (d.fine) {
     // Close small gaps by playing a touch faster or slower. Nobody can hear it.
     if (off > 0.022) d.rate(1 - Math.max(-0.06, Math.min(0.06, diff * (off > 0.12 ? 0.5 : 0.35))));
@@ -314,7 +322,7 @@ export function freshSound() {
   const on_ = p.play.playing && !local.stopped, soon = p.play.at > now + 30; // about to start: the timer that's running will do it
   deck.reload(p.item.live ? 0 : local.stopped ? local.stoppedAt : on_ && !soon ? position() + local.delay / 1000 + switchLag : Math.max(0, p.play.position), on_ && !soon);
   applyVolume();
-  drift = 0; frozenAt = -1; lastSeek = switched = performance.now();
+  drift = 0; frozenAt = -1; lastSeek = performance.now(); switched = isReady(deck.item) ? lastSeek : 0;
 }
 /** “No sound here?” */
 export function soundAgain() { if (local.remote) setRemote(false); else if (local.stopped || blocked) goLive({ fresh: true }); else freshSound(); }

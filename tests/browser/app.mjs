@@ -658,6 +658,24 @@ await section('Earbuds on a phone', async () => {
   const slow = await phone.run(J(() => ({ jumps: window.__phone.jumps, drift: Math.abs(window.__jam.syncInfo().drift) })));
   check(slow.jumps <= 3 && slow.drift < 60, 'slow earbuds settle instead of jumping on and on', `${slow.jumps} jumps, ${slow.drift} ms from the room`);
 });
+await section('On a slow connection', async () => {
+  const { host, code: c } = await room([], { songs: [song(4), song(1), song(3)] });
+  music.slow = 900; // each song takes this long to answer
+  try {
+    const phone = await join('Priya', { phone: true, url: `${BASE}/?room=${c}`, before: 'window.__jumps = 0; document.addEventListener("seeking", () => window.__jumps++, true);' });
+    await phone.tap('#joinGo'); await playing(phone);
+    await phone.until(J(() => window.__jam.syncInfo().ready), 'the next song on the phone', 20000);
+    await wait(3500);
+    const joined = await phone.run(J(() => Math.abs(window.__jam.syncInfo().drift)));
+    check(joined < 80, 'someone who joins on slow internet catches up with the room', `${joined} ms from it`);
+    await host.run(J(() => window.__jam.socket.emitWithAck('player:seek', { position: 24 }).then(() => {})));
+    await phone.until(J(() => window.__jam.plan().item.ref === 'fake1' && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'the next song', 15000);
+    const off = await phone.run(J(() => { window.__jumps = 0; return window.__jam.syncInfo().drift; }));
+    await wait(3500);
+    const jumps = await phone.run(J(() => window.__jumps));
+    check(Math.abs(off) < 80 && !jumps, 'and the next song starts on time: a slow download teaches the phone nothing wrong', `${off} ms from the room, ${jumps} jumps`);
+  } finally { music.slow = 0; }
+});
 await section('On air with earbuds', async () => {
   const pretend = readFileSync(new URL('./pretend-phone.js', import.meta.url), 'utf8');
   const host = await join('Asha', { phone: true, before: pretend });

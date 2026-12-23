@@ -28,7 +28,8 @@ const escape = s => s.replace(/[^#\w]/g, '');
 
 export function startFakeMusic(port = 4010) {
   const hits = { songs: 0, radio: 0 };
-  const server = http.createServer((req, res) => {
+  const me = { url: `http://localhost:${port}`, hits, slow: 0, close: () => { server.closeAllConnections(); server.close(); } }; // slow: ms before a song answers
+  const answer = (req, res) => {
     const url = new URL(req.url, 'http://x');
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range');
@@ -66,7 +67,8 @@ export function startFakeMusic(port = 4010) {
     }
     if (url.pathname === '/hits') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(hits)); }
     res.writeHead(404); res.end();
-  });
-  return new Promise(ok => server.listen(port, () => ok({ url: `http://localhost:${port}`, hits, close: () => { server.closeAllConnections(); server.close(); } })));
+  };
+  const server = http.createServer((req, res) => (me.slow && req.url.startsWith('/tone') ? setTimeout(answer, me.slow, req, res) : answer(req, res)));
+  return new Promise(ok => server.listen(port, () => ok(me)));
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) startFakeMusic(Number(process.argv[2]) || 4010).then(s => console.log(`Fake music on ${s.url}`));

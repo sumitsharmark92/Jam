@@ -1,6 +1,6 @@
 # What was tested
 
-Version 4.2.4, 23 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 4.2.5, 23 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 ## The real site
 
@@ -35,13 +35,13 @@ These runs also found mistakes that no test at home had shown. In a lively room,
 | Server | 98 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event |
 | Two server copies sharing Redis | 13 | twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis itself going down |
 | Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
-| Whole app | 180 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
-| Whole app, server 0.24 s away | 180 | the same, as if the server were on another continent |
+| Whole app | 183 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
+| Whole app, server 0.24 s away | 183 | the same, as if the server were on another continent |
 | Screens | 876 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, accessibility (axe) |
 
 GitHub repeats them on every push, except the one with the far server.
 
-**Bluetooth earbuds** were reported by a person: with earbuds, the music went silent while everything else could be heard. On a pretend phone that follows Chrome's rules for Android, joining voice sent the music nowhere. After leaving voice, it came out of the ear speaker. Both are fixed there. The same test showed that earbuds which take over half a second to start made the player jump every 2.5 seconds. Now it settles after one or two jumps.
+**Bluetooth earbuds** were reported by a person: with earbuds, the music went silent while everything else could be heard. On a pretend phone that follows Chrome's rules for Android, joining voice sent the music nowhere. After leaving voice, it came out of the ear speaker. Both are fixed there. The same test showed that earbuds which take over half a second to start made the player jump every 2.5 seconds. Now it settles after one or two jumps. The first version of that fix (4.2.4) also learned from slow downloads, so on slow internet the next song began up to a second early. 4.2.5 learns only from songs that are already on the phone, and a test with slow downloads guards it.
 
 **Between two songs** on a hidden page, counted in the sound itself: 9 to 20 thousandths of a second of silence, and every song starts from its first note.
 

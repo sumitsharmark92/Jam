@@ -68,6 +68,8 @@ export const audioDeck = {
   playing() { return !el.paused && !el.ended; },
   waiting() { return !el.paused && el.readyState < 3; },
   loaded() { return el.readyState >= 2; },
+  /** Is the sound from here on already on this device? */
+  has(t) { const b = el.buffered; for (let i = 0; i < b.length; i++) if (b.start(i) <= t && b.end(i) >= Math.min(t + 0.5, this.duration() || Infinity)) return true; return false; },
   bufferedTo() { const b = el.buffered; for (let i = 0; i < b.length; i++) if (b.start(i) <= el.currentTime + 0.2 && b.end(i) >= el.currentTime) return b.end(i); return 0; },
   rate(r) { if (Math.abs(el.playbackRate - r) > 0.0005) el.playbackRate = r; },
   volume(v) { el.volume = v; },

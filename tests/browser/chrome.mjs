@@ -60,7 +60,11 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
       await Promise.race([loaded, wait(8000)]);
       return page;
     },
-    async stop() { child.kill(); await wait(300); rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); },
+    async stop() {
+      const gone = new Promise(r => child.once('exit', r));
+      child.kill(); await Promise.race([gone, wait(3000)]); await wait(200);
+      try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* Chrome is still tidying up. The system clears this folder. */ }
+    },
   };
 }
 
