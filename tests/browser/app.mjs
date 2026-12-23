@@ -24,6 +24,8 @@ const playing = p => p.until(J(() => window.__jam.S.room && !window.__jam.audio.
 /** When each person's song started, on this computer's clock. The difference is what an ear would hear. */
 const startedAt = p => p.run(J(() => { const j = window.__jam, y = window.__yt; const t = j.deck() === 'youtube' ? y.getCurrentTime() : j.deck() === 'video' ? document.querySelector('#fileVideo').currentTime : j.deck() === 'loud' ? j.loudTime() : j.audio.currentTime; return performance.timeOrigin + performance.now() - t * 1000; }));
 const spread = async people => { const s = await Promise.all(people.map(startedAt)); return Math.round(Math.max(...s) - Math.min(...s)); };
+/** Several browsers starting a song at once keep this one computer busy, so allow them a few seconds to settle. */
+const settle = async (people, { good = 40, most = 60 } = {}) => { const first = await spread(people); let now = first; for (let i = 0; i < 10 && now >= good; i++) { await wait(500); now = await spread(people); } return { ok: first < 150 && now < most, note: `${first} ms apart${now === first ? '' : `, then ${now}`}` }; };
 const add = (p, tracks, mode = 'queue') => p.run(J((t, m) => new Promise(r => window.__jam.socket.timeout(5000).emit('song:add', { tracks: t, mode: m }, (e, x) => r(x)))), [].concat(tracks), mode);
 const code = p => p.run(J(() => window.__jam.S.roomCode));
 const menu = async (p, label) => { await p.tap('#roomMenuBtn'); await p.run(J(l => [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click()), label); await wait(300); };
@@ -54,6 +56,9 @@ await section('First visit', async () => {
   const a = await join('', { phone: true });
   check(await a.run(J(() => !document.querySelector('#hero').hidden)), 'a new visitor sees what JamRoom is');
   await a.until(J(() => document.querySelectorAll('.strip .card .hit').length > 8), 'shelves');
+  await wait(1500);
+  const moving = await a.run(J(() => document.getAnimations().length));
+  check(moving < 12, 'a quiet page lets the phone rest', `${moving} things moving`);
   const hue = await a.run(J(() => document.documentElement.style.getPropertyValue('--h')));
   await a.tap('.card .hit');
   await playing(a);
@@ -75,8 +80,8 @@ await section('First visit', async () => {
 await section('Friends join and stay in step', async () => {
   const { host, friends: [phone, laptop], code: c } = await room(['Priya', 'Kabir']);
   await wait(3500);
-  const ms = await spread([host, phone, laptop]);
-  check(ms < 60, 'three devices play the same moment', `${ms} ms apart`);
+  const three = await settle([host, phone, laptop]);
+  check(three.ok, 'three devices play the same moment', three.note);
   check(await phone.run(J(() => document.querySelectorAll('#lineFaces .pack .face').length === 3)), 'everyone’s face rides the line');
   const late = await join('Meera', { phone: true, url: `${BASE}/r/${c}` });
   await late.until(J(() => document.querySelector('#joinDialog').open && document.querySelector('#joinHost').textContent.includes('Asha')), 'the invite page');
@@ -84,7 +89,8 @@ await section('Friends join and stay in step', async () => {
   await late.tap('#joinGo');
   await playing(late);
   await wait(2500);
-  check((await spread([host, late])) < 80, 'someone who joins mid-song lands in the same spot', `${await spread([host, late])} ms apart`);
+  const landed = await settle([host, late]);
+  check(landed.ok, 'someone who joins mid-song lands in the same spot', landed.note);
 
   await host.tap('#playBtn');
   await phone.until(J(() => window.__jam.audio.paused), 'the pause');
@@ -99,11 +105,8 @@ await section('Friends join and stay in step', async () => {
   check((await spread([host, phone, laptop])) < 60, 'moving along the line moves everyone', `${await spread([host, phone, laptop])} ms apart`);
   await phone.until(J(() => window.__jam.plan().item.title === 'Copper Wire' && window.__jam.audio.currentTime > 1.5), 'the next song', 15000);
   await wait(1500);
-  // Four browsers starting a song at once keep this one computer busy, so allow a moment to settle.
-  const four = [host, phone, laptop, late], first = await spread(four);
-  let settled = first;
-  for (let i = 0; i < 10 && settled >= 40; i++) { await wait(500); settled = await spread(four); }
-  check(first < 150 && settled < 60, 'the next song starts together too', `${first} ms apart, then ${settled}`);
+  const four = await settle([host, phone, laptop, late]);
+  check(four.ok, 'the next song starts together too', four.note);
   const length = await laptop.run(J(() => window.__jam.S.room.media.duration));
   check(Math.abs(length - 26.4) < 0.1, 'its real length replaces the catalogue’s, so nothing is cut off at the end', `${length} s instead of 27`);
 });
@@ -315,8 +318,8 @@ await section('Loud mode', async () => {
   const all = [host, phone, third];
   await Promise.all(all.map(loud));
   await wait(4000);
-  const apart = await spread(all);
-  check(apart < 5, 'three devices play the same moment, by their sound cards’ own clocks', `${apart} ms apart`);
+  const apart = await settle(all, { good: 5, most: 5 });
+  check(apart.ok, 'three devices play the same moment, by their sound cards’ own clocks', apart.note);
   // Lining up by ear, with a pretend room: phone 2 is heard 60 ms late, phone 3 is 25 ms early.
   await phone.run(J(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -540,6 +543,8 @@ await section('Voice and screen', async () => {
   await laptop.until(J(() => document.querySelector('.screen video')?.videoWidth > 0), 'the shared screen', 15000);
   check((await laptop.text('.screen .row span')).includes('Asha is sharing'), 'friends see the shared screen live');
   await host.tap('#shareBtn');
+  await wait(700);
+  if (await host.run(J(() => document.querySelector('#shareBtn').textContent === 'Stop sharing'))) await host.tap('#shareBtn'); // Chrome's own bar slid in and moved the button away from the finger
   await laptop.until(J(() => !document.querySelector('.screen')), 'the end of sharing');
   check(true, 'stopping ends it for everyone');
 });
@@ -760,7 +765,7 @@ await section('A jam without internet', async () => {
     await friend.until(J(() => window.__jam.plan().item?.title === 'Offline Song 5' && window.__jam.audio.currentTime > 0.6), 'the next song', 20000);
     check(true, 'and so does the queue');
     if (process.env.SHOTS) await friend.shot(`${process.env.SHOTS}/offline-room.png`);
-    await host.run(J(() => window.__jam.socket.emit('room:leave', {})));
+    await host.run(J(() => { window.__jam.socket.emit('room:leave', {}); }));
   } finally { server = await startServer(PORT, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000' }); }
 });
 

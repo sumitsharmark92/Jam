@@ -3,7 +3,7 @@
 import * as store from './store.js';
 import { config } from './config.js';
 import { shareSecret, signInWithGoogle } from './auth.js';
-import { visitor } from './limits.js';
+import { bucket, visitor } from './limits.js';
 import { log, count, gauge, timing } from './log.js';
 import { rooms, net, hooks, canControl, exclusive, forget, gameOn, refresh } from './rooms/model.js';
 import { arm } from './rooms/playback.js';
@@ -45,6 +45,13 @@ export function attachJam(io) {
       room: () => rooms.get(socket.data.room), me: () => ctx.room()?.users.get(socket.id), allowJoin: () => lifecycle.allowJoin(ctx.ip),
     };
     socket.emit('hello', { version: config.version });
+
+    // Whatever a browser sends, a mistake in one handler must never stop the server for everyone. Floods are ignored.
+    const listen = socket.on.bind(socket), flood = bucket(1500, 150);
+    socket.on = (event, fn) => listen(event, async (...args) => {
+      if (event !== 'disconnect' && event !== 'disconnecting' && flood()) return;
+      try { await fn(...args); } catch (e) { log.warn('bad_message', { event, message: e.message }); count('action_errors'); }
+    });
 
     /** A room action: takes the room's turn with its newest state, checks who's asking, runs the handler, answers once.
      *  `own`: the handler looks something up first, and calls exclusive() itself when it's ready to change the room. */

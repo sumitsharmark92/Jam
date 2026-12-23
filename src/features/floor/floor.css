@@ -62,6 +62,8 @@
 .floor-join { display: none; }
 @media (min-width: 900px) { .floor-join { position: absolute; left: 1.6rem; bottom: 1.4rem; display: flex; gap: .9rem; align-items: center; } .floor-join .qr { width: 104px; padding: 7px; } .floor-join > span { display: grid; } .floor-join .num { font-stretch: 75%; font-weight: 800; font-size: 1.9rem; line-height: 1.1; letter-spacing: .05em; } }
 @media (max-width: 899px) { .floor-scene { --horizon: 36%; } .floor-poster { top: calc(var(--horizon) - 24cqh); width: min(24cqh, 40cqw); } .dancer { --size: min(27cqh, 31cqw); } .stack { --w: 11cqw; } .floor-moves { gap: .35rem; padding: 0 .6rem; } .floor-moves .btn { flex: 1 1 auto; padding: 0 .3rem; min-width: 0; font-size: var(--fs-sm); } .dancer.dj { transform: translate(50cqw, -6.5cqh) scale(.8); } }
+/* A full floor: people move as a whole. Hundreds of arms and legs would keep a phone too busy. */
+.crowded .dancer:not(.jump, .arms, .wave, .clap) .cutout * { animation: none; }
 /* The music is paused, or someone asked for less motion: people stand, and moves become a small hop of the name. */
 .still .fig, .still .cutout *, .still .head, .still .disc .cover, .still .stack i, .still .floor-plane i { animation-play-state: paused; }
 .calm .floor :is(.fig, .cutout *, .head, .disc .cover, .stack i, .floor-plane i) { animation: none !important; } .calm .dancer { transition: none; }

@@ -1,9 +1,12 @@
 // The real site, with real music from the real internet, in real Chrome. Run it after a deploy; GitHub does it
 // when this file changes, or when you start "Live site" under Actions.
 //   xvfb-run -a node tests/browser/live.mjs https://sumit-labs.me [folder for pictures]
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { startChrome } from './chrome.mjs';
+import { together, tune, withoutInternet } from './live-together.mjs';
 import { person, until, wait } from '../helpers.mjs';
 
 const SITE = (process.argv[2] || 'https://sumit-labs.me').replace(/\/+$/, ''), out = process.argv[3] || '';
@@ -198,6 +201,12 @@ try {
 
   await send(phone, 'room:end', {});
   check(!phone.errors.length && !friend.errors.length, 'no errors on the pages', [...phone.errors, ...friend.errors].join(' | ').slice(0, 400));
+
+  // ---------- things to do together, and a jam with the internet switched off ----------
+  await together({ chrome, site: SITE, check, shot, songs: real.slice(10, 13).map(ref) });
+  const song = path.join(tmpdir(), 'Tune.wav');
+  writeFileSync(song, tune());
+  await withoutInternet({ site: SITE, check, shot, files: [song] });
 } catch (e) { console.error(e); failed++; } finally { await chrome.stop(); }
 console.log(failed ? `\n${failed} problem(s)` : '\nThe live site works');
 process.exit(failed ? 1 : 0);

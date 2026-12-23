@@ -88,7 +88,7 @@ export function songCard(t) {
   li.append(btn('hit', '', () => tapSong(t), { aria: `Play ${t.title}${t.author ? ` by ${t.author}` : ''}` }), more);
   return li;
 }
-export const skeletonRows = (n = 6) => el('ul', 'songs', ...Array.from({ length: n }, () => el('li', 'song', el('span', 'cover skeleton'), el('span', 'what', bar('62%'), bar('38%')))));
+export const skeletonRows = (n = 6) => el('ul', 'songs arriving', ...Array.from({ length: n }, () => el('li', 'song', el('span', 'cover skeleton'), el('span', 'what', bar('62%'), bar('38%')))));
 const bar = w => { const s = el('span', 'skeleton'); s.style.cssText = `height:13px;width:${w};margin:.2rem 0`; return s; };
 export const skeletonCards = (n = 8) => Array.from({ length: n }, () => el('li', 'card', el('span', 'cover skeleton'), bar('80%'), bar('50%')));
 

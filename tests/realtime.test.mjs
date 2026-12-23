@@ -2,6 +2,7 @@
 //   node --test tests/realtime.test.mjs            (add REDIS_TEST_URL to also test two server copies)
 import test, { after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { startFakeMusic, DURATIONS } from './fake-music.mjs';
 import { person, startServer, until, wait } from './helpers.mjs';
 import { positionAt } from '../shared/timeline.js';
@@ -865,5 +866,38 @@ describe('HTTP', () => {
     const html = await (await fetch(`${base}/r/${state.code}`)).text();
     assert.ok(html.includes('&lt;script&gt;') && !html.includes('<script>'));
     assert.ok(html.includes(`/?room=${state.code}`));
+  });
+  test('odd requests get an answer, and never a look inside', async () => {
+    const report = await fetch(`${base}/api/report`, { method: 'POST', body: JSON.stringify({ message: { toString: 1 } }), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(4000) });
+    assert.equal(report.status, 200);
+    for (const odd of ['/r/%E0%A4%A', '/api/room/%E0%A4%A']) {
+      const r = await fetch(base + odd, { signal: AbortSignal.timeout(4000) });
+      assert.equal(r.status, 400);
+      assert.doesNotMatch(await r.text(), /node_modules|URIError|file:/);
+    }
+  });
+});
+
+describe('nonsense', () => {
+  // The names of all events and fields come from the server's own files, so features added later are covered too.
+  const code = readdirSync('server', { recursive: true }).filter(f => f.endsWith('.js')).map(f => readFileSync(`server/${f}`, 'utf8')).join('\n');
+  const found = pattern => [...new Set([...code.matchAll(pattern)].map(m => m[1]))];
+  const events = found(/\b(?:on|wrap|relay)\('([a-z]+(?::[a-z]+)?)'/g).filter(e => !/^(dis)?connect/.test(e)), fields = found(/\bp\??\.([a-zA-Z]+)/g);
+  const all = v => Object.fromEntries(fields.map(f => [f, v])), odd = { toString: 1, valueOf: 1 }; // can't be made into text or a number
+  test('whatever a browser sends, the server stays up for everyone else', async () => {
+    assert.ok(events.length > 70 && events.includes('friends:hello') && fields.length > 60);
+    const good = who('Good');
+    const { state } = await good.create();
+    await Promise.all([undefined, null, 7, 'x', [], [null], odd, all(odd), all([odd]), all(null), all(-1), all({}), all('__proto__'), all('x'.repeat(5000))].map(async nonsense => {
+      const inside = who('Inside'), outside = who('Outside');
+      await inside.create();
+      await inside.ask('song:add', { track: fake(1), mode: 'now' });
+      for (const event of [...events, 'error']) for (const p of [inside, outside]) p.socket.emit(event, nonsense, () => {});
+      await wait(300);
+      inside.close(); outside.close();
+    }));
+    assert.equal(server.child.exitCode, null, 'the server stopped');
+    assert.ok((await good.ask('chat:send', { text: 'still here?' })).ok);
+    assert.ok((await who('Later').join(state.code)).ok);
   });
 });

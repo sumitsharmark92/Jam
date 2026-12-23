@@ -57,7 +57,9 @@ function shelfBox([id, title, cls = '']) {
   const strip = el('ul', `strip ${cls}`, ...skeletonCards());
   const box = el('section', 'shelf', el('div', 'shelf-head', el('h2', null, title)), strip);
   const fill = async () => {
+    strip.classList.add('arriving');
     const items = await load(id);
+    strip.classList.remove('arriving');
     if (items?.length) return strip.replaceChildren(...items.slice(0, 24).map(songCard));
     if (items) return box.remove(); // nothing on this shelf today
     strip.replaceChildren(el('li', 'empty', el('span', null, 'This shelf didn’t load.'), btn('btn small', 'Try again', () => { strip.replaceChildren(...skeletonCards()); fill(); })));

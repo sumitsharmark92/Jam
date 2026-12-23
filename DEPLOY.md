@@ -53,6 +53,7 @@ Set them on the host that needs them, then redeploy. Every setting is explained 
 | `LIVE_URL` | Vercel | where the live server is |
 | `SITE_URL` | Render | which websites may use the live server. Add new addresses here, or their visitors can't connect |
 | `REDIS_URL` | Render | the room storage |
+| `SESSION_SECRET` | Render | signs people's passes and seals links to planned parties. Already set. If it changes, party links sent before stop working |
 | `SITE_OWNER`, `SITE_CONTACT` | Vercel | who runs the site, on the privacy and terms pages |
 | `YOUTUBE_API_KEY` | both | YouTube search (free, from Google Cloud). Pasted links work without it |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Vercel | voice and screen sharing on strict networks |

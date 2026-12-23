@@ -19,7 +19,7 @@ export async function startServer(port, env = {}) {
   process.on('exit', () => child.kill('SIGKILL')); // never leave a server behind
   const base = `http://localhost:${port}`;
   await until(async () => { try { return (await fetch(`${base}/healthz`)).ok; } catch { return false; } }, { what: 'the server to start' });
-  return { base, child, stop: () => new Promise(r => { child.once('exit', r); child.kill('SIGTERM'); }) };
+  return { base, child, stop: () => new Promise(r => { if (child.exitCode !== null) return r(); child.once('exit', r); child.kill('SIGTERM'); }) };
 }
 
 /** A person: connects, keeps the room's state up to date the way the browser does. */

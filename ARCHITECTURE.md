@@ -27,11 +27,13 @@ src/                 the website
   core/              what every feature uses: events, room state, connection, clock, pages
   engine/            playing music: audio, video, early loading, own files, lock screen
   features/          one folder per feature, each with its code, styles and HTML
+  offline/           the live server's room code, packed for a phone (jam without internet)
   ui/                shared pieces: colours and type (base.css), menus, faces, covers
   utils/             small helpers without any interface
 shared/timeline.js   the timeline maths, for server and browser
 server/              the live server
-  rooms/             what happens in rooms: playback, queue, chat, people, game, sharing
+  rooms/             what happens in rooms: playback, queue, chat, people, game, plans, shows
+  friends.js         who is online among friends. Keeps nothing
   sources/           where music comes from: audius, radio, youtube, jamendo
   store.js           Redis, when there is one
 api/                 the same routes as small Vercel Functions
@@ -48,14 +50,14 @@ Browsers let a page keep playing in the background as long as sound keeps coming
 2. **Loads the next songs early**, whole, into memory. A sleeping phone's network is slow.
 3. **Changes song 0.3 s before the end** (`HANDOVER_MS`). If the element ever reached the end, some phones would put the page to sleep right there. Starting takes each device a blink, so it learns how long and begins that much early (`headStart`): the first note is on time and nothing of it is lost.
 4. **Counts time in a worker** (`ticker.js`), because page timers slow to once a minute in the background.
-5. **Corrects small drift by changing speed** by a fraction of a percent. Jumping would click.
+5. **Corrects small drift by changing speed**, usually by less than 1%, without changing the pitch. Jumping would click.
 6. **Hands the lock screen its buttons** (`lockscreen.js`). Hosts control the room there; for guests, pause means "just me" and next is a vote.
 
 YouTube is the exception, on purpose: its rules require the player to be visible, so it stops when the screen locks and slides back in step when you return.
 
 ## Rooms and several servers
 
-The server sends a room in slices (`meta`, `play`, `queue`, `people`, `game`, `history`), so a vote sends the queue and nothing else. Browsers keep the newest version of each slice.
+The server sends a room in slices (`meta`, `play`, `queue`, `people`, `pins`, `loud`, `game`, `history`), so a vote sends the queue and nothing else. Browsers keep the newest version of each slice.
 
 With Redis, any number of server copies can share the work. Two people can then act on one room at the same moment on different copies, so every change goes through `exclusive(room, fn)` in `server/rooms/model.js`: take the room's turn, start from the newest saved version, change it, save it, give the turn back. Answers go out only after saving. **Look things up on the internet before calling it, never inside**, or the whole room waits.
 
@@ -63,11 +65,38 @@ If Redis goes away, rooms carry on from memory and agree again when it's back. I
 
 Without Redis, one server keeps rooms in memory. After a restart, the first person back brings the room with them. Everyone holds a signed pass that says who they were, so nobody can come back as the host who wasn't.
 
+## Loud mode: many phones as one speaker
+
+In one room, 20 thousandths of a second between two phones already sounds like an echo. An `<audio>` element can't be steered that finely, so `src/engine/loud.js` plays the song through Web Audio, asks the sound card which sample is leaving it right now, and changes speed by at most 0.4% until that matches the room's timeline.
+
+What no browser can know is the delay after the sound card: the amplifier, or Bluetooth. **Line up the phones** measures it. Each phone plays a chirp in turn, one phone records them, and `chirp.js` finds each chirp in the recording and works out who is late. The recording never leaves that phone.
+
+When the screen locks, a phone goes back to the ordinary player, which may run in the background.
+
+## A planned party needs no server memory
+
+A party's day, name and host are inside its link, sealed with `SESSION_SECRET`. So a link sent a week ahead still opens a room, even if the server has forgotten everything since. Phones that are already waiting start the first song on their own clocks.
+
+## A jam without internet
+
+`src/offline/` packs the room code of the live server (`server/rooms/`, unchanged) into a file the browser keeps. The host's phone runs it. The few things a browser doesn't have, like Node's crypto, come from small stand-ins in `src/offline/shims/`.
+
+```
+ the app ── core/socket.js ──┬── live server          (normally)
+                             └── a line to the host   (no internet)
+```
+
+`core/socket.js` is the only place that knows the difference, so no feature had to change. Two phones find each other by scanning a code from each other's screen (`link.js`): it holds what WebRTC needs to connect them over the hotspot. Songs, chat and votes then go through that connection.
+
+## Friends without accounts
+
+Two people who add each other share a random key, kept only in their browsers. While both are online they wait at the same address on the server, which is a hash of that key, and tell each other what they're playing. The server passes it on and keeps nothing. Joining a friend always takes a yes, unless they've said friends can walk in.
+
 ## Rules the code follows
 
 - **The server decides.** Browsers hide buttons you can't use, but every action is checked again on the server.
 - **Features don't import each other's insides.** They use events (`core/bus.js`); each feature's first lines say which it sends and listens for.
-- **Nothing is trusted because a browser said it.** Songs are looked up again at their source, names are cleaned, and text is only ever added to the page as text.
+- **Nothing is trusted because a browser said it.** Songs are looked up again at their source, names are cleaned, and text is only ever added to the page as text. A test sends nonsense to every event, and finds new events by itself.
 - **Logs never hold** names, messages, room codes or addresses.
 
 ## Adding a feature

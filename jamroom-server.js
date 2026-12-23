@@ -25,18 +25,20 @@ const headers = { ...h.securityHeaders };
 if (config.fakeMusic) headers['Content-Security-Policy'] = headers['Content-Security-Policy'].replace(/(img-src|media-src|connect-src)/g, `$1 ${config.fakeMusic}`);
 app.use((req, res, next) => { for (const [k, v] of Object.entries(headers)) res.setHeader(k, v); next(); });
 app.use((req, res, next) => { if (!h.crossSite(req, res)) next(); });
-app.get('/api/config', h.configHandler);
-app.get('/api/search', h.searchHandler);
-app.get('/api/browse', h.browseHandler);
-app.all('/api/library', h.libraryHandler);
-app.post('/api/report', h.reportHandler);
-app.get('/api/room/:code', (req, res) => h.roomHandler(req, res, req.params.code));
-app.get('/r/:code', (req, res) => h.inviteHandler(req, res, req.params.code));
-app.get('/calendar', h.calendarHandler);
-app.get('/healthz', h.healthHandler);
-app.get('/readyz', h.readyHandler);
-app.get('/api/sources', h.sourcesHandler);
-app.get('/metrics', h.metricsHandler);
+// Express doesn't notice when an async route fails. Then nobody would answer the browser.
+const safe = route => async (req, res, next) => { try { await route(req, res, req.params.code); } catch (e) { next(e); } };
+app.get('/api/config', safe(h.configHandler));
+app.get('/api/search', safe(h.searchHandler));
+app.get('/api/browse', safe(h.browseHandler));
+app.all('/api/library', safe(h.libraryHandler));
+app.post('/api/report', safe(h.reportHandler));
+app.get('/api/room/:code', safe(h.roomHandler));
+app.get('/r/:code', safe(h.inviteHandler));
+app.get('/calendar', safe(h.calendarHandler));
+app.get('/healthz', safe(h.healthHandler));
+app.get('/readyz', safe(h.readyHandler));
+app.get('/api/sources', safe(h.sourcesHandler));
+app.get('/metrics', safe(h.metricsHandler));
 app.use(express.static(path.join(dir, 'dist'), {
   extensions: ['html'], // /privacy and /terms
   setHeaders(res, file) {
@@ -46,7 +48,16 @@ app.use(express.static(path.join(dir, 'dist'), {
     else res.setHeader('Cache-Control', has('icons') ? 'public, max-age=604800' : 'public, max-age=3600');
   },
 }));
-app.use((req, res) => res.status(404).sendFile(path.join(dir, 'dist', '404.html')));
+const notFound = path.join(dir, 'dist', '404.html');
+app.use((req, res) => res.status(404).sendFile(notFound));
+// Something broke, or an address made no sense. Say so without showing our file names.
+app.use((e, req, res, next) => {
+  if (res.headersSent) return next(e);
+  const status = e.status >= 400 && e.status < 500 ? e.status : 500;
+  if (status === 500) log.error('request', e);
+  if (req.path.startsWith('/api/')) return res.status(status).json({ ok: false });
+  res.status(status).sendFile(notFound);
+});
 
 const server = http.createServer(app);
 const io = new Server(server, SOCKET_OPTIONS);

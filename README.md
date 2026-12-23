@@ -20,7 +20,21 @@ Listen together: the same song at the same second on every phone, even with the 
 
 **A room that runs itself:** votes move songs up, half the room can skip one, "take turns" mixes everyone's songs fairly, and autoplay carries on when the queue runs out. Hosts can add co-hosts, approve songs first, lock the room, mute or remove people.
 
-**Things to do together:** chat with replies and reactions, voice over the music, screen sharing from a laptop, Guess the Song, a big-screen party view, and a recap at the end.
+**Things to do together**
+- **Reactions that stay on the song.** Tap 🔥 at the drop and it's pinned to that second, for everyone who hears it later
+- **Group picks:** songs chosen from what everyone in the room likes, with "Mix us" to queue a whole set
+- **Planned parties:** pick a day and time, friends say they're coming, and the music starts by itself
+- **Loud mode:** phones lying in one room play as one big speaker, and the sound can walk around them
+- **Radio shows:** talk over the music while everyone listens; listeners can ask to speak
+- **Dance floor:** everyone in the room as a dancer, with the DJ at the decks. Good on a TV
+- **Films you all have:** each person picks their own copy, and they play in step, with chat over the picture
+- Chat, voice, screen sharing from a laptop, Guess the Song, a big-screen party view, and a recap at the end
+
+**Friends, without accounts:** add someone you met in a room, see what they're playing on Home, and ask to join. One switch makes you invisible.
+
+**A party code for guests:** they scan it, add songs and vote, and their phones stay silent.
+
+**No internet?** One phone turns on its hotspot, the others scan a code from its screen, and songs travel from phone to phone. Chat, votes and reactions work too. Everyone needs to have opened the site once before.
 
 **Things for just you:** pause only yourself and slide back in, sleep timer, use the phone as a remote, liked songs and playlists.
 
@@ -54,7 +68,9 @@ On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Resu
 - **YouTube stops when the phone locks.** YouTube allows playback only while its player can be seen. The app marks those songs "Screen on", and a host can turn on a "Pocket room" that leaves them out.
 - **On an iPhone, use Safari** rather than the Home Screen icon. Apple has open bugs where installed web apps stop between songs.
 - **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste one of their links and JamRoom searches for the song by name instead.
-- **Voice and screen sharing connect people directly.** A few strict office and college networks block that. A TURN server fixes it (`TURN_URL`).
+- **Voice, radio shows and screen sharing connect people directly.** A few strict office and college networks block that. A TURN server fixes it (`TURN_URL`).
+- **A radio show has up to 30 listeners per speaker,** because each speaker's own phone sends their voice.
+- **Streaming films can't be shared.** Netflix, Prime Video and others lock their videos, so JamRoom plays files that everyone has.
 
 ## Find your way around
 

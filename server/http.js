@@ -44,9 +44,11 @@ const json = (res, status, body, cache = 'no-store') => {
 const query = req => new URL(req.url, 'http://local').searchParams;
 async function readBody(req, max) {
   if (req.body && typeof req.body === 'object') return req.body;
-  let raw = '';
-  for await (const chunk of req) { raw += chunk; if (raw.length > max) throw Object.assign(new Error('Too large'), { status: 413 }); }
-  try { return JSON.parse(raw || '{}'); } catch { return {}; }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) { size += chunk.length; if (size <= max) chunks.push(chunk); } // anything longer is read to its end, but not kept
+  if (size > max) throw Object.assign(new Error('Too large'), { status: 413 });
+  try { return JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { return {}; }
 }
 
 /** Lets the website call this server when it lives at another address (SITE_URL). Returns true when the request is done. */
@@ -204,7 +206,7 @@ const allowReport = windowLimit(20, 60 * 1000);
 export async function reportHandler(req, res) {
   if (!allowReport(visitor(req))) return json(res, 429, { ok: false });
   const body = await readBody(req, 8000).catch(() => ({}));
-  const pick = (k, n) => String(body?.[k] ?? '').slice(0, n);
+  const pick = (k, n) => (typeof body?.[k] === 'string' ? body[k] : '').slice(0, n);
   count('client_errors');
   // Room codes work like keys, so they're taken out before anything is logged.
   const hide = s => s.replace(/([?&]room=|\/r\/)[A-Z0-9]{6}/gi, '$1(code)');

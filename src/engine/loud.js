@@ -57,7 +57,8 @@ function readClocks() {
   const p = performance.now(), c = ctx.currentTime * 1000, s = ctx.getOutputTimestamp?.();
   keep(page, serverNow() - p);
   keep(madeAt, c - p);
-  keep(heardAt, s?.performanceTime > 0 && s.contextTime > 0 ? s.contextTime * 1000 - s.performanceTime : c - p - (ctx.outputLatency || ctx.baseLatency || 0) * 1000);
+  const told = s?.performanceTime > 0 && s.contextTime > 0 && Math.abs(s.performanceTime - p) < 1000 && Math.abs(s.contextTime * 1000 - c) < 1000; // some browsers answer with zeros or nonsense
+  keep(heardAt, told ? s.contextTime * 1000 - s.performanceTime : c - p - (ctx.outputLatency || ctx.baseLatency || 0) * 1000);
 }
 /** The sound-clock second at which something must be placed to be heard at this server time. */
 const soundTime = server => (server - loud.trim - middle(page) + middle(heardAt)) / 1000;
@@ -67,9 +68,11 @@ const serverTime = c => c * 1000 - middle(heardAt) + middle(page) + loud.trim;
 // ---------- songs, decoded ----------
 const songs = new Map(); // key -> { state: loading | ready | failed, buffer }
 const fits = m => m?.type === 'audio' && !m.live && !m.hidden && !(m.duration > MAX_SECONDS);
-export const loudReady = m => fits(m) && songs.get(keyOf(m))?.state === 'ready';
+/** Ready to play it here. While a call has the sound card, the ordinary player steps in. */
+export const loudReady = m => ctx?.state === 'running' && fits(m) && songs.get(keyOf(m))?.state === 'ready';
 /** Decodes the song that's on, then the next. Everything else is forgotten: a decoded song is big. */
 export function prepareLoud(items, done) {
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
   const want = items.filter(fits), keys = new Set(want.map(keyOf));
   for (const k of songs.keys()) if (!keys.has(k)) songs.delete(k);
   for (const m of want) {

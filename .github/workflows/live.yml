@@ -1,11 +1,11 @@
-# Opens the real site in real Chrome with real music: a first visit, a friend joining, a locked phone, radio.
+# Opens the real site in real Chrome with real music: a first visit, a friend joining, a locked phone, radio, and the rest.
 # Pictures of what it saw are attached to the run. Start it by hand after a deploy: Actions, "Live site", Run workflow.
 name: Live site
 
 on:
   workflow_dispatch:
   push:
-    paths: ['tests/browser/live.mjs', '.github/workflows/live.yml']
+    paths: ['tests/browser/live.mjs', 'tests/browser/live-together.mjs', '.github/workflows/live.yml']
 
 permissions:
   contents: read
@@ -13,7 +13,7 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

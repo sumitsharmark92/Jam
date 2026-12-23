@@ -79,6 +79,7 @@ function draw() {
   const art = m && !m.hidden ? m : { title: S.room.name };
   for (const [node, big] of [[$('#floorCover'), true], [$('#discA'), false], [$('#discB'), false]]) paintCover(node, art, { big, lazy: false });
   scene.classList.toggle('still', !isPlaying());
+  scene.classList.toggle('crowded', list.length > 12);
   for (const [pid, d] of figures) if (!list.some(u => u.pid === pid)) { d.remove(); figures.delete(pid); seats.delete(pid); }
   for (const u of [...list].sort((a, b) => a.joined - b.joined)) {
     const sig = `${u.name}|${u.face}|${u.photo}`;

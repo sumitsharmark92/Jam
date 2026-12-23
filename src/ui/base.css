@@ -203,8 +203,10 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 }
 
 /* ---------- waiting and empty ---------- */
-.skeleton { background: var(--surface-2); border-radius: var(--r-s); animation: breathe 1.4s ease-in-out infinite alternate; }
-@keyframes breathe { to { background: var(--surface-3); } }
+.skeleton { background: var(--surface-3); border-radius: var(--r-s); }
+/* The list breathes as one, and only while something is on its way: hundreds of separate little breaths kept phones busy. */
+.arriving { animation: breathe 1.4s ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: .85; } to { opacity: .5; } }
 .spinner { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid color-mix(in oklab, currentColor 25%, transparent); border-top-color: currentColor; animation: turn .8s linear infinite; display: inline-block; flex: none; }
 @keyframes turn { to { transform: rotate(1turn); } }
 .empty { display: grid; justify-items: start; gap: .5rem; padding: 1.5rem 0; color: var(--muted); max-width: 44ch; }

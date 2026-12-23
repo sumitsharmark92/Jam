@@ -30,7 +30,8 @@ export function register(on, socket, { ack }) {
 
   // "I'm here": joins this browser to its friendships. The friends who are online answer with what they're doing.
   socket.on('friends:hello', (p, cb) => {
-    const keys = [...new Set(Array.isArray(p?.keys) ? p.keys.filter(k => KEY.test(k)) : [])].slice(0, MAX_FRIENDS);
+    if (!p || typeof p !== 'object') return ack(cb)({ ok: false });
+    const keys = [...new Set(Array.isArray(p.keys) ? p.keys.filter(k => KEY.test(k)) : [])].slice(0, MAX_FRIENDS);
     if (sayWait()) return ack(cb)({ ok: false });
     me = { name: clean(p.name, 24), face: cleanFace(p.face) };
     const ids = keys.map(idOf);

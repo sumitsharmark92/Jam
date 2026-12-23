@@ -36,6 +36,7 @@ export const socket = {
   volatile: { emit(event, ...args) { if (line) line.emit(event, args); else net.volatile.emit(event, ...args); } },
   connect() { if (!line) net.connect(); },
 };
+Object.defineProperty(socket, 'io', { get: () => net.io }); // only for the tests, which pull its plug
 /** Switches to a friend's phone, or back to the live server with null. */
 export function attachLine(next) {
   if (line && line !== next) { const old = line; line = null; old.close(); tell('disconnect', 'offline jam over'); }
