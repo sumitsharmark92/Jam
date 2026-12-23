@@ -49,7 +49,8 @@ export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}
     return c.exp * 1000 > Date.now() ? c : 'bad';
   };
   /** Runs one of the database's doors the way Supabase's API does: as the caller's role, with their token's claims. */
-  const rpc = (fn, args, { role = 'anon', claims = null } = {}) => db.transaction(async tx => {
+  const rpc = (fn, args, { role = 'anon', claims = null, headers = {} } = {}) => db.transaction(async tx => {
+    await tx.query("select set_config('request.headers', $1, true)", [JSON.stringify(headers)]);
     await tx.query("select set_config('request.jwt.claims', $1, true)", [claims ? JSON.stringify(claims) : '']);
     await tx.query("select set_config('role', $1, true)", [role]);
     const names = Object.keys(args);
@@ -74,7 +75,7 @@ export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.slice(13);
       if (!['api', 'record', 'account'].includes(fn)) return [404, { code: 'PGRST202', message: 'Could not find the function' }];
-      try { return [200, await rpc(fn, body, { role: key === SECRET ? 'service_role' : claims ? 'authenticated' : 'anon', claims })]; } catch (e) { return [e.code === '42501' ? 403 : 400, { code: e.code, message: e.message }]; }
+      try { return [200, await rpc(fn, body, { role: key === SECRET ? 'service_role' : claims ? 'authenticated' : 'anon', claims, headers: passedOn(req) })]; } catch (e) { return [e.code === '42501' ? 403 : 400, { code: e.code, message: e.message }]; }
     }
     if (path === '/auth/v1/token') {
       if (query.get('grant_type') === 'password') {
@@ -124,6 +125,9 @@ export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}
     return [404, { message: 'not found' }];
   }
 
+  /** What Supabase's front passes on: the visitor's own claim, with the address it saw itself behind it and in a header of its own.
+   *  Tests come from one computer, so "x-test-address" says who the visitor is. */
+  const passedOn = req => { const ip = req.headers['x-test-address'] || req.socket.remoteAddress; return { 'content-type': 'application/json', 'cf-connecting-ip': ip, 'x-forwarded-for': [req.headers['x-forwarded-for'], ip].filter(Boolean).join(', ') }; };
   const inside = accountFunction({ url, secretKey: SECRET });
   const server = createServer(async (req, res) => {
     const u = new URL(req.url, url), chunks = [];
@@ -132,7 +136,7 @@ export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': req.headers['access-control-request-headers'] || '*', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS' };
     if (state.down) { res.writeHead(540, cors); return res.end('Project paused'); }
     if (u.pathname === '/functions/v1/account') {
-      const r = await inside(new Request(u, { method: req.method, headers: { 'content-type': 'application/json', 'x-forwarded-for': req.headers['x-forwarded-for'] || req.socket.remoteAddress }, body: req.method === 'POST' ? raw : undefined }));
+      const r = await inside(new Request(u, { method: req.method, headers: passedOn(req), body: req.method === 'POST' ? raw : undefined }));
       res.writeHead(r.status, Object.fromEntries(r.headers));
       return res.end(await r.text());
     }
@@ -160,7 +164,7 @@ export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}
     return `try { localStorage.getItem('jam:account') || localStorage.setItem('jam:account', ${JSON.stringify(JSON.stringify(session))}); } catch {}`;
   }
   return {
-    url, key: PUBLISHABLE, db, state, rpc, token, sessionOf, signedIn,
+    url, key: PUBLISHABLE, db, state, rpc, post, token, sessionOf, signedIn,
     env: { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE, SUPABASE_RECORD_KEY: LIVE_KEY },
     signup: (username, password = `${username.toLowerCase()}-pass-1`, more = {}) => post('/functions/v1/account', { action: 'signup', username, password, agree: true, ...more }),
     recover: (username, code, password) => post('/functions/v1/account', { action: 'recover', username, code, password }),

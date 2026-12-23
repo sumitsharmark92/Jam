@@ -3,6 +3,7 @@
 // bg: may keep playing with the phone locked. To add a source, write a file next to this one with
 // search(), track() and similar(), then list it in SEARCH and TRACK below.
 import { config } from '../config.js';
+import { windowLimit } from '../limits.js';
 import { log } from '../log.js';
 import { clean, httpsUrl } from '../text.js';
 import * as audius from './audius.js';
@@ -10,7 +11,8 @@ import * as radio from './radio.js';
 import * as youtube from './youtube.js';
 import * as jamendo from './jamendo.js';
 import * as fake from './fake.js';
-import { fetchJson } from './util.js';
+import { fetchJson, recall, tooMany } from './util.js';
+import { asking } from '../visitors.js';
 
 const TRACK = { audius: audius.track, radio: radio.track, youtube: youtube.track, jamendo: jamendo.track };
 export const KNOWN_SOURCES = Object.keys(TRACK);
@@ -28,7 +30,7 @@ export async function search(q, kind = 'all') {
     want('songs') ? quiet(audius.search(q, kind === 'songs' ? 28 : 14), 'audius') : [],
     want('songs') ? quiet(jamendo.search(q), 'jamendo') : [],
     want('radio') ? quiet(radio.search(q, kind === 'radio' ? 24 : 6), 'radio') : [],
-    want('videos') ? quiet(youtube.search(q), 'youtube') : [],
+    want('videos') ? quiet(youtube.search(q, 14, kind === 'videos' ? 1 : 0.7), 'youtube') : [], // the last ones are for people who want a video
   ]);
   return { songs: [...(a || []), ...(j || [])], radio: r || [], videos: v || [], down: [a === null && 'songs', r === null && 'radio', v === null && 'videos'].filter(Boolean) };
 }
@@ -104,10 +106,14 @@ export async function check() {
   return checked.result;
 }
 
+const mayLook = windowLimit(300, 60 * 1000);
 /** The trusted version of a track the browser asked to add, looked up again from its source. */
 export async function track(src, ref) {
   if (config.fakeMusic) return fake.track(src, ref);
-  return TRACK[src] ? TRACK[src](String(ref || '')) : null;
+  if (!TRACK[src]) return null;
+  const who = asking.getStore();
+  if (who && !recall(src, String(ref || '')) && !mayLook(who)) throw tooMany();
+  return TRACK[src](String(ref || ''));
 }
 
 /** Songs to follow this one, for autoplay. `bgOnly` keeps to songs that play with the phone locked. */

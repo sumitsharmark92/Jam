@@ -59,7 +59,7 @@ const show = (...nodes) => out.replaceChildren(...nodes.filter(Boolean));
 const section = (title, ...body) => el('section', null, el('h2', null, title), ...body);
 const empty = (title, text, action) => el('div', 'empty', el('b', null, title), el('p', null, text), action || null);
 const watchLink = q => { const a = el('a', 'btn small', icon('search', 's'), 'Find it on YouTube'); a.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
-const youtubeHelp = q => el('div', 'linkcard', el('p', 'muted', S.config.sources.youtube ? 'No videos found.' : 'Copy a video’s link on YouTube and paste it here to add it.'), watchLink(q));
+const youtubeHelp = (q, down) => el('div', 'linkcard', el('p', 'muted', S.config.sources.youtube && !down ? 'No videos found.' : `${down ? 'YouTube’s free searches are used up for now. ' : ''}Copy a video’s link on YouTube and paste it here to add it.`), watchLink(q));
 
 function draw(q, r) {
   const only = kind !== 'all';
@@ -68,8 +68,8 @@ function draw(q, r) {
   add('Songs', r.songs, only ? 0 : 8);
   add('Radio', r.radio, only ? 0 : 4);
   add('YouTube', r.videos, only ? 0 : 8);
-  if (!r.videos?.length && (kind === 'all' || kind === 'videos')) parts.push(section('YouTube', youtubeHelp(q)));
-  if (kind !== 'videos' && !r.songs?.length && !r.radio?.length) parts.unshift(r.down?.length ? empty('Part of search is down', 'Some music sources aren’t answering. Try again in a minute.', btn('btn small', 'Try again', () => run(q, true))) : empty(`Nothing found for “${q}”`, 'Try fewer words, the artist’s name, or paste a link.'));
+  if (!r.videos?.length && (kind === 'all' || kind === 'videos')) parts.push(section('YouTube', youtubeHelp(q, r.down?.includes('videos'))));
+  if (kind !== 'videos' && !r.songs?.length && !r.radio?.length) parts.unshift(r.down?.some(d => d !== 'videos') ? empty('Part of search is down', 'Some music sources aren’t answering. Try again in a minute.', btn('btn small', 'Try again', () => run(q, true))) : empty(`Nothing found for “${q}”`, 'Try fewer words, the artist’s name, or paste a link.'));
   show(...parts);
 }
 async function run(q, force = false) {

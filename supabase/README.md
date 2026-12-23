@@ -38,9 +38,24 @@ Supabase's own public sign-up is turned away by a trigger, because accounts need
    insert into app.settings values ('owner_id', 'yourid');
    insert into app.keys (name, hash) values ('owner', encode(sha256('OWNERCODEWITHOUTDASHES'), 'hex'));
    ```
+
+   Make that code long and random: 16 letters and digits or more. Wrong codes are counted per internet address, not for everyone together, because otherwise a stranger could use up the tries and lock the owner out.
 5. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on the website and the live server, and redeploy both.
 
 On another domain, change `mail_domain` in `app.settings` before the first sign-up. It must match `mailDomain` in `functions/account/account.js` and the one in `src/core/account.js`.
+
+## Limits
+
+Every limit counts people by their internet address, as Cloudflare (which stands in front of Supabase) writes it in `cf-connecting-ip`. Addresses are kept only as a hash, and deleted within two days. A stranger can use up their own tries, never anyone else's: not the owner's, and not those of the person whose password they're guessing.
+
+| What | For one address |
+|---|---|
+| Sign-up tries | 80 an hour, 300 a day |
+| Wrong owner codes | 20 an hour |
+| Recovery codes for one user ID | 12 an hour |
+| Messages to the owner without an account | 10 a day |
+
+All together, 3,000 new accounts a day and 300 messages without an account. After a deploy, check that a made-up address isn't believed: see "Update the site" in [DEPLOY.md](../DEPLOY.md).
 
 ## Trying it without Supabase
 

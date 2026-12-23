@@ -5,7 +5,8 @@ import { config } from './config.js';
 import { shareSecret, signInWithGoogle } from './auth.js';
 import { accountsOn, letIn, signIn } from './accounts.js';
 import { saveNow, startSaving } from './saving.js';
-import { bucket, visitor } from './limits.js';
+import { bucket, windowLimit } from './limits.js';
+import { asking, connected, connections, visitor } from './visitors.js';
 import { log, count, gauge, timing } from './log.js';
 import { rooms, net, hooks, canControl, exclusive, forget, gameOn, refresh } from './rooms/model.js';
 import { arm } from './rooms/playback.js';
@@ -30,11 +31,15 @@ const FEATURES = [lifecycle, playback, queue, chat, people, game, share, taste, 
 
 hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); plan.armPlan(room); } };
 hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };
+gauge('connections_open', connections);
 gauge('rooms', () => rooms.size);
 gauge('people', () => [...rooms.values()].reduce((n, r) => n + r.users.size, 0));
 
+const allowGoogle = windowLimit(60, 60 * 1000);
+
 export function attachJam(io) {
   net.io = io;
+  io.engine?.on('connection', c => c.once('close', connected(visitor(c.request)))); // (in a jam without internet there's no engine)
   letIn(io);
   startSaving({ rooms: () => rooms.values(), closed: ids => safety.closed(ids).catch(e => log.error('closed', e)), removed: ids => safety.removed(ids).catch(e => log.error('removed', e)), gone: ids => safety.gone(ids).catch(e => log.error('gone', e)) });
   store.startBeating();
@@ -55,14 +60,16 @@ export function attachJam(io) {
     const listen = socket.on.bind(socket), flood = bucket(1500, 150);
     socket.on = (event, fn) => listen(event, async (...args) => {
       if (event !== 'disconnect' && event !== 'disconnecting' && flood()) return;
-      try { await fn(...args); } catch (e) { log.warn('bad_message', { event, message: e.message }); count('action_errors'); }
+      try { await asking.run(ctx.ip, () => fn(...args)); } catch (e) { log.warn('bad_message', { event, message: e.message }); count('action_errors'); }
     });
 
+    const presses = bucket(80 * config.limitScale, 10 * config.limitScale); // every action is news for the whole room, and nobody presses buttons faster
     /** A room action: takes the room's turn with its newest state, checks who's asking, runs the handler, answers once.
      *  `own`: the handler looks something up first, and calls exclusive() itself when it's ready to change the room. */
     const on = (event, handler, { control = false, noGame = false, own = false } = {}) => socket.on(event, async (payload, cb) => {
       if (typeof payload === 'function') { cb = payload; payload = {}; }
       const t0 = performance.now(), p = payload && typeof payload === 'object' ? payload : {};
+      if (presses()) { count('actions_refused'); return ctx.ack(cb)({ ok: false, error: 'That was very fast. Wait a few seconds and try again.' }); }
       let answer = { ok: false };
       const reply = a => { answer = a; }; // sent at the end: once you have an answer, the change is saved
       const gone = { ok: false, reason: 'no_room', error: 'You’re not in a room any more. Refresh the page.' };
@@ -91,6 +98,7 @@ export function attachJam(io) {
       if (r && u && store.enabled && Date.now() - (u.noted || 0) > 60000) { u.noted = Date.now(); store.setPresence(r.code, u).catch(() => {}); }
     });
     socket.on('auth:google', async (p, cb) => {
+      if (!allowGoogle(ctx.ip)) return ctx.ack(cb)({ ok: false, error: 'Too many tries. Wait a minute and try again.' });
       try {
         const { session, profile } = await signInWithGoogle(String(p?.credential || ''));
         ctx.ack(cb)({ ok: true, session, profile: { name: profile.name, photo: profile.photo } });

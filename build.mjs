@@ -48,7 +48,7 @@ function checkRegistry() {
 }
 
 /** The jam without internet: the live server's own room code (server/rooms), with stand-ins for what only a server has. */
-const STANDINS = { 'node:crypto': 'crypto', 'node:async_hooks': 'node', 'node:fs': 'node', ioredis: 'node', 'server/config.js': 'config', 'server/log.js': 'log', 'server/accounts.js': 'accounts', 'server/saving.js': 'accounts', 'server/sources/index.js': 'sources', 'server/sources/radio.js': 'sources' };
+const STANDINS = { 'node:crypto': 'crypto', 'node:async_hooks': 'node', 'node:fs': 'node', ioredis: 'node', 'server/config.js': 'config', 'server/log.js': 'log', 'server/accounts.js': 'accounts', 'server/visitors.js': 'visitors', 'server/saving.js': 'accounts', 'server/sources/index.js': 'sources', 'server/sources/radio.js': 'sources' };
 const offline = await context({
   entryPoints: { offline: `${SRC}/offline/main.js` },
   bundle: true, minify: true, format: 'iife', target: ['es2020'], outdir: `${OUT}/assets`, entryNames: '[name].[hash]', write: false, logLevel: 'silent',

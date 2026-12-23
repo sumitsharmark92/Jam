@@ -40,6 +40,3 @@ export function mayRelay(bytes) {
   today.bytes += bytes;
   return true;
 }
-
-/** The visitor's address, for limits only. Never stored or logged. */
-export const visitor = headersOwner => String(headersOwner.headers?.['x-forwarded-for'] || headersOwner.address || headersOwner.socket?.remoteAddress || '').split(',')[0].trim();

@@ -3,7 +3,7 @@
 // Its rule is to always credit the artist, so every song keeps its artist name and a link to its page.
 import { config } from '../config.js';
 import { clean, httpsUrl } from '../text.js';
-import { APP, cached, fetchJson, remember, recall } from './util.js';
+import { APP, cached, fairLine, fetchJson, remember, recall } from './util.js';
 
 // People sometimes upload other artists' recordings there. Titles copied from file-sharing sites and film
 // labels are the usual sign: bitrates, website names, file names full of underscores, "latest Hindi songs".
@@ -15,10 +15,8 @@ const NOT_MUSIC = new Set(['Podcasts', 'Audiobooks', 'Comedy', 'Spoken Word']);
 
 // Audius answers about ten questions a second. So they go out one after the other, a little apart, and when it still
 // says "too many" (429), they're asked again a moment later.
-const GAP_MS = 110;
+const turn = fairLine(110);
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let nextAt = 0;
-const turn = () => { const now = Date.now(), at = Math.max(now, nextAt); nextAt = at + GAP_MS; return wait(at - now); };
 async function get(path, params = {}) {
   const qs = new URLSearchParams([...Object.entries(params).flatMap(([k, v]) => [v].flat().map(x => [k, x])), ['app_name', APP]]);
   let last;

@@ -1,4 +1,5 @@
--- Stronger: history that's exact about who was there, saving that can safely be repeated, and deleted things that stay deleted.
+-- Stronger: history that's exact about who was there, saving that can safely be repeated, deleted things that stay
+-- deleted, and limits that one person can't use to shut everyone else out.
 -- Run it after the first two. It adds to them and changes nothing that people have saved.
 
 -- ---------- who was there ----------
@@ -56,6 +57,103 @@ begin
     values (v_ref, p_reporter, v_about.id, coalesce(v_about.username, ''), v_kind, v_reason, left(btrim(coalesce(p ->> 'note', '')), 500), v_room.id, coalesce(v_room.code, ''), coalesce(v_room.name, ''),
       left(p ->> 'message_id', 40), left(p ->> 'message', 1000), case when pg_column_size(p -> 'context') < 20000 then p -> 'context' end)
     on conflict (ref) do nothing;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- limits that count the right person ----------
+
+/* An address, as who it stands for. With IPv6 everyone gets a whole block of addresses (a /64) to use, so the block is the visitor. */
+create function app.place(p_ip text) returns text language plpgsql immutable set search_path = '' as $$
+declare v_ip inet;
+begin
+  v_ip := regexp_replace(lower(btrim(p_ip)), '^::ffff:(?=[0-9.]+$)', '');
+  return coalesce(case when family(v_ip) = 6 then host(network(set_masklen(v_ip, 64))) else host(v_ip) end, 'unknown');
+exception when others then return 'unknown';
+end $$;
+/* Where a request comes from. Cloudflare, which stands in front of Supabase, writes cf-connecting-ip itself. Anyone can
+   put what they like at the start of x-forwarded-for; only its end is added on the way here. */
+create function app.caller() returns text language sql stable set search_path = '' as $$
+  select app.place(coalesce(nullif(h ->> 'cf-connecting-ip', ''), (regexp_match(h ->> 'x-forwarded-for', '([^,]+)$'))[1]))
+  from (select coalesce(nullif(current_setting('request.headers', true), ''), '{}')::jsonb) x (h)
+$$;
+
+/* The sign-up function's own steps. */
+create or replace function app.account(p_action text, p jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_username text := coalesce(p ->> 'username', '');
+  v_ip text := app.place(p ->> 'ip');
+  v_owner boolean := false;
+  v_person app.profiles;
+  v_hash text;
+begin
+  case p_action
+  when 'signup.check' then
+    if v_username !~ '^[A-Za-z0-9][A-Za-z0-9._]{1,18}[A-Za-z0-9]$' or v_username ~ '[._]{2}' then
+      return app.no('bad_id', 'A user ID has 3 to 20 letters, numbers, dots or underscores.');
+    end if;
+    -- The owner's user ID is kept until they claim it with the code they were given.
+    if lower(v_username) = app.setting('owner_id') and exists (select 1 from app.keys where name = 'owner') then
+      if coalesce(p ->> 'owner_code', '') = '' then return app.no('owner', 'This user ID is kept for Humtaal’s owner. Enter the owner code.'); end if;
+      if not app.allow('owner', v_ip, 20, '1 hour') then return app.no('slow_down', 'Too many tries. Wait an hour and try again.'); end if;
+      select hash into v_hash from app.keys where name = 'owner';
+      if v_hash <> app.hash(upper(regexp_replace(p ->> 'owner_code', '[^A-Za-z0-9]', '', 'g'))) then return app.no('owner', 'That owner code isn’t right.'); end if;
+      v_owner := true;
+    elsif app.kept(v_username) or app.rude_id(v_username) then
+      return app.no('taken', 'That user ID can’t be used. Try another.');
+    end if;
+    if (app.find(v_username)).id is not null then return app.no('taken', 'That user ID is taken. Try another.'); end if;
+    -- Generous, because a whole class can share one address.
+    if not app.allow('signup', v_ip, 80, '1 hour') or not app.allow('signup.day', v_ip, 300, '1 day') then
+      return app.no('slow_down', 'A lot of people are signing up from here. Try again in an hour.');
+    end if;
+    -- Everyone together: only accounts that were really made count. Tries that lead nowhere can't close the door for others.
+    if not v_owner and (select count(*) from app.profiles where created_at > now() - interval '1 day') >= 3000 then
+      return app.no('slow_down', 'A lot of people signed up today. Try again tomorrow.');
+    end if;
+    return jsonb_build_object('ok', true, 'admin', v_owner);
+
+  when 'signup.done' then
+    select * into v_person from app.profiles where id = app.uuid(p ->> 'id');
+    if v_person.id is null then return app.no('gone', 'That account doesn’t exist.'); end if;
+    update app.profiles set name = case when app.rude(p ->> 'name') then name else coalesce(nullif(app.line(p ->> 'name', 24), ''), name) end, face = app.line(p ->> 'face', 16) where id = v_person.id;
+    if v_person.admin then delete from app.keys where name = 'owner'; end if;
+    return jsonb_build_object('ok', true, 'recovery', app.new_code(v_person.id));
+
+  when 'recover.check' then
+    -- Counted by who is trying, not by whose account it is: otherwise a stranger's guesses would lock the real person out.
+    -- A code has 80 random bits, so guessing from many addresses leads nowhere either.
+    if not app.allow('recover', v_ip, 60, '1 hour') or not app.allow('recover', v_ip || ' ' || lower(v_username), 12, '1 hour') then
+      return app.no('slow_down', 'Too many tries. Wait an hour and try again.');
+    end if;
+    select * into v_person from app.find(v_username);
+    select code_hash into v_hash from app.recovery where user_id = v_person.id;
+    if v_hash is null or v_hash <> app.hash(upper(regexp_replace(coalesce(p ->> 'code', ''), '[^A-Za-z0-9]', '', 'g'))) then
+      return app.no('wrong', 'That user ID and recovery code don’t belong together.');
+    end if;
+    return jsonb_build_object('ok', true, 'id', v_person.id);
+
+  when 'recover.done' then
+    select * into v_person from app.profiles where id = app.uuid(p ->> 'id');
+    if v_person.id is null then return app.no('gone', 'That account doesn’t exist.'); end if;
+    delete from auth.sessions where user_id = v_person.id; -- whoever was signed in elsewhere has to know the new password
+    return jsonb_build_object('ok', true, 'recovery', app.new_code(v_person.id));
+  else
+    return app.no('unknown', 'Unknown step.');
+  end case;
+end $$;
+
+/* The contact page: anyone may write to the person who runs this, with or without an account. It lands with the reports. */
+create or replace function app.contact(p_uid uuid, p jsonb) returns jsonb language plpgsql set search_path = '' as $$
+declare
+  v_text text := left(btrim(coalesce(p ->> 'text', '')), 2000);
+  v_ok boolean;
+begin
+  if char_length(v_text) < 5 then return app.no('short', 'Write a little more, so it’s clear what you need.'); end if;
+  -- With an account, it's counted by account. Everyone else shares a daily total, which a flood can use up; people with an account can still write then.
+  if p_uid is not null then v_ok := app.allow('contact', 'account ' || p_uid, 10, '1 day');
+  else v_ok := app.allow('contact', app.caller(), 10, '1 day') and app.allow('contact', 'everyone', 300, '1 day'); end if;
+  if not v_ok then return app.no('slow_down', 'That’s a lot of messages today. Try again tomorrow.'); end if;
+  insert into app.reports (reporter, kind, reason, message, note) values ((select id from app.profiles where id = p_uid), 'contact', 'other', v_text, app.line(p ->> 'reply', 120));
   return jsonb_build_object('ok', true);
 end $$;
 

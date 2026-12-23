@@ -20,6 +20,15 @@ export function badPassword(password, username = '') {
 const HEADERS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type, x-client-info', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-max-age': '86400' };
 const answer = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const no = (reason, error) => ({ ok: false, reason, error });
+/** Where a request comes from, for limits only: never stored as it is, never logged. Cloudflare, which stands in front of
+ *  Supabase, writes cf-connecting-ip itself. The start of x-forwarded-for can be anything a visitor claims, so it's second best. */
+function origin(req) {
+  for (const from of ['cf-connecting-ip', 'x-forwarded-for']) {
+    const ip = (req.headers.get(from) || '').split(',')[0].trim();
+    if (ip) return { ip, from };
+  }
+  return { ip: '', from: 'nowhere' };
+}
 const TROUBLE = no('trouble', 'Something went wrong. Try again in a minute.');
 
 /** @param {{ url: string, secretKey: string, mailDomain?: string, fetch?: typeof globalThis.fetch }} setup */
@@ -37,7 +46,9 @@ export function accountFunction({ url, secretKey, mailDomain = 'users.sumit-labs
   }
 
   const actions = {
-    async signup(p, ip) {
+    /** For whoever deploys this. Ask with the header X-Forwarded-For: 192.0.2.1 (an address nobody has): "fooled" must be false. */
+    address: (p, { ip, from }) => ({ ok: true, from, fooled: ip === '192.0.2.1' }),
+    async signup(p, { ip }) {
       const username = String(p.username ?? '').trim(), wrong = badPassword(p.password, username);
       const check = await step('signup.check', { username, ip, owner_code: p.ownerCode });
       if (!check.ok) return check;
@@ -54,7 +65,7 @@ export function accountFunction({ url, secretKey, mailDomain = 'users.sumit-labs
       const { recovery } = await step('signup.done', { id: made.body.id, name: p.name, face: p.face }).catch(() => ({}));
       return { ok: true, username, recovery: recovery || null }; // without a code they can make one in the app
     },
-    async recover(p, ip) {
+    async recover(p, { ip }) {
       const username = String(p.username ?? '').trim(), wrong = badPassword(p.password, username);
       if (wrong) return no('password', wrong);
       const check = await step('recover.check', { username, ip, code: p.code });
@@ -76,8 +87,7 @@ export function accountFunction({ url, secretKey, mailDomain = 'users.sumit-labs
       try { p = JSON.parse(text); } catch { return answer(no('bad', 'That isn’t readable.'), 400); }
       const act = Object.hasOwn(actions, p?.action) ? actions[p.action] : null;
       if (!act) return answer(no('unknown', 'Unknown action.'), 400);
-      const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
-      return answer(await act(p, ip));
+      return answer(await act(p, origin(req)));
     } catch (e) {
       console.error('account function', e?.message);
       return answer(TROUBLE, 500);

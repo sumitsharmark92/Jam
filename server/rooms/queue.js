@@ -30,6 +30,8 @@ function copyTrack(p) {
   return { src: 'copy', ref, type: 'video', bg: true, title: decent(p.title, 120) || 'A film', author: '', duration, art: '', artBig: '', url: '', alt: [], page: '', genre: '' };
 }
 
+const BUSY = Symbol('too many lookups');
+const TOO_MANY = 'That’s a lot of songs at once. Wait a minute, then add the rest.';
 /** The trusted version of what the browser asked to add: looked up again from the source when it can be. */
 async function trusted(p) {
   if (!p || typeof p !== 'object') return null;
@@ -37,7 +39,7 @@ async function trusted(p) {
   if (p.src === 'copy') return copyTrack(p);
   if (p.src === 'link') return sources.readLink(p.ref || p.url).track || null;
   if (!sources.KNOWN_SOURCES.includes(p.src)) return null;
-  return sources.track(p.src, String(p.ref || '')).catch(() => null);
+  return sources.track(p.src, String(p.ref || '')).catch(e => (e.busy ? BUSY : null));
 }
 
 /** One pasted link: a song, a playlist, or something we can only search for. */
@@ -45,7 +47,7 @@ async function fromLink(raw) {
   const link = sources.readLink(raw);
   if (link.error) return { error: link.error };
   if (link.track) return { tracks: [link.track] };
-  if (link.lookup) { const t = await sources.track(...link.lookup).catch(() => null); return t ? { tracks: [t] } : { error: 'Couldn’t open that link.' }; }
+  if (link.lookup) { const t = await sources.track(...link.lookup).catch(e => (e.busy ? BUSY : null)); return t === BUSY ? { error: TOO_MANY } : t ? { tracks: [t] } : { error: 'Couldn’t open that link.' }; }
   if (link.audius) {
     const tracks = await sources.audiusLink(link.audius).catch(() => []);
     return tracks.length ? { tracks, list: tracks.length > 1 } : { error: 'Couldn’t find a song at that Audius link.' };
@@ -87,9 +89,10 @@ export function register(on) {
       const asked = (Array.isArray(p.tracks) ? p.tracks : [p.track]).slice(0, 50);
       list = asked.length > 1;
       tracks = [];
-      for (let i = 0; i < asked.length; i += 6) tracks.push(...await Promise.all(asked.slice(i, i + 6).map(trusted)));
-      tracks = tracks.filter(Boolean);
-      if (tracks.length < asked.length) error = 'That song isn’t available any more.';
+      for (let i = 0; i < asked.length && !tracks.includes(BUSY); i += 6) tracks.push(...await Promise.all(asked.slice(i, i + 6).map(trusted)));
+      if (tracks.includes(BUSY)) error = TOO_MANY;
+      else if (tracks.length) error = 'That song isn’t available any more.';
+      tracks = tracks.filter(t => t && t !== BUSY);
     }
     if (!tracks.length) return reply({ ok: false, error });
 

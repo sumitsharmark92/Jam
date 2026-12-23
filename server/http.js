@@ -7,7 +7,8 @@ import { calendarFile, cleanZone } from './rooms/plan.js';
 import { googleClientId, readSession } from './auth.js';
 import { accountsOn } from './accounts.js';
 import { savingState } from './saving.js';
-import { windowLimit, visitor } from './limits.js';
+import { windowLimit } from './limits.js';
+import { asking, origin, visitor } from './visitors.js';
 import { log, metricsText, count } from './log.js';
 import { clean } from './text.js';
 
@@ -83,7 +84,7 @@ export async function searchHandler(req, res) {
   const q = clean(query(req).get('q'), 100);
   const kind = ['songs', 'radio', 'videos'].includes(query(req).get('kind')) ? query(req).get('kind') : 'all';
   if (!q) return json(res, 400, { ok: false, error: 'Type something to search for.' });
-  const r = await sources.search(q, kind);
+  const r = await asking.run(visitor(req), () => sources.search(q, kind));
   if (r.down.length === 3) return json(res, 502, { ok: false, error: 'Search isn’t available right now. Try again in a minute, or paste a link.' });
   json(res, 200, { ok: true, ...r, youtube: sources.status().youtube }, r.down.length ? 'no-store' : 'public, s-maxage=600, stale-while-revalidate=3600');
 }
@@ -92,7 +93,7 @@ export async function browseHandler(req, res) {
   if (!allowSearch(visitor(req))) return json(res, 429, { ok: false, error: 'Too many requests. Wait a few seconds.' });
   const shelf = clean(query(req).get('shelf'), 40);
   try {
-    const items = await sources.browse(shelf);
+    const items = await asking.run(visitor(req), () => sources.browse(shelf));
     if (!items) return json(res, 404, { ok: false, error: 'No such shelf.' });
     json(res, 200, { ok: true, items }, items.length ? 'public, s-maxage=900, stale-while-revalidate=86400' : 'no-store');
   } catch (e) {
@@ -243,7 +244,10 @@ export async function readyHandler(req, res) {
     return json(res, live.ok ? 200 : 503, { ok: live.ok, live, sources: sources.status(), turn: config.turnUrls.length > 0 });
   }
   const ok = await store.healthy(), saving = savingState();
-  json(res, ok ? 200 : 503, { ok, accounts: accountsOn, saving, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
+  // Limits count visitors by address, so a made-up one mustn't be believed. After a deploy, ask with the header
+  // X-Forwarded-For: 192.0.2.1 (an address nobody has): "fooled" must stay false.
+  const { who, from } = origin(req);
+  json(res, ok ? 200 : 503, { ok, accounts: accountsOn, saving, addresses: { from, fooled: who === '192.0.2.1' }, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
 }
 /** /api/sources: can this server reach real music, and can browsers load it early? Open it after a deploy. */
 export const sourcesHandler = async (req, res) => json(res, 200, await sources.check().catch(e => ({ error: e.message })));

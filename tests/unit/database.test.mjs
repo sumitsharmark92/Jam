@@ -52,6 +52,25 @@ test('abusive words in names and user IDs: the database agrees with the filter t
   await s.db.query("delete from auth.users where email = 'gita@users.sumit-labs.me'");
 });
 
+test('thousands of tries from made-up addresses don’t keep anyone from signing up', async () => {
+  const tried = await s.db.query("select count(*)::int as n from generate_series(1, 3200) i, lateral public.account('signup.check', jsonb_build_object('username', 'bot' || i, 'ip', '10.' || i / 65536 || '.' || i / 256 % 256 || '.' || i % 256)) a where a ->> 'ok' = 'true'");
+  assert.equal(tried.rows[0].n, 3200, 'nobody was made, so nothing is used up');
+  assert.equal((await s.signup('Real.Person')).ok, true);
+  const more = async ip => (await s.db.query("select count(*)::int as n from generate_series(1, 90) i, lateral public.account('signup.check', jsonb_build_object('username', 'cat' || i, 'ip', $1::text || i)) a where a ->> 'ok' = 'true'", [ip])).rows[0].n;
+  assert.equal(await more('2409:4072:6e8a:1f::'), 80, 'one block of IPv6 addresses is one visitor');
+  // The same through the front door: a claim in the header changes nothing.
+  const knock = (i, address) => s.post('/functions/v1/account', { action: 'signup', username: `dog${i}`, password: 'short' }, { 'x-forwarded-for': `203.0.113.${i}`, 'x-test-address': address });
+  const reasons = [];
+  for (let i = 0; i < 85; i++) reasons.push((await knock(i, '198.51.100.7')).reason);
+  assert.deepEqual([reasons.filter(r => r === 'password').length, reasons.at(-1)], [80, 'slow_down']);
+  assert.equal((await knock(1, '198.51.100.8')).reason, 'password');
+  assert.deepEqual(await s.post('/functions/v1/account', { action: 'address' }, { 'x-forwarded-for': '192.0.2.1' }), { ok: true, from: 'cf-connecting-ip', fooled: false });
+  await s.db.query("delete from app.tries where kind like 'sign%'");
+  await s.db.query("delete from auth.users where email like 'real.person@%'");
+  const place = async ip => (await s.db.query('select app.place($1) as p', [ip])).rows[0].p;
+  assert.deepEqual([await place('198.51.100.7'), await place(' 2409:4072:6E8A:1f:ffff::1'), await place('::ffff:198.51.100.7')], ['198.51.100.7', '2409:4072:6e8a:1f::', '198.51.100.7']);
+  for (const odd of ['', null, 'nonsense', '1.2.3', '1.2.3.4; drop table']) assert.equal(await place(odd), 'unknown', `${odd}`);
+});
 test('two people asking for one ID at the same moment: one gets it', async () => {
   const both = await Promise.all([s.signup('farah'), s.signup('Farah')]);
   assert.deepEqual(both.map(r => r.ok).sort(), [false, true]);
@@ -91,6 +110,10 @@ test('a forgotten password: the recovery code works once and signs everyone else
   people.Dev.token = (await s.signin('dev', 'brand-new-pass')).access_token;
   for (let i = 0; i < 12; i++) await s.recover('chitra', 'AAAA-AAAA-AAAA-AAAA', 'brand-new-pass');
   assert.equal((await s.recover('chitra', people.Chitra.recovery, 'brand-new-pass')).reason, 'slow_down', 'guessing stops after a dozen tries');
+  const she = await s.post('/functions/v1/account', { action: 'recover', username: 'chitra', code: people.Chitra.recovery, password: 'chitra-pass-1' }, { 'x-test-address': '198.51.100.8' });
+  assert.equal(she.ok, true, 'but a stranger’s guesses don’t lock Chitra herself out');
+  people.Chitra.recovery = she.recovery;
+  people.Chitra.token = (await s.signin('chitra')).access_token;
 });
 
 const room = crypto.randomUUID(), other = crypto.randomUUID();
@@ -207,6 +230,14 @@ test('the contact page: anyone can write, within reason', async () => {
   for (const m of mail) await people.Sumit.api('admin.report.done', { id: m.id });
   for (let i = 0; i < 12; i++) await s.api(null, 'contact', { text: `flood ${i}` });
   assert.equal((await s.api(null, 'contact', { text: 'one more' })).reason, 'slow_down');
+  const write = (address, claim) => s.post('/rest/v1/rpc/api', { action: 'contact', args: { text: 'flood from elsewhere' } }, { 'x-test-address': address, 'x-forwarded-for': claim });
+  const answers = [];
+  for (let i = 0; i < 12; i++) answers.push((await write('198.51.100.7', `203.0.113.${i}`)).ok);
+  assert.equal(answers.filter(Boolean).length, 10, 'a made-up address doesn’t help');
+  await s.db.query("insert into app.tries (kind, who) select 'contact', app.hash(app.setting('pepper') || 'everyone') from generate_series(1, 300)");
+  assert.equal((await write('198.51.100.9')).reason, 'slow_down', 'strangers have used up their share for today');
+  assert.equal((await people.Asha.api('contact', { text: 'I can still write' })).ok, true, 'people with an account have their own');
+  await s.db.query("delete from app.reports where message = 'I can still write'");
   await s.db.query("delete from app.reports where message like 'flood%'");
 });
 

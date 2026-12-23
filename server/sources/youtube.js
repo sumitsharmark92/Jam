@@ -3,12 +3,20 @@
 // playing them in the background, so Humtaal never tries to.
 import { config } from '../config.js';
 import { clean } from '../text.js';
-import { cached, fetchJson, remember, recall } from './util.js';
+import { asking } from '../visitors.js';
+import { cached, fetchJson, remember, recall, tooMany } from './util.js';
 
 export const enabled = () => !!config.youtubeKey;
 const BASE = 'https://www.googleapis.com/youtube/v3';
 const decode = s => String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-const api = (path, params) => fetchJson(`${BASE}${path}?${new URLSearchParams({ ...params, key: config.youtubeKey })}`, { source: 'youtube' });
+const closed = new Map(); // path -> until when. YouTube answered "no more today" (or doesn't like the key): asking on is no use
+async function api(path, params) {
+  if (Date.now() < closed.get(path)) throw tooMany();
+  try { return await fetchJson(`${BASE}${path}?${new URLSearchParams({ ...params, key: config.youtubeKey })}`, { source: 'youtube' }); } catch (e) {
+    if (e.status === 403) closed.set(path, Date.now() + 3600000);
+    throw e;
+  }
+}
 
 export function isoToSeconds(iso) {
   const m = String(iso || '').match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
@@ -29,8 +37,19 @@ async function details(ids) {
     .map(i => toTrack(i.id, { title: decode(i.snippet?.title), author: decode(i.snippet?.channelTitle), duration: isoToSeconds(i.contentDetails?.duration) }));
 }
 
-// One search costs 100 of the 10,000 free units a day, so answers are kept for a day.
-export const search = (q, limit = 14) => (enabled() ? cached(`yt:s:${q.toLowerCase()}`, 24 * 3600000, async () => {
+// YouTube allows a whole site only about 100 searches a day, starting at midnight in California. So answers are kept for a
+// day, nobody gets more than a quarter of them, and `share` says how far into the day's searches a question may go.
+const inCalifornia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' });
+const today = { name: '', all: 0, by: new Map() };
+function spend(share) {
+  const name = inCalifornia.format(), who = asking.getStore() || '', most = config.youtubeSearches;
+  if (today.name !== name) Object.assign(today, { name, all: 0, by: new Map() });
+  const mine = today.by.get(who) || 0;
+  if (today.all >= most * share || mine >= most / 4) throw tooMany();
+  today.all++; today.by.set(who, mine + 1);
+}
+export const search = (q, limit = 14, share = 1) => (enabled() ? cached(`yt:s:${q.toLowerCase()}`, 24 * 3600000, async () => {
+  spend(share);
   const s = await api('/search', { part: 'id', type: 'video', videoEmbeddable: 'true', maxResults: '20', q });
   return remember(await details((s.items || []).map(i => i.id?.videoId).filter(Boolean)));
 }).then(l => l.slice(0, limit)) : Promise.resolve([]));
@@ -81,5 +100,5 @@ export async function similar(item) {
   if (!enabled()) return [];
   const title = String(item.title || '').replace(/\(.*?\)|\[.*?\]/g, ' ').split(/[|]/)[0].trim();
   const seed = item.author && !/vevo|topic|records|music|series|official/i.test(item.author) ? item.author : title;
-  return (await search(`${seed} songs`, 20)).filter(t => t.duration >= 90 && t.duration <= 600 && !NOT_A_SONG.test(t.title));
+  return (await search(`${seed} songs`, 20, 0.5)).filter(t => t.duration >= 90 && t.duration <= 600 && !NOT_A_SONG.test(t.title));
 }

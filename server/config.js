@@ -26,6 +26,7 @@ export const config = {
   recordKey: env.SUPABASE_RECORD_KEY || '',
   // Music
   youtubeKey: env.YOUTUBE_API_KEY || '',
+  youtubeSearches: num(env.YOUTUBE_SEARCHES_PER_DAY, 100), // what YouTube gives a site for free
   audiusHosts: list(env.AUDIUS_API).length ? list(env.AUDIUS_API) : ['https://api.audius.co', 'https://discoveryprovider.audius.co'],
   audiusKey: env.AUDIUS_API_KEY || '',
   radioHosts: list(env.RADIO_API).length ? list(env.RADIO_API) : ['https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://all.api.radio-browser.info'],
@@ -38,6 +39,11 @@ export const config = {
   // Limits
   maxRooms: num(env.MAX_ROOMS, 3000),
   maxPeople: num(env.MAX_PEOPLE_PER_ROOM, 200),
+  maxConnections: num(env.MAX_CONNECTIONS, 5000),               // open at the same time, on this copy of the server
+  maxPerAddress: num(env.MAX_CONNECTIONS_PER_ADDRESS, 500) * num(env.JAM_LIMIT_SCALE, 1), // a whole hostel can share one address
+  // Which header holds a visitor's address. It has to be one that the host itself writes, because visitors can send any
+  // header they like (see visitors.js). Known hosts are recognised by a setting they always give.
+  addressFrom: list(env.CLIENT_IP_HEADER || (env.VERCEL ? 'x-forwarded-for' : env.RENDER ? 'cf-connecting-ip,x-forwarded-for' : env.FLY_APP_NAME ? 'fly-client-ip' : env.RAILWAY_PROJECT_ID ? 'x-real-ip' : '')).map(h => h.toLowerCase()),
   relayMbPerDay: num(env.RELAY_MB_PER_DAY, 0), // files and phone screens passed on through the server; 0 means no limit
   // Load tests come from one address, so they need a higher per-visitor limit.
   limitScale: num(env.JAM_LIMIT_SCALE, 1),

@@ -26,6 +26,18 @@ const allowCreate = windowLimit(12, 10 * 60 * 1000), allowCreateHere = windowLim
 export const allowJoin = windowLimit(accountsOn ? 150 : 40, 60 * 1000); // joins and previews: stops people guessing codes
 const CODE = /^[A-Z2-9]{6}$/;
 
+/** The rooms strangers may join. With storage they're looked up at most every three seconds, however many people ask. */
+let live = { at: 0, list: null };
+function liveRooms() {
+  if (store.enabled && Date.now() - live.at < 3000) return live.list;
+  live = { at: Date.now(), list: (async () => {
+    const list = await store.publicRooms().catch(() => null) || [...rooms.values()].filter(r => r.settings.public && r.users.size).sort((a, b) => b.lastActive - a.lastActive).slice(0, 12)
+      .map(room => ({ room, people: peopleIn([...room.users.values()]) }));
+    return list.map(({ room, people }) => outsideView(room, people));
+  })() };
+  return live.list;
+}
+
 /** A single emoji for the round picture people wear in the room (some are several characters joined together). */
 // eslint-disable-next-line no-misleading-character-class
 export const cleanFace = f => (typeof f === 'string' && f.length <= 11 && /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]*$/u.test(f) ? f : '');
@@ -401,12 +413,7 @@ export function register(on, socket, ctx) {
     reply(v ? { ok: true, exists: true, ...v } : { ok: true, exists: false });
   });
 
-  wrap('rooms:live', async (p, reply) => {
-    const remote = await store.publicRooms().catch(() => null);
-    const list = remote || [...rooms.values()].filter(r => r.settings.public && r.users.size).sort((a, b) => b.lastActive - a.lastActive).slice(0, 12)
-      .map(room => ({ room, people: peopleIn([...room.users.values()]) }));
-    reply({ ok: true, rooms: list.map(({ room, people }) => outsideView(room, people)) });
-  });
+  wrap('rooms:live', async (p, reply) => reply({ ok: true, rooms: await liveRooms() }));
 
   on('room:settings', async (r, p, reply) => {
     if (clean(p.name, 40) && decent(p.name, 40) !== r.name) { r.name = decent(p.name, 40); r.autoName = false; }

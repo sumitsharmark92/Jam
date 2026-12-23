@@ -35,6 +35,18 @@ git push origin HEAD:jamroom-v4 HEAD:main
 
 Both update in about a minute without anyone being thrown out: phones keep playing and reconnect. GitHub runs all the tests at the same time (Actions tab). To check the real site afterwards, open Actions, **Live site**, **Run workflow**: it visits the site in a real browser, joins with a friend, locks the phone and plays the radio.
 
+**After the first deploy, and whenever you move to another host:** check that visitors can be told apart. The limits (searches, sign-ups, connections) count people by internet address, so nobody may be able to make one up. This asks with a made-up address:
+
+```bash
+curl -s -H 'X-Forwarded-For: 192.0.2.1' https://jamroom-live.onrender.com/readyz
+```
+
+The answer must say `"fooled":false`. If it says `true`, or `"from":"connection"` on a host that isn't your own machine, set `CLIENT_IP_HEADER` to the header your host writes the address in. The sign-up function has the same check:
+
+```bash
+curl -s -H 'X-Forwarded-For: 192.0.2.1' -H 'content-type: application/json' -d '{"action":"address"}' https://YOUR-PROJECT.supabase.co/functions/v1/account
+```
+
 ## Undo an update
 
 - **Website:** Vercel, project `jamroom`, Deployments, the last good one, **Instant Rollback**.
@@ -62,7 +74,7 @@ Set them on the host that needs them, then redeploy. Every setting is explained 
 | `YOUTUBE_API_KEY` | both | YouTube search (free, from Google Cloud). Pasted links work without it |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Vercel | voice and screen sharing on strict networks |
 
-**YouTube search**, step by step: [console.cloud.google.com](https://console.cloud.google.com), new project, enable **YouTube Data API v3**, Credentials, Create API key, restrict it to that API. Add it as `YOUTUBE_API_KEY` on Vercel and on Render. The free allowance is about 100 searches a day.
+**YouTube search**, step by step: [console.cloud.google.com](https://console.cloud.google.com), new project, enable **YouTube Data API v3**, Credentials, Create API key, restrict it to that API. Add it as `YOUTUBE_API_KEY` on Vercel and on Render. The free allowance is about 100 searches a day for the whole site, so nobody gets more than a quarter of them, and autoplay leaves half. When they're used up, songs, radio and pasted links still work.
 
 ## Domain records at Namecheap
 
@@ -87,6 +99,8 @@ jam.example.com {
   reverse_proxy localhost:3000
 }
 ```
+
+If a proxy on another network stands in front (Cloudflare, for example), set `CLIENT_IP_HEADER` to the header it writes the visitor's address in, or everyone counts as one person.
 
 Without Docker: `npm ci && npm run build && npm start`. Leave `LIVE_URL` and `SITE_URL` empty when website and live server are the same address.
 

@@ -1,5 +1,6 @@
 // Socket.IO settings shared by the always-on server and the Vercel Function.
 import { config } from './config.js';
+import { hasRoom, visitor } from './visitors.js';
 
 const host = url => { try { return new URL(url).host; } catch { return ''; } };
 /** Browsers say which page opens a connection. Only this site's own pages may: another site can't act in someone's room. */
@@ -18,5 +19,5 @@ export const SOCKET_OPTIONS = {
   pingInterval: 20000,
   pingTimeout: 40000,
   maxHttpBufferSize: 1e6,
-  allowRequest: (req, done) => { const ok = fromOurSite(req); done(ok ? null : 'This page can’t use Humtaal’s live server', ok); },
+  allowRequest: (req, done) => { const no = !fromOurSite(req) ? 'This page can’t use Humtaal’s live server' : !hasRoom(visitor(req)) ? 'Too many connections' : null; done(no, !no); },
 };
