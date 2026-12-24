@@ -19,6 +19,7 @@ export const PERM_ERRORS = {
   reorder: 'Only the host can reorder the queue.', chat: 'Only the host can chat in this room right now.', games: 'Only the host can start games in this room.',
 };
 export const THEMES = ['auto', 'marigold', 'rose', 'ocean', 'forest'];
+export const MESSAGES = 150; // a room keeps this many
 /** With storage, a quiet room can leave memory soon; without it, memory is the only copy. */
 export const EMPTY_KEEP_MS = store.enabled ? 10 * 60 * 1000 : 6 * 3600 * 1000;
 
@@ -47,7 +48,7 @@ export function newRoom(code, owner) {
     settings: defaultSettings(),
     // the timeline (see shared/timeline.js)
     media: null, playing: false, position: 0, at: Date.now(), parked: false, emptySince: null,
-    queue: [], auto: [], pending: [], history: [], messages: [], stats: freshStats(), songReactions: {}, pins: {}, voice: [],
+    queue: [], auto: [], pending: [], history: [], messages: [], unsaid: [], stats: freshStats(), songReactions: {}, pins: {}, voice: [],
     sharerId: null, shareMode: null, skipVotes: new Set(), game: null, hostAwaySince: null,
     plan: null, // a planned party (see plan.js)
     loud: null, // phones playing as one speaker (see loud.js)
@@ -60,7 +61,7 @@ export function newRoom(code, owner) {
 }
 
 const SAVED = ['code', 'uid', 'name', 'autoName', 'theme', 'createdAt', 'lastActive', 'rev', 'clock', 'ownerClientId', 'hostClientId', 'hostName', 'coHosts', 'muted', 'bans', 'banNames', 'members', 'blocked',
-  'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'stats', 'songReactions', 'pins', 'voice', 'sharerId', 'shareMode', 'hostAwaySince', 'plan', 'loud', 'show', 'rebuilt'];
+  'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'unsaid', 'stats', 'songReactions', 'pins', 'voice', 'sharerId', 'shareMode', 'hostAwaySince', 'plan', 'loud', 'show', 'rebuilt'];
 
 function snapshot(room) {
   const s = {};
@@ -69,10 +70,17 @@ function snapshot(room) {
   s.skipVotes = [...room.skipVotes];
   return s;
 }
+/** Two copies can be apart for a while, when storage is out of reach. Then everything that was said on either of them stays, and
+ *  what was deleted on either of them goes. For the rest, the newer version counts. */
+function talk(newer, older) {
+  const unsaid = [...new Set([...older.unsaid || [], ...newer.unsaid || []])].slice(-2 * MESSAGES), gone = new Set(unsaid), known = new Set((newer.messages || []).map(m => m.id));
+  const missing = (older.messages || []).filter(m => !known.has(m.id) && !gone.has(m.id)), messages = (newer.messages || []).filter(m => !gone.has(m.id));
+  return { unsaid, messages: missing.length ? [...missing, ...messages].sort((a, b) => a.ts - b.ts).slice(-MESSAGES) : messages };
+}
 function applySnapshot(room, s) {
-  const clock = Math.max(room.clock, s.clock || 0); // never backwards, whichever copy was ahead
+  const words = talk(s, room), clock = Math.max(room.clock, s.clock || 0); // never backwards, whichever copy was ahead
   for (const k of SAVED) if (k !== 'code' && s[k] !== undefined) room[k] = s[k];
-  room.clock = clock;
+  Object.assign(room, words, { clock });
   const base = defaultSettings();
   room.settings = { ...base, ...s.settings, perms: { ...base.perms, ...(s.settings?.perms || {}) } };
   room.stats = { ...freshStats(), ...s.stats };
@@ -112,8 +120,10 @@ async function turn(room, jobs) {
   let got = null;
   try {
     got = await store.claim(room.code);
-    if (got.rev > room.rev) { const s = await store.loadRoom(room.code); if (s) applySnapshot(room, s); }
-  } catch (e) { count('storage_failures'); log.warn('claim', { message: e.message }); } // storage is down: this copy carries on alone
+    const s = got.rev > room.rev || room.alone ? await store.loadRoom(room.code) : null;
+    if (s?.rev > room.rev) applySnapshot(room, s); else if (s) Object.assign(room, talk(room, s));
+    room.alone = false;
+  } catch (e) { room.alone = true; count('storage_failures'); log.warn('claim', { message: e.message }); } // storage is down: this copy carries on alone
   const answers = [];
   await section.run(here, async () => {
     for (const job of jobs) try { answers.push([job.resolve, await job.fn(room)]); } catch (e) { answers.push([job.reject, e]); }
@@ -122,7 +132,8 @@ async function turn(room, jobs) {
   try {
     if (here.dirty && rooms.get(room.code) === room) await store.saveRoom(snapshot(room), got?.token); // (not if it was just ended)
     else if (got?.token) await store.release(room.code, got.token);
-  } catch (e) { count('storage_failures'); log.warn('save', { message: e.message }); }
+  } catch (e) { room.alone = true; count('storage_failures'); log.warn('save', { message: e.message }); }
+  await store.written(); // and so is what goes to the database (see saving.js)
   timing('room_turn', performance.now() - t0);
   for (const [done, value] of answers) done(value); // answers go out only once the change is saved
   if (here.loud) hooks.saved(room);
@@ -137,8 +148,8 @@ export function touch(room) {
   count('unclaimed_changes'); // shouldn't happen, but must not lose the change
   store.saveRoom(snapshot(room)).catch(e => log.warn('save', { message: e.message }));
 }
-/** Saves this copy's version as it is, unless a newer one is stored (then that one is loaded). */
-export const agree = room => exclusive(room, () => { const here = current(room); if (here) here.dirty = true; });
+/** After an outage: agrees with the other copies (see turn and talk), and saves it as something new, so they all take it over. */
+export const agree = room => exclusive(room, () => touch(room));
 /** The music or game changed: other copies set their timers again once this is saved. */
 export function loud(room) { const here = current(room); if (here) here.loud = true; }
 

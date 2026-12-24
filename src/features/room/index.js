@@ -142,7 +142,7 @@ socket.on('room:ended', ({ by }) => { goOut(); toast(`${by} ended the room. Than
 
 // ---------- live updates and coming back ----------
 socket.on('state', msg => { if (early) early.push(msg); else if (S.room && msg.code === S.roomCode) merge(msg); });
-socket.on('room:sync', ({ state, messages }) => { if (S.room && state.code === S.roomCode) { merge(state); emit('room:synced', { messages }); } }); // the server missed some news for a moment
+socket.on('room:sync', ({ state, messages, unsaid }) => { if (S.room && state.code === S.roomCode) { merge(state); emit('room:synced', { messages, unsaid }); } }); // the server missed some news for a moment
 
 /** Coming back: who we were, what's playing here, and what we still know, so only the rest is sent. */
 const mySide = () => ({ pass, was: S.myId, now: whereAmI(), seen, known: [...known.keys()].slice(-400) });

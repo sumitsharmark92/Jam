@@ -3,7 +3,7 @@ import { bucket } from '../limits.js';
 import { savingOn, report } from '../saving.js';
 import { net, rooms, allUsers, exclusive, getRoom, touch } from './model.js';
 import { removeMessage } from './chat.js';
-import { clean, publicId } from '../text.js';
+import { clean, cleanLines, publicId } from '../text.js';
 import { answering, endRoom, leaveRoom } from './lifecycle.js';
 
 const KINDS = ['message', 'person', 'room'];
@@ -24,7 +24,7 @@ export function register(on, socket, ctx) {
     if (wait()) return reply({ ok: false, error: 'You’ve sent a few reports. Wait a minute before the next one.' });
     const said = msg ? r.messages.filter(m => !m.system && m.ts <= msg.ts && m !== msg).slice(-5) : p.kind === 'person' ? r.messages.filter(m => m.pid === person.pid).slice(-5) : r.messages.filter(m => !m.system).slice(-10);
     report(r, {
-      by: user.account, kind: p.kind, about: person?.user || '', room: r.uid, reason: REASONS.includes(p.reason) ? p.reason : 'other', note: String(p.note ?? '').slice(0, 500),
+      by: user.account, kind: p.kind, about: person?.user || '', room: r.uid, reason: REASONS.includes(p.reason) ? p.reason : 'other', note: cleanLines(p.note, 500),
       ...(msg ? { message_id: msg.id, message: msg.text } : {}), context: said.map(m => ({ user: m.user || m.name, text: m.text, at: m.ts })),
     });
     reply({ ok: true });

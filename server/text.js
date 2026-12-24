@@ -2,8 +2,12 @@
 import crypto from 'node:crypto';
 import { mask } from '../shared/words.js';
 
+/** Cut to a length, but never through the middle of an emoji: nothing can show half of one, and Postgres can't keep it. */
+export const cut = (s, max) => s.trimStart().slice(0, max).replace(/\p{Surrogate}/gu, '').trimEnd();
 /** One line of clean text, cut to a length. */
-export const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+export const clean = (s, max) => cut(String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]+/g, ' ').replace(/\s+/g, ' '), max);
+/** The same for what people write to each other: line breaks stay, but no more than one empty line in a row. */
+export const cleanLines = (s, max) => cut(String(s ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e]|[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').replace(/ {2,}/g, ' ').replace(/\n{3,}/g, '\n\n'), max);
 /** The same, for names and titles that people type and others see: abusive words are dotted out. */
 export const decent = (s, max) => mask(clean(s, max));
 /** A public id that can't be turned back into the private one. */

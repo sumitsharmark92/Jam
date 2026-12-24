@@ -35,7 +35,7 @@ server/              the live server
   rooms/             what happens in rooms: playback, queue, chat, people, game, plans, shows
   friends.js         who is online among friends. Keeps nothing
   accounts.js        who somebody is: checks the token their browser got when they signed in
-  saving.js          writes what happens in rooms to the database, a few seconds at a time
+  saving.js          writes what happens in rooms to the database, and finishes the job of servers that died
   sources/           where music comes from: audius, radio, youtube, jamendo
   store.js           Redis, when there is one
 supabase/            the database: tables, rules, and the sign-up function
@@ -68,7 +68,7 @@ A list of 100 songs is still a lot to send for one vote. So a song or a person g
 
 With Redis, any number of server copies can share the work. Two people can then act on one room at the same moment on different copies, so every change goes through `exclusive(room, fn)` in `server/rooms/model.js`: take the room's turn, start from the newest saved version, change it, save it, give the turn back. Answers go out only after saving. **Look things up on the internet before calling it, never inside**, or the whole room waits.
 
-If Redis goes away, rooms carry on from memory and agree again when it's back. If a server copy dies, the others notice within a minute, and its people reconnect on their own.
+If Redis goes away, or just stops answering for three seconds, rooms carry on from memory. Once it's back the copies agree again: the newest version of a room counts for the music and the queue, but everything that was said on any copy stays, and what was deleted on any copy is gone (`talk()` in `server/rooms/model.js`). Everyone is then told what they missed. If a server copy dies, the others notice within a minute, and its people reconnect on their own.
 
 Without Redis, one server keeps rooms in memory. When it restarts, or when Redis itself loses everything, the server answers "lost" to whoever comes back, their phone sends the room as it knows it, and the room is set up again. Everyone holds a signed pass that says who they were, so nobody can come back as the host who wasn't, and nobody can bring back a room its host ended.
 
@@ -117,7 +117,9 @@ Accounts are on when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set. With
 - **No email needed.** Supabase Auth wants one, so the sign-up function makes one up from the user ID (`sumit@users.sumit-labs.me`). Nothing is ever sent there.
 - **The database has three doors** and no others: `api` for people, `record` for the live server, `account` for the sign-up function. Each checks who's asking before anything else. See [supabase/README.md](supabase/README.md).
 - **You can read what you could see at the time.** `visits` notes when somebody was in a room. History shows the chat and songs of those moments, never what was said before or after.
-- **Rooms don't wait for the database.** `saving.js` collects changes and sends them together. If the database is away, it keeps them and tries again, and the music doesn't notice.
+- **Rooms don't wait for the database.** Everything that happens is an entry on one list (`server/saving.js`), and every ten seconds the list goes to the database in pieces of 500. If the database is away, the list grows (up to 5,000 entries) and is tried again, and the music doesn't notice.
+- **With Redis, a server can die without losing what was said.** The list is written down there too, before anyone gets the answer to what they did. Every copy looks for lists left behind by copies that are gone, and finishes their job. That can mean something is sent twice or late, so `record` in the database doesn't mind either: every message, song and report has its own id, and `came` says which visit is meant.
+- **One entry can't hold up the rest.** When the database refuses a piece, it goes again in halves, until the entry it can't take is found and left out. Texts are made fit to be stored on the way: Postgres can't keep half an emoji, or the character with the number 0.
 - **Big steps ask for the password again:** a new recovery code, deleting an account, suspending someone.
 - **The word filter** (`shared/words.js`) runs on the live server before anyone sees a message or a name. The database has the same list for names and user IDs.
 

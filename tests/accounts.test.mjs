@@ -163,6 +163,20 @@ test('reports carry the message as the server knows it', async () => {
   asha.close(); bilal.close();
 });
 
+test('one odd text can’t stop saving for everyone else', async () => {
+  const [asha, bilal] = [join('Asha'), join('Bilal')];
+  await asha.create({ roomName: `${'x'.repeat(39)}🎉` });
+  await bilal.create();
+  const ids = [];
+  for (const text of ['with a \u0000 in it', 'half an emoji: \ud83d', `${'x'.repeat(499)}🎉`]) ids.push((await asha.ask('chat:send', { text })).id);
+  assert.ok((await asha.ask('report', { kind: 'room', reason: 'other', note: `${'x'.repeat(499)}🎉 \u0000` })).ok);
+  ids.push((await bilal.ask('chat:send', { text: 'and mine?' })).id);
+  await until(async () => await count('app.messages where id = any($1)', ids) === 4, { what: 'all four messages' });
+  const { rows } = await s.db.query('select text from app.messages where id = any($1) order by at', [ids]);
+  assert.deepEqual(rows.map(r => r.text), ['with a in it', 'half an emoji:', 'x'.repeat(499), 'and mine?']);
+  asha.close(); bilal.close();
+});
+
 test('abusive words are dotted out before anyone sees them, and before they’re saved', async () => {
   const w = Buffer.from(LIST.replace(/\s/g, ''), 'base64').toString('utf8').split(' ').find(x => /^[a-z]{6,9}$/.test(x)), dotted = w[0] + '•'.repeat(w.length - 1);
   const asha = join('Asha'), bilal = join('Bilal');

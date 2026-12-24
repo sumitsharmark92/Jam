@@ -261,4 +261,39 @@ describe('two server copies, one Redis', { skip: url ? false : 'no Redis here: i
     await b.sees(r => r.users.length === 4, 'everyone in the list again', 8000);
     await until(() => b.chat.some(m => m.text === 'back?'), { what: 'the message they missed' });
   });
+
+  test('the connection to Redis goes silent without closing: rooms carry on, and the copies find each other again', { skip: own ? false : 'needs its own Redis' }, async () => {
+    // A network that swallows everything instead of saying no. What was connected then never gets another word.
+    const pipes = new Set();
+    let silent = false;
+    const proxy = net.createServer(a => {
+      const b = net.connect(PORT, '127.0.0.1'), pipe = { silent };
+      pipes.add(pipe);
+      for (const [from, to] of [[a, b], [b, a]]) from.on('data', d => pipe.silent || to.write(d)).on('close', () => to.destroy()).on('error', () => {});
+    });
+    await new Promise(r => proxy.listen(4136, r));
+    const through = { ...env(), REDIS_URL: 'redis://127.0.0.1:4136' }, copies = await Promise.all([startServer(4137, through), startServer(4138, through)]);
+    try {
+      const a = at(copies[0], 'A'), b = at(copies[1], 'B'), took = async answer => { const t0 = Date.now(); return assert.ok((await answer).ok), Date.now() - t0; };
+      assert.ok((await b.join((await a.create()).state.code)).ok);
+      const { id } = await a.ask('chat:send', { text: 'soon deleted' });
+      await until(() => b.chat.some(m => m.id === id), { what: 'a first message' });
+      silent = true;
+      for (const p of pipes) p.silent = true;
+      assert.ok(await took(a.ask('chat:send', { text: 'one' })) < 4000, 'the first one waits a moment');
+      assert.ok(await took(a.ask('chat:send', { text: 'two' })) < 300, 'after that nobody does');
+      assert.equal((await fetch(`${copies[0].base}/readyz`)).status, 503);
+      assert.ok((await a.ask('chat:delete', { id })).ok);
+      for (let i = 1; i <= 5; i++) { assert.ok((await b.ask('chat:send', { text: `here ${i}` })).ok); await wait(500); } // long enough for B to become the host over there
+      silent = false; // for new connections
+      const all = ['one', 'two', ...[1, 2, 3, 4, 5].map(i => `here ${i}`)];
+      for (const p of [a, b]) await until(() => all.every(x => p.chat.some(m => m.text === x)), { what: `${p.name} to have what was said on both copies`, timeout: 15000 });
+      const c = at(copies[1], 'C');
+      await c.join(a.room.code);
+      assert.deepEqual(c.chat.filter(m => !m.system).map(m => m.text).sort(), all.sort(), 'all of it, and nothing that was deleted');
+      await until(() => !b.chat.some(m => m.id === id), { what: 'the deleted message to go on the other copy' });
+      assert.ok(await took(b.ask('chat:send', { text: 'three' })) < 300);
+      await until(() => a.chat.some(m => m.text === 'three'), { what: 'an answer from there' });
+    } finally { await Promise.all(copies.map(c => c.stop())); proxy.close(); }
+  });
 });

@@ -9,7 +9,7 @@
     "dev": "node build.mjs --watch",
     "start": "node --env-file-if-exists=.env jamroom-server.js",
     "lint": "eslint .",
-    "test": "node --test --test-reporter=spec \"tests/unit/*.test.mjs\" tests/realtime.test.mjs tests/two-servers.test.mjs tests/accounts.test.mjs tests/abuse.test.mjs",
+    "test": "node --test --test-reporter=spec \"tests/unit/*.test.mjs\" tests/realtime.test.mjs tests/two-servers.test.mjs tests/accounts.test.mjs tests/abuse.test.mjs tests/crash.test.mjs",
     "test:phone": "node tests/browser/locked-phone.mjs",
     "test:app": "node tests/browser/app.mjs",
     "test:far": "LAG=120 node tests/browser/app.mjs",

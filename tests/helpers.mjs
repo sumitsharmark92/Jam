@@ -37,8 +37,9 @@ export function person(base, name, clientId = `id-${name}-${Math.random().toStri
   };
   let early = null; // what arrives while they're still on their way in
   socket.on('state', s => { if (early) early.push(['state', s]); else if (me.room) merge(s); });
-  socket.on('room:sync', ({ state, messages }) => { if (!me.room) return; merge(state); for (const m of messages) if (!me.chat.some(x => x.id === m.id)) me.chat.push(m); });
+  socket.on('room:sync', ({ state, messages, unsaid }) => { if (!me.room) return; merge(state); me.chat = me.chat.filter(m => !unsaid.includes(m.id)); for (const m of messages) if (!me.chat.some(x => x.id === m.id)) me.chat.push(m); });
   socket.on('chat', m => { if (early) early.push(['chat', m]); else me.chat.push(m); });
+  socket.on('chat:removed', ({ id }) => { me.chat = me.chat.filter(m => m.id !== id); });
   me.ask = async (event, payload = {}) => { try { return await socket.timeout(8000).emitWithAck(event, payload); } catch { return { ok: false, error: 'timeout' }; } };
   me.enter = r => { if (r.ok) { me.pid = r.pid; me.pass = r.pass; me.revs = {}; me.room = {}; merge(r.state); me.chat = [...r.messages]; } return r; };
   const mine = { name, clientId, ...(packed ? { packed: 1 } : {}) };

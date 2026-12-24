@@ -90,12 +90,13 @@ box.addEventListener('click', e => {
 });
 const find = id => box.querySelector(`.msg[data-id="${CSS.escape(id)}"]`);
 socket.on('chat:update', ({ id, reactions }) => { const m = find(id); if (m) { drawReacts(m.querySelector('.m-reacts'), reactions, id); bottom(); } });
-socket.on('chat:removed', ({ id }) => {
+function takeOut({ id }) {
   const m = find(id);
   if (m?.nextElementSibling?.classList.contains('cont') && !m.classList.contains('cont')) m.nextElementSibling.classList.remove('cont');
   m?.remove();
   drawEmpty();
-});
+}
+socket.on('chat:removed', takeOut);
 const drawEmpty = () => { $('#chatEmpty').hidden = !!box.querySelector('.msg:not(.note)'); };
 /** Back-to-back messages from one person read as one block. */
 function group(d, prev) {
@@ -253,7 +254,7 @@ on('room:entering', () => { box.replaceChildren(); waiting.clear(); outbox.lengt
 on('room:entered', r => { r.messages.forEach(m => add(m, true)); for (const m of early.splice(0)) if (m.id && !find(m.id)) add(m); drawEmpty(); bottom(true); });
 const catchUp = r => { for (const m of r.messages) if (m.id && !find(m.id) && !(m.cid && waiting.has(m.cid)) && !m.system) add(m, true); flush(); bottom(); };
 on('room:rejoined', catchUp);
-on('room:synced', catchUp);
+on('room:synced', r => { catchUp(r); for (const id of r.unsaid || []) takeOut({ id }); });
 on('render', () => {
   const ok = S.isCtl || S.room.settings.perms?.chat !== 'hosts' || (S.room.game?.status === 'round' && S.room.game.mode === 'type');
   input.disabled = !ok;

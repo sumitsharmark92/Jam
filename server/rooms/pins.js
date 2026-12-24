@@ -1,5 +1,6 @@
 // Pins: reactions and remarks stay on a song at the second they were sent. Play it again and they come back.
 import { positionAt } from '../../shared/timeline.js';
+import { cut } from '../text.js';
 import { gameOn } from './model.js';
 
 const SONGS = 12;      // how many songs keep their pins
@@ -43,7 +44,7 @@ export function pinReaction(room, { key, t, emoji, by }) {
 }
 export function pinRemark(room, { key, t }, msg) {
   const list = listFor(room, key);
-  list.push({ t, id: msg.id, text: msg.text.replace(/\s+/g, ' ').slice(0, 140), name: msg.name, pid: msg.pid, face: msg.face, photo: msg.photo });
+  list.push({ t, id: msg.id, text: cut(msg.text.replace(/\s+/g, ' '), 140), name: msg.name, pid: msg.pid, face: msg.face, photo: msg.photo });
   const remarks = list.filter(p => p.id);
   if (remarks.length > REMARKS) list.splice(list.indexOf(remarks[0]), 1);
   sorted(list);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { answerParts, clean, isCorrectGuess, maskTitle } from '../../server/text.js';
+import { answerParts, clean, cleanLines, isCorrectGuess, maskTitle } from '../../server/text.js';
 import { readLink } from '../../server/sources/index.js';
 import { isoToSeconds, playlistId } from '../../server/sources/youtube.js';
 import { looksCopied, withoutArtist } from '../../server/sources/audius.js';
@@ -31,6 +31,15 @@ test('a title doesn’t repeat the artist', () => {
 });
 test('clues show only first letters', () => assert.equal(maskTitle('Tum Hi Ho (Official Video)'), 'T__  H_  H_'));
 test('names can’t smuggle control or direction characters', () => assert.equal(clean('  Ra\u202Ehul\n\u0007 S ', 24), 'Ra hul S'));
+test('a text cut to its length never ends in half an emoji, and nothing odd gets through', () => {
+  assert.equal(clean(`${'x'.repeat(39)}🎉`, 40), 'x'.repeat(39));
+  assert.equal(clean(`${'x'.repeat(38)}🎉`, 40), `${'x'.repeat(38)}🎉`);
+  assert.equal(cleanLines('a\u0000b\ud83dc\udc4d', 500), 'a bc');
+  assert.equal(cleanLines('  one \r\n\n\n\n two\t \u0007 three \u202e ', 500), 'one\n\ntwo three');
+  assert.equal(cleanLines('👨‍👩‍👧 र‍्य', 500), '👨‍👩‍👧 र‍्य', 'joined emoji and letters stay joined');
+  assert.equal(cleanLines(' half: \ud83d', 500), 'half:');
+  assert.equal(cleanLines(undefined, 500), '');
+});
 test('links are read without fetching them', () => {
   assert.deepEqual(readLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ').lookup, ['youtube', 'dQw4w9WgXcQ']);
   assert.deepEqual(readLink('https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDxxxxxxxxxxxx').lookup, ['youtube', 'dQw4w9WgXcQ']);

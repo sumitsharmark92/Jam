@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { scramble } from '../text.js';
 import { positionAt } from '../../shared/timeline.js';
 import { pack } from '../../shared/parcel.js';
-import { net, allUsers, loud, peopleIn, roleOf, canControl } from './model.js';
+import { net, allUsers, loud, peopleIn, roleOf, canControl, MESSAGES } from './model.js';
 import { pinsNow } from './pins.js';
 import { linkOf, publicPlan } from './plan.js';
 import { publicLoud } from './loud.js';
@@ -115,7 +115,7 @@ export function outsideView(room, people) {
 // ---------- messages from the room itself ----------
 export function pushMessage(room, msg) {
   room.messages.push(msg);
-  if (room.messages.length > 150) room.messages.splice(0, room.messages.length - 150);
+  if (room.messages.length > MESSAGES) room.messages.splice(0, room.messages.length - MESSAGES);
   net.io.to(room.code).emit('chat', msg);
 }
 export function systemMsg(room, text, kind = '') {

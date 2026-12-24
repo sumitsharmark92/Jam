@@ -85,7 +85,8 @@ export function scheduleHandOver(room) {
   }).catch(e => log.error('hand_over', e)), Math.max(1000, room.hostAwaySince + HOST_GRACE_MS - Date.now()));
 }
 
-/** Storage was out of reach for a while: agree with the other copies again, and tell the people here what they missed. */
+/** Storage was out of reach for a while: agree with the other copies again, and tell everyone what they missed. People on other
+ *  copies too: theirs may have been back sooner, before what was said here got there. */
 export async function resync() {
   const busy = [...rooms.values()].filter(r => r.users.size);
   log.info('storage_back', { rooms: busy.length });
@@ -96,7 +97,7 @@ export async function resync() {
       await agree(room);
       arm(room); ensureClock(room);
       const users = await allUsers(room);
-      net.io.local.to(room.code).emit('room:sync', { state: await wholeRoom(room, 'sync', { users, packed: users.every(u => u.packed) }), messages: room.messages.slice(-60) });
+      net.io.to(room.code).emit('room:sync', { state: await wholeRoom(room, 'sync', { users, packed: users.every(u => u.packed) }), messages: room.messages.slice(-60), unsaid: room.unsaid });
     })).catch(e => log.warn('resync', { message: e.message }));
   }
 }
@@ -137,6 +138,7 @@ async function replace(room, old, id) {
   delete room.timers[`drop:${old.id}`];
   room.users.delete(old.id);
   await store.removePresence(room.code, old.id).catch(() => {});
+  saving.left(room, old, old.dropped || moment(room));
   room.voice = room.voice.filter(v => v !== old.id);
   swapPhone(room, old.id, id);
   swapSpeaker(room, old.id, id);
@@ -178,7 +180,7 @@ async function left(room, socket, user, quiet, at) {
   swapSpeaker(room, socket.id);
   room.skipVotes.delete(user?.clientId);
   const users = await allUsers(room), gone = user && !users.some(u => u.clientId === user.clientId);
-  if (gone) saving.left(room, user, at);
+  saving.left(room, user, at);
   if (gone && !quiet) systemMsg(room, `${user.name} left`, 'leave');
   if (!users.length) {
     if (gameOn(room)) endGame(room, true);
@@ -207,6 +209,7 @@ async function enter(socket, r, user, cb, { quiet = false, resume = null, was = 
   socket.join(r.code);
   socket.data.code = r.code;
   socket.data.room = r.code;
+  user.came = moment(r); // tells this visit from earlier ones
   r.users.set(socket.id, user);
   await store.setPresence(r.code, user).catch(() => {});
   clearTimeout(r.timers.forget); delete r.timers.forget;

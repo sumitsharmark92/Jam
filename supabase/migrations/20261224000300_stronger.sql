@@ -159,7 +159,8 @@ end $$;
 
 -- ---------- the live server's door ----------
 
-/* Saves what happened in rooms since the last call. Sending the same batch twice changes nothing.
+/* Saves what happened in rooms since the last call. Sending the same batch twice changes nothing, and one that comes late
+   (what a server couldn't save any more before it died) is put where it belongs: "came" says which visit is meant.
    Answers with the people who may not be in a room any more (suspended, or their account is gone), and with the messages
    and accounts that were deleted. "heard" says how far the live server has already heard about those: it sends back the
    one from its last answer, so nothing is told over and over. One that has just started ("start") hears all of it. */
@@ -169,19 +170,22 @@ declare
   -- A minute further back, for a deletion that had begun but wasn't finished yet the last time.
   v_heard timestamptz := case when p ->> 'start' = 'true' then '-infinity' else coalesce(app.ts(p -> 'heard') - interval '1 minute', now() - interval '2 days') end;
   v_out jsonb;
-  r jsonb; x jsonb; v_room uuid; v_uid uuid; v_since timestamptz; v_came timestamptz; v_now timestamptz;
+  r jsonb; x jsonb; v_room uuid; v_uid uuid; v_since timestamptz; v_came timestamptz; v_now timestamptz; v_late boolean;
 begin
   if p_key is null or not exists (select 1 from app.keys where name = 'live' and hash = app.hash(p_key)) then
     raise exception 'Not allowed.' using errcode = '42501';
   end if;
-  for r in select * from jsonb_array_elements(coalesce(p -> 'rooms', '[]')) loop
+  -- Always in the same order, so that two servers saving the same rooms never wait for each other.
+  for r in select e from jsonb_array_elements(coalesce(p -> 'rooms', '[]')) e order by e ->> 'id' loop
     v_room := app.uuid(r ->> 'id');
     continue when v_room is null;
     v_now := coalesce(app.ts(r -> 'at'), v_at); -- the room's own clock, which can be a moment ahead
+    v_late := exists (select 1 from app.rooms where id = v_room and last_at > v_now);
     insert into app.rooms as t (id, code, name, owner, public, created_at, last_at, ended_at)
       values (v_room, left(r ->> 'code', 12), left(coalesce(r ->> 'name', ''), 60), (select id from app.profiles where id = app.uuid(r ->> 'owner')), coalesce((r ->> 'public')::boolean, false),
         coalesce(app.ts(r -> 'created'), v_now), v_now, app.ts(r -> 'ended'))
-      on conflict (id) do update set name = excluded.name, owner = coalesce(excluded.owner, t.owner), public = excluded.public, last_at = greatest(t.last_at, excluded.last_at), ended_at = coalesce(excluded.ended_at, t.ended_at);
+      on conflict (id) do update set name = case when v_late then t.name else excluded.name end, public = case when v_late then t.public else excluded.public end,
+        owner = case when v_late then coalesce(t.owner, excluded.owner) else coalesce(excluded.owner, t.owner) end, last_at = greatest(t.last_at, excluded.last_at), ended_at = coalesce(excluded.ended_at, t.ended_at);
 
     -- Who came in. Coming back within two minutes, or before the last visit's end, continues that visit.
     for x in select * from jsonb_array_elements(coalesce(r -> 'entered', '[]')) loop
@@ -191,19 +195,21 @@ begin
       continue when not exists (select 1 from app.profiles where id = v_uid);
       update app.visits v set last_at = greatest(v.last_at, v_came)
         where v.room_id = v_room and v.user_id = v_uid and v.last_at + interval '2 minutes' >= v_since
-          and v.since = (select max(w.since) from app.visits w where w.room_id = v_room and w.user_id = v_uid);
+          and v.came_at = (select max(w.came_at) from app.visits w where w.room_id = v_room and w.user_id = v_uid and w.came_at <= v_came);
       if not found then
-        insert into app.visits (room_id, user_id, since, came_at, last_at) values (v_room, v_uid, v_since, v_came, greatest(v_since, v_came)) on conflict do nothing;
+        insert into app.visits as t (room_id, user_id, since, came_at, last_at) values (v_room, v_uid, v_since, v_came, greatest(v_since, v_came))
+          on conflict (room_id, user_id, since) do update set came_at = least(t.came_at, excluded.came_at), last_at = greatest(t.last_at, excluded.last_at);
       end if;
-      update app.profiles set seen_at = now() where id = v_uid and seen_at < now() - interval '1 minute';
     end loop;
-    -- Who left, and when; who is still there.
-    update app.visits v set last_at = greatest(v.last_at, app.ts(l.e -> 'at')) from jsonb_array_elements(coalesce(r -> 'left', '[]')) l (e)
-      where v.room_id = v_room and v.user_id = app.uuid(l.e ->> 'u') and app.ts(l.e -> 'at') is not null
-        and v.since = (select max(w.since) from app.visits w where w.room_id = v_room and w.user_id = v.user_id);
-    update app.visits v set last_at = greatest(v.last_at, v_now) from jsonb_array_elements_text(coalesce(r -> 'here', '[]')) h (u)
-      where v.room_id = v_room and v.user_id = app.uuid(h.u)
-        and v.since = (select max(w.since) from app.visits w where w.room_id = v_room and w.user_id = v.user_id);
+    -- Who left, and when; who is still there. Only the visit they came for grows: when that's gone (someone deleted this room
+    -- from their history while they were in it), it stays gone.
+    update app.visits v set last_at = e.until from (
+        select w.user_id, w.since, max(s.until) as until
+        from (select app.uuid(l ->> 'u') as u, app.ts(l -> 'came') as came, app.ts(l -> 'at') as until from jsonb_array_elements(coalesce(r -> 'left', '[]')) l
+          union all select app.uuid(h ->> 'u'), app.ts(h -> 'came'), v_now from jsonb_array_elements(coalesce(r -> 'here', '[]')) h) s
+        join app.visits w on w.room_id = v_room and w.user_id = s.u and s.came between w.came_at and w.last_at
+        group by w.user_id, w.since) e
+      where v.room_id = v_room and v.user_id = e.user_id and v.since = e.since and v.last_at < e.until;
 
     -- Deleted first, so a message can't slip back in with this batch or a later one.
     insert into app.removed (id) select distinct left(q.id, 40) from jsonb_array_elements_text(coalesce(r -> 'removed', '[]')) q (id) where coalesce(q.id, '') <> '' on conflict do nothing;
@@ -213,7 +219,7 @@ begin
       from jsonb_array_elements(coalesce(r -> 'messages', '[]')) m join app.profiles a on a.id = app.uuid(m ->> 'u')
       where coalesce(m ->> 'id', '') <> '' and coalesce(m ->> 'text', '') <> '' and not exists (select 1 from app.removed d where d.id = left(m ->> 'id', 40))
       on conflict (id) do nothing;
-    update app.messages t set reactions = nullif(e.value, '{}') from jsonb_each(coalesce(r -> 'reactions', '{}')) e where t.id = e.key and t.room_id = v_room;
+    update app.messages t set reactions = nullif(e.value, '{}') from jsonb_each(coalesce(r -> 'reactions', '{}')) e where t.id = e.key and t.room_id = v_room and (not v_late or t.reactions is null);
 
     insert into app.plays (id, room_id, user_id, at, song)
       select left(s ->> 'id', 40), v_room, (select id from app.profiles where id = app.uuid(s ->> 'u')), coalesce(app.ts(s -> 'at'), v_now), s -> 'song'
@@ -225,10 +231,14 @@ begin
     v_uid := app.uuid(x ->> 'by');
     if exists (select 1 from app.profiles where id = v_uid) then perform app.add_report(v_uid, x); end if;
   end loop;
+  update app.profiles set seen_at = now() where id in (
+    select a.id from app.profiles a where a.seen_at < now() - interval '1 minute'
+      and a.id in (select app.uuid(e ->> 'u') from jsonb_array_elements(coalesce(p -> 'rooms', '[]')) q (r), jsonb_array_elements(coalesce(q.r -> 'entered', '[]')) e)
+    for no key update skip locked); -- if someone else is just noting the same, that will do
 
-  select coalesce(jsonb_agg(distinct h.u), '[]') into v_out
-    from jsonb_array_elements(coalesce(p -> 'rooms', '[]')) q (r), jsonb_array_elements_text(coalesce(q.r -> 'here', '[]')) h (u)
-    where not exists (select 1 from app.profiles a where a.id = app.uuid(h.u) and a.suspended_at is null);
+  select coalesce(jsonb_agg(distinct h.e ->> 'u'), '[]') into v_out
+    from jsonb_array_elements(coalesce(p -> 'rooms', '[]')) q (r), jsonb_array_elements(coalesce(q.r -> 'here', '[]')) h (e)
+    where not exists (select 1 from app.profiles a where a.id = app.uuid(h.e ->> 'u') and a.suspended_at is null);
   return jsonb_build_object('ok', true, 'out', v_out, 'heard', app.ms(now()),
     'removed', (select coalesce(jsonb_agg(d.id), '[]') from (select id from app.removed where at > v_heard order by at desc, id desc limit 2000) d),
     'gone', (select coalesce(jsonb_agg(g.user_id), '[]') from (select user_id from app.gone where at > greatest(v_heard, now() - interval '31 days') order by at desc limit 2000) g));

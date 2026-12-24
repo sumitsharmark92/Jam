@@ -10,7 +10,13 @@ const ROOM_TTL = 30 * 24 * 3600;      // rooms last 30 days after the last activ
 const LIBRARY_TTL = 400 * 24 * 3600;  // a signed-in library is kept 400 days after its last use
 const DAY = 24 * 3600;
 
+// Storage that owes an answer for this long has stopped answering, even if the connection still looks fine: start a new one, and
+// let rooms carry on from memory meanwhile. What was under way fails right then. (By itself ioredis would send it again later,
+// long after we've given up on it: a claim on a room, for example, that nobody gives back.)
+const PATIENCE = { socketTimeout: 2500, commandTimeout: 3000, maxRetriesPerRequest: 0 };
+
 let client = null, backTimer = null;
+const listeners = []; // connections that news from other copies arrives on
 const backHandlers = [];
 /** Runs fn after the connection to storage was lost and found again: other copies' news may have been missed. */
 export const onBack = fn => backHandlers.push(fn);
@@ -29,11 +35,18 @@ function watch(c) {
 }
 export function redis() {
   if (!enabled) return null;
-  client ||= watch(new Redis(config.redisUrl, { maxRetriesPerRequest: 2, enableReadyCheck: true, lazyConnect: false }));
+  client ||= watch(new Redis(config.redisUrl, { enableReadyCheck: true, lazyConnect: false, ...PATIENCE }));
   if (client.down) throw new Error('storage is out of reach'); // answer at once: rooms carry on from memory until it's back
   return client;
 }
-export const duplicate = () => (enabled ? watch(redis().duplicate()) : null);
+/** The two connections Socket.IO passes news between copies on: one to send, one to listen. News sent while storage is away is
+ *  left out, not queued: once it's back, every copy tells everyone what they missed (see resync in rooms/lifecycle.js). */
+export function news() {
+  const send = redis(), listen = watch(send.duplicate({ commandTimeout: undefined, maxRetriesPerRequest: null })), publish = send.publish.bind(send);
+  send.publish = async (...args) => { try { if (!send.down) return await publish(...args); } catch { /* it went away just now */ } count('news_lost'); };
+  listeners.push(listen);
+  return [send, listen];
+}
 /** True when storage answers (or isn't used). For the readiness check. */
 export async function healthy() {
   if (!enabled) return true;
@@ -44,7 +57,7 @@ export async function healthy() {
 const K = {
   room: c => `jam4:{${c}}:room`, rev: c => `jam4:{${c}}:rev`, lock: c => `jam4:{${c}}:lock`, presence: c => `jam4:{${c}}:people`,
   died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`, taste: c => `jam4:{${c}}:taste`, over: c => `jam4:{${c}}:over`,
-  covers: c => `jam4:{${c}}:covers`, copy: n => `jam4:copy:${n}`, library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret',
+  covers: c => `jam4:{${c}}:covers`, copy: n => `jam4:copy:${n}`, unsaved: n => `jam4:unsaved:${n}`, heir: n => `jam4:unsaved:${n}:heir`, behind: 'jam4:unsaved', library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret',
 };
 
 /** The secret all copies sign with: the first copy's one is kept, the others take it over. */
@@ -147,6 +160,7 @@ const BEAT_MS = config.beatMs, DEAD_MS = 3 * BEAT_MS;
 let beatAt = 0, beatTimer = null;
 export async function beat() {
   beatAt = Date.now();
+  for (const c of listeners) if (!c.down) c.ping().catch(() => {}); // they only listen, so they wouldn't notice that nothing can come any more
   await redis().set(K.copy(COPY), String(beatAt), 'EX', DAY);
 }
 export function startBeating() {
@@ -169,6 +183,35 @@ async function copyStates(names) {
   if (seen.size > 500) for (const [n, s] of seen) if (now - s.checked > 60000) seen.delete(n);
   return new Map(names.map(n => { const at = n === COPY ? now : seen.get(n)?.at || 0; return [n, { alive: alive(at), at: Math.abs(at) }]; }));
 }
+
+// ---------- what the database doesn't have yet (see saving.js) ----------
+// Every copy keeps its list here as well, exactly as it has it in memory. When a copy dies, another one finds the list and finishes the job.
+const UNSAVED_TTL = 7 * DAY;
+let writing = Promise.resolve();
+/** Writes entries down, and takes out those that are saved. Nobody has to wait for this, except whoever wants to be sure: see written(). */
+export function keepUnsaved(entries, done = []) {
+  if (!enabled || (!Object.keys(entries).length && !done.length)) return;
+  try {
+    const m = redis().multi(), key = K.unsaved(COPY);
+    if (done.length) m.hdel(key, ...done);
+    if (Object.keys(entries).length) m.hset(key, entries).expire(key, UNSAVED_TTL).sadd(K.behind, COPY);
+    const now = m.exec().catch(e => { count('unsaved_not_written'); log.warn('unsaved', { message: e.message }); });
+    writing = Promise.all([writing, now]).then(() => {});
+  } catch { count('unsaved_not_written'); } // storage is out of reach: they're still in memory, and written down once it's back
+}
+/** Resolves once everything so far is written down (or can't be). */
+export const written = () => writing;
+/** The lists of copies that are gone: [{ name, at: when it was last alive, entries }]. Only one copy at a time gets each of them. */
+export async function leftBehind() {
+  if (!enabled || client?.down) return [];
+  const r = redis(), names = (await r.smembers(K.behind)).filter(n => n !== COPY), states = await copyStates(names), found = [];
+  for (const name of names) {
+    const { alive, at } = states.get(name);
+    if (!alive && await r.set(K.heir(name), COPY, 'EX', 60, 'NX')) found.push({ name, at, entries: await r.hgetall(K.unsaved(name)) });
+  }
+  return found;
+}
+export const forgetUnsaved = async (name = COPY) => { if (enabled) await redis().multi().del(K.unsaved(name)).srem(K.behind, name).exec(); };
 
 // ---------- presence: who is in a room, across every server copy ----------
 export async function setPresence(code, user) {

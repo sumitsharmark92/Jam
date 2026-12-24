@@ -121,7 +121,7 @@ const song = (title, author = 'Somebody') => ({ src: 'audius', ref: title, title
 const msg = (id, u, at, text, more = {}) => ({ id, u: people[u].id, at: min(at), text, ...more });
 test('the live server saves rooms, and only the live server can', async () => {
   const { Asha, Bilal, Chitra } = people;
-  const first = { at: min(10), rooms: [{ id: room, code: 'ABC234', name: 'Asha’s room', owner: Asha.id, created: min(0), here: [Asha.id, Bilal.id],
+  const first = { at: min(10), rooms: [{ id: room, code: 'ABC234', name: 'Asha’s room', owner: Asha.id, created: min(0), here: [{ u: Asha.id, came: min(0) }, { u: Bilal.id, came: min(6) }],
     entered: [{ u: Asha.id, since: min(0), at: min(0) }, { u: Bilal.id, since: min(5), at: min(6) }],
     messages: [msg('m1', 'Asha', 1, 'nobody else is here yet'), msg('m2', 'Asha', 5, 'hello Bilal'), msg('m3', 'Bilal', 7, '100% this_song', { re: 'm2', pin: { t: 12, key: 'k', title: 'One' } })],
     plays: [{ id: 'p1', u: Asha.id, at: min(2), song: song('One') }, { id: 'p2', u: Bilal.id, at: min(8), song: song('Two') }] }] };
@@ -129,10 +129,10 @@ test('the live server saves rooms, and only the live server can', async () => {
   assert.equal((await s.record(first, null)).code, '42501');
   assert.deepEqual((await s.record(first)).out, []);
   await s.record(first); // the same batch again, because the answer got lost
-  await s.record({ at: min(20), rooms: [{ id: room, code: 'ABC234', name: 'Friday night', owner: Asha.id, created: min(0), here: [Asha.id, Chitra.id],
-    entered: [{ u: Chitra.id, since: min(15), at: min(16) }], left: [{ u: Bilal.id, at: min(12) }],
+  await s.record({ at: min(20), rooms: [{ id: room, code: 'ABC234', name: 'Friday night', owner: Asha.id, created: min(0), here: [{ u: Asha.id, came: min(0) }, { u: Chitra.id, came: min(16) }],
+    entered: [{ u: Chitra.id, since: min(15), at: min(16) }], left: [{ u: Bilal.id, came: min(6), at: min(12) }],
     messages: [msg('m4', 'Asha', 13, 'Bilal has gone'), msg('m5', 'Chitra', 17, 'hi from Chitra')], reactions: { m3: { '❤️': 2 } }, plays: [{ id: 'p3', u: null, at: min(14), song: song('Three') }] }] });
-  await s.record({ at: min(20), rooms: [{ id: other, code: 'XYZ789', name: 'Someone else’s', owner: Chitra.id, created: min(18), here: [Chitra.id], entered: [{ u: Chitra.id, since: min(18), at: min(18) }], messages: [msg('x1', 'Chitra', 19, 'private')] }] });
+  await s.record({ at: min(20), rooms: [{ id: other, code: 'XYZ789', name: 'Someone else’s', owner: Chitra.id, created: min(18), here: [{ u: Chitra.id, came: min(18) }], entered: [{ u: Chitra.id, since: min(18), at: min(18) }], messages: [msg('x1', 'Chitra', 19, 'private')] }] });
   const n = (await s.db.query('select (select count(*)::int from app.messages) m, (select count(*)::int from app.plays) p, (select count(*)::int from app.visits) v')).rows[0];
   assert.deepEqual(n, { m: 6, p: 3, v: 4 }, 'nothing twice');
 });
@@ -156,7 +156,7 @@ test('people read what they could see at the time, and nothing else', async () =
 
 test('coming back later doesn’t show what was said in between', async () => {
   const { Asha, Bilal } = people;
-  await s.record({ at: min(41), rooms: [{ id: room, code: 'ABC234', name: 'Friday night', owner: Asha.id, created: min(0), here: [Asha.id, Bilal.id], entered: [{ u: Bilal.id, since: min(39), at: min(40) }], messages: [msg('m6', 'Asha', 39, 'just before'), msg('m7', 'Bilal', 41, 'back again')] }] });
+  await s.record({ at: min(41), rooms: [{ id: room, code: 'ABC234', name: 'Friday night', owner: Asha.id, created: min(0), here: [{ u: Asha.id, came: min(0) }, { u: Bilal.id, came: min(40) }], entered: [{ u: Bilal.id, since: min(39), at: min(40) }], messages: [msg('m6', 'Asha', 39, 'just before'), msg('m7', 'Bilal', 41, 'back again')] }] });
   assert.deepEqual((await Bilal.api('history.chat', { room })).messages.map(m => m.id), ['m7', 'm6', 'm3', 'm2']);
 });
 
@@ -172,7 +172,7 @@ test('finding something, with characters that mean something to the database', a
 
 test('long rooms come in pages, with nothing missing or twice', async () => {
   const { Dev } = people, id = crypto.randomUUID();
-  await s.record({ at: min(50), rooms: [{ id, code: 'LONG23', name: 'Long', owner: Dev.id, created: min(0), here: [Dev.id], entered: [{ u: Dev.id, since: min(0), at: min(0) }],
+  await s.record({ at: min(50), rooms: [{ id, code: 'LONG23', name: 'Long', owner: Dev.id, created: min(0), here: [{ u: Dev.id, came: min(0) }], entered: [{ u: Dev.id, since: min(0), at: min(0) }],
     messages: Array.from({ length: 150 }, (_, i) => ({ id: `long${String(i).padStart(3, '0')}`, u: Dev.id, at: min(1) + Math.floor(i / 4), text: `line ${i}` })) }] });
   const seen = [];
   let p = { room: id };
@@ -207,7 +207,7 @@ test('blocking and reporting', async () => {
 
 test('the same batch twice: no second report, and what was deleted stays deleted', async () => {
   const { Dev, Sumit } = people, id = crypto.randomUUID();
-  const batch = { at: min(46), rooms: [{ id, code: 'TWICE2', name: 'Twice', owner: Dev.id, created: min(45), here: [Dev.id], entered: [{ u: Dev.id, since: min(45), at: min(45) }], messages: [msg('t1', 'Dev', 45, 'said once')] }],
+  const batch = { at: min(46), rooms: [{ id, code: 'TWICE2', name: 'Twice', owner: Dev.id, created: min(45), here: [{ u: Dev.id, came: min(45) }], entered: [{ u: Dev.id, since: min(45), at: min(45) }], messages: [msg('t1', 'Dev', 45, 'said once')] }],
     reports: [{ ref: 'one-report', by: Dev.id, kind: 'person', about: 'Bilal', room: id, reason: 'spam' }] };
   await s.record(batch);
   await s.record(batch); // its answer got lost, so it was sent again
@@ -273,7 +273,7 @@ test('suspending someone: signed out, turned away, taken out of the room, and ba
   assert.match((await Bilal.api('me')).error, /suspended.*kept being rude/);
   assert.equal((await Bilal.api('history.chat', { room })).reason, 'suspended');
   assert.equal((await s.signin('bilal')).error_code, 'user_banned');
-  const { out } = await s.record({ rooms: [{ id: room, code: 'ABC234', name: 'x', here: [Asha.id, Bilal.id] }] });
+  const { out } = await s.record({ rooms: [{ id: room, code: 'ABC234', name: 'x', here: [{ u: Asha.id, came: min(0) }, { u: Bilal.id, came: min(40) }] }] });
   assert.deepEqual(out, [Bilal.id]);
   assert.equal((await Sumit.api('admin.unsuspend', { user: 'bilal' })).ok, true);
   assert.ok((await s.signin('bilal')).access_token);
@@ -307,7 +307,7 @@ test('taking everything along, and deleting an account with everything in it', a
   assert.deepEqual(Object.values(left), [0, 0, 0, 0, 0, 0, 0, 0]);
   assert.equal((await Asha.api('me')).reason, 'sign_in', 'her old token opens nothing');
   assert.equal((await s.api(null, 'id.free', { username: 'asha' })).free, true);
-  assert.deepEqual((await s.record({ rooms: [{ id: room, code: 'ABC234', name: 'x', here: [Asha.id] }] })).out, [Asha.id], 'and the live server hears she has gone');
+  assert.deepEqual((await s.record({ rooms: [{ id: room, code: 'ABC234', name: 'x', here: [{ u: Asha.id, came: min(0) }] }] })).out, [Asha.id], 'and the live server hears she has gone');
 });
 
 test('forgetting a room, or everything', async () => {
@@ -321,7 +321,7 @@ test('forgetting a room, or everything', async () => {
 
 test('after a year it’s gone', async () => {
   const { Dev } = people, id = crypto.randomUUID(), then = Date.now() - 366 * 86400_000;
-  await s.record({ at: then, rooms: [{ id, code: 'OLDEST', name: 'Last year', owner: Dev.id, created: then, here: [Dev.id], entered: [{ u: Dev.id, since: then, at: then }], messages: [{ id: 'old1', u: Dev.id, at: then, text: 'ages ago' }], plays: [{ id: 'oldp', u: Dev.id, at: then, song: song('Old') }] }] });
+  await s.record({ at: then, rooms: [{ id, code: 'OLDEST', name: 'Last year', owner: Dev.id, created: then, here: [{ u: Dev.id, came: then }], entered: [{ u: Dev.id, since: then, at: then }], messages: [{ id: 'old1', u: Dev.id, at: then, text: 'ages ago' }], plays: [{ id: 'oldp', u: Dev.id, at: then, song: song('Old') }] }] });
   const count = async () => (await s.db.query("select (select count(*)::int from app.messages where id = 'old1') m, (select count(*)::int from app.plays where id = 'oldp') p, (select count(*)::int from app.rooms where id = $1) r, (select count(*)::int from app.messages where id like 'long%') l", [id])).rows[0];
   assert.deepEqual(await count(), { m: 1, p: 1, r: 1, l: 150 });
   await s.db.query('select app.clean()');
@@ -331,14 +331,51 @@ test('after a year it’s gone', async () => {
 test('who was there: only people who were in the room at the same time', async () => {
   const { Bilal, Chitra, Dev } = people, id = crypto.randomUUID();
   const save = (at, more) => s.record({ at: min(at), rooms: [{ id, code: 'MEET23', name: 'Passing by', owner: Dev.id, created: min(0), ...more }] });
-  await save(10, { here: [Dev.id], entered: [{ u: Dev.id, since: min(0), at: min(0) }, { u: Bilal.id, since: min(0), at: min(2) }], left: [{ u: Bilal.id, at: min(6) }], messages: [msg('w1', 'Dev', 1, 'welcome')] });
+  await save(10, { here: [{ u: Dev.id, came: min(0) }], entered: [{ u: Dev.id, since: min(0), at: min(0) }, { u: Bilal.id, since: min(0), at: min(2) }], left: [{ u: Bilal.id, came: min(2), at: min(6) }], messages: [msg('w1', 'Dev', 1, 'welcome')] });
   // Chitra comes half an hour after Bilal left. She's shown the older messages, so what she may read begins with them.
-  await save(40, { here: [Dev.id, Chitra.id], entered: [{ u: Chitra.id, since: min(0), at: min(36) }] });
+  await save(40, { here: [{ u: Dev.id, came: min(0) }, { u: Chitra.id, came: min(36) }], entered: [{ u: Chitra.id, since: min(0), at: min(36) }] });
   const met = async who => { const a = await people[who].api('history.room', { room: id }), b = (await people[who].api('history.rooms')).rooms.find(r => r.id === id); assert.equal(b.count, a.room.people.length); return a.room.people.map(x => x.user).sort(); };
   assert.deepEqual(await met('Dev'), ['Bilal', 'Chitra', 'Dev']);
   assert.deepEqual(await met('Bilal'), ['Bilal', 'Dev'], 'she came after he had gone');
   assert.deepEqual(await met('Chitra'), ['Chitra', 'Dev']);
   assert.deepEqual((await Chitra.api('history.chat', { room: id })).messages.map(m => m.text), ['welcome'], 'she still has the messages she was shown');
+});
+
+test('batches may come late, twice and in any order: people can read what they saw, and nothing from while they were away', async () => {
+  let seed = 5;
+  const any = n => (seed = (seed * 48271) % 2147483647) % n, ids = ['Bilal', 'Chitra', 'Dev'].map(n => people[n].id), GAP = 120_000, wrong = [];
+  for (let round = 0; round < 60; round++) {
+    const id = crypto.randomUUID(), end = 40 * 60_000, at = x => T0 + x, times = new Set();
+    const when = (from, to) => { for (;;) { const x = from + any(to - from); if (!times.has(x)) { times.add(x); return x; } } }; // a room's clock never shows the same moment twice
+    // Visits, some of them on two devices at once, and messages by whoever is there. Whoever comes in is shown the last three.
+    const stays = Array.from({ length: 3 + any(6) }, () => { const came = when(0, end - 60_000); return { u: ids[any(3)], came, left: any(4) ? when(came + 1, end) : null }; });
+    const messages = Array.from({ length: 30 }, (_, i) => { const t = when(0, end), by = stays.find(x => x.came < t && (x.left ?? end) > t); return by && { id: `r${round}-${i}`, u: by.u, at: t, text: 'x' }; }).filter(Boolean).sort((a, b) => a.at - b.at);
+    for (const x of stays) x.since = Math.min(x.came, messages.filter(m => m.at < x.came).slice(-3)[0]?.at ?? end);
+    // The live server saves now and then. When there are two of it, each has its own people and messages.
+    const n = 1 + round % 2, copies = Array.from({ length: n }, (_, copy) => {
+      const mine = list => list.filter((_, i) => i % n === copy), cuts = [...Array.from({ length: 1 + any(5) }, () => when(1, end)), end].sort((x, y) => x - y);
+      return cuts.map((to, i) => {
+        const now = x => x > (i ? cuts[i - 1] : -1) && x <= to;
+        return { id, code: 'ORDER2', name: `Room at ${to}`, created: at(0), at: at(to), here: mine(stays).filter(x => x.came <= to && (x.left ?? end + 1) > to).map(x => ({ u: x.u, came: at(x.came) })),
+          entered: mine(stays).filter(x => now(x.came)).map(x => ({ u: x.u, since: at(x.since), at: at(x.came) })), left: mine(stays).filter(x => x.left && now(x.left)).map(x => ({ u: x.u, came: at(x.came), at: at(x.left) })), messages: mine(messages).filter(m => now(m.at)).map(m => ({ ...m, at: at(m.at) })) };
+      });
+    });
+    // What one server saves arrives in order, maybe twice. Between two there is no order: what one couldn't save before it died comes much later.
+    for (let sent = []; copies.some(c => c.length);) {
+      const from = copies.filter(c => c.length), b = sent.length && !any(4) ? sent[any(sent.length)] : from[any(from.length)].shift(), a = await s.record({ at: b.at, rooms: [b] });
+      assert.ok(a.ok, JSON.stringify(a));
+      sent = [...sent, b];
+    }
+    const { rows } = await s.db.query('select m.id, p.id as who, app.saw(p.id, m.room_id, m.at) as saw from app.messages m cross join app.profiles p where m.room_id = $1 and p.id = any($2)', [id, ids]);
+    assert.equal(rows.length, messages.length * 3);
+    for (const { id: m, who, saw } of rows) {
+      const t = messages.find(x => x.id === m).at, mine = stays.filter(x => x.u === who), until = x => x.left ?? end;
+      const must = mine.some(x => x.since <= t && t <= until(x)), may = must || mine.some(x => until(x) < t && mine.some(y => y.since > t && y.since - until(x) <= GAP)); // coming back within two minutes counts as staying
+      if (saw ? !may : must) wrong.push(`${saw ? 'reads what they never saw' : 'can’t read what they saw'}: round ${round}, ${m}`);
+    }
+    assert.equal((await s.db.query('select name from app.rooms where id = $1', [id])).rows[0].name, `Room at ${end}`, 'the newest name counts, not the last to arrive');
+  }
+  assert.deepEqual(wrong.slice(0, 9), []);
 });
 
 test('the tables have no other way in', async () => {

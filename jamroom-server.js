@@ -63,7 +63,7 @@ app.use((e, req, res, next) => {
 
 const server = http.createServer(app);
 const io = new Server(server, SOCKET_OPTIONS);
-if (store.enabled) io.adapter(createAdapter(store.redis(), store.duplicate()));
+if (store.enabled) io.adapter(createAdapter(...store.news()));
 attachJam(io);
 await shareSecret();
 server.listen(config.port, () => log.info('started', { port: config.port, version: config.version, storage: store.enabled ? 'redis' : 'memory', signsWith: config.sessionSecret ? 'SESSION_SECRET' : 'a secret of its own' }));

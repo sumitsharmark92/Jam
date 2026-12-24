@@ -1,10 +1,10 @@
 // Chat: messages, replies, reactions to messages, typing, and reactions to the song.
-import { clean } from '../text.js';
+import { clean, cleanLines, cut } from '../text.js';
 import { mask } from '../../shared/words.js';
 import { bucket } from '../limits.js';
 import { count } from '../log.js';
 import * as store from '../store.js';
-import { net, can, canControl, exclusive, moment, touch, PERM_ERRORS } from './model.js';
+import { net, can, canControl, exclusive, moment, touch, MESSAGES, PERM_ERRORS } from './model.js';
 import { pushMessage } from './state.js';
 import { handleGuess } from './game.js';
 import { momentIn, pinReaction, pinRemark, remarkAt, unpin } from './pins.js';
@@ -16,6 +16,7 @@ const CHAT_REACTIONS = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
 /** Takes a message out of the room for everyone. */
 export function removeMessage(r, msg) {
   r.messages = r.messages.filter(m => m !== msg);
+  r.unsaid = [...r.unsaid.filter(id => id !== msg.id), msg.id].slice(-2 * MESSAGES); // for copies that can't hear about it now (see talk in model.js)
   if (msg.pin) unpin(r, msg.id);
   net.io.to(r.code).emit('chat:removed', { id: msg.id });
   touch(r);
@@ -27,8 +28,7 @@ export function register(on, socket, { room, me }) {
   const typingWait = bucket(4, 1);
 
   on('chat:send', async (r, p, reply, user) => {
-    // Keep line breaks, but no more than one empty line in a row.
-    const text = String(p.text ?? '').replace(/\r/g, '').replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 500);
+    const text = cleanLines(p.text, 500);
     if (!text) return reply({ ok: false });
     if (r.muted.includes(user.clientId)) return reply({ ok: false, error: 'The host muted you in this room.', final: true });
     const guessing = r.game?.status === 'round' && r.game.mode === 'type';
@@ -42,7 +42,7 @@ export function register(on, socket, { room, me }) {
     const now = moment(r), pin = remarkAt(r, p.pin);
     const msg = {
       id: `m${now}${Math.random().toString(36).slice(2, 7)}`, cid: clean(p.cid, 40), pid: user.pid, name: user.name, ...(user.user ? { user: user.user } : {}), photo: user.photo || '', face: user.face || '',
-      text: mask(text), ts: now, replyTo: orig ? { id: orig.id, name: orig.name, text: orig.text.slice(0, 80) } : null, reactions: {}, ...(pin ? { pin } : {}),
+      text: mask(text), ts: now, replyTo: orig ? { id: orig.id, name: orig.name, text: cut(orig.text, 80) } : null, reactions: {}, ...(pin ? { pin } : {}),
     };
     if (pin) pinRemark(r, pin, msg);
     r.stats.messages++;

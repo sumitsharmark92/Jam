@@ -16,7 +16,7 @@ if (config.liveUrl) server.on('upgrade', (req, socket) => socket.end('HTTP/1.1 4
 else {
   const io = new Server(server, SOCKET_OPTIONS);
   // With Redis, messages reach people connected to other copies of this function.
-  if (store.enabled) io.adapter(createAdapter(store.redis(), store.duplicate()));
+  if (store.enabled) io.adapter(createAdapter(...store.news()));
   attachJam(io);
   await shareSecret();
   process.on('SIGTERM', () => { stopping().catch(() => {}); }); // Vercel is retiring this copy; phones reconnect to another
