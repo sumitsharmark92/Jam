@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, jamroom-v4] # the ones that go online; work on other branches has nothing to do with the real site
-    paths: ['tests/browser/live.mjs', 'tests/browser/live-together.mjs', '.github/workflows/live.yml']
+    paths: ['tests/browser/live*.mjs', '.github/workflows/live.yml']
 
 permissions:
   contents: read
@@ -14,7 +14,7 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

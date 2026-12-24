@@ -17,7 +17,7 @@ Why two hosts: the website opens instantly from Vercel, but Vercel ends every li
 None of these accounts has a paid plan, and nothing here needs a card. Don't add one to Render: without a card it can't charge you, it only pauses. The limits to know:
 
 - **The live server sleeps** after 15 minutes without anyone. The next person waits up to a minute while it wakes (18 seconds when we tried it); the site shows "Waking up" and then opens the room by itself. While people are listening it stays awake.
-- **Rooms can be forgotten.** Free storage is in memory, so if Render restarts it, old rooms are gone. Rooms in use come back from people's phones.
+- **Rooms can be forgotten.** Free storage is [25 MB, in memory only](https://render.com/docs/key-value). If Render restarts it, old rooms are gone, and rooms in use come back from people's phones. When it's full, the rooms nobody has used for longest go first, and nobody in a room notices.
 - **5 GB of traffic a month** on Render. Music doesn't count, because phones fetch it straight from Audius and the stations. Only songs from people's own phones that can't travel directly go through the server, and `RELAY_MB_PER_DAY` caps those at 120 MB a day.
 - **The database pauses after a week without use.** Supabase sends an email first, and nothing is lost: open the project and press Resume. It holds 500 MB, [counted over all projects of the organization together](https://supabase.com/docs/guides/platform/database-size): in our test a million messages with their songs took 350. The admin page shows how much is used.
 - **Nobody makes backups** on the free plan. See "Backups" in [supabase/README.md](supabase/README.md).
@@ -36,9 +36,9 @@ git push origin HEAD:jamroom-v4 HEAD:main
 
 **The first time, look whether the website really changes.** Up to 4.2.6 nothing was ever pushed to `main` (it holds only a README): the website was put online from `jamroom-v4` by hand. On Vercel, project `jamroom`, Deployments, the push to `main` should start one marked **Production**. If there's only a **Preview**, [promote it](https://vercel.com/docs/deployments/promote-preview-to-production).
 
-Both update in about a minute without anyone being thrown out: phones keep playing and reconnect. GitHub runs all the tests at the same time (Actions tab), and again every Monday, because security holes in the packages we use become known all the time. To check the real site afterwards, open Actions, **Live site**, **Run workflow**: it visits the site in a real browser, joins with a friend, locks the phone and plays the radio.
+Both update in about a minute without anyone being thrown out: phones keep playing and reconnect. GitHub runs all the tests at the same time (Actions tab), and again every Monday, because security holes in the packages we use become known all the time. To check the real site afterwards, open Actions, **Live site**, **Run workflow**: it visits the site in a real browser, joins with a friend, locks the phone and plays the radio. It makes throwaway accounts for that (`test.asha.482913`), and they delete themselves at the end.
 
-**After the first deploy, and whenever you move to another host:** check that visitors can be told apart. The limits (searches, sign-ups, connections) count people by internet address, so nobody may be able to make one up. This asks with a made-up address:
+**After the first deploy, and whenever you move to another host:** check that visitors can be told apart. The limits (searches, sign-ups, connections) count people by internet address, so nobody may be able to make one up. **Live site** looks at that too. By hand, this asks with a made-up address:
 
 ```bash
 curl -s -H 'X-Forwarded-For: 192.0.2.1' https://jamroom-live.onrender.com/readyz

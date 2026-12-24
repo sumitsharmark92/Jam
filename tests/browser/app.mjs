@@ -357,8 +357,9 @@ await section('Loud mode', async () => {
       const hiss = ctx.createBufferSource(), noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       noise.getChannelData(0).forEach((_, i, a) => { a[i] = (Math.random() - 0.5) * 0.03; });
       hiss.buffer = noise; hiss.loop = true; hiss.connect(out); hiss.start();
-      window.__jam.socket.once('loud:tune', async t => {
-        const server = await window.__jam.socket.emitWithAck('time:ping'), zero = ctx.currentTime - server / 1000, late = [0, 0.06, -0.025];
+      while (!ctx.currentTime) await new Promise(r => setTimeout(r, 10)); // on a busy computer it takes a moment until its clock runs
+      window.__jam.socket.once('loud:tune', t => {
+        const zero = ctx.currentTime - Date.now() / 1000, late = [0, 0.06, -0.025]; // the server runs on this computer, so its clock is this one
         for (let i = 0; i < t.passes * t.order.length; i++) for (const [echo, g] of [[0, 0.3], [0.006, 0.35]]) {
           const s = ctx.createBufferSource(), vol = ctx.createGain(); s.buffer = chirp; vol.gain.value = g; s.connect(vol).connect(out); s.start(zero + (t.at + i * t.slot) / 1000 + late[i % 3] + echo - 0.05);
         }
@@ -369,7 +370,8 @@ await section('Loud mode', async () => {
   await phone.tap('#loudTune');
   await host.until(J(() => document.querySelector('#loudNote').textContent.includes('Lining up')), 'the quiet');
   if (process.env.SHOTS) { await wait(2700); await phone.shot(`${process.env.SHOTS}/loud-tune.png`); }
-  await host.until(J(() => document.querySelector('#loudNote').textContent.includes('lined up')), 'the result', 15000);
+  await host.until(J(() => document.querySelector('#loudNote').textContent.includes('lined up')), 'the result', 15000)
+    .catch(async e => { throw new Error(`${e.message}. It says “${await host.text('#loudNote')}” and heard ${await phone.run(J(() => JSON.stringify(window.__jam.loud.heard?.map(h => Math.round(h.off)))))}`); });
   const trims = await Promise.all(all.map(p => p.run(J(() => window.__jam.loud.trim))));
   check(Math.abs(trims[0]) < 1.5 && Math.abs(trims[1] - 60) < 1.5 && Math.abs(trims[2] + 25) < 1.5, 'one phone listens, hears who’s late, and everyone shifts by the right amount', trims.map(t => `${t.toFixed(1)} ms`).join(', '));
   check((await host.text('#loudNote')).startsWith('3 phones lined up. They were 85 ms apart'), 'and says what it found', await host.text('#loudNote'));

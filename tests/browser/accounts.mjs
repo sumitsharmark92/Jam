@@ -2,6 +2,8 @@
 // reports, blocking, the admin's page and deleting an account. The database is the project's real SQL (PGlite) with a
 // stand-in for Supabase Auth in front of it.
 //   xvfb-run -a node tests/browser/accounts.mjs [word]     SHOTS=folder keeps pictures
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { startChrome } from './chrome.mjs';
 import { startFakeMusic } from '../fake-music.mjs';
@@ -420,6 +422,13 @@ await section('Deleting an account', async () => {
   await p.until(J(() => document.body.dataset.account === 'out'), 'the account to go');
   check((await s.api(null, 'id.free', { username: 'farah' })).free === true, 'the account and its user ID are gone');
   check(await p.run(J(() => !Object.keys(localStorage).some(k => ['jam:account', 'jam:name', 'jam:recent'].includes(k)))), 'and nothing of it is left on the phone');
+});
+
+await section('The check of the real site, tried on this one', async () => {
+  const run = spawn(process.execPath, ['tests/browser/live.mjs', BASE], { env: { ...process.env, ONLY: 'accounts' } }), lines = [];
+  for (const out of [run.stdout, run.stderr]) out.on('data', d => lines.push(...`${d}`.split('\n').filter(l => /^FAIL|Error/.test(l))));
+  const [exit] = await once(run, 'exit');
+  check(exit === 0, 'its throwaway people come, listen, write and delete their accounts', lines.join(' | ').slice(0, 400));
 });
 
 await section('The small pages: contact, and deleting an account without the app', async () => {

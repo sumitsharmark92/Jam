@@ -1,13 +1,16 @@
 // The real site, with real music from the real internet, in real Chrome. Run it after a deploy; GitHub does it
 // when this file changes, or when you start "Live site" under Actions.
 //   xvfb-run -a node tests/browser/live.mjs https://sumit-labs.me [folder for pictures]
-//   ONLY=rest TIMES=9 in front of it repeats just the second half, for something that fails now and then
+// Where everyone needs an account, it makes some for this visit and deletes them at the end (see live-people.mjs).
+//   ONLY=accounts in front of it looks only at accounts: a minute instead of ten. Good for right after setting them up
+//   ONLY=rest TIMES=9 repeats just the second half, for something that fails now and then
 //   ONLY=wake, after 15 quiet minutes, sees what the first visitor sees while the free live server wakes up
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startChrome } from './chrome.mjs';
+import { comesAndGoes, setUpRight, throwawayPeople } from './live-people.mjs';
 import { together, tune, withoutInternet } from './live-together.mjs';
 import { person, until, wait } from '../helpers.mjs';
 
@@ -27,8 +30,9 @@ const look = () => { const j = window.__jam, i = j.plan()?.item; return { hidden
 const startedAt = () => performance.timeOrigin + performance.now() - window.__jam.audio.currentTime * 1000;
 const send = (p, event, payload) => p.run((e, x) => new Promise(r => window.__jam.socket.timeout(15000).emit(e, x, (err, a) => r(err ? { ok: false, error: 'no answer' } : a))), event, payload);
 
+const people = await throwawayPeople(SITE), signedIn = async (name, face) => (people ? people.before(name || 'Guest', face) : '');
 const chrome = await startChrome({ internet: true }), pages = [], open = chrome.person;
-chrome.person = async (...a) => { const p = await open(...a); pages.push(p); return p; };
+chrome.person = async (url, { stranger = !url.startsWith(SITE), before = '', ...o } = {}) => { const p = await open(url, { ...o, before: `${before};${stranger ? '' : await signedIn(o.name, o.face)}` }); pages.push(p); return p; };
 /** What each open page looks like and knows, when something went wrong. */
 async function lookAround() {
   for (const [i, p] of pages.entries()) {
@@ -44,6 +48,12 @@ async function rest() {
   writeFileSync(song, tune());
   await withoutInternet({ site: SITE, check, shot, files: [song] });
 }
+/** Are accounts set up as they should be, and does everything about them work for somebody new? */
+async function accounts() {
+  const live = /<meta name="jam-live-url" content="([^"]*)"/.exec(await (await fetch(SITE)).text())?.[1] || SITE;
+  await setUpRight({ site: SITE, live, people, check });
+  await comesAndGoes({ site: SITE, chrome, people, check, playing });
+}
 /** The first visitor after a quiet spell: one tap on a song, and then patience. */
 async function firstVisitor() {
   const t0 = Date.now(), seconds = () => ((Date.now() - t0) / 1000).toFixed(0), p = await chrome.person(SITE, { name: 'Asha', phone: true });
@@ -58,6 +68,7 @@ async function firstVisitor() {
 }
 try {
   if (process.env.ONLY === 'wake') { await firstVisitor(); throw null; }
+  if (process.env.ONLY === 'accounts') { if (check(!!people, 'the site has accounts')) await accounts(); throw null; }
   if (process.env.ONLY === 'rest') {
     for (let i = 0; i < (Number(process.env.TIMES) || 1); i++) {
       await rest().catch(async e => { console.error(e); failed++; await lookAround(); });
@@ -84,7 +95,7 @@ try {
 
   // ---------- a first visit on a phone ----------
   const t0 = Date.now();
-  const phone = await chrome.tab(SITE, { before: "localStorage.setItem('jam:name','Priya')" });
+  const phone = await chrome.tab(SITE, { before: `localStorage.setItem('jam:name','Priya');${await signedIn('Priya')}` });
   await phone.until(() => document.querySelectorAll('.strip .card .hit').length > 12, 'shelves', 30000);
   check(true, 'Home fills with music', `${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await wait(7000);
@@ -227,7 +238,8 @@ try {
 
   // ---------- a planned party ----------
   const live = await phone.run(() => document.querySelector('meta[name="jam-live-url"]').content), web = { extraHeaders: { origin: SITE } };
-  const host_ = person(live || SITE, 'Meera', undefined, web), guest = person(live || SITE, 'Kabir', undefined, web), start = Date.now() + 14000;
+  const connect = async name => person(live || SITE, name, undefined, people ? { ...web, auth: { token: (await people.session(name)).access } } : web);
+  const host_ = await connect('Meera'), guest = await connect('Kabir'), start = Date.now() + 14000;
   const made = await host_.create({ roomName: 'Test party', plan: { at: Date.now() + 3 * 86400000, tz: 'Asia/Kolkata' } });
   check(made.ok, 'a party can be planned', made.error);
   const { link } = host_.room.plan, invite = await (await fetch(`${SITE}/r/${made.state.code}?${link}`)).text();
@@ -248,9 +260,14 @@ try {
   await host_.ask('room:end'); host_.close(); guest.close();
 
   await send(phone, 'room:end', {});
+  if (people) await accounts();
   check(!phone.errors.length && !friend.errors.length, 'no errors on the pages', [...phone.errors, ...friend.errors].join(' | ').slice(0, 400));
 
   await rest();
-} catch (e) { if (e) { console.error(e); failed++; await lookAround(); } } finally { await chrome.stop(); }
+} catch (e) { if (e) { console.error(e); failed++; await lookAround(); } } finally {
+  await chrome.stop();
+  const left = await people?.goodbye().catch(e => [e.message]);
+  if (left) check(!left.length, 'everyone who was made for this test has deleted their account', left.join(', '));
+}
 console.log(failed ? `\n${failed} problem(s)` : '\nThe live site works');
 process.exit(failed ? 1 : 0);
