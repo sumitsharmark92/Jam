@@ -106,7 +106,7 @@ const icon = () => shell(`am start -a android.intent.action.MAIN -c android.inte
 const sharingNow = async () => /ScreenService[\s\S]*isForeground=true/.test(await shell(`dumpsys activity services ${APP}/.ScreenService`));
 /** Everything the phone wrote down about crashes, and on request what our app and the parts it uses said last. */
 const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
-const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(Humtaal|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor/.test(l)).slice(-30).map(l => `     ${l.slice(0, 220)}`).join('\n');
+const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(Humtaal|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor|GlShader|AudioRecordExternal/.test(l)).slice(-90).map(l => `     ${l.slice(0, 220)}`).join('\n');
 /** Mistakes that the app noticed itself and went on from. */
 const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------') && !/the processor takes over/.test(l)).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
 

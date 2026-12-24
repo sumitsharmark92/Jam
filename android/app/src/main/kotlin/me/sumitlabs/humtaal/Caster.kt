@@ -113,6 +113,7 @@ class Caster(
     private var rounds = 0
     @Volatile private var lastFrame = 0L
     private var last: TextureBufferImpl? = null // what the last picture was like
+    @Volatile private var fresh = 0
 
     init { PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions()) } // before anything else of it
     private val egl = EglBase.create()
@@ -142,7 +143,7 @@ class Caster(
         camera.initialize(frames, context, object : CapturerObserver {
             override fun onCapturerStarted(ok: Boolean) = source.capturerObserver.onCapturerStarted(ok)
             override fun onCapturerStopped() = source.capturerObserver.onCapturerStopped()
-            override fun onFrameCaptured(frame: VideoFrame) { last = frame.buffer as? TextureBufferImpl; hand(frame.buffer) }
+            override fun onFrameCaptured(frame: VideoFrame) { last = frame.buffer as? TextureBufferImpl; fresh++; hand(frame.buffer) }
         })
         camera.startCapture(size.first, size.second, quality.fps)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) camera.mediaProjection?.let { sound?.open(it) }
@@ -219,9 +220,10 @@ class Caster(
     private fun checkPacker() {
         for (w in watchers.values) if (w.connected()) w.line.getStats { all ->
             val packed = all.statsMap.values.filter { it.type == "outbound-rtp" && it.members["kind"] == "video" }.sumOf { (it.members["framesEncoded"] as? Number)?.toLong() ?: 0 }
+            all.statsMap.values.filter { it.type == "outbound-rtp" && it.members["kind"] == "video" }.forEach { Log.i("Humtaal", "look: fresh $fresh, packed ${it.members["framesEncoded"]}, sent ${it.members["framesSent"]}, ${it.members["frameWidth"]} x ${it.members["frameHeight"]}, target ${it.members["targetBitrate"]}, limit ${it.members["qualityLimitationReason"]}, keys ${it.members["keyFramesEncoded"]}, pli ${it.members["pliCount"]}, way ${all.statsMap.values.filter { p -> p.type == "candidate-pair" }.mapNotNull { p -> p.members["availableOutgoingBitrate"] }}") } // TEMPORARY
             soon { w.packed(packed) }
         }
-        if (watchers.values.none { it.connected() && it.waits() > 4_000 }) return
+        if (watchers.values.none { it.connected() && it.waits() > 6_000 }) return
         Log.w("Humtaal", "the video chip delivers nothing, so the processor takes over")
         packer.chip = false
         watchers.keys.toList().forEach { offer(it, 0) }
