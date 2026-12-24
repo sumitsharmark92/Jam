@@ -93,12 +93,15 @@ class Show(private val context: Context, private val consent: Intent, private va
         }
     }
     private fun begin(): Unit = try {
-        caster = Caster(context, consent, sound, ways, work, object : Caster.Listener {
+        val it = Caster(context, consent, sound, ways, work, object : Caster.Listener {
             /** While the line is away, it waits: the phone's new address is just what the others need to hear once we're back. */
             override fun say(to: String, data: JSONObject) { val it = JSONObject().put("to", to).put("data", data); if (state.line) live.say("rtc:signal", it) else if (unsent.size < 300) unsent += it }
             override fun watching(people: Int) = show(state.copy(watching = people))
             override fun stopped() { live.say("screen:stop"); end("locked") }
-        }).also { it.onMobileData(mobileData); it.start() }
+        })
+        caster = it // from here on, ending the share stops it, however far it got
+        it.onMobileData(mobileData)
+        it.start()
     } catch (e: Throwable) { // Android took its yes back in the meantime, or something doesn't work on this phone: either way, nobody should wait for a picture
         Log.w("Humtaal", "capture", e)
         live.say("screen:stop")

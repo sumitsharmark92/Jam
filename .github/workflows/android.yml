@@ -24,6 +24,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v5
+        with: { cache-read-only: false } # keeps the libraries for the next run on other branches, too
       - run: npm ci
       - run: ./gradlew --console=plain testTrialUnitTest assembleTrial
         working-directory: android
@@ -40,6 +41,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v5
+        with: { cache-read-only: false } # keeps the libraries for the next run on other branches, too
       - run: ./gradlew --console=plain lintRelease assembleRelease bundleRelease
         working-directory: android
       - run: sha256sum android/app/build/outputs/apk/release/*.apk android/app/build/outputs/bundle/release/*.aab # building it at home gives the same file

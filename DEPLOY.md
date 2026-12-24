@@ -38,6 +38,8 @@ On Vercel, project `jamroom`, Deployments, the push to `main` starts one marked 
 
 Both update in about a minute without anyone being thrown out: phones keep playing and reconnect. GitHub runs all the tests at the same time (Actions tab), and again every Monday, because security holes in the packages we use become known all the time. To check the real site afterwards, open Actions, **Live site**, **Run workflow**: it visits the site in a real browser, joins with a friend, locks the phone and plays the radio. It makes throwaway accounts for that (`test.asha.482913`), and they delete themselves at the end.
 
+**The Android app has the update at once,** because it shows the site. People only need a new app when something in `android/` changed ([android/README.md](android/README.md)).
+
 **After the first deploy, and whenever you move to another host:** check that visitors can be told apart. The limits (searches, sign-ups, connections) count people by internet address, so nobody may be able to make one up. **Live site** looks at that too. By hand, this asks with a made-up address:
 
 ```bash
