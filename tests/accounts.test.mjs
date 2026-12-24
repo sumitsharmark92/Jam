@@ -172,7 +172,7 @@ test('one odd text can’t stop saving for everyone else', async () => {
   assert.ok((await asha.ask('report', { kind: 'room', reason: 'other', note: `${'x'.repeat(499)}🎉 \u0000` })).ok);
   ids.push((await bilal.ask('chat:send', { text: 'and mine?' })).id);
   await until(async () => await count('app.messages where id = any($1)', ids) === 4, { what: 'all four messages' });
-  const { rows } = await s.db.query('select text from app.messages where id = any($1) order by at', [ids]);
+  const { rows } = await s.db.query('select text from app.messages where id = any($1::text[]) order by array_position($1::text[], id)', [ids]); // two of them can be said in the same millisecond
   assert.deepEqual(rows.map(r => r.text), ['with a in it', 'half an emoji:', 'x'.repeat(499), 'and mine?']);
   asha.close(); bilal.close();
 });

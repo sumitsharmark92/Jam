@@ -88,9 +88,12 @@ async function connect(wsUrl) {
       return r.result.value;
     },
     until: (fn, what, timeout = 10000) => until(() => page.run(fn), { what, timeout }),
+    /** Chrome drops every touch and letter until it has painted the page for the first time. Nobody touches what they can't see yet, either. */
+    painted: () => page.until(() => performance.getEntriesByName('first-contentful-paint').length > 0, 'the first picture of the page', 15000),
     /** A real tap: it counts as a person touching the page. */
     async tap(selector) {
       let before = null;
+      await page.painted();
       const at = await until(async () => {
         const p = await page.run(s => {
           const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && !x.disabled);
@@ -108,11 +111,12 @@ async function connect(wsUrl) {
       await wait(120);
     },
     async type(selector, text) {
+      await page.painted();
       await page.run(s => { const e = document.querySelector(s); e.focus(); e.select?.(); }, selector);
       await page.send('Input.insertText', { text });
       await wait(60);
     },
-    async key(key, code = key) { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ' ': 32 }[key] || key.toUpperCase().charCodeAt(0), ...(type === 'keyDown' && key === 'Enter' ? { text: '\r' } : {}) }); await wait(80); },
+    async key(key, code = key) { await page.painted(); for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ' ': 32 }[key] || key.toUpperCase().charCodeAt(0), ...(type === 'keyDown' && key === 'Enter' ? { text: '\r' } : {}) }); await wait(80); },
     async drag(selector, dy, { steps = 8 } = {}) {
       const r = await page.run(s => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 14) }; }, selector);
       const m = (type, y, buttons) => page.send('Input.dispatchMouseEvent', { type, x: r.x, y, button: 'left', buttons, clickCount: 1 });
