@@ -72,6 +72,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci && npm run build
+      - run: sudo apt-get install -y -q redis-server # for the tests of dying servers
       - run: npm run test:supabase
       - run: xvfb-run -a -s "-screen 0 1600x1000x24" npm run test:supabase -- tests/browser/accounts.mjs
       - if: failure() # what the browsers showed when something went wrong

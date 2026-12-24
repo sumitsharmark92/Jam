@@ -2,7 +2,7 @@
 
 Version 5.1.0, 24 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
-**Version 5.1.0 isn't online yet.** It was tested on test computers only. The section "The real site" below is about version 4.2.6, which is what sumit-labs.me runs.
+**Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below.
 
 ## New in 5.1.0: a backend that takes a beating
 
@@ -36,7 +36,7 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | The word filter: every word on the list, words dressed up, innocent words | 6 of 6 |
 | All server tests together | 210 of 210 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
-| Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 82 of 82, on the genuine Supabase as well |
+| Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
 | The whole app with everyone signed in | 191 of 191 |
 | The whole app without accounts | 192 of 192 |
 | Music on a locked phone | 27 of 27 |
@@ -47,30 +47,35 @@ One of these tests found a real hole before anyone could use it: a browser could
 
 ## The real site
 
-A real Chrome on one of GitHub's computers visited sumit-labs.me with real music from the internet (`tests/browser/live.mjs`, Actions, **Live site**). Typical results of several runs:
+After the update to 5.1.0, a real Chrome on one of GitHub's computers in America visited sumit-labs.me three times, with real music from the internet and throwaway accounts that it deleted again (`tests/browser/live.mjs`, Actions, **Live site**). The site passed everything. The first visit stopped halfway because of a mistake in the test itself; the third passed 50 of 50.
 
 | What | Result |
 |---|---|
-| Home filled with music | 0.8 to 2.5 seconds |
+| Home filled with music | 1.1 seconds |
 | Shelves on Home | all 13 have music, 19 to 40 songs or stations each |
-| Covers of the 40 trending songs | all load, 1 to 6 of them from a spare server |
-| One tap on a song, no sign-up, until sound | 2 to 3 seconds |
-| A friend opened the link and heard it | 1.5 to 2 seconds |
-| Difference between the two of them | 2 to 64 thousandths of a second |
+| Covers of the 40 trending songs | all load, 3 to 9 of them from a spare server |
+| One tap on a song until sound, signed in | 1.9 to 2.6 seconds |
+| Somebody new taps a song, makes an account and hears it | 5 to 6.4 seconds after the last button. From America: the database is in Mumbai |
+| What they write is in their history | after 8.5 to 11.4 seconds |
+| They delete their account on the page | gone at once |
+| Getting an account past Humtaal's own sign-up | refused |
+| Pretending to come from another internet address | not believed, by the live server or by sign-up |
+| A friend opened the link and heard it | 1.4 seconds |
+| Difference between the two of them | 9 to 74 thousandths of a second |
 | Music with the page hidden, like a locked phone | played on |
-| Next song while hidden | started by itself from its first note, already loaded. No silence over 0.12 s, once 0.15 s |
+| Next song while hidden | started by itself from its first note, already loaded. No silence over 0.12 s |
 | Live Bollywood stations while hidden | 4 or 5 of 5 played |
-| Loud mode on two devices | 2 to 10 thousandths apart, by the clocks of their sound cards |
+| Loud mode on two devices | 2 to 12 thousandths apart, by the clocks of their sound cards |
 | A planned party | link and calendar say when, and the music started by itself. Phones knew 1.4 s ahead |
 | Friends, a guest who only adds songs, a radio show, the dance floor | worked |
 | Voice with Bluetooth earbuds, on a pretend phone | the friend and the real song were both heard, and the song played on after leaving voice |
-| The site with the internet really switched off | opened, two phones joined by scanning, a song played 0 to 3 thousandths apart |
+| The site with the internet really switched off | opened, two phones joined by scanning, a song played 2 to 3 thousandths apart |
 | Chat, search, reactions on the line, group picks, invite preview, www address | worked |
-| The first visitor while the free live server sleeps (once) | was told it's waking up, and the song started by itself 18 seconds after the page was opened |
+| The first visitor while the free live server sleeps (once, with 4.2.6) | was told it's waking up, and the song started by itself 18 seconds after the page was opened |
 
 YouTube couldn't be judged there. It refuses that computer, even on an empty page.
 
-These runs also found mistakes that no test at home had shown. In a lively room, going on air could leave the microphone off. And some shelves were empty, because Audius turns down too many questions at once. Both are fixed, and there are now tests that put the server far away and a pretend Audius that says "too many".
+Earlier visits, with version 4, also found mistakes that no test at home had shown. In a lively room, going on air could leave the microphone off. And some shelves were empty, because Audius turns down too many questions at once. Both are fixed, and there are now tests that put the server far away and a pretend Audius that says "too many".
 
 ## On test computers, with generated music
 
@@ -129,7 +134,7 @@ Times leave out the internet between people. The free server is slower than this
 - **YouTube playing on the real site**, see above.
 - **Voice, radio shows and screen sharing between two different networks.** Without a TURN server some strict networks will block them.
 - **Google sign-in, Jamendo and YouTube search**, which need keys that aren't set.
-- **The hosted Supabase and Render.** Supabase's own programs were tested here, but not what stands around them online: the machines in front, their limits, the distance. `tests/browser/live.mjs` looks at that on the day it goes online, with throwaway accounts that it deletes again.
+- **Many people at once on the real servers.** Supabase and Render were tried with a handful of visitors at a time. The free live server has a tenth of one processor. With two people in a room it used 0.3% of one, and 65 MB of memory.
 - **The Android app.** The one in `android/` is an old version that was never built. The new one isn't written yet.
 
 ## Known limits

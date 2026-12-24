@@ -38,7 +38,7 @@ Humtaal is for moments when friends want to listen or watch together and aren’
 
 ## What’s in it
 
-The listening part is live on the website. Accounts and saved history are written and tested, but not online yet. The Android app comes next.
+Everything for the website is live, with accounts and saved history since 24 December 2026. The Android app comes next.
 
 | Part | What it does | Status |
 | --- | --- | --- |
@@ -47,9 +47,9 @@ The listening part is live on the website. Accounts and saved history are writte
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |
 | Playing | Guess the Song, dance floor, planned parties, loud mode, jam without internet | Live |
-| Accounts | User ID and password for everyone, with a recovery code | Built, not online |
-| History | Chats and songs of your rooms, kept for one year, with search | Built, not online |
-| Safety | Report, block, delete your account, and an admin page | Built, not online |
+| Accounts | User ID and password for everyone, with a recovery code | Live |
+| History | Chats and songs of your rooms, kept for one year, with search | Live |
+| Safety | Report, block, delete your account, and an admin page | Live |
 | Android app | Installs from the Play Store and shares the phone’s screen | Next |
 
 ## What similar apps leave open
@@ -108,9 +108,9 @@ Advice: pay Google after trying the app on your own phone. Take the US$7 server 
 
 ## Where it stands, and what comes next
 
-On 24 December 2026 the website runs version 4.2.6 at [sumit-labs.me](https://sumit-labs.me), without accounts. User IDs, saved history, safety tools, the word filter and the admin page are written and pass their tests, but are not online yet. The Android app is not built yet.
+Since 24 December 2026 the website runs version 5.1.0 at [sumit-labs.me](https://sumit-labs.me), with user IDs, saved history, safety tools, the word filter and the admin page. The Android app is not built yet.
 
-1. **Claude** puts accounts, history and safety online under the new name.
+1. **Sumit** makes the account “Sumit” with the owner code, and becomes the admin.
 2. **Claude** builds the Android app, tests it on a virtual phone and hands over the APK.
 3. **Sumit** tries the APK on his Android phone: locked phone, earbuds, screen sharing.
 4. **Sumit** opens the Google developer account and pays the US$25.
