@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Humtaal</string>
+    <string name="share_target" translatable="false">{\"action\": \"https://sumit-labs.me/?share=1\", \"method\": \"GET\", \"params\": {\"title\": \"title\", \"text\": \"text\"}}</string>
+
+    <!-- before sharing -->
+    <string name="share_label">Share your screen</string>
+    <string name="looking">One moment…</string>
+    <string name="ask_title">Share your screen with “%1$s”?</string>
+    <string name="ask_nobody">You’re there as %1$s. Nobody else is in the room yet: whoever comes in will see it.</string>
+    <plurals name="ask_people">
+        <item quantity="one">You’re there as %1$s, with %2$d other person.</item>
+        <item quantity="other">You’re there as %1$s, with %2$d other people.</item>
+    </plurals>
+    <string name="ask_text">They’ll see everything on this phone, live: every app you open, what you type, and messages that pop up. You can stop at any time.</string>
+    <string name="sound">With this phone’s sound</string>
+    <string name="sound_why">Android will ask for the microphone, because it has one question for all sound. Humtaal never listens to it. What your browser plays isn’t sent, because the room’s own music comes from there.</string>
+    <string name="mobile_data">You’re on mobile data. This can use up to 0.6 GB an hour for each friend who watches.</string>
+    <string name="go">Share my screen</string>
+    <string name="not_now">Not now</string>
+    <string name="retry">Try again</string>
+    <string name="back">Back to the room</string>
+    <string name="no_line">Can’t reach Humtaal. Check your connection and try again.</string>
+    <string name="no_ticket">Open a room in Humtaal and tap Share there.</string>
+
+    <!-- while sharing -->
+    <string name="channel">Sharing your screen</string>
+    <string name="on_title">“%1$s” sees your screen</string>
+    <string name="on_nobody">Nobody is watching yet</string>
+    <plurals name="on_people">
+        <item quantity="one">%1$d person is watching</item>
+        <item quantity="other">%1$d people are watching</item>
+    </plurals>
+    <string name="on_starting">Connecting…</string>
+    <string name="on_away">No connection. It goes on by itself once you’re back.</string>
+    <string name="stop">Stop sharing</string>
+    <string name="ended_over">The room has ended, so your screen isn’t shared any more.</string>
+    <string name="ended_alone">Nobody was left in the room, so your screen isn’t shared any more.</string>
+    <string name="ended_left">You left the room, so your screen isn’t shared any more.</string>
+    <string name="ended_lost">There was no connection for a while, so sharing stopped.</string>
+    <string name="ended_locked">Android stopped sharing your screen.</string>
+</resources>

@@ -1,0 +1,204 @@
+// The Android app on a phone (a virtual one on GitHub, see .github/workflows/android.yml), with friends in real Chrome windows on
+// this computer. Needs one running phone that adb can see, and the build for tests (android/README.md).
+//   xvfb-run -a node tests/android/app.mjs path/to/app-trial.apk [folder for pictures] [word: only parts with it]
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { connect, startChrome } from '../browser/chrome.mjs';
+import { startFakeMusic } from '../fake-music.mjs';
+import { startServer, until, wait } from '../helpers.mjs';
+import { adb, look, notice, picture, sayYes, sees, shell, tap, tapAt } from './phone.mjs';
+
+const [apk, out = '/tmp/phone', only = ''] = process.argv.slice(2), APP = 'me.sumitlabs.humtaal', BASE = 'http://localhost:4400', J = fn => fn;
+mkdirSync(out, { recursive: true });
+let passed = 0, failed = 0, shots = 0;
+const check = (ok, label, note = '') => { if (ok) passed++; else failed++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' && note != null ? ` (${note})` : ''}`); return ok; };
+const shot = name => picture(`${out}/${String(++shots).padStart(2, '0')}-${name}.png`).catch(() => {});
+
+const api = Number(await shell('getprop ro.build.version.sdk')), model = `Android ${(await shell('getprop ro.build.version.release')).trim()}`;
+console.log(`${model} (API ${api})`);
+const music = await startFakeMusic(4403), server = await startServer(4400, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '3000' });
+for (const port of [4400, 4403]) await adb('reverse', `tcp:${port}`, `tcp:${port}`); // the phone finds this computer under its own "localhost"
+await adb('install', '-r', '-t', apk);
+await shell('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; svc power stayon true; input keyevent 82');
+await adb('logcat', '-c').catch(() => {});
+const chrome = await startChrome({ port: 9366, args: ['--disable-backgrounding-occluded-windows', '--disable-features=WebRtcHideLocalIpsWithMdns'] }); // (a virtual phone can't look up the names Chrome gives to addresses)
+
+/** What a friend's window shows of the shared screen: its size, the colour in the middle, and which tone it plays. */
+const watching = p => p.run(J(async () => {
+  const v = document.querySelector('.screen video');
+  if (!v?.videoWidth) return { on: false };
+  const c = Object.assign(document.createElement('canvas'), { width: 9, height: 9 }).getContext('2d', { willReadFrequently: true });
+  c.drawImage(v, v.videoWidth / 2 - 20, v.videoHeight / 2 - 20, 40, 40, 0, 0, 9, 9);
+  const [r, g, b] = c.getImageData(4, 4, 1, 1).data;
+  return { on: true, w: v.videoWidth, h: v.videoHeight, colour: r > 150 && g < 110 && b < 110 ? 'red' : g > 110 && r < 110 && b < 130 ? 'green' : b > 150 && r < 110 ? 'blue' : `${r},${g},${b}`, sound: v.srcObject.getAudioTracks().length };
+}));
+/** What a friend hears on the left and on the right: [{ hz, db }, { hz, db }]. */
+const tones = p => p.run(J(async () => {
+  const v = document.querySelector('.screen video'), x = window.__ear ||= new AudioContext({ sampleRate: 48000 }), split = x.createChannelSplitter(2);
+  await x.resume();
+  x.createMediaStreamSource(new MediaStream(v.srcObject.getAudioTracks())).connect(split);
+  const ears = [0, 1].map(side => { const a = x.createAnalyser(); a.fftSize = 16384; a.smoothingTimeConstant = 0; split.connect(a, side); return a; });
+  await new Promise(r => setTimeout(r, 1200));
+  return ears.map(a => {
+    const bins = new Float32Array(a.frequencyBinCount);
+    a.getFloatFrequencyData(bins);
+    const top = bins.indexOf(Math.max(...bins));
+    return { hz: Math.round((top * x.sampleRate) / a.fftSize), db: Math.round(bins[top]) };
+  });
+}));
+const near = ([l, r], hz) => Math.abs(l.hz - hz) < 12 && Math.abs(r.hz - hz * 1.5) < 12 && l.db > -60;
+const stage = (colour, hz = 0) => shell(`am start -n ${APP}/.StageActivity --es colour '${colour}' --ei tone ${hz}`);
+const [RED, GREEN, BLUE] = ['#E02020', '#18A038', '#2030E0'];
+const shows = (p, colour, timeout = 15000) => until(async () => (await watching(p)).colour === colour, { what: `${p.name} seeing ${colour}`, timeout });
+const openTicket = t => shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://screen?ticket=${encodeURIComponent(t)}'`);
+/** A tap on the app's icon: opens it, or brings it back as it was. */
+const icon = () => shell(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${APP}/.HomeActivity`);
+const sharingNow = async () => (await shell(`dumpsys activity services ${APP}`)).includes('ScreenService');
+const errors = async () => (await adb('logcat', '-d', '-v', 'brief', 'AndroidRuntime:E', 'Humtaal:V', '*:S')).split('\n').filter(l => /AndroidRuntime|FATAL/.test(l)).slice(0, 12).join('\n     ');
+
+async function part(name, fn) {
+  if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
+  console.log(`\n${name}`);
+  try { await fn(); } catch (e) {
+    failed++;
+    console.log(`  FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`);
+    await shot(`FAIL-${name.replace(/\W+/g, '-').slice(0, 40)}`);
+    console.log(`     on the phone: ${(await look()).map(n => n.text).filter(Boolean).join(' | ').slice(0, 900)}`);
+  }
+  const bad = await errors();
+  if (bad) { failed++; console.log(`  FAIL the app crashed:\n     ${bad}`); await adb('logcat', '-c').catch(() => {}); }
+}
+const inRoom = async (name, code) => { const p = await chrome.person(code ? `${BASE}/?room=${code}` : BASE, { name }); p.name = name; await p.tap(code ? '#joinGo' : '#startBtn'); await p.until(J(() => window.__jam.S.roomCode), `${name} in the room`); return p; };
+
+await part('Sharing the whole screen', async () => {
+  const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
+  await asha.run(J(() => window.__jam.socket.emitWithAck('room:settings', { name: 'Film night' })));
+  const { ticket } = await asha.run(J(() => window.__jam.socket.emitWithAck('screen:ticket')));
+  await openTicket(ticket);
+  await sees(/^Share your screen with “Film night”\?$/, 'which room will see it');
+  await sees(/^You’re there as Asha, with 1 other person\.$/, 'whose ticket it is, and how many people are there');
+  check(!(await look()).some(n => /mobile data/.test(n.text)), 'on Wi-Fi there’s nothing to say about mobile data');
+  await shot('the-question');
+  check(!(await watching(bilal)).on, 'the app says which room will see the screen, and nothing is shown yet');
+  await tap(/^Share my screen$/);
+  await wait(1200); await shot('android-asks');
+  const said = await sayYes(sharingNow);
+  await bilal.until(J(() => document.querySelector('.screen video')?.videoWidth > 0), 'the phone’s screen', 30000);
+  check(true, 'after Android’s own question, friends see the phone', said.join(', '));
+  await stage(RED, 880);
+  await shows(bilal, 'red');
+  const { w, h, sound } = await watching(bilal);
+  check(h > w && Math.min(w, h) >= 320, 'the whole screen, upright', `${w} x ${h}`);
+  await bilal.shot(`${out}/friend-sees.png`);
+  const t0 = Date.now(); await stage(GREEN); await shows(bilal, 'green');
+  check(true, 'live, in other apps too', `another colour after ${Date.now() - t0} ms, starting it included`);
+  if (api >= 29) {
+    const heard = await until(async () => { const x = await tones(bilal); return near(x, 880) && x; }, { what: 'the phone’s sound', timeout: 12000 }).catch(() => tones(bilal));
+    check(sound === 1 && near(heard, 880), 'with the phone’s own sound, in stereo', `left ${heard[0].hz} Hz at ${heard[0].db} dB, right ${heard[1].hz} Hz at ${heard[1].db} dB. Played: 880 and 1320`);
+  } else check(sound === 0, 'without sound: Android can’t before version 10');
+
+  // Somebody comes in while nothing moves on the phone.
+  const kabir = await inRoom('Kabir', code), t1 = Date.now();
+  await shows(kabir, 'green', 12000);
+  check(true, 'whoever comes later sees it too, even when nothing moves', `${Date.now() - t1} ms`);
+  await shell('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
+  await until(async () => { const x = await watching(bilal); return x.w > x.h; }, { what: 'the picture turning with the phone', timeout: 15000 });
+  const lying = await watching(bilal);
+  await stage(BLUE); await shows(bilal, 'blue'); await shows(kabir, 'blue');
+  check(true, 'turn the phone, and the picture turns', `${lying.w} x ${lying.h}`);
+  await shell('settings put system user_rotation 0');
+
+  // A change of network: Wi-Fi goes away, mobile data takes over.
+  await shell('svc wifi disable');
+  const t2 = Date.now(); await wait(1500); await stage(RED); await shows(bilal, 'red', 40000); await shows(kabir, 'red', 20000);
+  check(true, 'Wi-Fi goes away and mobile data takes over: it goes on by itself', `${((Date.now() - t2) / 1000).toFixed(1)} s`);
+  await shell('svc wifi enable'); await wait(6000);
+  await stage(GREEN); await shows(bilal, 'green', 40000);
+  check(true, 'and back again');
+  await kabir.quit();
+
+  const use = /TOTAL\s+(\d+)/.exec(await shell(`dumpsys meminfo ${APP}`))?.[1];
+  const stop = await notice(/^“Film night” sees your screen$/, /^Stop sharing$/i);
+  await sees(/^1 person is watching$/, 'how many are watching', 15000);
+  await shot('the-notice');
+  await tapAt(stop.x, stop.y);
+  await bilal.until(J(() => !document.querySelector('.screen')), 'the end', 15000);
+  await until(async () => !await sharingNow(), { what: 'the app stopping', timeout: 10000 });
+  await shell('cmd statusbar collapse');
+  check(true, 'the notice says who watches, and its button ends it for everyone', `the app used ${Math.round(use / 1024)} MB`);
+  await shell(`am force-stop ${APP}`);
+
+  // The same ticket once more, this time on mobile data. And one that means nothing.
+  await shell('svc wifi disable'); await wait(4000);
+  await openTicket(ticket);
+  await sees(/^Share your screen with “Film night”\?$/);
+  check((await look()).some(n => /^You’re on mobile data\./.test(n.text)), 'on mobile data it says how much this can use');
+  await shot('on-mobile-data');
+  await tap(/^Not now$/);
+  await shell('svc wifi enable'); await wait(4000);
+  await openTicket('eyJpZCI6InNjcmVlbi0xMjM0NTY3ODkwIn0.abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG');
+  await sees(/took too long/, 'why not');
+  await shot('an-old-link');
+  check(!(await look()).some(n => /Share my screen/.test(n.text)), 'a link that isn’t from the live server leads nowhere');
+  await tap(/^Back to the room$/);
+  for (const p of [asha, bilal]) await p.quit();
+});
+
+const browser = (await shell('dumpsys package com.android.chrome')).match(/versionName=(\d+)/)?.[1];
+await part('The site inside the app', async () => {
+  if (!browser || Number(browser) < 111) return console.log(`  --   this phone’s Chrome is ${browser || 'missing'}, too old for the site. Skipped`);
+  // Chrome on a fresh phone wants to be introduced first, and the site of this test has no certificate.
+  await shell(`echo "chrome --disable-fre --no-first-run --no-default-browser-check --disable-digital-asset-link-verification-for-url=${BASE}" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; am force-stop com.android.chrome; pm grant ${APP} android.permission.POST_NOTIFICATIONS`).catch(() => {});
+  await icon();
+  await adb('forward', 'tcp:9377', 'localabstract:chrome_devtools_remote');
+  const tab = await until(async () => { try { return (await (await fetch('http://127.0.0.1:9377/json')).json()).find(t => t.type === 'page' && t.url.startsWith(BASE)); } catch { return null; } }, { what: 'the site in the app', timeout: 60000 });
+  const page = await connect(tab.webSocketDebuggerUrl);
+  page.name = 'Priya';
+  await page.send('Runtime.enable');
+  await page.until(J(() => document.querySelector('#startBtn')?.offsetParent), 'Home', 30000);
+  await wait(2500); await shot('the-app');
+  const on = await look(), bar = on.find(n => /url_bar|location_bar/.test(n.id));
+  check(!bar && await page.run(J(() => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)), 'the site is there full screen, without an address bar', `Chrome ${browser}`);
+  check(await page.run(J(() => document.referrer.startsWith('android-app://me.sumitlabs.humtaal'))), 'the page knows it’s inside the app');
+  /** A finger on something in the page. */
+  const finger = async selector => {
+    await page.until(J(`() => { const e = document.querySelector(${JSON.stringify(selector)}); e?.scrollIntoView({ block: 'center' }); return e?.offsetParent !== null; }`), selector);
+    await wait(400);
+    const web = (await look()).find(n => n.kind === 'android.webkit.WebView'), at = await page.run(J(s => { const r = document.querySelector(s).getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; }), selector);
+    await tapAt(web.box[0] + at[0], web.box[1] + at[1]);
+  };
+  await page.run(J(() => { localStorage.setItem('jam:name', 'Priya'); window.__jam.S.myName = 'Priya'; }));
+  await finger('#startBtn');
+  await page.until(J(() => window.__jam.S.roomCode), 'a room', 20000);
+  await page.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake4' }, { src: 'audius', ref: 'fake9' }], mode: 'now' })));
+  await page.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'music on the phone', 20000);
+  const kabir = await inRoom('Kabir', await page.run(J(() => window.__jam.S.roomCode)));
+  await shot('a-room-in-the-app');
+  await page.run(J(() => { if (!document.querySelector('#shareBtn').offsetParent) document.querySelector('#tab-play').click(); }));
+  await finger('#shareBtn');
+  await sees(/^Share your screen with “Priya’s room”\?$/, 'the app’s question, opened by the page');
+  await shot('asked-from-the-page');
+  await tap(/^Share my screen$/);
+  await sayYes(sharingNow);
+  await kabir.until(J(() => document.querySelector('.screen video')?.videoWidth > 0), 'Priya’s phone', 30000);
+  check((await kabir.text('.screen .row span')) === 'Priya is sharing their screen', 'one tap on Share in the room, and friends see her phone');
+  await stage(RED);
+  await shows(kabir, 'red');
+  await wait(3000);
+  check(await page.run(J(() => !window.__jam.audio.paused && window.__jam.connected())), 'the music plays on while she’s in another app');
+  if (api >= 29) { const [quiet] = await tones(kabir); check(quiet.db < -60, 'and the room’s music isn’t sent a second time', `${quiet.db} dB`); }
+  await icon();
+  await page.until(J(() => document.querySelector('#shareBtn')?.textContent === 'Stop sharing'), 'the button to stop');
+  await wait(1200); await shot('sharing-seen-from-the-page');
+  check(await page.run(J(() => !document.querySelector('.screen'))), 'her own page says that she’s sharing, and doesn’t show it to her');
+  await finger('#shareBtn');
+  await kabir.until(J(() => !document.querySelector('.screen')), 'the end', 15000);
+  await until(async () => !await sharingNow(), { what: 'the app stopping', timeout: 10000 });
+  check(true, 'and Stop on the page ends it');
+  page.close(); await kabir.quit();
+});
+
+console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nAll ${passed} checks passed on ${model}`);
+try { execFileSync('sh', ['-c', `adb logcat -d > ${out}/log.txt`]); } catch { /* the phone is gone */ }
+await chrome.stop(); await server.stop(); music.close();
+process.exit(failed ? 1 : 0);

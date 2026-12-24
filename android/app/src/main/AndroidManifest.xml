@@ -1,40 +1,108 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
+<!-- Humtaal for Android. The site itself runs full screen in the phone's own browser (a Trusted Web Activity), so music goes
+     on with the phone locked, exactly as on the site. What's written for Android is the one thing no browser on a phone can
+     do: sharing the whole screen. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Sharing the screen goes on while you're in other apps. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android asks for this before an app may send the phone's own sound along. The microphone is never used. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
-        android:label="JamRoom"
+        android:name=".App"
+        android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
-        android:theme="@android:style/Theme.Material.NoActionBar"
-        android:hardwareAccelerated="true"
-        android:usesCleartextTraffic="false">
+        android:theme="@style/Humtaal"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/nothing_to_copy"
+        android:fullBackupContent="false"
+        android:supportsRtl="true"
+        tools:targetApi="31">
+
+        <!-- This app and the site belong together. The site says the same in /.well-known/assetlinks.json. -->
+        <meta-data android:name="asset_statements" android:resource="@string/statements" />
 
         <activity
-            android:name=".MainActivity"
+            android:name=".HomeActivity"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            android:alwaysRetainTaskState="true"
+            android:theme="@style/Humtaal.Home">
+            <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="${site}/" />
+            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/night" />
+            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK" android:resource="@color/night" />
+            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/night" />
+            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR_DARK" android:resource="@color/night" />
+            <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
+            <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR" android:resource="@color/night" />
+            <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="250" />
+            <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="${applicationId}.files" />
+            <meta-data android:name="android.support.customtabs.trusted.FALLBACK_STRATEGY" android:value="customtabs" />
+            <meta-data android:name="android.support.customtabs.trusted.METADATA_SHARE_TARGET" android:resource="@string/share_target" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Invite links open straight in the app. -->
+            <!-- Invite links open here. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${host}" />
+            </intent-filter>
+            <!-- "Share" in another app: a link to a song goes into the search. -->
+            <intent-filter android:label="@string/app_name">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Opened by the room's page, with a ticket from the live server. It says which room will see the screen, and asks. -->
+        <activity
+            android:name=".ScreenActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboardHidden|density"
+            android:label="@string/share_label"
+            android:theme="@style/Humtaal.Screen">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="sumit-labs.me" />
+                <data android:scheme="humtaal" android:host="screen" />
             </intent-filter>
         </activity>
+        <service android:name=".ScreenService" android:exported="false" android:foregroundServiceType="mediaProjection" />
 
-        <service
-            android:name=".ScreenService"
+        <!-- The site's notifications (someone wrote your name) come from this app instead of from the browser. -->
+        <service android:name="com.google.androidbrowserhelper.trusted.DelegationService" android:exported="true" tools:ignore="ExportedService">
+            <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/ic_faces" />
+            <intent-filter>
+                <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <activity android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity" android:exported="false" />
+        <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" android:exported="false" />
+
+        <!-- Hands the picture shown while starting to the browser, so nothing flickers. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
+        </provider>
+
+        <!-- The helper library brings these along. Humtaal has no shortcuts, so nobody needs to be able to open them. -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ShortcutTrampolineActivity" tools:node="remove" />
+        <activity android:name="com.google.androidbrowserhelper.trusted.ColdShortcutActivity" tools:node="remove" />
     </application>
 </manifest>

@@ -18,10 +18,11 @@ after(() => server?.stop());
 /** The app's connection: hears what the live server tells it, and keeps its pass like the real one. */
 function app(base = server.base) {
   const socket = io(base, { path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'], reconnection: false, forceNew: true });
-  const me = { socket, heard: [], signals: [], ended: null, id: '', pass: '' };
+  const me = { socket, heard: [], signals: [], left: [], ended: null, id: '', pass: '' };
   socket.onAny(event => me.heard.push(event));
   socket.on('rtc:signal', s => me.signals.push(s));
   socket.on('screen:end', e => { me.ended = e.why; });
+  socket.on('user:left', e => me.left.push(e.id));
   me.ask = async (event, payload = {}) => { try { return await socket.timeout(4000).emitWithAck(event, payload); } catch { return { ok: false, error: 'timeout' }; } };
   me.join = async payload => { const r = await me.ask('screen:join', payload); if (r.ok) { me.id = r.id; me.pass = r.pass; } return r; };
   me.close = () => socket.close();
@@ -75,13 +76,19 @@ test('the app and whoever watches are introduced to each other, under one name t
   s.phone.socket.emit('rtc:signal', { to: s.bilal.socket.id, data: { kind: 'offer', sdp: 'x' } });
   await until(() => s.sees.signals.length === 1);
   assert.equal(s.sees.signals[0].from, s.id);
+  // Whoever closes the page needn't be sent anything more.
+  const kabir = person(server.base, 'Kabir');
+  await kabir.join(s.asha.room.code);
+  const { id } = kabir.socket;
+  await kabir.ask('room:leave');
+  await until(() => s.phone.left.includes(id), { what: 'the app hearing that somebody left' });
   // A stranger in another room can't reach it.
   const eve = person(server.base, 'Eve');
   await eve.create();
   eve.socket.emit('rtc:signal', { to: s.id, data: { kind: 'request' } });
   await wait(150);
   assert.equal(s.phone.signals.length, 1);
-  eve.close(); s.end();
+  eve.close(); kabir.close(); s.end();
 });
 
 test('it may do nothing but show the screen: no chat, no buttons, and it isn’t told what the room says', async () => {

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/around" android:layout_width="match_parent" android:layout_height="match_parent" tools:ignore="MergeRootFrame,UselessParent">
+    <ScrollView android:id="@+id/sheet" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal" android:background="@drawable/sheet" android:clickable="true" android:focusable="false" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="26dp" android:paddingBottom="14dp">
+            <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/text" android:textSize="24sp" android:fontFamily="sans-serif-medium" android:accessibilityHeading="true" tools:targetApi="28" />
+            <TextView android:id="@+id/people" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:textColor="@color/marigold" android:textSize="16sp" />
+            <TextView android:id="@+id/text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:textColor="@color/muted" android:textSize="16sp" android:lineSpacingMultiplier="1.12" />
+            <TextView android:id="@+id/data" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:text="@string/mobile_data" android:textColor="@color/marigold" android:textSize="15sp" />
+            <Switch android:id="@+id/sound" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                android:minHeight="48dp" android:text="@string/sound" android:textColor="@color/text" android:textSize="17sp" android:checked="true"
+                tools:ignore="UseSwitchCompatOrMaterialXml" />
+            <TextView android:id="@+id/sound_why" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/sound_why" android:textColor="@color/muted" android:textSize="14sp" />
+            <Button android:id="@+id/go" style="@style/Button.Main" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" />
+            <Button android:id="@+id/no" style="@style/Button.Quiet" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

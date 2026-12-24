@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The site's own colours (src/ui/base.css) -->
 <resources>
-    <color name="ic_bg">#1B1330</color>
+    <color name="night">#16130E</color>
+    <color name="card">#201C15</color>
+    <color name="marigold">#FFBD4F</color>
+    <color name="ink">#2B1D02</color>
+    <color name="text">#F6F4F0</color>
+    <color name="muted">#BDB8AF</color>
 </resources>

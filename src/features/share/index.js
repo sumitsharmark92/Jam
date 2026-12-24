@@ -16,7 +16,7 @@ import { showTab } from '../shell/index.js';
 
 let mine = null, warned = false;
 const viewers = new Map(); // viewer id -> connection, while I'm sharing
-let recv = null, recvFrom = null, tries = 0, chain = Promise.resolve();
+let recv = null, recvFrom = null, tries = 0, asking = 0, chain = Promise.resolve();
 const send = (to, data) => socket.emit('rtc:signal', { to, data });
 const ice = () => ({ iceServers: S.config.iceServers });
 /** A phone of mine is showing its screen, whichever of my devices this is. */
@@ -115,10 +115,21 @@ function stop() {
 }
 
 // ---------- watching ----------
-function closeRecv() { recv?.close(); recv = null; recvFrom = null; if (!mine) hide(); }
-function watch(id) { closeRecv(); recvFrom = id; tries = 0; send(id, { kind: 'request' }); }
-/** The picture was there and is gone: maybe the phone is changing networks. Asks again now and then, as long as they're sharing. */
-function again(id) { if (recvFrom === id && S.room?.sharerId === id && tries++ < 20) { send(id, { kind: 'request' }); setTimeout(() => { if (recv?.connectionState !== 'connected') again(id); }, 4000); } }
+function closeRecv() { clearTimeout(asking); recv?.close(); recv = null; recvFrom = null; if (!mine) hide(); }
+function watch(id) { closeRecv(); recvFrom = id; tries = 0; request(); }
+/** Asks for the picture, and asks again when nothing comes of it: a phone may be changing networks, or in a tunnel. */
+function request() {
+  if (!recvFrom || S.room?.sharerId !== recvFrom || tries++ > 20) return;
+  const had = recv;
+  send(recvFrom, { kind: 'request' });
+  clearTimeout(asking);
+  asking = setTimeout(() => { if (recv === had || recv?.connectionState === 'failed') request(); }, 5000);
+}
+/** Browsers can play stereo but don't say so by themselves, and then films and songs arrive in mono. */
+const inStereo = ({ type, sdp }) => {
+  const opus = /a=rtpmap:(\d+) opus\/48000/i.exec(sdp)?.[1];
+  return { type, sdp: sdp.replace(new RegExp(`a=fmtp:${opus} (?!.*stereo=1).*`), '$&;stereo=1;sprop-stereo=1;maxaveragebitrate=128000') };
+};
 async function onSignal(from, data) {
   if (data.kind === 'request') {
     if (!mine) return;
@@ -147,12 +158,13 @@ async function onSignal(from, data) {
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'connected') { wasOn = true; tries = 0; }
       if (pc.connectionState !== 'failed' || recv !== pc) return;
-      if (wasOn) return again(from);
+      if (wasOn) return request(); // it was there and is gone
       toast(S.config.turn ? 'Lost the shared screen. Trying again…' : 'Your network blocked the shared screen. The site’s owner can add a TURN server to fix this.', { ms: 6500 });
       if (S.config.turn) setTimeout(() => recvFrom === from && watch(from), 1500);
     };
     await pc.setRemoteDescription(data.sdp);
-    await pc.setLocalDescription(await pc.createAnswer());
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(inStereo(answer)).catch(() => pc.setLocalDescription(answer));
     send(from, { kind: 'answer', sdp: pc.localDescription });
   } else if (data.kind === 'answer') await viewers.get(from)?.setRemoteDescription(data.sdp);
   else if (data.kind === 'full' && from === recvFrom) toast(`${sharer()}’s phone can’t send its screen to more people.`, { ms: 6500 });

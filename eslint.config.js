@@ -17,5 +17,5 @@ export default [
   { files: ['src/sw.js'], languageOptions: { globals: { ...globals.serviceworker, __SHELL__: 'readonly' } } },
   { files: ['server/**/*.js', 'api/**/*.js', 'shared/**/*.js', 'tests/**/*.mjs', '*.js', '*.mjs'], rules, languageOptions: { globals: { ...globals.node } } },
   // The browser tests contain functions that run inside the page.
-  { files: ['tests/browser/**'], rules, languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { files: ['tests/browser/**', 'tests/android/app.mjs'], rules, languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 ];

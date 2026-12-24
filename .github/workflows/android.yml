@@ -1,43 +1,75 @@
-# Builds the Humtaal Android app and publishes jamroom.apk as a GitHub release.
-name: Build Android app
+# The Android app: builds it, and tries it on virtual phones with friends in real browsers. The files it makes are attached to the
+# run. They aren't signed: that happens with a key that isn't here (see android/README.md).
+name: Android app
 
-# Runs only when you start it: GitHub, Actions, "Build Android app", Run workflow.
 on:
   workflow_dispatch:
+  push:
+    paths: ['android/**', 'tests/android/**', 'server/rooms/screen.js', 'src/features/share/**', 'src/utils/android.js', '.github/workflows/android.yml']
 
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build APK
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: npm ci
+      - run: ./gradlew --console=plain lintRelease testTrialUnitTest assembleTrial assembleRelease bundleRelease
         working-directory: android
-        run: gradle assembleRelease --no-daemon -PjamHost=${{ vars.JAM_HOST || 'sumit-labs.me' }}
+      - run: node tests/android/line.mjs
+        env: { GRADLE: ./gradlew }
+      - uses: actions/upload-artifact@v6
+        with: { name: for tests, path: android/app/build/outputs/apk/trial/app-trial.apk, retention-days: 7 }
+      - uses: actions/upload-artifact@v6
+        with: { name: not signed, path: "android/app/build/outputs/apk/release/*.apk\nandroid/app/build/outputs/bundle/release/*.aab", retention-days: 30 }
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with: { name: what the checks say, path: android/app/build/reports, retention-days: 7 }
 
-      - name: Rename
-        run: cp android/app/build/outputs/apk/release/app-release.apk jamroom.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jamroom-apk
-          path: jamroom.apk
-
-      - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: android-v${{ github.run_number }}
-          name: Humtaal for Android (build ${{ github.run_number }})
-          files: jamroom.apk
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 36, image: google_apis } # with Chrome, so the site can be tried inside the app, too
+          - { api: 34, image: google_apis }
+          - { api: 30, image: default }
+          - { api: 26, image: default } # the oldest that works: Android 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci && npm run build
+      - uses: actions/download-artifact@v7
+        with: { name: for tests }
+      - name: Start a virtual phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin IMAGE="system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64"
+          yes | $TOOLS/sdkmanager --licenses >/dev/null || true
+          $TOOLS/sdkmanager emulator platform-tools "$IMAGE" | grep -v '^\[' | tail -3
+          echo no | $TOOLS/avdmanager create avd --force -n phone -k "$IMAGE" -d pixel_4 >/dev/null
+          printf 'hw.ramSize=3072\nhw.keyboard=yes\n' >> ~/.android/avd/phone.avd/config.ini
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none > emulator.txt 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          $ANDROID_HOME/platform-tools/adb devices
+      - run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: 'phone ${{ matrix.api }}', path: "pictures\nemulator.txt", retention-days: 14 }

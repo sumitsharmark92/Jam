@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+# The key that signs the app never belongs in here.
+*.jks
+*.keystore
+*.p12

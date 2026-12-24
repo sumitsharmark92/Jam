@@ -153,7 +153,7 @@ async function replace(room, old, id) {
   swapPhone(room, old.id, id);
   swapSpeaker(room, old.id, id);
   if (room.sharerId === old.id) { room.sharerId = null; net.io.to(room.code).emit('screen:stopped', { sharerId: old.id }); }
-  net.io.to(room.code).emit('user:left', { id: old.id }); // closes voice and screen links to it
+  net.io.to(room.screen ? [room.code, room.screen.id] : room.code).emit('user:left', { id: old.id }); // closes voice and screen links to it
 }
 
 /** `lost`: they didn't go, their connection did. */
@@ -170,7 +170,7 @@ export async function leaveRoom(socket, { quiet = false, lost = false } = {}) {
   if (!user) return; // already replaced by a newer connection
   room.users.delete(socket.id);
   await store.removePresence(code, socket.id).catch(() => {});
-  net.io.to(code).emit('user:left', { id: socket.id });
+  net.io.to(room.screen ? [code, room.screen.id] : code).emit('user:left', { id: socket.id }); // (a phone that shows its screen stops sending it to them)
   await exclusive(room, () => left(room, socket, user, { quiet, lost, at }));
 }
 /** An empty room stays in memory for a while. Without storage, a planned party stays until its evening is over. */

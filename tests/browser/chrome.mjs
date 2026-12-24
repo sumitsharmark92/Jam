@@ -68,7 +68,7 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
   };
 }
 
-async function connect(wsUrl) {
+export async function connect(wsUrl) {
   const ws = new WebSocket(wsUrl);
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
   let n = 0;

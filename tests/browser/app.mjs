@@ -634,16 +634,23 @@ await section('A phone’s screen, shared with the app', async () => {
   const intent = await phone.run(J(() => window.__intent)), ticket = decodeURIComponent(/^intent:\/\/screen\?ticket=([^#]+)#Intent;scheme=humtaal;package=me\.sumitlabs\.humtaal;end$/.exec(intent)?.[1] || '');
   check(!!ticket && await laptop.run(J(() => !window.__jam.S.room.sharerId)), 'with the app, one tap hands it a ticket. Nothing is shown yet');
   const app = await join('App', {});
+  await app.tap('#codeInput'); // (a page may only make sounds once somebody has touched it)
   const came = await app.run(J(async t => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 360, height: 780 }), x = canvas.getContext('2d');
     setInterval(() => { x.fillStyle = `hsl(${(Date.now() / 10) % 360} 80% 50%)`; x.fillRect(0, 0, 360, 780); }, 40);
     const stream = canvas.captureStream(20), viewers = new Map();
+    // One tone on the left and another on the right, as in a film.
+    const sound = new AudioContext(), sides = sound.createChannelMerger(2), out = sound.createMediaStreamDestination();
+    [500, 900].forEach((hz, side) => { const o = sound.createOscillator(); o.frequency.value = hz; o.connect(sides, 0, side); o.start(); });
+    sides.connect(out);
+    stream.addTrack(out.stream.getAudioTracks()[0]);
     const connect = () => {
       const socket = window.io({ path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'], forceNew: true, reconnection: false });
       socket.on('screen:end', e => { window.__app.ended = e.why; });
       socket.on('rtc:signal', async ({ from, data }) => {
         if (data.kind === 'answer') return viewers.get(from).setRemoteDescription(data.sdp);
         if (data.kind === 'ice') return viewers.get(from)?.addIceCandidate(data.candidate);
+        if (window.__app.lose-- > 0) return; // the phone has no signal at this very moment
         viewers.get(from)?.close();
         const pc = new RTCPeerConnection(), say = d => window.__app.socket.emit('rtc:signal', { to: from, data: d });
         viewers.set(from, pc); window.__app.asked++;
@@ -654,14 +661,22 @@ await section('A phone’s screen, shared with the app', async () => {
       });
       return socket;
     };
-    window.__app = { socket: connect(), connect, ended: '', asked: 0 };
+    window.__app = { socket: connect(), connect, ended: '', asked: 0, lose: 1 };
     const look = await window.__app.socket.emitWithAck('screen:look', { ticket: t }), r = await window.__app.socket.emitWithAck('screen:join', { ticket: t });
     window.__app.pass = r.pass;
     return { look, ok: r.ok };
   }), ticket);
   check(came.ok && came.look.name === 'Priya' && came.look.others === 1 && came.look.room.includes('Priya'), 'the app learns which room will see it, and comes in', `${came.look.room}, ${came.look.others} other person`);
   await laptop.until(J(() => document.querySelector('.screen video')?.videoHeight > 0), 'the phone’s screen', 15000);
-  check(await laptop.run(J(() => { const v = document.querySelector('.screen video'); return v.videoHeight > v.videoWidth && document.querySelector('.screen .row span').textContent === 'Priya is sharing their screen'; })), 'friends see the phone’s screen, upright, with her name');
+  check(await laptop.run(J(() => { const v = document.querySelector('.screen video'); return v.videoHeight > v.videoWidth && document.querySelector('.screen .row span').textContent === 'Priya is sharing their screen'; })), 'friends see the phone’s screen, upright, with her name, even if the first try is lost');
+  const heard = await laptop.run(J(async () => {
+    const x = new AudioContext(), split = x.createChannelSplitter(2);
+    x.createMediaStreamSource(document.querySelector('.screen video').srcObject).connect(split);
+    const ears = [0, 1].map(side => { const a = x.createAnalyser(); a.fftSize = 8192; a.smoothingTimeConstant = 0; split.connect(a, side); return a; });
+    const loudest = a => { const bins = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(bins); const top = bins.indexOf(Math.max(...bins)); return Math.round((top * x.sampleRate) / a.fftSize); };
+    for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 250)); const hz = ears.map(loudest); if (i === 19 || (Math.abs(hz[0] - 500) < 15 && Math.abs(hz[1] - 900) < 15)) return hz; }
+  }));
+  check(Math.abs(heard[0] - 500) < 15 && Math.abs(heard[1] - 900) < 15, 'and hear its sound in stereo', `${heard[0]} Hz on the left, ${heard[1]} on the right`);
   await phone.until(J(() => document.querySelector('#shareBtn').textContent === 'Stop sharing'), 'the button to stop');
   check(await phone.run(J(() => /phone’s screen/.test(document.querySelector('#shareText').textContent) && !document.querySelector('.screen'))) && await app.run(J(() => window.__app.asked === 1)), 'her own page says so, and doesn’t watch itself');
   // The app's connection breaks and comes back: the picture stays.
