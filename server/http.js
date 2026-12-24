@@ -249,7 +249,7 @@ export async function readyHandler(req, res) {
   // Limits count visitors by address, so a made-up one mustn't be believed. After a deploy, ask with the header
   // X-Forwarded-For: 192.0.2.1 (an address nobody has): "fooled" must stay false.
   const { who, from } = origin(req);
-  json(res, ok ? 200 : 503, { ok, version: config.version, up: Math.round(process.uptime()), memory: Math.round(process.memoryUsage.rss() / 1048576), accounts: accountsOn, saving, addresses: { from, fooled: who === '192.0.2.1' }, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
+  json(res, ok ? 200 : 503, { ok, version: config.version, up: Math.round(process.uptime()), memory: Math.round(process.memoryUsage.rss() / 1048576), accounts: accountsOn, saving, addresses: { from, fooled: who === '192.0.2.1' }, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering, or full') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
 }
 /** /api/sources: can this server reach real music, and can browsers load it early? Open it after a deploy. */
 export const sourcesHandler = async (req, res) => json(res, 200, await sources.check().catch(e => ({ error: e.message })));

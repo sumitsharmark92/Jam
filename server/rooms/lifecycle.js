@@ -85,32 +85,40 @@ export function scheduleHandOver(room) {
   }).catch(e => log.error('hand_over', e)), Math.max(1000, room.hostAwaySince + HOST_GRACE_MS - Date.now()));
 }
 
-/** Storage was out of reach for a while: agree with the other copies again, and tell everyone what they missed. People on other
- *  copies too: theirs may have been back sooner, before what was said here got there. */
+/** Storage was out of reach (or full) for a while: agree with the other copies again, and tell everyone what they missed. People
+ *  on other copies too: theirs may have been back sooner, before what was said here got there. */
+export async function makeUp(room) {
+  room.apart = false;
+  try {
+    for (const u of room.users.values()) await store.setPresence(room.code, u);
+    await agree(room);
+    if (room.apart || rooms.get(room.code) !== room) return; // it takes nothing yet after all, or the room was ended meanwhile
+    if (room.users.size) { arm(room); ensureClock(room); }
+    const users = await allUsers(room);
+    net.io.to(room.code).emit('room:sync', { state: await wholeRoom(room, 'sync', { users, packed: users.every(u => u.packed) }), messages: room.messages.slice(-60), unsaid: room.unsaid });
+  } catch (e) { room.apart = true; log.warn('make_up', { message: e.message }); }
+}
+/** The connection to storage was lost, and it's back. */
 export async function resync() {
   const busy = [...rooms.values()].filter(r => r.users.size);
   log.info('storage_back', { rooms: busy.length });
   await store.beat().catch(() => {});
-  for (let i = 0; i < busy.length; i += 20) {
-    await Promise.all(busy.slice(i, i + 20).map(async room => {
-      for (const u of room.users.values()) await store.setPresence(room.code, u);
-      await agree(room);
-      arm(room); ensureClock(room);
-      const users = await allUsers(room);
-      net.io.to(room.code).emit('room:sync', { state: await wholeRoom(room, 'sync', { users, packed: users.every(u => u.packed) }), messages: room.messages.slice(-60), unsaid: room.unsaid });
-    })).catch(e => log.warn('resync', { message: e.message }));
-  }
+  for (let i = 0; i < busy.length; i += 20) await Promise.all(busy.slice(i, i + 20).map(makeUp));
 }
 
 /** Every 15 seconds: notices people who vanished (or came back) with another server copy, and forgets rooms nobody here uses. */
 export async function sweep() {
-  for (const room of rooms.values()) {
+  let refused = false;
+  for (const room of rooms.values()) try {
+    if (room.apart && !refused) { await exclusive(room, () => {}); refused = room.alone; } // does storage take things again? Then they make up. One try is enough to know
     if (!room.users.size) {
       if (store.enabled && !room.timers.forget && Date.now() - room.usedAt > EMPTY_KEEP_MS) forget(room);
       continue;
     }
     if (!store.enabled) continue;
     await refresh(room);
+    if (!room.apart && !await store.inUse(room.code, room.rev).catch(() => true)) await agree(room); // storage was full and dropped it: save it again
+    if (rooms.get(room.code) !== room) continue; // no: it was ended (see sendHome)
     const users = await allUsers(room), now = users.map(u => u.id).sort().join();
     const changed = room.lastUsers !== undefined && room.lastUsers !== now;
     room.lastUsers = now;
@@ -118,7 +126,7 @@ export async function sweep() {
       await exclusive(room, () => { const first = !room.hostAwaySince; scheduleHandOver(room); if (first) touch(room); });
     }
     if (changed) broadcast(room, 'users', 'people', 'meta');
-  }
+  } catch (e) { log.warn('sweep', { message: e.message }); }
 }
 
 /** The connection is gone, but maybe not the person: phones change networks all day. They keep their place for a few
@@ -357,10 +365,16 @@ export async function endRoom(r, by) {
   net.io.to(code).emit('room:ended', { by });
   saving.ended(r);
   forget(r);
-  store.noteEnded(code);
   await store.deleteRoom(code).catch(() => {});
   if (store.enabled) net.io.serverSideEmit('room:ended', code);
   net.io.in(code).socketsLeave(code);
+}
+/** It was ended on another server copy, and the news of it got lost on the way here. */
+export function sendHome(r) {
+  net.io.local.to(r.code).emit('room:ended', { by: 'The host' });
+  forget(r);
+  store.deleteRoom(r.code).catch(() => {}); // with what this copy has saved about it since
+  net.io.local.in(r.code).socketsLeave(r.code);
 }
 
 /** For events that work outside a room: runs the handler and always answers. */

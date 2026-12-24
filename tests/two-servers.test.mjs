@@ -6,6 +6,7 @@ import test, { after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import net from 'node:net';
+import Redis from 'ioredis';
 import { startFakeMusic } from './fake-music.mjs';
 import { person, startServer, until, wait } from './helpers.mjs';
 import { positionAt } from '../shared/timeline.js';
@@ -260,6 +261,77 @@ describe('two server copies, one Redis', { skip: url ? false : 'no Redis here: i
     await b.sees(r => r.playing && r.at === a.room.at && r.media.id === a.room.media.id, 'the same music on the other copy', 8000);
     await b.sees(r => r.users.length === 4, 'everyone in the list again', 8000);
     await until(() => b.chat.some(m => m.text === 'back?'), { what: 'the message they missed' });
+  });
+
+  test('Redis is full, as the free one with its 25 MB will be some day: the oldest rooms go, and nobody in a room notices', { skip: own ? false : 'needs its own Redis' }, async t => {
+    const three = await startServer(4134, env()); // nobody's on it yet, so it knows nothing about the others
+    t.after(() => three.stop());
+    const r = new Redis(url), limit = async (bytes, policy) => { await r.config('SET', 'maxmemory-policy', policy); await r.config('SET', 'maxmemory', bytes); };
+    t.after(async () => { await limit(0, 'noeviction'); r.disconnect(); });
+    await r.set('an old room', 'x'.repeat(20000));
+    const room = await r.dumpBuffer('an old room');
+    for (let i = 0; i < 200; i++) await r.restore(`jam4:{OLD${i}}:room`, 86400000, room, 'IDLETIME', 3600); // last used an hour ago
+    const { people: [a, b, c], code } = await crowd(4), quickly = async answer => { const t0 = Date.now(), x = await answer; assert.ok(x.ok, x.error); assert.ok(Date.now() - t0 < 300, `${Date.now() - t0} ms`); return x; };
+    await quickly(a.ask('song:add', { tracks: [fake(4), fake(1)], mode: 'now' }));
+    await limit(Number(/used_memory:(\d+)/.exec(await r.info('memory'))[1]), 'volatile-lru'); // as in render.yaml
+    const cover = i => `data:image/webp;base64,${`${i}`.padStart(4, 'A').repeat(7000)}`;
+    for (let i = 0; i < 12; i++) {
+      await quickly(b.ask('song:add', { track: { src: 'file', ref: `${i}`.padStart(32, 'd'), title: `Mine ${i}`, duration: 100, size: 5000, mime: 'audio/mpeg', art: cover(i) } }));
+      await quickly([a, b, c][i % 3].ask('chat:send', { text: `full ${i}` }));
+    }
+    assert.ok(await r.exists(...Array.from({ length: 200 }, (_, i) => `jam4:{OLD${i}}:room`)) < 195, 'old rooms made place');
+    // It may drop anything with an end date. A room that people are in is saved again, by the copy that has the newest version of it.
+    for (const [i, gone] of [['room'], ['room', 'rev'], ['rev']].entries()) {
+      await quickly([a, b, c][i].ask('chat:send', { text: `full ${12 + i}` }));
+      await r.del(gone.map(k => `jam4:{${code}}:${k}`));
+      await until(async () => await r.exists(`jam4:{${code}}:room`, `jam4:{${code}}:rev`) === 2, { what: `the room to be saved again, without its ${gone.join(' and ')}` });
+    }
+    await r.del(await r.keys('jam4:copy:*')); // the copies' signs of life: without them they aren't gone
+    const late = at(three, 'Late'), first = at(one, 'First');
+    for (const p of [late, first]) { await quickly(p.join(code)); assert.deepEqual([p.room.users.length, p.room.queue.length, p.chat.filter(m => /^full/.test(m.text)).length], [p === late ? 5 : 6, 13, 15]); }
+    const { art } = first.room.queue.at(-1);
+    assert.equal((await quickly(first.ask('covers:get', { names: [art] }))).covers[art], cover(11), 'with its cover');
+    // And now there's nothing left that may go: Redis refuses to write anything.
+    await limit(1, 'noeviction');
+    assert.deepEqual([(await fetch(`${one.base}/readyz`)).status, (await fetch(`${one.base}/healthz`)).status], [503, 200], 'worth a message to the owner, but no reason to restart the server');
+    await quickly(a.ask('player:pause')); await quickly(a.ask('chat:send', { text: 'not one byte left' }));
+    for (const p of [b, c]) { await p.sees(x => !x.playing, 'the pause'); await until(() => p.chat.some(m => m.text === 'not one byte left'), { what: 'the message' }); }
+    await limit(0, 'noeviction');
+    await quickly(b.ask('chat:send', { text: 'place again' })); await quickly(a.ask('player:play'));
+    await b.sees(x => x.playing, 'the music again');
+    const back = at(two, 'Back');
+    await quickly(back.join(code));
+    assert.deepEqual([back.room.queue.length, ...back.chat.filter(m => !m.system).slice(-2).map(m => m.text)], [13, 'not one byte left', 'place again'], 'nothing was lost');
+  });
+
+  test('a room that was ended stays ended, even if storage couldn’t be told, or the other copy', { skip: own ? false : 'needs its own Redis' }, async () => {
+    const pipes = new Set(), r = new Redis(url);
+    let cut = false;
+    const proxy = net.createServer(a => {
+      if (cut) return a.destroy();
+      const b = net.connect(PORT, '127.0.0.1');
+      for (const [from, to] of [[a, b], [b, a]]) { pipes.add(from); from.on('data', d => to.write(d)).on('close', () => to.destroy()).on('error', () => {}); }
+    });
+    await new Promise(done => proxy.listen(4139, done));
+    const far = await startServer(4140, { ...env(), REDIS_URL: 'redis://127.0.0.1:4139' });
+    try {
+      for (const [hosts, guests] of [[one, far], [far, one]]) {
+        const host = at(hosts, 'Host'), guest = at(guests, 'Guest'), { code } = (await host.create()).state;
+        let home = false;
+        guest.socket.on('room:ended', () => { home = true; });
+        assert.ok((await guest.join(code)).ok);
+        cut = true;
+        for (const p of pipes) p.destroy();
+        await wait(100);
+        assert.ok((await host.ask('room:end')).ok);
+        assert.ok((await guest.ask('chat:send', { text: 'nobody told me' })).ok);
+        assert.equal(home, false);
+        cut = false;
+        await until(() => home, { what: `the guest to be sent home (the host was on the copy ${hosts === far ? 'without' : 'with'} storage)` });
+        for (const server of [one, two, far]) assert.equal((await at(server, 'Late').join(code)).reason, 'not_found');
+        assert.equal(await r.exists(`jam4:{${code}}:room`), 0, 'and nothing of it is left');
+      }
+    } finally { r.disconnect(); await far.stop(); proxy.close(); }
   });
 
   test('the connection to Redis goes silent without closing: rooms carry on, and the copies find each other again', { skip: own ? false : 'needs its own Redis' }, async () => {

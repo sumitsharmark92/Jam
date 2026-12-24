@@ -10,6 +10,8 @@ export const hooks = {
   changed: () => {},  // a newer version of a room was loaded: set the timers again
   saved: () => {},    // the music or the game changed here: tell the other server copies
   tastes: () => {},   // someone added or removed their likes
+  together: () => {}, // storage takes things again after a while without: make up with the other server copies
+  over: () => {},     // this room was ended on another server copy, and the news of it didn't get here
 };
 
 export const PERMS = { add: ['everyone', 'hosts'], skip: ['everyone', 'hosts'], reorder: ['hosts', 'everyone'], chat: ['everyone', 'hosts'], games: ['hosts', 'everyone'] };
@@ -115,28 +117,38 @@ async function work(room) {
   }
   room.working = false;
 }
+/** Storage is out of reach, or full: this copy carries on alone, from memory. */
+function onItsOwn(room, what, e) {
+  room.alone = room.apart = true;
+  count('storage_failures');
+  log.warn(what, { message: e.message });
+}
 async function turn(room, jobs) {
   const here = { room, open: true, dirty: false, loud: false }, t0 = performance.now();
-  let got = null;
+  let got = null, over = false;
   try {
     got = await store.claim(room.code);
-    const s = got.rev > room.rev || room.alone ? await store.loadRoom(room.code) : null;
+    const s = got.rev > room.rev || !got.rev || room.alone ? await store.loadRoom(room.code) : null; // (0: nobody knows how new the saved one is)
     if (s?.rev > room.rev) applySnapshot(room, s); else if (s) Object.assign(room, talk(room, s));
     room.alone = false;
-  } catch (e) { room.alone = true; count('storage_failures'); log.warn('claim', { message: e.message }); } // storage is down: this copy carries on alone
+  } catch (e) { onItsOwn(room, 'claim', e); }
   const answers = [];
   await section.run(here, async () => {
     for (const job of jobs) try { answers.push([job.resolve, await job.fn(room)]); } catch (e) { answers.push([job.reject, e]); }
   });
   here.open = false;
   try {
-    if (here.dirty && rooms.get(room.code) === room) await store.saveRoom(snapshot(room), got?.token); // (not if it was just ended)
+    if (here.dirty && rooms.get(room.code) === room) over = !await store.saveRoom(snapshot(room), got?.token); // (not if it was just ended)
     else if (got?.token) await store.release(room.code, got.token);
-  } catch (e) { room.alone = true; count('storage_failures'); log.warn('save', { message: e.message }); }
+  } catch (e) {
+    onItsOwn(room, 'save', e);
+    if (got?.token) store.release(room.code, got.token).catch(() => {}); // the next one shouldn't have to wait until this claim ends by itself
+  }
   await store.written(); // and so is what goes to the database (see saving.js)
   timing('room_turn', performance.now() - t0);
   for (const [done, value] of answers) done(value); // answers go out only once the change is saved
   if (here.loud) hooks.saved(room);
+  if (over) hooks.over(room); else if (room.apart && !room.alone) hooks.together(room);
 }
 /** Call after every change (inside exclusive): gives the room a new revision and has it saved. */
 export function touch(room) {

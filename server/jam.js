@@ -32,6 +32,8 @@ const FEATURES = [lifecycle, playback, queue, covers, chat, people, game, share,
 
 hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); plan.armPlan(room); } };
 hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };
+hooks.together = room => lifecycle.makeUp(room);
+hooks.over = room => lifecycle.sendHome(room);
 gauge('connections_open', connections);
 gauge('rooms', () => rooms.size);
 gauge('people', () => [...rooms.values()].reduce((n, r) => n + r.users.size, 0));
@@ -48,7 +50,7 @@ export function attachJam(io) {
   // Another copy changed what's playing (or the game): load it now, so this copy's timers are right even if that copy dies.
   io.on('room:changed', safely('news', code => { const r = rooms.get(code); if (r?.users.size) setTimeout(() => refresh(r).catch(() => {}), 20); }));
   io.on('room:ended', safely('news', code => { store.noteEnded(code); const r = rooms.get(code); if (r) forget(r); }));
-  setInterval(() => lifecycle.sweep().catch(e => log.warn('sweep', { message: e.message })), config.beatMs).unref?.();
+  setInterval(lifecycle.sweep, config.beatMs).unref?.();
   io.on('connection', socket => {
     count('connections');
     const ctx = {

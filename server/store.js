@@ -47,17 +47,17 @@ export function news() {
   listeners.push(listen);
   return [send, listen];
 }
-/** True when storage answers (or isn't used). For the readiness check. */
+/** True when storage takes what it's given (or isn't used). Just asking isn't enough: a full one still answers. For the readiness check. */
 export async function healthy() {
   if (!enabled) return true;
-  try { return (await redis().ping()) === 'PONG'; } catch { return false; }
+  try { return (await redis().set(K.check, 1, 'EX', 60)) === 'OK'; } catch { return false; }
 }
 
 // {code} keeps a room's keys on one node if Redis ever runs as a cluster. jam4: rooms from older versions had another shape.
 const K = {
   room: c => `jam4:{${c}}:room`, rev: c => `jam4:{${c}}:rev`, lock: c => `jam4:{${c}}:lock`, presence: c => `jam4:{${c}}:people`,
   died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`, taste: c => `jam4:{${c}}:taste`, over: c => `jam4:{${c}}:over`,
-  covers: c => `jam4:{${c}}:covers`, copy: n => `jam4:copy:${n}`, unsaved: n => `jam4:unsaved:${n}`, heir: n => `jam4:unsaved:${n}:heir`, behind: 'jam4:unsaved', library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret',
+  covers: c => `jam4:{${c}}:covers`, copy: n => `jam4:copy:${n}`, unsaved: n => `jam4:unsaved:${n}`, heir: n => `jam4:unsaved:${n}:heir`, behind: 'jam4:unsaved', library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret', check: 'jam4:check',
 };
 
 /** The secret all copies sign with: the first copy's one is kept, the others take it over. */
@@ -85,43 +85,70 @@ export async function claim(code) {
   }
 }
 const RELEASE = `if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('DEL', KEYS[1]) end`;
-export const release = (code, token) => redis().eval(RELEASE, 1, K.lock(code), token);
+export const release = async (code, token) => redis().eval(RELEASE, 1, K.lock(code), token);
 
-// Saves only what's newer than the saved room, then ends the claim, in one step.
+// Saves only what's newer than the saved room, then ends the claim, in one step. A room that was ended is never saved again.
 const SAVE = `
 local cur = tonumber(redis.call('GET', KEYS[2]) or '0')
 local ok = 0
-if cur < tonumber(ARGV[2]) then
+if redis.call('EXISTS', KEYS[4]) == 1 then ok = -1
+elseif cur < tonumber(ARGV[2]) then
   redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[3])
   redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
   ok = 1
 end
 if redis.call('GET', KEYS[3]) == ARGV[4] then redis.call('DEL', KEYS[3]) end
 return ok`;
+/** Answers false when the room was ended: somebody did that on another copy, and we haven't heard. */
 export async function saveRoom(snapshot, token = '') {
-  const r = redis();
-  if (!r) return;
-  const saved = await r.eval(SAVE, 3, K.room(snapshot.code), K.rev(snapshot.code), K.lock(snapshot.code), JSON.stringify(snapshot), String(snapshot.rev), String(ROOM_TTL), token || '-');
-  if (!saved) { count('stale_saves'); return; }
-  if (snapshot.settings?.public) await r.zadd(K.public, Date.now(), snapshot.code);
-  else await r.zrem(K.public, snapshot.code);
+  const r = redis(), { code } = snapshot;
+  if (!r) return true;
+  const saved = await r.eval(SAVE, 4, K.room(code), K.rev(code), K.lock(code), K.over(code), JSON.stringify(snapshot), String(snapshot.rev), String(ROOM_TTL), token || '-');
+  if (saved < 0) return false;
+  if (!saved) { count('stale_saves'); return true; }
+  if (snapshot.settings?.public) await r.zadd(K.public, Date.now(), code);
+  else await r.zrem(K.public, code);
+  return true;
 }
 export async function loadRoom(code) {
+  if (ended.has(code)) return null; // storage may not know yet
   const raw = await redis()?.get(K.room(code));
   return raw ? JSON.parse(raw) : null;
 }
 export async function remoteRev(code) {
   return Number(await redis()?.get(K.rev(code))) || 0;
 }
+// When the room is gone, the copy with the newest version must be the one that saves it again. The number next to it says how new
+// that is. Did it go as well? Then every copy puts its own there if it's higher, and the others have a round to do the same. And
+// if whoever has the newest doesn't save it, that copy is gone too, and so is its number a little later.
+const IN_USE = `
+redis.call('TOUCH', KEYS[3], KEYS[4])
+local newest, ours = tonumber(redis.call('GET', KEYS[2]) or '0'), tonumber(ARGV[1])
+if redis.call('TOUCH', KEYS[1]) == 1 then return newest > 0 and 1 or 0 end
+if newest == ours then return 0 end
+if newest < ours then redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[2])
+elseif redis.call('TTL', KEYS[2]) > tonumber(ARGV[2]) then redis.call('EXPIRE', KEYS[2], ARGV[2]) end
+return 1`;
+/** Marks a room as in use, every round: storage that is full lets go of what nobody used for longest. False when it dropped this
+ *  room all the same, and this copy should save it again. */
+export const inUse = async (code, rev) => (await redis().eval(IN_USE, 4, K.room(code), K.rev(code), K.covers(code), K.taste(code), String(rev), String(Math.ceil(DEAD_MS / 1000)))) === 1;
+// A room that was ended is over for good: neither an old party link nor a copy that missed the news may bring it back.
+const ended = new Set(), overdue = new Set(); // (overdue: storage doesn't know yet)
+export const noteEnded = code => { ended.add(code); if (ended.size > 5000) ended.delete(ended.values().next().value); };
+export const wasEnded = async code => ended.has(code) || !!await redis()?.exists(K.over(code));
+/** If storage can't be told now, it's told as soon as it can be (see beat). */
 export async function deleteRoom(code) {
-  const r = redis();
-  if (!r) return;
-  await r.del(K.room(code), K.rev(code), K.presence(code), K.died(code), K.taste(code), K.covers(code));
-  await r.set(K.over(code), 1, 'EX', 60 * DAY);
-  await r.zrem(K.public, code);
+  noteEnded(code);
+  if (!enabled) return;
+  overdue.add(code);
+  const r = redis(), all = [K.room, K.rev, K.presence, K.died, K.taste, K.covers].map(key => key(code));
+  await r.del(...all); // makes place for the next line, if storage is full
+  await r.multi().set(K.over(code), 1, 'EX', 60 * DAY).del(...all).zrem(K.public, code).exec(); // (another copy may have saved it just now)
+  overdue.delete(code);
 }
+/** Is this code taken, or was it lately? */
 export async function roomExists(code) {
-  return (await redis()?.exists(K.room(code))) === 1;
+  return (await redis()?.exists(K.room(code), K.over(code))) > 0;
 }
 
 // ---------- covers of songs from people's own phones (see rooms/covers.js) ----------
@@ -164,6 +191,7 @@ export async function beat() {
   const t0 = performance.now();
   await redis().set(K.copy(COPY), String(beatAt), 'EX', DAY);
   timing('storage', performance.now() - t0);
+  for (const code of overdue) await deleteRoom(code).catch(() => {});
 }
 export function startBeating() {
   if (!enabled || beatTimer) return;
@@ -177,13 +205,14 @@ export async function stopBeating() {
   clearInterval(beatTimer);
   await redis().set(K.copy(COPY), String(-Date.now()), 'EX', DAY).catch(() => {});
 }
-const seen = new Map(); // copy → { at, checked }
+const seen = new Map(); // copy → { at: its last sign of life (below 0: it said goodbye), missing: since when there's none at all, checked }
 async function copyStates(names) {
-  const now = Date.now(), alive = at => at > 0 && now - at < DEAD_MS;
-  const old = names.filter(n => n !== COPY && (now - (seen.get(n)?.checked || 0) > 2000 || !alive(seen.get(n).at))); // "gone" is always checked again
-  if (old.length) (await redis().mget(old.map(K.copy))).forEach((v, i) => seen.set(old[i], { at: Number(v) || 0, checked: now }));
-  if (seen.size > 500) for (const [n, s] of seen) if (now - s.checked > 60000) seen.delete(n);
-  return new Map(names.map(n => { const at = n === COPY ? now : seen.get(n)?.at || 0; return [n, { alive: alive(at), at: Math.abs(at) }]; }));
+  const now = Date.now(), runs = c => c?.at >= 0 && now - Math.max(c.at, c.missing) < DEAD_MS;
+  const old = names.filter(n => n !== COPY && (now - (seen.get(n)?.checked || 0) > 2000 || !runs(seen.get(n)))); // "gone" is always checked again
+  // No sign at all doesn't say that a copy is gone: storage that was full may have dropped it. If it still runs, a new one comes soon.
+  if (old.length) (await redis().mget(old.map(K.copy))).forEach((v, i) => { const was = seen.get(old[i]); seen.set(old[i], v === null ? { at: was?.at || 0, missing: was?.missing || now, checked: now } : { at: Number(v), missing: 0, checked: now }); });
+  if (seen.size > 500) for (const [n, c] of seen) if (now - c.checked > 60000) seen.delete(n);
+  return new Map(names.map(n => [n, n === COPY ? { alive: true, at: now } : { alive: runs(seen.get(n)), at: Math.abs(seen.get(n).at) }]));
 }
 
 // ---------- what the database doesn't have yet (see saving.js) ----------
@@ -263,11 +292,6 @@ export async function tally(code, key, who) {
   const res = await r.multi().sadd(K.tally(code, key), who).expire(K.tally(code, key), 3600).scard(K.tally(code, key)).exec();
   return res[2][1];
 }
-
-/** A host ended this room for good, so an old party link mustn't bring it back. */
-const ended = new Set();
-export const noteEnded = code => { ended.add(code); if (ended.size > 5000) ended.delete(ended.values().next().value); };
-export const wasEnded = async code => ended.has(code) || !!await redis()?.exists(K.over(code));
 
 /** The likes people added to a room, by public id. null without storage. */
 export async function setTaste(code, pid, songs) {
