@@ -25,6 +25,7 @@ class PhoneSound(private val without: Set<Int>) : JavaAudioDeviceModule.AudioBuf
     @Volatile private var record: AudioRecord? = null
     private var next = 0L
 
+    /** False when Android isn't ready yet. */
     @SuppressLint("MissingPermission") // asked for before; without it Android refuses here, and the screen is shared without sound
     fun open(projection: MediaProjection): Boolean = try {
         val what = AudioPlaybackCaptureConfiguration.Builder(projection)
@@ -32,10 +33,10 @@ class PhoneSound(private val without: Set<Int>) : JavaAudioDeviceModule.AudioBuf
             .apply { without.forEach(::excludeUid) }.build()
         val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(SOUND_RATE).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build()
         val r = AudioRecord.Builder().setAudioPlaybackCaptureConfig(what).setAudioFormat(format).setBufferSizeInBytes(SOUND_RATE / 5 * 4).build()
-        r.startRecording()
-        record = r
-        true
-    } catch (e: RuntimeException) { Log.w("Humtaal", "no sound from the phone", e); false }
+        if (r.state == AudioRecord.STATE_INITIALIZED) r.startRecording()
+        if (r.recordingState == AudioRecord.RECORDSTATE_RECORDING) record = r else r.release()
+        record != null
+    } catch (e: RuntimeException) { Log.i("Humtaal", "sound", e); false }
 
     override fun onBuffer(buffer: ByteBuffer, format: Int, channels: Int, rate: Int, bytes: Int, time: Long): Long {
         buffer.clear()

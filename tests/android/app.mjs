@@ -88,6 +88,23 @@ const tones = p => p.run(J(async () => {
 }));
 const silent = ([l, r]) => [l, r].every(x => (x.db ?? -999) < -60); // (no number at all: perfect silence)
 const near = ([l, r], hz) => Math.abs(l.hz - hz) < 12 && Math.abs(r.hz - hz * 1.5) < 12 && l.db > -60;
+/** How a film arrives: how many different pictures a second, and the longest time that it stood still. (Each has its number on it.) */
+const moves = (p, ms) => p.run(J(async ms => {
+  const v = document.querySelector('.screen video'), c = Object.assign(document.createElement('canvas'), { width: 8, height: 1 }).getContext('2d', { willReadFrequently: true }), new_ = [], began = performance.now();
+  let was = -1;
+  const read = () => {
+    for (let i = 0; i < 8; i++) c.drawImage(v, ((i + 0.5) / 8) * v.videoWidth - 8, v.videoHeight / 2 - 8, 16, 16, i, 0, 1, 1);
+    const d = c.getImageData(0, 0, 8, 1).data;
+    let number = 0;
+    for (let i = 0; i < 8; i++) if (d[i * 4] > 128) number |= 1 << i;
+    if (number !== was) { was = number; new_.push(performance.now()); }
+    v.requestVideoFrameCallback(read);
+  };
+  v.requestVideoFrameCallback(read);
+  await new Promise(r => setTimeout(r, ms));
+  const at = [began, ...new_.filter(t => t < began + ms), began + ms];
+  return { second: Math.round((at.length - 2) / ms * 10000) / 10, still: Math.round(Math.max(...at.slice(1).map((t, i) => t - at[i]))) };
+}), ms);
 const stage = (colour, hz = 0, chip = '') => shell(`am start -n ${APP}/.StageActivity --es colour '${colour}' --ei tone ${hz} ${chip && `--es chip ${chip}`}`);
 /** Keeps a friend's connections at hand, to see what comes through them. */
 const listenIn = `{ const Real = RTCPeerConnection; window.__lines = []; window.RTCPeerConnection = class extends Real { constructor(...a) { super(...a); window.__lines.push(this); } }; }`;
@@ -104,8 +121,8 @@ const openTicket = t => shell(`am start -a android.intent.action.VIEW -c android
 /** A tap on the app's icon: opens it, or brings it back as it was. */
 const icon = () => shell(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${APP}/.HomeActivity`);
 const sharingNow = async () => /ScreenService[\s\S]*isForeground=true/.test(await shell(`dumpsys activity services ${APP}/.ScreenService`));
-/** Everything the phone wrote down about crashes, and on request what our app and the parts it uses said last. */
-const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
+/** Everything the phone wrote down about crashes of our app (others on a virtual phone crash, too), and what our app and the parts it uses said last. */
+const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split(/(?=^FATAL EXCEPTION|^\*\*\* \*\*\*)/m).filter(c => c.includes(APP)).join('').split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
 const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(Humtaal|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor|GlShader|AudioRecordExternal/.test(l)).slice(-40).map(l => `     ${l.slice(0, 220)}`).join('\n');
 /** Mistakes that the app noticed itself and went on from. */
 const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------') && !/the processor takes over/.test(l)).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
@@ -263,6 +280,59 @@ await part('Packed by a video chip, as on a real phone', async () => {
   const ways = await Promise.all([bilal, ...more].map(async p => (await arrives(p)).how));
   check(true, 'five friends at once', [...new Set(ways)].join(', '));
   for (const p of [asha, bilal, ...more]) await p.quit();
+});
+
+for (const [how, chip] of [['packed by the processor', ''], ['packed by a chip', 'works']]) await part(`A film, ${how}`, async () => {
+  await stage('#000000', 0, chip);
+  const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
+  await openTicket(await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })));
+  await tap(/^Share my screen$/);
+  await sayYes(sharingNow);
+  await stage(RED); await shows(bilal, 'red', 30000);
+  await shell(`am start -n ${APP}/.StageActivity --ez film true`); await wait(1500);
+  const x = await moves(bilal, 12000), { how: codec } = await arrives(bilal);
+  await shot('a-film'); await bilal.shot(`${out}/film.png`); await inLog('film', `${out}/film.png`);
+  check(x.still < 1000 && x.second > 5, 'it moves all the time', `${codec}: ${x.second} different pictures a second, and never still for more than ${x.still} ms`);
+  for (const p of [asha, bilal]) await p.quit();
+});
+
+await part('Again and again', async () => {
+  await stage('#000000', 0, 'works');
+  await shell(`appops set ${APP} PROJECT_MEDIA allow`); // (so Android doesn't ask each time)
+  const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code), took = [];
+  for (let i = 0; i < 14; i++) {
+    const [name, colour] = [['red', RED], ['green', GREEN], ['blue', BLUE]][i % 3];
+    await openTicket(await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })));
+    await tap(/^Share my screen$/);
+    await until(sharingNow, { what: `share ${i + 1}`, timeout: 15000 });
+    const t0 = Date.now();
+    await stage(colour); await shows(bilal, name, 20000);
+    took.push(Date.now() - t0);
+    await asha.run(J(() => { window.__jam.socket.emit('screen:stop'); }));
+    await until(async () => !await sharingNow(), { what: 'the app stopping', timeout: 10000 });
+  }
+  await shell(`appops set ${APP} PROJECT_MEDIA default`);
+  check(true, `it starts every time, ${took.length} times`, `the slowest took ${(Math.max(...took) / 1000).toFixed(1)} s: ${took.join(' ')}`);
+  console.log((await adb('logcat', '-d', '-v', 'raw', 'Humtaal:I', '*:S')).split('\n').filter(l => /nudge/.test(l)).join('\n')); // TEMPORARY
+  for (const p of [asha, bilal]) await p.quit();
+});
+
+if (/^try/.test(only)) await part('try deaf', async () => { // TEMPORARY
+  await stage('#000000', 0, 'deaf');
+  const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
+  await openTicket(await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })));
+  await tap(/^Share my screen$/);
+  await sayYes(sharingNow);
+  const t0 = Date.now(); await stage(RED); await shows(bilal, 'red', 30000);
+  console.log(`     red after ${Date.now() - t0} ms`);
+  await stage(GREEN); await shows(bilal, 'green'); await wait(1500);
+  const x = await watching(bilal);
+  check(x.w >= 700 && x.h % 16 === 0, 'after a nudge everything is as it should be', `${x.w} x ${x.h}, ${x.colour}`);
+  await turn(true); await until(async () => { const y = await watching(bilal); return y.w > y.h; }, { what: 'turning', timeout: 15000 });
+  await stage(BLUE); await shows(bilal, 'blue');
+  check(true, 'and it turns');
+  console.log(await lately());
+  for (const p of [asha, bilal]) await p.quit();
 });
 
 await part('A video chip that delivers nothing', async () => {

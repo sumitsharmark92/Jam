@@ -142,20 +142,28 @@ class Caster(
         camera.initialize(frames, context, object : CapturerObserver {
             override fun onCapturerStarted(ok: Boolean) = source.capturerObserver.onCapturerStarted(ok)
             override fun onCapturerStopped() = source.capturerObserver.onCapturerStopped()
-            override fun onFrameCaptured(frame: VideoFrame) { last = frame.buffer as? TextureBufferImpl; hand(frame.buffer) }
-
+            override fun onFrameCaptured(frame: VideoFrame) { if (deaf && nudges == 0) return; last = frame.buffer as? TextureBufferImpl; hand(frame.buffer) }
         })
         camera.startCapture(size.first, size.second, quality.fps)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) camera.mediaProjection?.let { sound?.open(it) }
+        listen()
         source.adaptOutputFormat(size.first, size.second, quality.fps)
         lookAfter()
+    }
+
+    /** What the phone plays. Right after Android's yes it isn't always ready, so there are a few tries. */
+    private fun listen(tries: Int = 1) {
+        if (sound == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || camera.mediaProjection?.let(sound::open) == true) return
+        if (tries < 8) soon(1_000) { listen(tries + 1) } else Log.w("Humtaal", "no sound from the phone")
     }
 
     /** Twice a second: has the phone been turned? And does anything move? Android sends a picture only when something changes, but whoever comes in while nothing moves has to see something, too. */
     private fun lookAfter() {
         soon(500) { lookAfter() }
         rounds++
-        if (last == null) return if (rounds > 24) on.stopped() else if (rounds % 3 == 0) nudge() else Unit
+        if (last == null) {
+            if (rounds > 24) on.stopped() else if (rounds % 3 == 0) nudge()
+            return
+        }
         fit()
         if (packer.chip && rounds % 4 == 0) checkPacker()
         if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) frames.handler.post(::repeat)
@@ -165,7 +173,7 @@ class Caster(
     private fun nudge() {
         val right = wanted()
         size = if (size == right) right.first to right.second - 16 else right // (once pictures come, `fit` puts it right)
-        Log.i("Humtaal", "no picture yet: a nudge")
+        Log.i("Humtaal", "no picture yet: a nudge"); nudges++ // TEMPORARY
         camera.changeCaptureFormat(size.first, size.second, quality.fps)
     }
 
@@ -280,4 +288,6 @@ class Caster(
     }
 
     private fun soon(ms: Long = 0, what: () -> Unit) { work.soon(ms) { if (!over) what() } }
+    @Volatile private var nudges = 0 // TEMPORARY
+    companion object { @Volatile internal var deaf = false } // TEMPORARY
 }
