@@ -5,18 +5,21 @@ import android.Manifest.permission.RECORD_AUDIO
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.content.res.Configuration
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import org.json.JSONObject
 
@@ -30,6 +33,7 @@ class ScreenActivity : Activity() {
     private var ticket = ""
     private var tries = 0
 
+    private val sheet by lazy { findViewById<View>(R.id.sheet) }
     private val title by lazy { findViewById<TextView>(R.id.title) }
     private val people by lazy { findViewById<TextView>(R.id.people) }
     private val text by lazy { findViewById<TextView>(R.id.text) }
@@ -42,7 +46,7 @@ class ScreenActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setContentView(R.layout.screen)
-        val sheet = findViewById<View>(R.id.sheet)
+        fit()
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.around)) { v, all ->
             val bars = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.updatePadding(top = bars.top)
@@ -53,6 +57,9 @@ class ScreenActivity : Activity() {
         no.setOnClickListener { finish() }
         begin()
     }
+    override fun onConfigurationChanged(now: Configuration) { super.onConfigurationChanged(now); fit() }
+    /** On a tablet, or a phone lying on its side, the sheet needn't stretch from edge to edge. */
+    private fun fit() = sheet.updateLayoutParams { width = if (resources.configuration.screenWidthDp > 600) (560 * resources.displayMetrics.density).toInt() else MATCH_PARENT }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); begin() }
     override fun onDestroy() { work.soon { live?.close(); work.end() }; super.onDestroy() }
 
