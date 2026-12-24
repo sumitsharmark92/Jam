@@ -25,12 +25,23 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v5
       - run: npm ci
-      - run: ./gradlew --console=plain lintRelease testTrialUnitTest assembleTrial assembleRelease bundleRelease
+      - run: ./gradlew --console=plain testTrialUnitTest assembleTrial
         working-directory: android
-      - run: node tests/android/line.mjs
-        env: { GRADLE: ./gradlew }
       - uses: actions/upload-artifact@v6
         with: { name: for tests, path: android/app/build/outputs/apk/trial/app-trial.apk, retention-days: 7 }
+      - run: node tests/android/line.mjs
+        env: { GRADLE: ./gradlew }
+
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew --console=plain lintRelease assembleRelease bundleRelease
+        working-directory: android
       - uses: actions/upload-artifact@v6
         with: { name: not signed, path: "android/app/build/outputs/apk/release/*.apk\nandroid/app/build/outputs/bundle/release/*.aab", retention-days: 30 }
       - if: failure()
