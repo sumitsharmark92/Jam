@@ -42,6 +42,18 @@
   color-scheme: dark;
 }
 
+/* A strong colour can lie outside what a screen shows, with a part of it a hair below zero. That part is cut off, normally. On a
+   virtual phone (Android 16) it came out as the brightest blue instead, over the whole room. So these cut it off themselves. */
+@supports (color: color(from red srgb clamp(0, r, 1) g b)) {
+  :root {
+    --sleeve: color(from oklch(27% calc(var(--c) * .48) var(--h)) srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1));
+    --sleeve-2: color(from oklch(33% calc(var(--c) * .5) var(--h)) srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1));
+    --accent: color(from oklch(84% calc(var(--c) * 1.02) var(--h)) srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1));
+    --accent-strong: color(from oklch(90% calc(var(--c) * .8) var(--h)) srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1));
+    --ink: color(from oklch(20% calc(var(--c) * .4) var(--h)) srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1));
+  }
+}
+
 * { box-sizing: border-box; }
 * { scrollbar-width: thin; scrollbar-color: var(--edge-strong) transparent; } /* quiet scrollbars on computers */
 html { -webkit-text-size-adjust: 100%; transition: --h .9s var(--ease), --c .9s var(--ease); }

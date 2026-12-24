@@ -168,8 +168,14 @@ class Caster(
     /** Somebody closed the page. */
     fun gone(id: String) { if (drop(id)) count() }
 
-    /** The live server hears us again, maybe from another network. Whoever can't see the picture any more gets a new connection: at once, or as soon as WebRTC notices. */
-    fun back() { for (ms in listOf(0L, 1_500L, 4_000L)) soon(ms) { watchers.values.filter { !it.connected() && it.age() > 3_000 }.forEach { offer(it.id, it.tries) } } }
+    /**
+     * The live server hears us again. From one good network to the next, WebRTC moves over without a gap. But when the old one was `cut`,
+     * it takes five seconds to notice, so everyone gets a new connection at once. And later so does whoever still can't see the picture.
+     */
+    fun back(cut: Boolean) {
+        if (cut) watchers.keys.toList().forEach { offer(it, 0) }
+        for (ms in listOf(0L, 1_500L, 4_000L)) soon(ms) { watchers.values.filter { !it.connected() && it.age() > 3_000 }.forEach { offer(it.id, it.tries) } }
+    }
     /** On mobile data it costs somebody money. */
     fun onMobileData(yes: Boolean) { mobileData = yes; count() }
 

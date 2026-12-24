@@ -82,6 +82,17 @@ await section('First visit', async () => {
   await wait(400);
   check((await a.run(J(() => document.documentElement.style.getPropertyValue('--h')))) !== hue, 'the app takes the colour of the cover');
   check(await a.run(J(() => navigator.mediaSession.metadata.title === 'Slow Rain' && navigator.mediaSession.metadata.artwork.length > 0)), 'title and cover are on the lock screen');
+  const strange = await a.run(J(() => {
+    const root = document.documentElement, probe = document.body.appendChild(document.createElement('i')), out = [], was = root.style.cssText;
+    root.style.transition = 'none';
+    for (let h = 0; h < 360; h += 15) for (const c of [0.06, 0.14, 0.16]) {
+      root.style.setProperty('--h', h); root.style.setProperty('--c', c);
+      for (const name of ['bg', 'surface-3', 'sleeve', 'sleeve-2', 'accent', 'accent-strong', 'ink']) { probe.style.color = `var(--${name})`; const now = getComputedStyle(probe).color, parts = /srgb/.test(now) ? now.match(/-?[\d.]+(e-?\d+)?/g).map(Number) : []; if (parts.some(x => x < 0 || x > 1)) out.push(`${name} ${h}`); else if (!parts.length && /^(sleeve|accent|ink)/.test(name)) out.push(`${name}: ${now}`); }
+    }
+    probe.remove(); root.style.cssText = was;
+    return out;
+  }));
+  check(!strange.length, 'every colour of the app is one that a screen can show', strange.slice(0, 5).join(', '));
   await a.tap('#inviteBtn');
   if (!accounts) { // an account already has a name
     check(await a.run(J(() => document.querySelector('#meDialog').open)), 'inviting asks for a name first');

@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
-import { connect as dial } from 'node:net';
+import { connect as dial, createServer as plainServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:tls';
 import { connect, startChrome } from '../browser/chrome.mjs';
@@ -22,6 +22,16 @@ async function shot(name) {
 }
 /** Small copies of the pictures in the log, for reading a run without downloading it. A page makes them small. */
 let painter = null;
+/** The colour of one point of the phone's screen, as [red, green, blue]. x and y go from 0 to 1. */
+async function colourAt(x, y) {
+  painter ||= await chrome.person(BASE);
+  return painter.run(J(async (src, px, py) => {
+    const i = new Image(); i.src = src; await i.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }).getContext('2d');
+    c.drawImage(i, 0, 0);
+    return [...c.getImageData(Math.round(px * i.width), Math.round(py * i.height), 1, 1).data].slice(0, 3);
+  }), `data:image/png;base64,${(await adb('exec-out', 'screencap', '-p')).toString('base64')}`, x, y);
+}
 async function inLog(name, file) {
   if (!process.env.PICTURES_IN_LOG) return;
   painter ||= await chrome.person(BASE);
@@ -43,8 +53,11 @@ const music = await startFakeMusic(4403), server = await startServer(4400, { JAM
 const keys = mkdtempSync(`${tmpdir()}/door-`);
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost', '-keyout', `${keys}/key.pem`, '-out', `${keys}/cert.pem`], { stdio: 'ignore' });
 const cert = readFileSync(`${keys}/cert.pem`), print = createHash('sha256').update(new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
-const door = createServer({ key: readFileSync(`${keys}/key.pem`), cert }, s => { const in_ = dial(4400, '127.0.0.1'); for (const [a, b] of [[s, in_], [in_, s]]) { a.on('error', () => b.destroy()); a.pipe(b); } }).listen(4443);
-for (const port of [4400, 4403, 4443]) await adb('reverse', `tcp:${port}`, `tcp:${port}`); // the phone finds this computer under its own "localhost"
+const through = (s, port) => { const in_ = dial(port, '127.0.0.1'); for (const [a, b] of [[s, in_], [in_, s]]) { a.on('error', () => b.destroy()); a.pipe(b); } };
+const door = (from, to) => createServer({ key: readFileSync(`${keys}/key.pem`), cert }, s => through(s, to)).listen(from), doors = [door(4443, 4400), door(4404, 4403)];
+// Older versions of Chrome fetch music encrypted when the page is, whatever its address says. So here it can be had both ways.
+doors.push(plainServer(s => s.once('data', first => { s.pause(); s.unshift(first); through(s, first[0] === 22 ? 4404 : 4403); })).on('connection', s => s.on('error', () => {})).listen(4405));
+for (const [phone, here] of [[4400, 4400], [4403, 4405], [4443, 4443]]) await adb('reverse', `tcp:${phone}`, `tcp:${here}`); // the phone finds this computer under its own "localhost"
 await adb('install', '-r', '-t', apk);
 await shell('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; svc power stayon true; input keyevent 82');
 await adb('logcat', '-c').catch(() => {});
@@ -227,7 +240,7 @@ const browser = (await shell('dumpsys package com.android.chrome')).match(/versi
 await part('The site inside the app', async () => {
   if (!browser || Number(browser) < 111) return console.log(`  --   this phone’s Chrome is ${browser || 'missing'}, too old for the site. Skipped`);
   // Chrome on a fresh phone wants to be introduced first, and the site of this test has no certificate.
-  await shell(`echo "chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors-spki-list=${print} --disable-features=AutoupgradeMixedContent --disable-digital-asset-link-verification-for-url=${SAFE}" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; am force-stop com.android.chrome; pm grant ${APP} android.permission.POST_NOTIFICATIONS`).catch(() => {});
+  await shell(`echo "chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors-spki-list=${print} --disable-digital-asset-link-verification-for-url=${SAFE}" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; am force-stop com.android.chrome; pm grant ${APP} android.permission.POST_NOTIFICATIONS`).catch(() => {});
   await icon(); await wait(900); await shot('opening');
   await adb('forward', 'tcp:9377', 'localabstract:chrome_devtools_remote');
   const tab = await until(async () => { try { return (await (await fetch('http://127.0.0.1:9377/json')).json()).find(t => t.type === 'page' && t.url.startsWith(SAFE)); } catch { return null; } }, { what: 'the site in the app', timeout: 60000 });
@@ -249,6 +262,9 @@ await part('The site inside the app', async () => {
   await page.run(J(() => { localStorage.setItem('jam:name', 'Priya'); window.__jam.S.myName = 'Priya'; }));
   await finger('#startBtn');
   await page.until(J(() => window.__jam.S.roomCode), 'a room', 20000);
+  await wait(2000); await shot('a-new-room');
+  const [red, green, blue] = await colourAt(0.03, 0.5);
+  check(red > green && green > blue && red < 90, 'a new room has the deep golden brown it should have', `${red}, ${green}, ${blue}`); // (blue came out at 255 once)
   await page.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake4' }, { src: 'audius', ref: 'fake9' }], mode: 'now' })));
   await page.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'music on the phone', 20000);
   const kabir = await inRoom('Kabir', await page.run(J(() => window.__jam.S.roomCode)));
@@ -271,13 +287,14 @@ await part('The site inside the app', async () => {
     check(await until(async () => near(await tones(kabir), 880), { what: 'the other app’s sound', timeout: 12000 }).catch(() => false), 'but the sound of the other app is');
   }
   await icon();
-  await page.until(J(() => document.querySelector('#shareBtn')?.textContent === 'Stop sharing'), 'the button to stop');
+  await page.until(J(() => document.querySelector('#shareBtn')?.textContent === 'Stop sharing'), 'her page knowing');
   await wait(1200); await shot('sharing-seen-from-the-page');
   check(await page.run(J(() => !document.querySelector('.screen'))), 'her own page says that she’s sharing, and doesn’t show it to her');
-  await finger('#shareBtn');
+  await finger('#roomMenuBtn'); await wait(1500);
+  await tap(/^Stop sharing your screen$/, 'the way to stop');
   await kabir.until(J(() => !document.querySelector('.screen')), 'the end', 15000);
   await until(async () => !await sharingNow(), { what: 'the app stopping', timeout: 10000 });
-  check(true, 'and Stop on the page ends it');
+  check(true, 'and “Stop sharing your screen” in the menu ends it');
   await kabir.quit();
 
   // Two more ways into the app: a friend's invite link, and "Share" in another app.
@@ -299,5 +316,5 @@ await part('The site inside the app', async () => {
 
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nAll ${passed} checks passed on ${model}`);
 try { execFileSync('sh', ['-c', `adb logcat -d > ${out}/log.txt`]); } catch { /* the phone is gone */ }
-await chrome.stop(); await server.stop(); music.close(); door.close();
+await chrome.stop(); await server.stop(); music.close(); for (const d of doors) d.close();
 process.exit(failed ? 1 : 0);

@@ -36,6 +36,7 @@ class Show(private val context: Context, private val consent: Intent, private va
     private var patience: ScheduledFuture<*>? = null
     private val unsent = ArrayList<JSONObject>()
     private var mobileData = false
+    private var cut = false // the network was gone, and not just replaced by a better one
     private var over = false
 
     private val live: Live = Live(context.http, BuildConfig.LIVE, work, object : Live.Listener {
@@ -52,6 +53,7 @@ class Show(private val context: Context, private val consent: Intent, private va
     private val networks = context.getSystemService(ConnectivityManager::class.java)
     private val moved = object : ConnectivityManager.NetworkCallback() {
         private var was: Network? = null
+        override fun onLost(network: Network) = soon { cut = true }
         override fun onAvailable(network: Network) { val new = was != null && was != network; was = network; if (new) soon { Log.i("Humtaal", "another network"); live.again() } }
         override fun onCapabilitiesChanged(network: Network, can: NetworkCapabilities) {
             val costs = !can.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
@@ -83,7 +85,8 @@ class Show(private val context: Context, private val consent: Intent, private va
                 show(state.copy(room = r.getString("room"), line = true))
                 unsent.forEach { live.say("rtc:signal", it) }
                 unsent.clear()
-                caster?.back() ?: begin()
+                caster?.back(cut) ?: begin()
+                cut = false
             }
             r.optString("reason") == "slow_down" -> soon(15_000) { live.again() }
             else -> end(r.optString("error"))
