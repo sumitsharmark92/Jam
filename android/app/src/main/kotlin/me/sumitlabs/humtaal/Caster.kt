@@ -45,7 +45,7 @@ class Caster(
     interface Listener {
         fun say(to: String, data: JSONObject)
         fun watching(people: Int)
-        /** Android ended it: the person did, in the status bar, or the phone was locked. */
+        /** Android ended it: the person did, in the status bar, or the phone was locked. Or it never began. */
         fun stopped()
     }
 
@@ -112,8 +112,7 @@ class Caster(
     @Volatile private var over = false
     private var rounds = 0
     @Volatile private var lastFrame = 0L
-    private var last: TextureBufferImpl? = null // what the last picture was like
-    @Volatile private var fresh = 0
+    @Volatile private var last: TextureBufferImpl? = null // what the last picture was like
 
     init { PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions()) } // before anything else of it
     private val egl = EglBase.create()
@@ -143,12 +142,7 @@ class Caster(
         camera.initialize(frames, context, object : CapturerObserver {
             override fun onCapturerStarted(ok: Boolean) = source.capturerObserver.onCapturerStarted(ok)
             override fun onCapturerStopped() = source.capturerObserver.onCapturerStopped()
-            override fun onFrameCaptured(frame: VideoFrame) {
-                last = frame.buffer as? TextureBufferImpl; fresh++; hand(frame.buffer)
-                Log.i("Humtaal", "FRESH $fresh at ${System.nanoTime() / 1_000_000 % 1_000_000}") // TEMPORARY
-                if (Packer.trying == "finish") android.opengl.GLES20.glFinish()
-                if (Packer.trying == "pixel") { frame.buffer.toI420()?.release() }
-            }
+            override fun onFrameCaptured(frame: VideoFrame) { last = frame.buffer as? TextureBufferImpl; hand(frame.buffer) }
 
         })
         camera.startCapture(size.first, size.second, quality.fps)
@@ -160,8 +154,10 @@ class Caster(
     /** Twice a second: has the phone been turned? And does anything move? Android sends a picture only when something changes, but whoever comes in while nothing moves has to see something, too. */
     private fun lookAfter() {
         soon(500) { lookAfter() }
+        rounds++
+        if (last == null) { if (rounds > 16) on.stopped(); return } // Android said yes, and then shows nothing at all
         fit()
-        if (packer.chip && rounds++ % 4 == 3) checkPacker()
+        if (packer.chip && rounds % 4 == 0) checkPacker()
         if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) frames.handler.post(::repeat)
     }
 
@@ -171,12 +167,16 @@ class Caster(
         lastFrame = max(System.nanoTime(), lastFrame + 1)
         source.capturerObserver.onFrameCaptured(VideoFrame(buffer, 0, lastFrame))
     }
-    /** The last picture once more. It's still where it was. (The library can also ask Android for it, but from Android 14 on the capture stops when there's nothing new.) */
+    /**
+     * The last picture once more. It's still where it was, so Android isn't asked for it. And a tiny copy is drawn along the way: on
+     * new virtual phones Android waits for the memory of an old picture until something is really drawn here, and shows nothing new meanwhile.
+     */
     private fun repeat() {
         val was = last
         if (over || was == null || frames.isTextureInUse) return
         val again = TextureBufferImpl(was.width, was.height, was.type, was.textureId, was.transformMatrix, was.toI420Handler, was.yuvConverter, null)
         hand(again)
+        again.cropAndScale(0, 0, was.width, was.height, 16, 16).run { toI420()?.release(); release() }
         again.release()
     }
 
@@ -226,7 +226,6 @@ class Caster(
     private fun checkPacker() {
         for (w in watchers.values) if (w.connected()) w.line.getStats { all ->
             val packed = all.statsMap.values.filter { it.type == "outbound-rtp" && it.members["kind"] == "video" }.sumOf { (it.members["framesEncoded"] as? Number)?.toLong() ?: 0 }
-            all.statsMap.values.filter { it.type == "outbound-rtp" && it.members["kind"] == "video" }.forEach { Log.i("Humtaal", "look: fresh $fresh, packed ${it.members["framesEncoded"]}, sent ${it.members["framesSent"]}, ${it.members["frameWidth"]} x ${it.members["frameHeight"]}, target ${it.members["targetBitrate"]}, limit ${it.members["qualityLimitationReason"]}, keys ${it.members["keyFramesEncoded"]}, pli ${it.members["pliCount"]}, way ${all.statsMap.values.filter { p -> p.type == "candidate-pair" }.mapNotNull { p -> p.members["availableOutgoingBitrate"] }}") } // TEMPORARY
             soon { w.packed(packed) }
         }
         if (watchers.values.none { it.connected() && it.waits() > 6_000 }) return
