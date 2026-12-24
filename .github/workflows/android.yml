@@ -48,6 +48,7 @@ jobs:
       - run: ./gradlew --console=plain lintRelease assembleRelease bundleRelease
         working-directory: android
       - run: sha256sum android/app/build/outputs/apk/release/*.apk android/app/build/outputs/bundle/release/*.aab # building it at home gives the same file
+      - run: unzip -lv android/app/build/outputs/bundle/release/app-release.aab; unzip -p android/app/build/outputs/bundle/release/app-release.aab BUNDLE-METADATA/com.android.tools.build.gradle/app-metadata.properties; ls $ANDROID_HOME/ndk || true # TEMPORARY
       - name: Sign one with a throwaway key, only to try it on a virtual phone
         run: |
           keytool -genkeypair -keystore throwaway.jks -storetype PKCS12 -alias any -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway -storepass throwaway
