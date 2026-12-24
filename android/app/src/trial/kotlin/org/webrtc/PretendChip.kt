@@ -7,7 +7,7 @@ import android.util.Log
  * Only in the build for tests. Android's own H.264 encoder plays the video chip that a virtual phone doesn't have: it works in
  * software, but it's driven by the same code as a real chip. Or (`delivers` = false) a chip that takes every picture and gives nothing back.
  */
-class PretendChip(private val egl: EglBase.Context, private val delivers: Boolean) : VideoEncoderFactory {
+class PretendChip(private val egl: EglBase.Context, private val delivers: Boolean, private val direct: Boolean) : VideoEncoderFactory {
     private val processor = DefaultVideoEncoderFactory(egl, false, false)
     override fun getSupportedCodecs(): Array<VideoCodecInfo> = arrayOf(VideoCodecInfo("H264", H264Utils.getDefaultH264Params(false), emptyList<String>())) + processor.supportedCodecs
     override fun createEncoder(info: VideoCodecInfo): VideoEncoder? {
@@ -17,7 +17,7 @@ class PretendChip(private val egl: EglBase.Context, private val delivers: Boolea
         return Counted(delivers, HardwareVideoEncoder(
             MediaCodecWrapperFactoryImpl(), codec.name, VideoCodecMimeType.H264,
             MediaCodecUtils.selectColorFormat(MediaCodecUtils.TEXTURE_COLOR_FORMATS, can), MediaCodecUtils.selectColorFormat(MediaCodecUtils.ENCODER_COLOR_FORMATS, can),
-            info.params, 3600, 0, BaseBitrateAdjuster(), egl as EglBase14.Context,
+            info.params, 3600, 0, BaseBitrateAdjuster(), if (direct) egl as EglBase14.Context else null, // (without it, the pictures are copied to it one by one)
         ))
     }
 

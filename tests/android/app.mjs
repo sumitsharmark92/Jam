@@ -250,8 +250,9 @@ await part('Locking the phone, and a room full of friends', async () => {
   for (const p of [asha, bilal]) await p.quit();
 });
 
-await part('Packed by a video chip, as on a real phone', async () => {
-  await stage('#000000', 0, 'works'); // (Android's own H.264 plays the chip)
+/** H.264, from the first picture to a full room. */
+const packed = kind => async () => {
+  await stage('#000000', 0, kind);
   const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
   await openTicket(await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })));
   await tap(/^Share my screen$/);
@@ -275,6 +276,16 @@ await part('Packed by a video chip, as on a real phone', async () => {
   const ways = await Promise.all([bilal, ...more].map(async p => (await arrives(p)).how));
   check(true, 'five friends at once', [...new Set(ways)].join(', '));
   for (const p of [asha, bilal, ...more]) await p.quit();
+};
+
+await part('Packed by a video chip, as on a real phone', packed('works'));
+await part('H.264 from copies', packed('copies'));
+await part('Android’s own recorder', async () => {
+  const film = adb('shell', 'screenrecord --verbose --size 720x1520 --time-limit 12 /sdcard/film.mp4');
+  await wait(2500);
+  for (const c of [RED, GREEN, BLUE, RED]) { await stage(c); await wait(1800); }
+  const said = await film.catch(e => e.message);
+  console.log(said.split('\n').filter(l => /frames|fps|error|fail|Encoder/i.test(l)).slice(-12).map(l => `     ${l.trim().slice(0, 200)}`).join('\n'));
 });
 
 await part('A video chip that delivers nothing', async () => {
