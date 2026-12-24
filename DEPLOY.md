@@ -63,7 +63,7 @@ It starts by itself once this code is on `main`. GitHub [switches such checks of
 
 ## If something looks wrong
 
-The owner's page (Settings, Humtaal's admin page, Numbers) says under "The live server" what's wrong in words. If that page doesn't open either:
+The owner's page (tap your picture, then Admin, Numbers) says under "The live server" what's wrong in words. If that page doesn't open either:
 
 1. [sumit-labs.me/readyz](https://sumit-labs.me/readyz) says whether the website reaches the live server. "May be asleep" is normal after a quiet spell; try again in a minute.
 2. [sumit-labs.me/api/sources](https://sumit-labs.me/api/sources) says whether songs and radio stations answer.
