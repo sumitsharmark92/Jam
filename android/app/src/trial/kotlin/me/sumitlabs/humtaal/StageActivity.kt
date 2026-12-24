@@ -27,7 +27,7 @@ class StageActivity : Activity() {
     override fun onDestroy() { tone?.release(); super.onDestroy() }
 
     private fun play(intent: Intent) {
-        intent.getStringExtra("chip")?.let { chip -> Packer.withChip = { PretendChip(it, delivers = chip == "works") } }
+        intent.getStringExtra("chip")?.let { chip -> Packer.trying = chip; Packer.withChip = { PretendChip(it, delivers = chip != "broken") } }
         findViewById<View>(android.R.id.content).setBackgroundColor(Color.parseColor(intent.getStringExtra("colour") ?: "#000000"))
         val hz = intent.getIntExtra("tone", 0)
         if (hz == 0) return

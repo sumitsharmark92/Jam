@@ -22,6 +22,7 @@ class Packer(egl: EglBase.Context) : VideoEncoderFactory {
 
     companion object {
         /** (A virtual phone has no chip, so a test puts something in its place.) */
+        internal var trying = "" // TEMPORARY
         internal var withChip: (EglBase.Context) -> VideoEncoderFactory = { DefaultVideoEncoderFactory(it, true, false) }
     }
 }

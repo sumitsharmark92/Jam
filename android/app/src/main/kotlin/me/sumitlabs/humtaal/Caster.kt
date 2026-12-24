@@ -143,7 +143,13 @@ class Caster(
         camera.initialize(frames, context, object : CapturerObserver {
             override fun onCapturerStarted(ok: Boolean) = source.capturerObserver.onCapturerStarted(ok)
             override fun onCapturerStopped() = source.capturerObserver.onCapturerStopped()
-            override fun onFrameCaptured(frame: VideoFrame) { last = frame.buffer as? TextureBufferImpl; fresh++; hand(frame.buffer) }
+            override fun onFrameCaptured(frame: VideoFrame) {
+                last = frame.buffer as? TextureBufferImpl; fresh++; hand(frame.buffer)
+                Log.i("Humtaal", "FRESH $fresh at ${System.nanoTime() / 1_000_000 % 1_000_000}") // TEMPORARY
+                if (Packer.trying == "finish") android.opengl.GLES20.glFinish()
+                if (Packer.trying == "pixel") { frame.buffer.toI420()?.release() }
+            }
+
         })
         camera.startCapture(size.first, size.second, quality.fps)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) camera.mediaProjection?.let { sound?.open(it) }

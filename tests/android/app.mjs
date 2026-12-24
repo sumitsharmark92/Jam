@@ -107,7 +107,7 @@ const sharingNow = async () => /ScreenService[\s\S]*isForeground=true/.test(awai
 /** Everything the phone wrote down about crashes, and on request what our app and the parts it uses said last. */
 const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
 const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(Humtaal|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor|GlShader|AudioRecordExternal/.test(l)).slice(-90).map(l => `     ${l.slice(0, 220)}`).join('\n');
-/** Mistakes that the app noticed itself and went on from. */
+/** Mistakes that the app noticed itself and went on from. */ // eslint-disable-line
 const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------') && !/the processor takes over/.test(l)).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
 
 async function part(name, fn) {
@@ -122,6 +122,7 @@ async function part(name, fn) {
     console.log(`     on the phone: ${(await look()).map(n => n.text).filter(Boolean).join(' | ').slice(0, 900)}`);
     console.log(`     its log:\n${await lately()}`);
   }
+  if (/^try/.test(only)) console.log((await adb('logcat', '-d', '-v', 'raw', 'Humtaal:I', '*:S')).split('\n').filter(l => /FRESH/.test(l)).map(l => `     ${l}`).join('\n'));
   const bad = await crashes();
   if (bad) { failed++; console.log(`  FAIL something on the phone crashed:\n${bad}`); }
   const noticed = await mistakes();
@@ -238,8 +239,8 @@ await part('Locking the phone, and a room full of friends', async () => {
   for (const p of [asha, bilal]) await p.quit();
 });
 
-await part('Packed by a video chip, as on a real phone', async () => {
-  await stage('#000000', 0, 'works'); // (Android's own H.264 plays the chip)
+for (const kind of /^try/.test(only) ? ['works', 'finish', 'pixel'] : ['works']) await part(/^try/.test(only) ? `try ${kind}` : 'Packed by a video chip, as on a real phone', async () => {
+  await stage('#000000', 0, kind); // (Android's own H.264 plays the chip)
   const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
   await openTicket(await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })));
   await tap(/^Share my screen$/);
