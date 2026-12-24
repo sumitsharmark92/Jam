@@ -30,7 +30,7 @@ class StageActivity : Activity() {
     override fun onDestroy() { tone?.release(); super.onDestroy() }
 
     private fun play(intent: Intent) {
-        intent.getStringExtra("chip")?.let { chip -> Caster.deaf = chip == "deaf"; Packer.withChip = { PretendChip(it, delivers = chip != "broken") } }
+        intent.getStringExtra("chip")?.let { chip -> Caster.deaf = chip == "deaf"; Packer.trying = chip; Packer.withChip = { if (chip == "none") org.webrtc.DefaultVideoEncoderFactory(it, true, false) else PretendChip(it, delivers = chip != "broken", direct = chip != "copies") } }
         setContentView(if (intent.getBooleanExtra("film", false)) Film(this) else View(this))
         findViewById<View>(android.R.id.content).setBackgroundColor(Color.parseColor(intent.getStringExtra("colour") ?: "#000000"))
         val hz = intent.getIntExtra("tone", 0)
@@ -46,8 +46,10 @@ class StageActivity : Activity() {
 /** Twenty-five pictures a second, and no two after each other are alike: each has its number on it, as eight fields in black or white (next to each other only one field changes). */
 private class Film(context: Context) : View(context) {
     private val paint = Paint()
+    private var drawn = 0
     override fun onDraw(canvas: Canvas) {
         val number = (SystemClock.uptimeMillis() / 40).toInt() and 255
+        if (++drawn % 25 == 0) android.util.Log.i("Humtaal", "DRAWN $drawn ${System.nanoTime() / 1_000_000 % 1_000_000}") // TEMPORARY
         canvas.drawColor(Color.HSVToColor(floatArrayOf(number * 360 / 256f, .6f, .7f)))
         for (i in 0 until 8) {
             paint.color = if ((number xor (number shr 1)) shr i and 1 == 1) Color.WHITE else Color.BLACK
