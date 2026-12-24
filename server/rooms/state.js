@@ -57,11 +57,11 @@ const SLICES = {
   meta(room, users) {
     const host = users.find(u => u.clientId === room.hostClientId);
     const someoneCan = users.some(u => canControl(room, u.clientId));
-    const sharing = users.some(u => u.id === room.sharerId);
+    const app = room.sharerId && room.screen?.id === room.sharerId ? room.screen : null, sharing = app || users.some(u => u.id === room.sharerId);
     return {
       name: room.name, theme: room.theme, settings: room.settings, hostId: host?.id || null, hostName: room.hostName, hostAway: !host,
       awayUntil: !host && room.hostAwaySince && !someoneCan ? room.hostAwaySince + HOST_GRACE_MS : null,
-      sharerId: sharing ? room.sharerId : null, shareMode: sharing ? room.shareMode : null,
+      sharerId: sharing ? room.sharerId : null, sharer: app && { pid: app.pid, name: app.name }, // sharer: a phone's screen, whose name isn't in the list of people
       voice: room.voice.filter(id => users.some(u => u.id === id)),
       skip: { votes: room.skipVotes.size, needed: Math.max(1, Math.ceil(peopleIn(users) / 2)) }, plan: partyOf(room), show: publicShow(room, users),
     };

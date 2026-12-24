@@ -5,6 +5,7 @@ import * as store from '../store.js';
 import { net, allUsers, canControl, loud, moment, refresh, roleOf, touch } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { swapSpeaker } from './show.js';
+import { takeScreenAlong } from './screen.js';
 import * as saving from '../saving.js';
 
 // listening: sound on, app open. pocket: sound on, phone locked or in another app.
@@ -58,6 +59,7 @@ export function register(on, socket, { room, me }) {
     r.users.delete(target.id);
     await store.removePresence(r.code, target.id).catch(() => {});
     saving.left(r, target, at);
+    takeScreenAlong(r, target.clientId);
     systemMsg(r, `${user.name} removed ${target.name}`);
     touch(r); loud(r); broadcast(r, 'users', 'people', 'meta'); // loud: the copy that person is connected to must know at once
     reply({ ok: true });

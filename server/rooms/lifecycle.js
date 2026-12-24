@@ -20,6 +20,7 @@ import { readLink } from '../sources/index.js';
 import { accountsOn, NEEDS_ACCOUNT } from '../accounts.js';
 import * as saving from '../saving.js';
 import { tidy } from './safety.js';
+import { checkScreen, screenAlone, screenOver, takeScreenAlong } from './screen.js';
 import { anyCover, find as findCovers, nameCovers } from './covers.js';
 
 // By account where there is one, otherwise by address. A whole class can share one address.
@@ -126,6 +127,7 @@ export async function sweep() {
       await exclusive(room, () => { const first = !room.hostAwaySince; scheduleHandOver(room); if (first) touch(room); });
     }
     if (changed) broadcast(room, 'users', 'people', 'meta');
+    if (room.screen) await checkScreen(room);
   } catch (e) { log.warn('sweep', { message: e.message }); }
 }
 
@@ -133,9 +135,9 @@ export async function sweep() {
  *  seconds, shown as reconnecting. If they're back in time, nobody hears about it. */
 export async function dropped(socket) {
   const room = rooms.get(socket.data.room), user = room?.users.get(socket.id);
-  if (!user || !config.dropMs) return leaveRoom(socket);
+  if (!user || !config.dropMs) return leaveRoom(socket, { lost: true });
   user.dropped = Date.now();
-  room.timers[`drop:${socket.id}`] = setTimeout(() => leaveRoom(socket).catch(e => log.error('leave', e)), config.dropMs);
+  room.timers[`drop:${socket.id}`] = setTimeout(() => leaveRoom(socket, { lost: true }).catch(e => log.error('leave', e)), config.dropMs);
   await store.setPresence(room.code, user).catch(() => {});
   await refresh(room);
   broadcast(room, 'users', 'people');
@@ -150,11 +152,12 @@ async function replace(room, old, id) {
   room.voice = room.voice.filter(v => v !== old.id);
   swapPhone(room, old.id, id);
   swapSpeaker(room, old.id, id);
-  if (room.sharerId === old.id) { room.sharerId = null; room.shareMode = null; net.io.to(room.code).emit('screen:stopped', { sharerId: old.id }); }
+  if (room.sharerId === old.id) { room.sharerId = null; net.io.to(room.code).emit('screen:stopped', { sharerId: old.id }); }
   net.io.to(room.code).emit('user:left', { id: old.id }); // closes voice and screen links to it
 }
 
-export async function leaveRoom(socket, { quiet = false } = {}) {
+/** `lost`: they didn't go, their connection did. */
+export async function leaveRoom(socket, { quiet = false, lost = false } = {}) {
   const { code } = socket.data;
   const room = rooms.get(code);
   socket.data.room = null;
@@ -168,7 +171,7 @@ export async function leaveRoom(socket, { quiet = false } = {}) {
   room.users.delete(socket.id);
   await store.removePresence(code, socket.id).catch(() => {});
   net.io.to(code).emit('user:left', { id: socket.id });
-  await exclusive(room, () => left(room, socket, user, quiet, at));
+  await exclusive(room, () => left(room, socket, user, { quiet, lost, at }));
 }
 /** An empty room stays in memory for a while. Without storage, a planned party stays until its evening is over. */
 function keepAwhile(room) {
@@ -176,10 +179,10 @@ function keepAwhile(room) {
   const keep = store.enabled || !partyOn(room.plan) ? EMPTY_KEEP_MS : Math.min(2 ** 31 - 1, room.plan.at - Date.now() + EMPTY_KEEP_MS);
   room.timers.forget = setTimeout(safely('forget', () => { if (!room.users.size) { if (!store.enabled && partyOn(room.plan)) keepAwhile(room); else forget(room); } }), Math.max(EMPTY_KEEP_MS, keep));
 }
-async function left(room, socket, user, quiet, at) {
+async function left(room, socket, user, { quiet, lost, at }) {
   const { code } = room;
   if (room.sharerId === socket.id) {
-    room.sharerId = null; room.shareMode = null;
+    room.sharerId = null;
     net.io.to(code).emit('screen:stopped', { sharerId: socket.id });
   }
   room.voice = room.voice.filter(id => id !== socket.id);
@@ -189,6 +192,7 @@ async function left(room, socket, user, quiet, at) {
   room.skipVotes.delete(user?.clientId);
   const users = await allUsers(room), gone = user && !users.some(u => u.clientId === user.clientId);
   saving.left(room, user, at);
+  if (gone && !lost) takeScreenAlong(room, user.clientId);
   if (gone && !quiet) systemMsg(room, `${user.name} left`, 'leave');
   if (!users.length) {
     if (gameOn(room)) endGame(room, true);
@@ -197,6 +201,7 @@ async function left(room, socket, user, quiet, at) {
     touch(room);
     arm(room);
     keepAwhile(room);
+    screenAlone(room);
     return;
   }
   if (!users.some(u => u.clientId === room.hostClientId)) scheduleHandOver(room);
@@ -220,7 +225,7 @@ async function enter(socket, r, user, cb, { quiet = false, resume = null, was = 
   user.came = moment(r); // tells this visit from earlier ones
   r.users.set(socket.id, user);
   await store.setPresence(r.code, user).catch(() => {});
-  clearTimeout(r.timers.forget); delete r.timers.forget;
+  for (const t of ['forget', 'screen']) { clearTimeout(r.timers[t]); delete r.timers[t]; }
   if (!r.members.includes(user.clientId)) r.members.push(user.clientId);
   if (r.members.length > 500) r.members.splice(0, r.members.length - 500);
 
@@ -363,6 +368,7 @@ export async function preview(code, party = null) {
 export async function endRoom(r, by) {
   const { code } = r;
   net.io.to(code).emit('room:ended', { by });
+  screenOver(r);
   saving.ended(r);
   forget(r);
   await store.deleteRoom(code).catch(() => {});
@@ -372,6 +378,7 @@ export async function endRoom(r, by) {
 /** It was ended on another server copy, and the news of it got lost on the way here. */
 export function sendHome(r) {
   net.io.local.to(r.code).emit('room:ended', { by: 'The host' });
+  screenOver(r);
   forget(r);
   store.deleteRoom(r.code).catch(() => {}); // with what this copy has saved about it since
   net.io.local.in(r.code).socketsLeave(r.code);

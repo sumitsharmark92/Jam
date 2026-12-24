@@ -51,7 +51,7 @@ export function newRoom(code, owner) {
     // the timeline (see shared/timeline.js)
     media: null, playing: false, position: 0, at: Date.now(), parked: false, emptySince: null,
     queue: [], auto: [], pending: [], history: [], messages: [], unsaid: [], stats: freshStats(), songReactions: {}, pins: {}, voice: [],
-    sharerId: null, shareMode: null, skipVotes: new Set(), game: null, hostAwaySince: null,
+    sharerId: null, screen: null, screenOver: [], skipVotes: new Set(), game: null, hostAwaySince: null,
     plan: null, // a planned party (see plan.js)
     loud: null, // phones playing as one speaker (see loud.js)
     show: null, // a radio show: who is on air (see show.js)
@@ -63,7 +63,7 @@ export function newRoom(code, owner) {
 }
 
 const SAVED = ['code', 'uid', 'name', 'autoName', 'theme', 'createdAt', 'lastActive', 'rev', 'clock', 'ownerClientId', 'hostClientId', 'hostName', 'coHosts', 'muted', 'bans', 'banNames', 'members', 'blocked',
-  'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'unsaid', 'stats', 'songReactions', 'pins', 'voice', 'sharerId', 'shareMode', 'hostAwaySince', 'plan', 'loud', 'show', 'rebuilt'];
+  'settings', 'media', 'playing', 'position', 'at', 'parked', 'emptySince', 'queue', 'auto', 'pending', 'history', 'messages', 'unsaid', 'stats', 'songReactions', 'pins', 'voice', 'sharerId', 'screen', 'screenOver', 'hostAwaySince', 'plan', 'loud', 'show', 'rebuilt'];
 
 function snapshot(room) {
   const s = {};

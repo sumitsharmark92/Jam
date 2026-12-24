@@ -266,7 +266,12 @@ export async function getPresence(code) {
     if (c?.alive) here.push(u); else { gone.push(u.id); died = Math.max(died, c?.at || u.seen || 0); }
   }
   if (gone.length) r.multi().hdel(K.presence(code), ...gone).set(K.died(code), String(died), 'EX', DAY).exec().catch(() => {});
-  return here;
+  return here.filter(u => !u.screen); // (a phone that shares its screen isn't a person: see rooms/screen.js)
+}
+/** The app that shares a screen in this room, as long as the server copy that has its connection is running. */
+export async function getScreen(code, id) {
+  const u = JSON.parse(await redis()?.hget(K.presence(code), id) || 'null');
+  return u && (await copyStates([u.copy])).get(u.copy).alive ? u : null;
 }
 /** When the server copy holding this room's last people died, or 0. */
 export async function diedAt(code) {

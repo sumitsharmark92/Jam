@@ -37,10 +37,10 @@ function draw() {
   const seen = new Set();
   const list = [...r.users].sort((a, b) => (b.id === r.hostId) - (a.id === r.hostId) || RANK[a.role] - RANK[b.role] || a.joined - b.joined).filter(u => !seen.has(u.pid) && seen.add(u.pid));
   $('#peopleCount').textContent = list.length;
-  if (!changed('people', [list, r.voice, r.show, r.sharerId, r.hostId, S.role, friends().map(f => f.pid), S.account?.blocked])) return;
+  if (!changed('people', [list, r.voice, r.show, r.sharerId, r.sharer, r.hostId, S.role, friends().map(f => f.pid), S.account?.blocked])) return;
   $('#peopleList').replaceChildren(...list.map(u => {
     const me = u.pid === S.myPid;
-    const extra = [u.id === r.sharerId && 'Sharing their screen', r.show?.air.includes(u.id) && 'On air', r.show?.asks.includes(u.id) && 'Wants to speak', r.voice.includes(u.id) && 'On voice', u.muted && 'Muted by the host'].filter(Boolean);
+    const extra = [(u.id === r.sharerId || u.pid === r.sharer?.pid) && 'Sharing their screen', r.show?.air.includes(u.id) && 'On air', r.show?.asks.includes(u.id) && 'Wants to speak', r.voice.includes(u.id) && 'On voice', u.muted && 'Muted by the host'].filter(Boolean);
     const li = el('li', 'person', face(u, 40), el('span', 'grow', el('b', 'cut', me ? `${u.name} (you)` : u.name, u.user && u.user.toLowerCase() !== u.name.toLowerCase() ? el('span', 'uid', u.user) : null), el('span', 'cut', isBlocked(u) ? 'Blocked by you' : extra.length ? extra.join(', ') : me && u.status === 'stopped' ? 'Paused for you' : STATUS[u.status] || 'Here')));
     li.dataset.id = u.id;
     const role = u.id === r.hostId ? 'Host' : { owner: 'Owner', cohost: 'Co-host' }[u.role];

@@ -1,57 +1,48 @@
-// Things people share live: screens, voice, and songs from their own device.
+// Things people share live: screens, voice, and songs from their own device. (Phones share their screen with the app: see screen.js.)
 // The server only introduces browsers to each other (and only inside one room); the media goes directly between them.
 import { bucket, mayRelay } from '../limits.js';
 import { count } from '../log.js';
 import * as store from '../store.js';
-import { net, allUsers, exclusive, touch } from './model.js';
+import { net, allUsers, exclusive, refresh, touch } from './model.js';
 import { broadcast, systemMsg } from './state.js';
+import { endScreen, taken } from './screen.js';
 
 const MAX_VOICE = 8;
 const FILE_ID = /^[a-f0-9]{32}$/;
 
 export function register(on, socket, { room, me }) {
-  const frameWait = bucket(16, 12);
   const signalWait = bucket(240, 80);  // WebRTC setup sends bursts of network candidates
   const chunkWait = bucket(60, 45);    // backup file route: about 2.8 MB a second at most
 
   // ----- screen share: anyone, one at a time -----
   on('screen:start', async (r, p, reply, user) => {
-    const mode = p.mode === 'frames' ? 'frames' : 'webrtc';
-    if (r.sharerId && r.sharerId !== socket.id && (await allUsers(r)).some(u => u.id === r.sharerId)) return reply({ ok: false, error: 'Someone else is already sharing.' });
+    if (await taken(r, user.clientId, socket.id)) return reply({ ok: false, error: r.screen?.who === user.clientId ? 'Your phone is sharing already.' : 'Someone else is already sharing.' });
     r.sharerId = socket.id;
-    r.shareMode = mode;
     touch(r);
-    net.io.to(r.code).emit('screen:started', { sharerId: socket.id, name: user.name, mode });
+    net.io.to(r.code).emit('screen:started', { sharerId: socket.id, name: user.name });
     systemMsg(r, `${user.name} started sharing their screen`);
     broadcast(r, 'screen', 'meta');
     reply({ ok: true });
   });
   socket.on('screen:stop', () => {
-    const r = room();
+    const r = room(), app = socket.data.screen;
     if (!r) return;
     exclusive(r, () => {
+      if (r.screen && (app ? r.screen.id === app.id : r.screen.who === me()?.clientId)) return endScreen(r, app ? 'app' : 'page');
       if (r.sharerId !== socket.id) return;
       r.sharerId = null;
-      r.shareMode = null;
       touch(r);
       net.io.to(r.code).emit('screen:stopped', { sharerId: socket.id });
       broadcast(r, 'screen', 'meta');
     }).catch(() => {});
   });
-  // Phone screen frames from the Android app. Volatile: slow viewers skip frames instead of falling behind.
-  socket.on('screen:frame', (p = {}) => {
-    const r = room();
-    if (!r || r.sharerId !== socket.id || r.shareMode !== 'frames') return;
-    if (typeof p?.d !== 'string' || p.d.length > 600000 || frameWait() || !mayRelay(p.d.length * (r.users.size - 1))) return;
-    socket.volatile.to(r.code).emit('screen:frame', { d: p.d });
-  });
 
   // ----- introductions between two browsers in the same room (screen, voice and files) -----
   socket.on('rtc:signal', async (p = {}) => {
-    const r = room();
-    if (!r || typeof p?.to !== 'string' || p.to === socket.id || signalWait()) return;
-    if (!r.users.has(p.to) && !(await allUsers(r)).some(u => u.id === p.to)) return;
-    net.io.to(p.to).emit('rtc:signal', { from: socket.id, data: p.data });
+    const r = room(), from = socket.data.screen?.id || socket.id; // (the app keeps its name, whichever connection it's on)
+    if (!r || typeof p?.to !== 'string' || p.to === from || signalWait() || (socket.data.screen && r.screen?.id !== from)) return;
+    const here = r.users.has(p.to) || p.to === r.screen?.id || (p.to.startsWith('screen-') ? (await refresh(r)).screen?.id === p.to : (await allUsers(r)).some(u => u.id === p.to));
+    if (here) net.io.to(p.to).emit('rtc:signal', { from, data: p.data });
   });
 
   // ----- voice -----

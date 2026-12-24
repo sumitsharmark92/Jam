@@ -43,6 +43,7 @@ app.get('/api/sources', safe(h.sourcesHandler));
 app.get('/metrics', safe(h.metricsHandler));
 app.use(express.static(path.join(dir, 'dist'), {
   extensions: ['html'], // /privacy and /terms
+  dotfiles: 'allow', // /.well-known: which Android app belongs to this site
   setHeaders(res, file) {
     const has = d => file.includes(`${path.sep}${d}${path.sep}`);
     if (file.endsWith('sw.js') || file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');

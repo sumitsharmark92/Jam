@@ -32,6 +32,7 @@ export const config = {
   radioHosts: list(env.RADIO_API).length ? list(env.RADIO_API) : ['https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://all.api.radio-browser.info'],
   jamendoId: env.JAMENDO_CLIENT_ID || '',
   fakeMusic: env.JAM_FAKE_MUSIC || '', // tests only: base URL of generated test tones
+  androidApp: /^https:\/\//.test(env.ANDROID_APP_URL || '') ? env.ANDROID_APP_URL : '', // where people get the Android app, once it can be had
   // Calls between browsers
   turnUrls: list(env.TURN_URL),
   turnUser: env.TURN_USERNAME || '',

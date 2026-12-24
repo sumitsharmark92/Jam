@@ -72,7 +72,7 @@ export function crossSite(req, res) {
 export function configHandler(req, res) {
   json(res, 200, {
     version: config.version, iceServers: iceServers(), turn: config.turnUrls.length > 0, googleClientId: googleClientId || null, analytics: config.analytics,
-    sources: sources.status(), sync: store.enabled && !!googleClientId,
+    sources: sources.status(), sync: store.enabled && !!googleClientId, androidApp: config.androidApp || null,
     accounts: accountsOn ? { url: config.supabaseUrl, key: config.supabaseKey } : null, // both are meant to be public
   });
 }

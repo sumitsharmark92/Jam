@@ -19,5 +19,6 @@
     { "src": "/screens/room.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "A room, with friends on the same line" },
     { "src": "/screens/laptop.png", "sizes": "1440x900", "type": "image/png", "form_factor": "wide", "label": "Humtaal on a laptop" }
   ],
+  "related_applications": [{ "platform": "play", "id": "me.sumitlabs.humtaal" }],
   "share_target": { "action": "/?share=1", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
 }

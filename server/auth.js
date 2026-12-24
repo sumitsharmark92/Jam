@@ -66,6 +66,16 @@ export function readSession(token) {
 export const seal = text => sign(`seal:${text}`).slice(0, 16);
 export const sealFits = (mark, text) => { const fits = seal(text); return mark.length === fits.length && crypto.timingSafeEqual(Buffer.from(mark), Buffer.from(fits)); };
 
+/** A note that only this server can write: what it says, for one kind of use, until its time is up. */
+export const writeNote = (kind, says, ms) => { const body = b64u(JSON.stringify({ ...says, until: Date.now() + ms })); return `${body}.${sign(`${kind}:${body}`)}`; };
+/** What a genuine note of this kind says, or null. */
+export function readNote(kind, note) {
+  if (typeof note !== 'string' || note.length > 2000) return null;
+  const [body, mac] = note.split('.'), expected = sign(`${kind}:${body}`);
+  if (!mac || mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
+  try { const says = JSON.parse(Buffer.from(body, 'base64url').toString()); return says.until > Date.now() ? says : null; } catch { return null; }
+}
+
 // ---------- room passes ----------
 // Everyone in a room holds a signed note of who they are there. If the server restarts without storage,
 // a room can be rebuilt from its people, and only a genuine pass brings back a host's role.

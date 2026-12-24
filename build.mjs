@@ -105,8 +105,6 @@ async function buildOnce() {
     return assets[name];
   });
   html = html.replace('<meta name="jam-offline" content="">', `<meta name="jam-offline" content="${offlineFile}">`);
-  // Point phones to the Android app only when the APK is part of the site.
-  html = html.replace('<meta name="jam-apk" content="">', `<meta name="jam-apk" content="${existsSync(`${PUBLIC}/humtaal.apk`) ? '1' : ''}">`);
   html = html.replace('<meta name="jam-live-url" content="">', `<meta name="jam-live-url" content="${LIVE_URL}">`);
   html = html.replace('<meta name="jam-accounts" content="">', `<meta name="jam-accounts" content="${text(ACCOUNTS)}">`);
   if (ACCOUNTS) html = html.replace('</title>', `</title>\n  <link rel="preconnect" href="${ACCOUNTS.split(' ')[0]}" crossorigin>`);

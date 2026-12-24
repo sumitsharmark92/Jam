@@ -19,6 +19,7 @@ import * as chat from './rooms/chat.js';
 import * as people from './rooms/people.js';
 import * as game from './rooms/game.js';
 import * as share from './rooms/share.js';
+import * as screen from './rooms/screen.js';
 import * as taste from './rooms/taste.js';
 import * as plan from './rooms/plan.js';
 import * as loudMode from './rooms/loud.js';
@@ -28,7 +29,7 @@ import * as safety from './rooms/safety.js';
 import * as friends from './friends.js';
 
 // Add a feature: give it a register(on, socket, ctx) function and list it here.
-const FEATURES = [lifecycle, playback, queue, covers, chat, people, game, share, taste, plan, loudMode, show, floor, safety, friends];
+const FEATURES = [lifecycle, playback, queue, covers, chat, people, game, share, screen, taste, plan, loudMode, show, floor, safety, friends];
 
 hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); plan.armPlan(room); } };
 hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };
@@ -63,6 +64,7 @@ export function attachJam(io) {
     const listen = socket.on.bind(socket), flood = bucket(1500, 150);
     socket.on = (event, fn) => listen(event, async (...args) => {
       if (event !== 'disconnect' && event !== 'disconnecting' && flood()) return;
+      if (socket.data.screen && !screen.SCREEN_EVENTS.has(event)) return ctx.ack(args.at(-1))({ ok: false }); // the app shows a screen, and nothing else
       try { await asking.run(ctx.ip, () => fn(...args)); } catch (e) { log.warn('bad_message', { event, message: e.message }); count('action_errors'); }
     });
 
