@@ -24,7 +24,8 @@ test('the link that Share opens is one the app listens to', () => {
 
 test('“Share” in other apps reaches the site’s search', () => {
   const { action, params } = JSON.parse(read('public/manifest.webmanifest')).share_target, app = JSON.parse(/<string name="share_target"[^>]*>(.*)<\/string>/.exec(read('android/app/src/main/res/values/strings.xml'))[1].replaceAll('\\"', '"'));
-  assert.equal(new URL(app.action).pathname + new URL(app.action).search, action);
+  assert.equal(app.action, `https://sumit-labs.me${action}`);
+  assert.ok(!action.includes('?'), 'browsers drop what stands after the ? and put the shared text there');
   assert.deepEqual([app.params.title, app.params.text], [params.title, params.text]);
 });
 

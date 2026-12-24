@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="share_target" translatable="false">{\"action\": \"https://localhost:4443/?share=1\", \"method\": \"GET\", \"params\": {\"title\": \"title\", \"text\": \"text\"}}</string>
+    <string name="share_target" translatable="false">{\"action\": \"https://localhost:4443/\", \"method\": \"GET\", \"params\": {\"title\": \"title\", \"text\": \"text\"}}</string>
 </resources>

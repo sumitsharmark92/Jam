@@ -570,6 +570,18 @@ await section('YouTube', async () => {
   check(await phone.run(J(() => document.querySelector('#nowTag').textContent.includes('screen on'))), 'the phone says the screen has to stay on');
 });
 
+await section('Shared from another app', async () => {
+  // As a browser does it: what stands after the ? in the manifest's address gives way to what's shared.
+  const { share_target: to } = await (await fetch(`${BASE}/manifest.webmanifest`)).json(), at = new URL(to.action, BASE);
+  const shared = text => { at.search = new URLSearchParams({ [to.params.title]: '', [to.params.text]: text }); return at.href; };
+  const p = await join('Priya', { phone: true, url: shared('Slow Rain') });
+  await p.until(J(() => document.querySelector('#searchInput')?.value === 'Slow Rain' && document.querySelectorAll('#searchResults .song').length), 'the song', 15000);
+  check(await p.run(J(() => document.body.dataset.view === 'search' && location.search === '')), 'a song’s name shared from another app is looked up at once');
+  const q = await join('Kabir', { phone: true, url: shared('Look at this! https://soundcloud.com/someone/something?si=1') });
+  await q.until(J(() => document.querySelector('#searchInput')?.value), 'the link', 15000);
+  check(await q.run(J(() => document.querySelector('#searchInput').value)) === 'https://soundcloud.com/someone/something?si=1', 'from a message with a link in it, only the link is taken');
+});
+
 await section('Radio', async () => {
   const { host, friends: [phone] } = await room(['Priya'], { songs: [{ src: 'radio', ref: 'fakefakefakefakefake-0' }] });
   check((await phone.text('#timeNow')) === 'Live', 'live radio plays for everyone');

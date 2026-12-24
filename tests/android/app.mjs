@@ -2,7 +2,7 @@
 // this computer. Needs one running phone that adb can see, and the build for tests (android/README.md).
 //   xvfb-run -a node tests/android/app.mjs path/to/app-trial.apk [folder for pictures] [word: only parts with it]
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect as dial } from 'node:net';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:tls';
@@ -38,10 +38,21 @@ console.log(`${model} (API ${api})`);
 const wifi = await until(async () => /ni\{[^}]{0,20}WIFI[^}]{0,90}\bCONNECTED\b/.test(await shell('dumpsys connectivity')), { what: 'Wi-Fi', timeout: 45000 }).then(() => true, () => false); // it comes a little later than the rest
 const switches = wifi && api > 27; // (before that, a test isn't allowed to switch it off)
 const music = await startFakeMusic(4403), server = await startServer(4400, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '3000' });
-// The same server behind an encrypted door, as online: invite links have to be https. (The certificate is made up here, and Chrome is told not to mind.)
-const keys = mkdtempSync(`${tmpdir()}/door-`);
-execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost', '-keyout', `${keys}/key.pem`, '-out', `${keys}/cert.pem`], { stdio: 'ignore' });
-const door = createServer({ key: readFileSync(`${keys}/key.pem`), cert: readFileSync(`${keys}/cert.pem`) }, s => { const in_ = dial(4400, '127.0.0.1'); for (const [a, b] of [[s, in_], [in_, s]]) { a.on('error', () => b.destroy()); a.pipe(b); } }).listen(4443);
+// The same server behind an encrypted door, as online, because invite links have to be https. Its certificate comes from an authority
+// made up here, which a virtual phone can be told to trust like a real one. (Where that isn't possible, Chrome shows its address bar.)
+const keys = mkdtempSync(`${tmpdir()}/door-`), ssl = (...a) => execFileSync('openssl', a, { cwd: keys, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+ssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=Humtaal test', '-keyout', 'ca.key', '-out', 'ca.pem');
+ssl('req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-keyout', 'key.pem', '-out', 'asked.pem');
+writeFileSync(`${keys}/for.txt`, 'subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n');
+ssl('x509', '-req', '-in', 'asked.pem', '-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial', '-days', '2', '-extfile', 'for.txt', '-out', 'cert.pem');
+const ca = `${ssl('x509', '-subject_hash_old', '-noout', '-in', 'ca.pem')}.0`, trusted = '/data/misc/user/0/cacerts-added';
+if (/restarting|already/.test(await adb('root').catch(e => e.message))) {
+  await adb('wait-for-device');
+  await adb('push', `${keys}/ca.pem`, `/data/local/tmp/${ca}`);
+  await shell(`mkdir -p ${trusted} && cp /data/local/tmp/${ca} ${trusted}/ && chown -R system:system ${trusted} && chmod 755 ${trusted} && chmod 644 ${trusted}/${ca} && restorecon -R ${trusted}`);
+  await adb('unroot').catch(() => {}); await wait(1500); await adb('wait-for-device');
+}
+const door = createServer({ key: readFileSync(`${keys}/key.pem`), cert: Buffer.concat(['cert.pem', 'ca.pem'].map(f => readFileSync(`${keys}/${f}`))) }, s => { const in_ = dial(4400, '127.0.0.1'); for (const [a, b] of [[s, in_], [in_, s]]) { a.on('error', () => b.destroy()); a.pipe(b); } }).listen(4443);
 for (const port of [4400, 4403, 4443]) await adb('reverse', `tcp:${port}`, `tcp:${port}`); // the phone finds this computer under its own "localhost"
 await adb('install', '-r', '-t', apk);
 await shell('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; svc power stayon true; input keyevent 82');
@@ -88,7 +99,7 @@ const icon = () => shell(`am start -a android.intent.action.MAIN -c android.inte
 const sharingNow = async () => (await shell(`dumpsys activity services ${APP}`)).includes('ScreenService');
 /** Everything the phone wrote down about crashes, and on request what our app and the parts it uses said last. */
 const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
-const lately = async () => (await adb('logcat', '-d', '-v', 'time', 'Humtaal:V', 'org.webrtc.Logging:V', 'TWALauncherActivity:V', 'AndroidRuntime:E', '*:S').catch(() => '')).split('\n').filter(l => !/NetworkMonitor/.test(l)).slice(-25).map(l => `     ${l.slice(0, 220)}`).join('\n');
+const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(Humtaal|org\.webrtc\.Logging|TWALauncherActivity|AndroidRuntime|cr_\w+) *\(/.test(l) && !/NetworkMonitor/.test(l)).slice(-30).map(l => `     ${l.slice(0, 220)}`).join('\n');
 /** Mistakes that the app noticed itself and went on from. */
 const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
 
@@ -224,7 +235,7 @@ const browser = (await shell('dumpsys package com.android.chrome')).match(/versi
 await part('The site inside the app', async () => {
   if (!browser || Number(browser) < 111) return console.log(`  --   this phone’s Chrome is ${browser || 'missing'}, too old for the site. Skipped`);
   // Chrome on a fresh phone wants to be introduced first, and the site of this test has no certificate.
-  await shell(`echo "chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors --disable-digital-asset-link-verification-for-url=${SAFE}" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; am force-stop com.android.chrome; pm grant ${APP} android.permission.POST_NOTIFICATIONS`).catch(() => {});
+  await shell(`echo "chrome --disable-fre --no-first-run --no-default-browser-check --disable-digital-asset-link-verification-for-url=${SAFE}" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; am force-stop com.android.chrome; pm grant ${APP} android.permission.POST_NOTIFICATIONS`).catch(() => {});
   await icon();
   await adb('forward', 'tcp:9377', 'localabstract:chrome_devtools_remote');
   const tab = await until(async () => { try { return (await (await fetch('http://127.0.0.1:9377/json')).json()).find(t => t.type === 'page' && t.url.startsWith(SAFE)); } catch { return null; } }, { what: 'the site in the app', timeout: 60000 });
@@ -290,7 +301,7 @@ await part('The site inside the app', async () => {
   await shell(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Slow Rain' -n ${APP}/.HomeActivity`);
   await page.until(J(() => document.querySelector('#searchInput')?.value.includes('Slow Rain')), 'the search', 25000);
   await wait(1500); await shot('shared-from-another-app');
-  check(true, '“Share” in another app lands in the search');
+  check(true, '“Share” in another app lands in the search', `Chrome opened ${await page.run(J(() => performance.getEntriesByType('navigation')[0].name))}`);
   page.close(); await zoya.quit();
 });
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Humtaal</string>
-    <string name="share_target" translatable="false">{\"action\": \"https://sumit-labs.me/?share=1\", \"method\": \"GET\", \"params\": {\"title\": \"title\", \"text\": \"text\"}}</string>
+    <string name="share_target" translatable="false">{\"action\": \"https://sumit-labs.me/\", \"method\": \"GET\", \"params\": {\"title\": \"title\", \"text\": \"text\"}}</string>
 
     <!-- before sharing -->
     <string name="share_label">Share your screen</string>

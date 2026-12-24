@@ -140,14 +140,13 @@ $('#searchKinds').addEventListener('click', e => {
 on('view:change', v => { if (v === 'search') { if (!input.value && !out.childElementCount) drawStart(); if (!phone.matches) input.focus({ preventScroll: true }); } });
 configReady.then(() => { if (currentView() === 'search' && !input.value) drawStart(); });
 
-// Shared from another app: "Share, Humtaal" on a YouTube video lands here.
+// Shared from another app: "Share, Humtaal" on a YouTube video lands here, as /?title=…&text=…&url=… (the manifest says so).
+// Browsers drop anything else that stands after the ?, so these are all there is to go by.
 on('app:ready', () => {
-  const p = new URLSearchParams(location.search);
-  if (!p.has('share')) return;
-  const text = [p.get('url'), p.get('text'), p.get('title')].filter(Boolean).join(' ');
+  const p = new URLSearchParams(location.search), text = [p.get('url'), p.get('text'), p.get('title')].filter(Boolean).join(' ').trim();
+  if (!text || p.has('room')) return;
   const link = text.match(/https?:\/\/\S+/)?.[0] || text;
   history.replaceState(history.state, '', '/');
-  if (!link) return;
   go('search');
   input.value = link;
   run(link);
