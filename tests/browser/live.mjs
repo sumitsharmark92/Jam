@@ -3,6 +3,7 @@
 //   xvfb-run -a node tests/browser/live.mjs https://sumit-labs.me [folder for pictures]
 // Where everyone needs an account, it makes some for this visit and deletes them at the end (see live-people.mjs).
 //   ONLY=accounts in front of it looks only at accounts: a minute instead of ten. Good for right after setting them up
+//   ONLY=friends looks only at what people do together: friends, a guest, a radio show, earbuds, the dance floor
 //   ONLY=rest TIMES=9 repeats just the second half, for something that fails now and then
 //   ONLY=wake, after 15 quiet minutes, sees what the first visitor sees while the free live server wakes up
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -22,7 +23,7 @@ const json = async path => (await fetch(SITE + path)).json();
 async function shot(p, name) {
   if (out) await p.shot(`${out}/${name}.png`);
   if (!process.env.PICTURES_IN_LOG) return; // small copies in the log, for reading a run without downloading it
-  const { data } = await p.send('Page.captureScreenshot', { format: 'jpeg', quality: 62 });
+  const data = await p.picture({ format: 'jpeg', quality: 62 });
   for (let i = 0; i < data.length; i += 4000) console.log(`PICTURE ${name} ${i / 4000} ${data.slice(i, i + 4000)}`);
 }
 const playing = () => { const j = window.__jam; return j.S.room && !j.audio.paused && j.audio.currentTime > 0.4 && !j.syncInfo().hush; };
@@ -37,14 +38,19 @@ chrome.person = async (url, { stranger = !url.startsWith(SITE), before = '', ...
 async function lookAround() {
   for (const [i, p] of pages.entries()) {
     const now = await p.run(() => JSON.stringify({ view: document.body.dataset.view, room: !!window.__jam?.S.roomCode, connected: window.__jam?.connected?.(), socket: window.__jam?.socket.connected, toast: document.querySelector('#toast')?.textContent, note: document.querySelector('#noticeText')?.textContent, says: document.querySelector('#homeError')?.textContent, starting: document.querySelector('#startBtn')?.disabled, open: [...document.querySelectorAll('dialog[open]')].map(d => d.id || d.className) })).catch(() => '');
-    if (now) { console.log(`     page ${i}: ${now} ${p.errors.join(' | ').slice(0, 300)}`); await shot(p, `fail-${i}`).catch(() => {}); }
+    if (now) { console.log(`     page ${i}: ${now} ${p.errors.join(' | ').slice(0, 300)}`); await p.send('Page.bringToFront').catch(() => {}); await shot(p, `fail-${i}`).catch(() => {}); }
   }
 }
 const ref = t => ({ src: t.src, ref: t.ref, title: t.title, author: t.author });
+/** Friends, a guest, a radio show, earbuds and the dance floor. */
+async function withFriends() {
+  const { items } = await json('/api/browse?shelf=trending'), long = items.filter(t => t.duration > 100 && t.duration < 300).slice(10, 13);
+  await together({ chrome, site: SITE, check, shot, songs: (long.length ? long : items.slice(0, 3)).map(ref) }); // the pretend music on a test computer is short
+}
 /** Things to do together, then a jam with the internet switched off. */
 async function rest() {
-  const { items } = await json('/api/browse?shelf=trending'), song = path.join(tmpdir(), 'Tune.wav');
-  await together({ chrome, site: SITE, check, shot, songs: items.filter(t => t.duration > 100 && t.duration < 300).slice(10, 13).map(ref) });
+  const song = path.join(tmpdir(), 'Tune.wav');
+  await withFriends();
   writeFileSync(song, tune());
   await withoutInternet({ site: SITE, check, shot, files: [song] });
 }
@@ -69,6 +75,7 @@ async function firstVisitor() {
 try {
   if (process.env.ONLY === 'wake') { await firstVisitor(); throw null; }
   if (process.env.ONLY === 'accounts') { if (check(!!people, 'the site has accounts')) await accounts(); throw null; }
+  if (process.env.ONLY === 'friends') { await withFriends(); throw null; }
   if (process.env.ONLY === 'rest') {
     for (let i = 0; i < (Number(process.env.TIMES) || 1); i++) {
       await rest().catch(async e => { console.error(e); failed++; await lookAround(); });

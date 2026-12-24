@@ -38,9 +38,9 @@ export async function together({ chrome, site, check, shot, songs, find = 'love'
   await phone.tap('#joinGo');
   await phone.until(playing, 'music on the phone', 30000);
 
-  // ---------- friends ----------
+  // ---------- friends ---------- (with accounts, a person's user ID stands behind the name)
   await host.tap('#tab-people');
-  await host.run(J(() => { [...document.querySelectorAll('#peopleList li')].find(x => x.querySelector('b').textContent === 'Priya').querySelector('.icon').click(); [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Add as a friend').click(); }));
+  await host.run(J(() => { [...document.querySelectorAll('#peopleList li')].find(x => x.querySelector('b').firstChild.textContent === 'Priya').querySelector('.icon').click(); [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Add as a friend').click(); }));
   await phone.until(J(() => document.querySelector('.knock')?.textContent.includes('Asha wants to be friends')), 'the question', 12000);
   await phone.tap('.knock .primary');
   await host.until(J(() => document.querySelector('#toast').textContent === 'You and Priya are friends now'), 'the yes', 12000);

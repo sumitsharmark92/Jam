@@ -425,10 +425,12 @@ await section('Deleting an account', async () => {
 });
 
 await section('The check of the real site, tried on this one', async () => {
-  const run = spawn(process.execPath, ['tests/browser/live.mjs', BASE], { env: { ...process.env, ONLY: 'accounts' } }), lines = [];
-  for (const out of [run.stdout, run.stderr]) out.on('data', d => lines.push(...`${d}`.split('\n').filter(l => /^FAIL|Error/.test(l))));
-  const [exit] = await once(run, 'exit');
-  check(exit === 0, 'its throwaway people come, listen, write and delete their accounts', lines.join(' | ').slice(0, 400));
+  for (const [ONLY, what] of [['accounts', 'its throwaway people come, listen, write and delete their accounts'], ['friends', 'and do things together: friends, a guest, a radio show, earbuds, the dance floor']]) {
+    const run = spawn(process.execPath, ['tests/browser/live.mjs', BASE], { env: { ...process.env, ONLY } }), lines = [];
+    for (const out of [run.stdout, run.stderr]) out.on('data', d => lines.push(...`${d}`.split('\n').filter(l => /^FAIL|Error/.test(l))));
+    const [exit] = await once(run, 'exit');
+    check(exit === 0, what, lines.join(' | ').slice(0, 400));
+  }
 });
 
 await section('The small pages: contact, and deleting an account without the app', async () => {

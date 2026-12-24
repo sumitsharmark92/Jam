@@ -126,7 +126,13 @@ async function connect(wsUrl) {
       await wait(450);
     },
     text: s => page.run(q => document.querySelector(q)?.innerText?.trim() ?? null, s),
-    async shot(file) { const { data } = await page.send('Page.captureScreenshot', { format: 'png' }); const { writeFileSync } = await import('node:fs'); writeFileSync(file, Buffer.from(data, 'base64')); },
+    /** What the page looks like. Chrome never answers for a window that's behind another one, so this doesn't wait forever. */
+    async picture(options = { format: 'png' }) {
+      const got = await Promise.race([page.send('Page.captureScreenshot', options), wait(10000)]);
+      if (!got) throw new Error('No picture: is this window behind another one?');
+      return got.data;
+    },
+    async shot(file) { const data = await page.picture(), { writeFileSync } = await import('node:fs'); writeFileSync(file, Buffer.from(data, 'base64')); },
     close: () => ws.close(),
   };
   page.on('Runtime.exceptionThrown', p => page.errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text));
