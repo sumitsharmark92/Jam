@@ -7,7 +7,7 @@ import { $, btn, dialogSetup, el, setText } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { api, loadMe } from '../../core/account.js';
-import { ask } from '../../core/socket.js';
+import { ask, canSleep, liveUrl } from '../../core/socket.js';
 import { currentView, go } from '../../core/views.js';
 import { face } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
@@ -102,13 +102,27 @@ const rooms = n => pages(n, 'admin.rooms', {}, 'rooms', r => el('li', 'row-item'
 
 // ---------- numbers ----------
 async function numbers(n) {
+  const server = el('section', 'health', el('h2', null, 'The live server'), el('p', 'muted', 'Asking how it is…'));
+  health().then(words => server.replaceChildren(server.firstChild, ...words));
   const r = await api('admin.stats', { tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
   if (n !== turn) return;
-  if (!r.ok) return $('#adminBody').replaceChildren(trouble(r));
+  if (!r.ok) return $('#adminBody').replaceChildren(trouble(r), server);
   const s = r.stats, mb = s.bytes / 1048576, tile = (value, label, more) => el('div', 'stat', el('b', 'num', value), el('span', null, label), more ? el('small', 'muted', more) : null);
   $('#adminBody').replaceChildren(
     el('div', 'stats', tile(num(s.people), 'accounts', `${num(s.newToday)} new today`), tile(num(s.activeWeek), 'people this week', `${num(s.activeToday)} today`), tile(num(s.songs), 'songs played', `${num(s.songsToday)} today`), tile(num(s.messages), 'messages', `${num(s.messagesToday)} today`), tile(num(s.rooms), 'rooms', `${num(s.roomsToday)} used today`), tile(`${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`, 'of storage used', 'The free plan has 500 MB')),
-    chart(s.days));
+    server, chart(s.days));
+}
+/** How the live server is, in words. It tells anyone who asks (/readyz), so there's nothing secret in it. */
+async function health() {
+  const answer = url => fetch(url, { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+  const [r, site] = await Promise.all([answer(`${liveUrl}/readyz`), answer('/api/config')]), wrong = [];
+  if (!r?.saving) return [el('p', 'bad', 'It doesn’t answer.'), el('p', 'muted', canSleep ? 'On the free plan it sleeps when nobody is listening, and needs about a minute to wake up. Look again then.' : 'Is it running?')];
+  if (!r.ok) wrong.push('Its storage for rooms doesn’t answer. Rooms carry on, but a restart would end them now.');
+  if (!r.saving.on) wrong.push('It doesn’t save any history: SUPABASE_RECORD_KEY isn’t set there.');
+  else if (!r.saving.ok) wrong.push(`It can’t save history right now: ${many(r.saving.waiting, 'thing is', 'things are')} waiting. It keeps them, and goes on trying.`);
+  if (site && site.version !== r.version) wrong.push(`It runs version ${r.version}, and the website ${site.version}. Both should be the same.`);
+  return [...(wrong.length ? wrong.map(w => el('p', 'bad', w)) : [el('p', 'good', 'Everything works.')]),
+    el('p', 'muted', `Version ${r.version}, running since ${when(Date.now() - r.up * 1000)}, with ${r.memory} MB of memory.${r.storage === 'memory' ? ' Rooms are only in its memory, so a restart ends them: REDIS_URL isn’t set there.' : ''}`)];
 }
 /** People in rooms on each of the last 14 days: thin columns, the exact numbers on touch, focus and in a table. */
 function chart(days) {

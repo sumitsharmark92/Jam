@@ -48,6 +48,8 @@ export function attachLine(next) {
 }
 /** News from a friend's phone comes in here. */
 export const fromLine = (event, ...args) => tell(event, ...args);
+/** The live server's address, or '' when it's the same as the page's. */
+export const liveUrl = LIVE;
 /** A free live server goes to sleep when nobody is listening. Opening the page already starts waking it. */
 export const canSleep = !!LIVE;
 if (LIVE) fetch(`${LIVE}/healthz`, { cache: 'no-store' }).catch(() => {});

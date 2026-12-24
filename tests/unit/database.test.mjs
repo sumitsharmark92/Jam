@@ -282,9 +282,8 @@ test('suspending someone: signed out, turned away, taken out of the room, and ba
 });
 
 test('the big steps need the password again', async () => {
-  const { user } = await s.signin('asha');
-  await s.db.query("update auth.sessions set signed_in = now() - interval '1 hour' where user_id = $1", [user.id]);
-  const { rows: [{ refresh }] } = await s.db.query('select refresh from auth.sessions where user_id = $1 limit 1', [user.id]);
+  const { user, refresh_token: refresh } = await s.signin('asha');
+  await s.hourAgo(user.id);
   const post = await fetch(`${s.url}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: s.key, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: refresh }) });
   const { access_token } = await post.json();
   assert.equal((await s.api(access_token, 'me')).ok, true);
@@ -378,6 +377,34 @@ test('batches may come late, twice and in any order: people can read what they s
   assert.deepEqual(wrong.slice(0, 9), []);
 });
 
+test('history shows exactly what somebody saw, page by page, everything once', async () => {
+  for (const who of ['Bilal', 'Chitra', 'Dev']) for (const [what, table, by] of [['chat', 'messages', 'and not exists (select 1 from app.blocks b where b.user_id = $1 and b.blocked = x.user_id)'], ['songs', 'plays', '']]) {
+    const should = (await s.db.query(`select x.id from app.${table} x where app.saw($1, x.room_id, x.at) ${by} order by x.at desc, x.id desc`, [people[who].id])).rows.map(r => r.id), got = [];
+    for (let last = null, more = true; more;) {
+      const r = await people[who].api(`history.${what}`, last ? { before: last.at, before_id: last.id } : {}), page = r.messages || r.songs;
+      got.push(...page.map(x => x.id));
+      last = page.at(-1); ({ more } = r);
+    }
+    assert.deepEqual(got, should, `${who}’s ${what}`);
+    if (what === 'chat') assert.ok(got.length > 300, 'enough for several pages');
+  }
+});
+
+test('a page of history doesn’t take longer because there’s a lot of history', async () => {
+  const { Dev } = people, ids = [];
+  await s.db.query(`with r as (insert into app.rooms (id, code, name, owner, created_at, last_at) select gen_random_uuid(), 'LONG' || i, 'Evening', $1, now() - i * interval '1 day', now() - i * interval '20 hours' from generate_series(1, 40) i returning id, created_at, last_at),
+    v as (insert into app.visits (room_id, user_id, since, came_at, last_at) select id, $1, created_at, created_at, last_at from r)
+    insert into app.messages (id, room_id, user_id, at, text) select left(md5(r.id::text || k), 20), r.id, $1, r.created_at + k * interval '5 seconds', 'message ' || k from r cross join generate_series(1, 500) k`, [Dev.id]);
+  const best = async fn => { let ms = Infinity; for (let i = 0; i < 4; i++) { const t0 = performance.now(); await fn(); ms = Math.min(ms, performance.now() - t0); } return ms; };
+  const all = await best(() => s.db.query('select count(*) from app.messages m where app.saw($1, m.room_id, m.at)', [Dev.id]));
+  for (const p of [{}, { before: Date.now() - 20 * 86400_000 }]) {
+    const page = await best(async () => ids.push((await Dev.api('history.chat', p)).messages.length));
+    assert.ok(page < all / 4, `one page took ${page.toFixed(0)} ms, going through everything ${all.toFixed(0)} ms`);
+  }
+  assert.deepEqual([...new Set(ids)], [60]);
+  await s.db.query("delete from app.rooms where code like 'LONG%'");
+});
+
 test('the tables have no other way in', async () => {
   for (const role of ['anon', 'authenticated']) {
     for (const sql of ['select * from app.messages', 'select * from app.profiles', 'select * from app.recovery', 'insert into app.keys values (\'live\', \'x\')', 'select app.me(null)', 'select app.new_code(gen_random_uuid())', 'select app.admin(null, \'admin.stats\', \'{}\')', 'select app.clean()', 'select public.account(\'recover.done\', \'{}\')', 'select app.account(\'recover.done\', \'{}\')']) {
@@ -385,6 +412,10 @@ test('the tables have no other way in', async () => {
     }
   }
   await assert.rejects(s.db.transaction(async tx => { await tx.query("select set_config('role', 'authenticated', true)"); await tx.query("select public.record('x', '{}')"); }), /permission denied/);
+  // Every function is open to everyone until somebody closes it, so a new one is easy to forget.
+  const doors = async role => (await s.db.query("select n.nspname || '.' || p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('app', 'public') and has_function_privilege($1, p.oid, 'execute') order by 1", [role])).rows.map(r => r.name);
+  assert.deepEqual(await doors('anon'), ['app.api', 'app.record', 'public.api', 'public.record']);
+  assert.deepEqual(await doors('authenticated'), ['app.api', 'public.api']);
   const open = (await s.db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'app' and relkind = 'r' and not relrowsecurity")).rows;
   assert.deepEqual(open, []);
 });

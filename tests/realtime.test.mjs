@@ -21,7 +21,7 @@ const open = [];
 const who = (name, id) => { const p = person(base, name, id); open.push(p); return p; };
 before(async () => {
   music = await startFakeMusic(4111);
-  server = await startServer(4112, { JAM_FAKE_MUSIC: music.url });
+  server = await startServer(4112, { JAM_FAKE_MUSIC: music.url, METRICS_TOKEN: 'only-for-tests' });
   base = server.base;
 });
 after(async () => { open.forEach(p => p.close()); await server.stop(); music.close(); });
@@ -987,9 +987,28 @@ describe('HTTP', () => {
     assert.ok(s.body.ok && s.body.songs.length === 2 && s.body.radio.length);
     assert.equal((await get('/api/search')).status, 400);
     assert.ok((await get('/api/browse?shelf=trending')).body.items.length >= 10);
-    assert.ok((await get('/readyz')).body.ok);
-    assert.equal((await get('/metrics')).status, 404); // off without a token
+    const ready = (await get('/readyz')).body;
+    assert.ok(ready.ok && ready.version && ready.up >= 0 && ready.memory > 30, JSON.stringify(ready));
     assert.equal((await get('/api/library')).status, 401);
+  });
+  test('numbers for whoever watches over the server, and for nobody else', async () => {
+    const metrics = token => fetch(`${base}/metrics`, token ? { headers: { authorization: `Bearer ${token}` } } : {});
+    assert.equal((await metrics()).status, 404);
+    assert.equal((await metrics('only-for-test')).status, 404);
+    const a = who('Asha');
+    await a.create();
+    assert.ok((await a.ask('chat:send', { text: 'count me' })).ok);
+    const lines = (await (await metrics('only-for-tests')).text()).trim().split('\n'), value = name => Number(lines.find(l => l.startsWith(`${name} `))?.split(' ').at(-1));
+    for (const l of lines) assert.match(l, /^(# TYPE \w+ (counter|gauge|summary)|\w+(\{\w+="[^"\\]*"\})? -?\d+(\.\d+)?)$/, 'what Prometheus can read');
+    const names = lines.filter(l => l.startsWith('# TYPE')).map(l => l.split(' ')[2]);
+    assert.equal(new Set(names).size, names.length, 'every number is described once');
+    for (const [name, least] of [['jam_people', 1], ['jam_rooms', 1], ['jam_connections_open', 1], ['jam_actions_total', 1], ['jam_action_ms_count', 1], ['process_resident_memory_bytes', 3e7], ['nodejs_heap_size_used_bytes', 5e6], ['process_cpu_seconds_total', 0.05], ['process_start_time_seconds', 1.7e9]]) assert.ok(value(name) >= least, `${name}: ${value(name)}`);
+    assert.ok(value('nodejs_eventloop_lag_p99_seconds') < 1, 'how late it gets to things: while it does one, everyone else waits');
+    assert.ok(lines.includes(`jam_info{version="${JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version}"} 1`));
+  });
+  test('the host’s proxy may keep its connections and use them again', async () => {
+    const { headers } = await fetch(`${base}/healthz`);
+    assert.ok(Number(/timeout=(\d+)/.exec(headers.get('keep-alive'))[1]) >= 120, 'Render’s and others stay open for up to two minutes: whoever closes first makes a request fail');
   });
   test('invite pages preview the room and can’t be used for scripts', async () => {
     const a = who('Asha');

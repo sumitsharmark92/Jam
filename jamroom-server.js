@@ -61,22 +61,29 @@ app.use((e, req, res, next) => {
   res.status(status).sendFile(notFound);
 });
 
-const server = http.createServer(app);
+// The host's proxy keeps its connections to this server open to use them again. If this side closes one first (Node does after
+// 5 seconds), a request that was just sent over it fails: a "502" for someone. So this side waits longer than the proxies do.
+const server = http.createServer({ keepAliveTimeout: 120000 }, app);
 const io = new Server(server, SOCKET_OPTIONS);
 if (store.enabled) io.adapter(createAdapter(...store.news()));
 attachJam(io);
 await shareSecret();
 server.listen(config.port, () => log.info('started', { port: config.port, version: config.version, storage: store.enabled ? 'redis' : 'memory', signsWith: config.sessionSecret ? 'SESSION_SECRET' : 'a secret of its own' }));
 
-// Deploys and restarts: tell the other copies, let browsers reconnect to them, then exit.
+// Deploys and restarts: save, tell the other copies, let browsers reconnect to them, then exit.
 let closing = false;
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, async () => {
+async function stop(code) {
   if (closing) return;
   closing = true;
-  log.info('stopping', { signal });
-  setTimeout(() => process.exit(0), 5000).unref();
-  await stopping();
-  io.close(() => process.exit(0));
+  setTimeout(() => process.exit(code), 5000).unref();
+  await stopping().catch(e => log.error('stopping', e));
+  io.close(() => process.exit(code));
   server.closeIdleConnections();
-});
+  // Node waits until every connection is closed. A phone that lost its signal never answers the goodbye, and nobody can come
+  // back before this is over.
+  setTimeout(() => process.exit(code), 1000).unref();
+}
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { log.info('stopping', { signal }); stop(0); });
 process.on('unhandledRejection', e => log.error('unhandled', e));
+// A mistake nobody expected: what else is broken now, nobody knows. So this copy saves and ends, and the host starts a fresh one.
+process.on('uncaughtException', e => { log.error('uncaught', e); stop(1); });

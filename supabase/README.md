@@ -57,6 +57,28 @@ Every limit counts people by their internet address, as Cloudflare (which stands
 
 All together, 3,000 new accounts a day and 300 messages without an account. After a deploy, check that a made-up address isn't believed: see "Update the site" in [DEPLOY.md](../DEPLOY.md).
 
+## Backups
+
+The free plan [makes none](https://supabase.com/docs/guides/platform/backups): what's deleted by mistake is gone. Make one now and then, and always before changing the tables. You need Docker. `$DB` is the address under Connect, Session pooler, in the dashboard.
+
+```bash
+npx supabase db dump --remote="$DB" -f backup.sql --data-only --use-copy --schema app,auth
+```
+
+**This file holds everyone's chats and the hashes of their passwords.** Keep it somewhere private and locked. Never put it in this repository or its Actions: both are public.
+
+**Bringing it back.** Make a new project and set it up as above, steps 1 and 2, with the same version of `migrations/` that the backup was made with. That gives you the tables, everyone's rights, the triggers and the nightly cleaning. Then fill it:
+
+```bash
+psql "$NEW" --single-transaction -v ON_ERROR_STOP=1 -c 'truncate app.settings, app.words' -f backup.sql
+```
+
+Last, change `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on both hosts. People sign in once more with the password they have.
+
+`npm run test:supabase` does all of this for real and checks that everything is there again. Don't take the tables from a backup too: Supabase's tool leaves out triggers on `auth` and the nightly job without a word, and then nobody could sign up any more.
+
 ## Trying it without Supabase
 
-`npm test` runs these same files on [PGlite](https://pglite.dev), a real Postgres inside Node, with a small stand-in for Supabase Auth (`tests/pretend-supabase.mjs`).
+`npm test` runs these same files on [PGlite](https://pglite.dev), a real Postgres inside Node, with a small stand-in for Supabase Auth (`tests/pretend-supabase.mjs`). That's quick, but it only shows that we agree with ourselves.
+
+`npm run test:supabase` runs the same tests on the genuine software: Supabase's own Postgres, Auth, API and functions, in Docker on your computer. It needs no account. Run it before deploying a change to `migrations/` or `functions/`. What it can't show is the hosted service around that software, such as Cloudflare in front of it.

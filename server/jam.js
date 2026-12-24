@@ -7,7 +7,7 @@ import { accountsOn, letIn, signIn } from './accounts.js';
 import { saveNow, startSaving } from './saving.js';
 import { bucket, windowLimit } from './limits.js';
 import { asking, connected, connections, visitor } from './visitors.js';
-import { log, count, gauge, timing } from './log.js';
+import { log, count, gauge, safely, timing } from './log.js';
 import { rooms, net, hooks, canControl, exclusive, forget, gameOn, refresh } from './rooms/model.js';
 import { arm } from './rooms/playback.js';
 import { ensureClock } from './rooms/game.js';
@@ -46,8 +46,8 @@ export function attachJam(io) {
   store.startBeating();
   store.onBack(() => shareSecret().then(() => lifecycle.resync()));
   // Another copy changed what's playing (or the game): load it now, so this copy's timers are right even if that copy dies.
-  io.on('room:changed', code => { const r = rooms.get(code); if (r?.users.size) setTimeout(() => refresh(r).catch(() => {}), 20); });
-  io.on('room:ended', code => { store.noteEnded(code); const r = rooms.get(code); if (r) forget(r); });
+  io.on('room:changed', safely('news', code => { const r = rooms.get(code); if (r?.users.size) setTimeout(() => refresh(r).catch(() => {}), 20); }));
+  io.on('room:ended', safely('news', code => { store.noteEnded(code); const r = rooms.get(code); if (r) forget(r); }));
   setInterval(() => lifecycle.sweep().catch(e => log.warn('sweep', { message: e.message })), config.beatMs).unref?.();
   io.on('connection', socket => {
     count('connections');

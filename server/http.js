@@ -236,7 +236,9 @@ async function liveCheck(origin) {
     ws.onerror = () => end(false, 'refused: check that SITE_URL on the live server has this address');
   });
 }
-/** Ready for people: storage answers (or isn't used), and so does the live server if it's elsewhere. Load balancers should use this one. */
+/** Is everything in order? Storage answers (or isn't used), and so does the live server if it's elsewhere. For people, and for a
+ *  service that tells you when something is wrong. A host or load balancer should ask /healthz instead: while storage is away,
+ *  rooms carry on in every copy, and taking them all out of use because of it would end the music for everyone. */
 export async function readyHandler(req, res) {
   if (config.liveUrl) {
     const site = `https://${String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim()}`;
@@ -247,7 +249,7 @@ export async function readyHandler(req, res) {
   // Limits count visitors by address, so a made-up one mustn't be believed. After a deploy, ask with the header
   // X-Forwarded-For: 192.0.2.1 (an address nobody has): "fooled" must stay false.
   const { who, from } = origin(req);
-  json(res, ok ? 200 : 503, { ok, accounts: accountsOn, saving, addresses: { from, fooled: who === '192.0.2.1' }, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
+  json(res, ok ? 200 : 503, { ok, version: config.version, up: Math.round(process.uptime()), memory: Math.round(process.memoryUsage.rss() / 1048576), accounts: accountsOn, saving, addresses: { from, fooled: who === '192.0.2.1' }, storage: store.enabled ? (ok ? 'redis' : 'redis is not answering') : 'memory', sources: sources.status(), signIn: !!googleClientId, turn: config.turnUrls.length > 0 });
 }
 /** /api/sources: can this server reach real music, and can browsers load it early? Open it after a deploy. */
 export const sourcesHandler = async (req, res) => json(res, 200, await sources.check().catch(e => ({ error: e.message })));

@@ -19,7 +19,8 @@ None of these accounts has a paid plan, and nothing here needs a card. Don't add
 - **The live server sleeps** after 15 minutes without anyone. The next person waits up to a minute while it wakes (18 seconds when we tried it); the site shows "Waking up" and then opens the room by itself. While people are listening it stays awake.
 - **Rooms can be forgotten.** Free storage is in memory, so if Render restarts it, old rooms are gone. Rooms in use come back from people's phones.
 - **5 GB of traffic a month** on Render. Music doesn't count, because phones fetch it straight from Audius and the stations. Only songs from people's own phones that can't travel directly go through the server, and `RELAY_MB_PER_DAY` caps those at 120 MB a day.
-- **The database pauses after a week without use.** Supabase sends an email first, and nothing is lost: open the project and press Resume. It holds 500 MB; the admin page shows how much is used.
+- **The database pauses after a week without use.** Supabase sends an email first, and nothing is lost: open the project and press Resume. It holds 500 MB, [counted over all projects of the organization together](https://supabase.com/docs/guides/platform/database-size): in our test a million messages with their songs took 350. The admin page shows how much is used.
+- **Nobody makes backups** on the free plan. See "Backups" in [supabase/README.md](supabase/README.md).
 - **Vercel Hobby** is for personal, non-commercial sites.
 
 ## Update the site
@@ -53,6 +54,8 @@ curl -s -H 'X-Forwarded-For: 192.0.2.1' -H 'content-type: application/json' -d '
 - **Live server:** Render, `jamroom-live`, Events, the last good deploy, **Rollback**.
 
 ## If something looks wrong
+
+The owner's page (Settings, Humtaal's admin page, Numbers) says under "The live server" what's wrong in words. If that page doesn't open either:
 
 1. [sumit-labs.me/readyz](https://sumit-labs.me/readyz) says whether the website reaches the live server. "May be asleep" is normal after a quiet spell; try again in a minute.
 2. [sumit-labs.me/api/sources](https://sumit-labs.me/api/sources) says whether songs and radio stations answer.
@@ -106,4 +109,6 @@ Without Docker: `npm ci && npm run build && npm start`. Leave `LIVE_URL` and `SI
 
 **Another Render account:** New, Blueprint, pick the repository. `render.yaml` creates the live server and its storage on free plans.
 
-**Several server copies:** give them all the same `REDIS_URL`. A load balancer needs no special settings, except that it must allow WebSockets. Use `/readyz` as its health check.
+**Several server copies:** give them all the same `REDIS_URL`. A load balancer needs no special settings, except that it must allow WebSockets. Use `/healthz` as its health check: it says whether this copy works. `/readyz` also asks the storage, so when the storage is away it would take every copy out at once, although rooms carry on without it. Point a service that sends you a message when something's down at `/readyz` instead.
+
+**How big a server?** An open connection takes about 50 KB of memory: 1,000 people need about 160 MB, and 5,000 (`MAX_CONNECTIONS`) about 350. Set `METRICS_TOKEN` to follow memory, waiting times and mistakes in Prometheus or Grafana (`/metrics`).

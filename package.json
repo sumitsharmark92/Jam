@@ -16,7 +16,9 @@
     "test:screens": "node tests/browser/screens.mjs",
     "test:load": "node tests/load.mjs",
     "check": "npm run lint && npm run build && npm test",
-    "test:accounts": "node tests/browser/accounts.mjs"
+    "test:accounts": "node tests/browser/accounts.mjs",
+    "test:docker": "node tests/container.mjs",
+    "test:supabase": "node tests/supabase.mjs"
   },
   "engines": {
     "node": "22.x"
@@ -36,6 +38,7 @@
     "esbuild": "^0.25.0",
     "eslint": "^9.39.5",
     "globals": "^17.15.1",
+    "pg": "^8.23.1",
     "socket.io-client": "^4.8.4",
     "uqr": "^0.1.3"
   }

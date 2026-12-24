@@ -4,7 +4,7 @@
 import * as sources from '../sources/index.js';
 import { clean, decent, shuffle, answerParts, isCorrectGuess, maskTitle } from '../text.js';
 import { LEAD_NEW_MS, positionAt } from '../../shared/timeline.js';
-import { log, count } from '../log.js';
+import { log, count, safely } from '../log.js';
 import { rooms, allUsers, can, exclusive, gameOn, newItemId, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { arm, makeItem } from './playback.js';
@@ -26,7 +26,7 @@ export function ensureClock(room) {
   if (room.timers.game?.key === key) return;
   stopClock(room);
   room.timers.game = { key, handle: setTimeout(() => advance(room, round, status), Math.max(0, g.endsAt - Date.now())) };
-  if (status === 'round' && g.hintAt > Date.now()) room.timers.hint = setTimeout(() => { if (room.game?.round === round && room.game.status === 'round') broadcast(room, 'hint', 'game'); }, g.hintAt - Date.now());
+  if (status === 'round' && g.hintAt > Date.now()) room.timers.hint = setTimeout(safely('hint', () => room.game?.round === round && room.game.status === 'round' && broadcast(room, 'hint', 'game')), g.hintAt - Date.now());
 }
 function stopClock(room) {
   clearTimeout(room.timers.game?.handle); clearTimeout(room.timers.hint);

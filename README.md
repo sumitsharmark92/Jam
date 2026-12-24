@@ -65,6 +65,8 @@ npm run test:accounts  # signing up, history, reports, the admin's page, deletin
 npm run test:far       # the same with a server far away: finds mistakes in timing
 npm run test:screens   # nine screen sizes and accessibility
 npm run test:load      # a thousand people at once
+npm run test:docker    # the Docker image: starts it, kills it with people in a room, and sees them back
+npm run test:supabase  # accounts on the genuine Supabase, in Docker, and a backup brought back
 ```
 
 On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Results from the last full run are in [AUDIT.md](AUDIT.md).

@@ -15,14 +15,14 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, watch, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { config } from './server/config.js'; // (which refuses a secret key where a public one belongs)
 
 const SRC = 'src', PUBLIC = 'public', OUT = 'dist';
 // Where the live server is, when it isn't this same site (see DEPLOY.md), and who runs the site (for the privacy page).
 const LIVE_URL = (process.env.LIVE_URL || '').replace(/\/+$/, ''), OWNER = process.env.SITE_OWNER || '', CONTACT = process.env.SITE_CONTACT || '';
 if (LIVE_URL && !/^https?:\/\/[\w.:-]+$/.test(LIVE_URL)) throw new Error('LIVE_URL should look like https://live.example.com');
 // Where accounts live (Supabase). Both values are public; see supabase/README.md.
-const ACCOUNTS = process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY ? `${process.env.SUPABASE_URL.replace(/\/+$/, '')} ${process.env.SUPABASE_PUBLISHABLE_KEY}` : '';
-if (/service_role|sb_secret_/.test(ACCOUNTS)) throw new Error('SUPABASE_PUBLISHABLE_KEY holds a secret key. Use the publishable one: this value goes into the page.');
+const ACCOUNTS = config.supabaseUrl && config.supabaseKey ? `${config.supabaseUrl} ${config.supabaseKey}` : '';
 const text = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const WATCH = process.argv.includes('--watch');

@@ -1,5 +1,6 @@
 # Checks every push and pull request: mistakes in the code, the build, the server (also as two copies
-# sharing Redis), music on a locked phone, the whole app in real browsers, and nine screen sizes.
+# sharing Redis), music on a locked phone, the whole app in real browsers (also with accounts, as it runs online), nine
+# screen sizes, the Docker image, and accounts on the genuine Supabase.
 name: Check
 
 on:
@@ -33,7 +34,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: ['test:phone', 'test:app', 'test:screens']
+        test: ['test:phone', 'test:app', 'test:screens', 'test:accounts']
+        accounts: ['']
+        include:
+          - { test: 'test:app', accounts: '1' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -42,3 +46,26 @@ jobs:
       - run: npm run build
       # Real Chrome in a virtual window: a background tab must really be in the background.
       - run: xvfb-run -a -s "-screen 0 1600x1000x24" npm run ${{ matrix.test }}
+        env: { ACCOUNTS: '${{ matrix.accounts }}' }
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm run test:docker
+
+  # Accounts on the genuine Supabase, with a backup brought back, and once more in a real browser
+  supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci && npm run build
+      - run: npm run test:supabase
+      - run: xvfb-run -a -s "-screen 0 1600x1000x24" npm run test:supabase -- tests/browser/accounts.mjs

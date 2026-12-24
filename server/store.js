@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import Redis from 'ioredis';
 import { config } from './config.js';
-import { log, count } from './log.js';
+import { log, count, safely, timing } from './log.js';
 
 export const enabled = !!config.redisUrl;
 const ROOM_TTL = 30 * 24 * 3600;      // rooms last 30 days after the last activity, or until the owner ends them
@@ -29,7 +29,7 @@ function watch(c) {
     if (!lost) return;
     lost = false;
     clearTimeout(backTimer);
-    backTimer = setTimeout(() => backHandlers.forEach(fn => fn()), 600); // both connections (commands and news) need a moment
+    backTimer = setTimeout(() => backHandlers.forEach(fn => safely('back', fn)()), 600); // both connections (commands and news) need a moment
   });
   return c;
 }
@@ -161,7 +161,9 @@ let beatAt = 0, beatTimer = null;
 export async function beat() {
   beatAt = Date.now();
   for (const c of listeners) if (!c.down) c.ping().catch(() => {}); // they only listen, so they wouldn't notice that nothing can come any more
+  const t0 = performance.now();
   await redis().set(K.copy(COPY), String(beatAt), 'EX', DAY);
+  timing('storage', performance.now() - t0);
 }
 export function startBeating() {
   if (!enabled || beatTimer) return;

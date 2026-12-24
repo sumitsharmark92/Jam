@@ -5,6 +5,7 @@ name: Live site
 on:
   workflow_dispatch:
   push:
+    branches: [main, jamroom-v4] # the ones that go online; work on other branches has nothing to do with the real site
     paths: ['tests/browser/live.mjs', 'tests/browser/live-together.mjs', '.github/workflows/live.yml']
 
 permissions:

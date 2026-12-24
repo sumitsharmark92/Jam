@@ -6,7 +6,7 @@
 // Voice, screens, files from people's own phones, and jams without internet are never saved.
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { log, count, gauge } from './log.js';
+import { log, count, gauge, safely, timing } from './log.js';
 import * as store from './store.js';
 import { moment } from './rooms/model.js';
 
@@ -28,7 +28,7 @@ export function startSaving(h) {
   Object.assign(hooks, h);
   if (!savingOn) return;
   timer = setTimeout(save, 2000); // the first call asks what was deleted while this server was off
-  setInterval(() => { for (const r of hooks.rooms()) if (r.users.size) { there.add(r); plan(); } }, BEAT_MS).unref?.(); // who's still here
+  setInterval(safely('still_here', () => { for (const r of hooks.rooms()) if (r.users.size) { there.add(r); plan(); } }), BEAT_MS).unref?.(); // who's still here
   if (!store.enabled) return;
   setInterval(() => takeOver().catch(e => log.warn('take_over', { message: e.message })), config.beatMs).unref?.();
   store.onBack(() => { // storage may have forgotten everything, or missed that something was saved: write it all down anew
@@ -123,6 +123,7 @@ function byRoom(items) {
 /** Text the way Postgres can keep it: without half an emoji (cutting a text can leave one) and without the character number 0. */
 const storable = (key, v) => (typeof v === 'string' ? v.toWellFormed().replaceAll('\0', '') : v);
 async function send(items, ms) {
+  const t0 = performance.now();
   const batch = { at: Date.now(), ...byRoom(items), ...(started ? { heard } : { start: true }) };
   const r = await fetch(`${config.supabaseUrl}/rest/v1/rpc/record`, { method: 'POST', headers: { apikey: config.supabaseKey, 'content-type': 'application/json' }, body: JSON.stringify({ key: config.recordKey, batch }, storable), signal: AbortSignal.timeout(ms) });
   if (!r.ok) {
@@ -134,6 +135,7 @@ async function send(items, ms) {
   ({ heard } = a);
   lastSaved = Date.now();
   count('saves');
+  timing('save', performance.now() - t0);
   if (a.out?.length) hooks.closed(new Set(a.out));
   if (a.removed?.length) hooks.removed(new Set(a.removed));
   if (a.gone?.length) hooks.gone(new Set(a.gone));

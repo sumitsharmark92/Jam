@@ -120,12 +120,20 @@ Accounts are on when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set. With
 - **Rooms don't wait for the database.** Everything that happens is an entry on one list (`server/saving.js`), and every ten seconds the list goes to the database in pieces of 500. If the database is away, the list grows (up to 5,000 entries) and is tried again, and the music doesn't notice.
 - **With Redis, a server can die without losing what was said.** The list is written down there too, before anyone gets the answer to what they did. Every copy looks for lists left behind by copies that are gone, and finishes their job. That can mean something is sent twice or late, so `record` in the database doesn't mind either: every message, song and report has its own id, and `came` says which visit is meant.
 - **One entry can't hold up the rest.** When the database refuses a piece, it goes again in halves, until the entry it can't take is found and left out. Texts are made fit to be stored on the way: Postgres can't keep half an emoji, or the character with the number 0.
+- **A page of history costs the same with a hundred messages or a million.** The database goes back one visit at a time and stops when the page is full (`history_chat` and `history_songs`), instead of collecting everything someone may read and then cutting off a page.
 - **Big steps ask for the password again:** a new recovery code, deleting an account, suspending someone.
 - **The word filter** (`shared/words.js`) runs on the live server before anyone sees a message or a name. The database has the same list for names and user IDs.
 
 ## Friends
 
 Two people who add each other share a random key, kept in their browsers (and, with accounts, in their own saved library). While both are online they wait at the same address on the server, which is a hash of that key, and tell each other what they're playing. The server passes it on and keeps nothing. Joining a friend always takes a yes, unless they've said friends can walk in.
+
+## When something breaks
+
+- **A mistake nobody expected** ends that copy of the server: it saves what it has, lets everyone go, and exits with an error, so that the host starts a fresh one. Phones keep playing and come back by themselves. Carrying on would mean carrying on with nobody knowing what else is broken.
+- **A mistake in a timer** only spoils that one run. Everything that happens by the clock, or because another copy said so, goes through `safely(event, fn)` in `server/log.js`, which writes the mistake down and counts it.
+- **Stopping takes a second.** Deploys and restarts save first, then say goodbye. Whoever doesn't answer the goodbye, like a phone without signal, isn't waited for.
+- **You can see how it's doing.** The owner's page (Numbers, "The live server") says in words whether it answers, saves and has its storage. `/readyz` says the same for a program. `/metrics` has the numbers for Prometheus or Grafana: how long people wait for an answer, for the storage and for the database, how busy and how full the server is, and how many mistakes there were.
 
 ## Rules the code follows
 

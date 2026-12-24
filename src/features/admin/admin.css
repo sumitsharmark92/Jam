@@ -6,6 +6,8 @@
 .report .muted { font-size: var(--fs-sm); } .report-context { display: grid; gap: .3rem; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem; }
 .stat { display: grid; gap: .1rem; padding: 1rem; border-radius: var(--r-m); background: var(--surface); } .stat b { font-size: 1.7rem; font-weight: 750; line-height: 1.15; font-stretch: 85%; } .stat small { font-size: var(--fs-sm); }
+.health { display: grid; gap: .35rem; padding: 1rem; border-radius: var(--r-m); background: var(--surface); } .health h2 { font-size: 1.15rem; font-weight: 700; } .health .muted { font-size: var(--fs-sm); }
+.health .good::before, .health .bad::before { content: ''; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%; background: var(--good); } .health .bad::before { background: var(--danger); }
 .chart { display: grid; gap: .6rem; } .chart h2 { font-size: 1.15rem; font-weight: 700; } .chart-tip { font-size: var(--fs-sm); color: var(--muted); } .chart-tip b { color: var(--text); }
 .cols { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); height: 132px; border-bottom: 1px solid var(--edge-strong); }
 .col { display: flex; align-items: flex-end; justify-content: center; height: 100%; padding: 0 1px; } .col i { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--accent); }

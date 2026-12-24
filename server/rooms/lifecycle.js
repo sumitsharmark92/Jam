@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { makePass, readPass, readSession, secretLasts } from '../auth.js';
 import { clean, decent, publicId } from '../text.js';
 import { windowLimit } from '../limits.js';
-import { log, count } from '../log.js';
+import { log, count, safely } from '../log.js';
 import { LEAD_RESUME_MS } from '../../shared/timeline.js';
 import {
   rooms, net, PERMS, THEMES, EMPTY_KEEP_MS, agree, allUsers, canControl, defaultName, exclusive, forget, freshStats, gameOn, getRoom, moment, newCode, newRoom, peopleIn, refresh, roleOf, touch,
@@ -166,7 +166,7 @@ export async function leaveRoom(socket, { quiet = false } = {}) {
 function keepAwhile(room) {
   clearTimeout(room.timers.forget);
   const keep = store.enabled || !partyOn(room.plan) ? EMPTY_KEEP_MS : Math.min(2 ** 31 - 1, room.plan.at - Date.now() + EMPTY_KEEP_MS);
-  room.timers.forget = setTimeout(() => { if (!room.users.size) { if (!store.enabled && partyOn(room.plan)) keepAwhile(room); else forget(room); } }, Math.max(EMPTY_KEEP_MS, keep));
+  room.timers.forget = setTimeout(safely('forget', () => { if (!room.users.size) { if (!store.enabled && partyOn(room.plan)) keepAwhile(room); else forget(room); } }), Math.max(EMPTY_KEEP_MS, keep));
 }
 async function left(room, socket, user, quiet, at) {
   const { code } = room;

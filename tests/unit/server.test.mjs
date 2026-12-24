@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { answerParts, clean, cleanLines, isCorrectGuess, maskTitle } from '../../server/text.js';
 import { readLink } from '../../server/sources/index.js';
@@ -39,6 +40,29 @@ test('a text cut to its length never ends in half an emoji, and nothing odd gets
   assert.equal(cleanLines('👨‍👩‍👧 र‍्य', 500), '👨‍👩‍👧 र‍्य', 'joined emoji and letters stay joined');
   assert.equal(cleanLines(' half: \ud83d', 500), 'half:');
   assert.equal(cleanLines(undefined, 500), '');
+});
+test('a key that opens the whole database never gets as far as a page', () => {
+  const part = o => Buffer.from(JSON.stringify(o)).toString('base64url'), older = role => `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ iss: 'supabase', ref: 'abcdefghijklmnopqrst', role })}.c2ln`;
+  // The website is built with this setting, and the live server hands it to browsers. Both read it from config.js.
+  const start = SUPABASE_PUBLISHABLE_KEY => spawnSync(process.execPath, ['--input-type=module', '-e', "await import('./server/config.js')"], { env: { ...process.env, SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co', SUPABASE_PUBLISHABLE_KEY }, encoding: 'utf8' });
+  for (const key of ['sb_publishable_abc123', older('anon'), '']) assert.equal(start(key).status, 0, key || 'none');
+  for (const key of ['sb_secret_abc123', older('service_role'), ` ${older('service_role')}`]) {
+    const { status, stderr } = start(key);
+    assert.notEqual(status, 0, key);
+    assert.match(stderr, /holds a secret key/);
+    assert.ok(!stderr.includes(key.trim().slice(-20)), 'and the log doesn’t show it either');
+  }
+  assert.match(readFileSync(new URL('../../build.mjs', import.meta.url), 'utf8'), /from '\.\/server\/config\.js'/);
+});
+test('a timer that fails in one room doesn’t end the server for everyone', async () => {
+  const mistake = "const { newRoom, rooms } = await import('./server/rooms/model.js'); const { ensureClock } = await import('./server/rooms/game.js');"
+    + "const room = newRoom('BROKEN', { clientId: 'a', name: 'Asha' }); rooms.set('BROKEN', room);"
+    + "room.game = { scores: 'broken', round: 1, status: 'round', hintAt: Date.now() + 5, endsAt: Date.now() + 60000 }; ensureClock(room);"
+    + "setTimeout(() => { console.log('still here'); process.exit(0); }, 60);";
+  const { status, stdout, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', mistake], { env: { ...process.env, LOG_LEVEL: 'error', REDIS_URL: '' }, encoding: 'utf8' });
+  assert.equal(stdout.trim(), 'still here', stderr);
+  assert.equal(status, 0);
+  assert.match(stderr, /"level":"error","event":"hint"/, 'and the log says where it went wrong');
 });
 test('links are read without fetching them', () => {
   assert.deepEqual(readLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ').lookup, ['youtube', 'dQw4w9WgXcQ']);

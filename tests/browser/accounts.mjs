@@ -339,8 +339,20 @@ await section('Reporting, blocking and the admin', async () => {
   await audit(boss, 'the people page');
   await button(boss, 'Numbers', '#adminTabs');
   await boss.until(J(() => document.querySelector('.stats')), 'the numbers');
+  await boss.until(J(() => /Everything works/.test(document.querySelector('.health')?.textContent || '')), 'the live server to say how it is');
+  check(/Version \d+\.\d+\.\d+, running since/.test(await text(boss, '.health')), 'the numbers page says that the live server is fine');
   await shot(boss, '23-admin-numbers');
   await audit(boss, 'the numbers page');
+  s.state.down = true; // the live server can't reach the database any more
+  await asha.run(J(() => window.__jam.socket.emit('chat:send', { text: 'is this kept?' }, () => {})));
+  await until(async () => !(await (await fetch(`${BASE}/readyz`)).json()).saving.ok, { what: 'the live server to notice' });
+  await button(boss, 'Rooms', '#adminTabs');
+  await button(boss, 'Numbers', '#adminTabs');
+  await boss.until(J(() => /can’t save history right now: \d+ .* waiting/.test(document.querySelector('.health')?.textContent || '')), 'the page to say what’s wrong');
+  check(true, 'and when it can’t save history, the page says so, even though its numbers don’t load either');
+  await shot(boss, '23-admin-trouble');
+  s.state.down = false;
+  await until(async () => (await (await fetch(`${BASE}/readyz`)).json()).saving.ok, { what: 'saving to be fine again', timeout: 20000 });
   await button(boss, 'Rooms', '#adminTabs');
   await boss.until(J(() => document.querySelector('#adminBody .row-item')), 'the rooms');
   await shot(boss, '24-admin-rooms');

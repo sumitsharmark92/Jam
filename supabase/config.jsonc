@@ -1,0 +1,14 @@
+// For Supabase's command line: deploying, and running the whole project on your own computer (npm run test:supabase).
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "humtaal",
+  "db": { "major_version": 17 },
+  // People who sign up don't have a token yet. The function checks everything itself.
+  "functions": { "account": { "verify_jwt": false } },
+  // What Humtaal doesn't use
+  "realtime": { "enabled": false },
+  "storage": { "enabled": false },
+  "studio": { "enabled": false },
+  "analytics": { "enabled": false },
+  "local_smtp": { "enabled": false }
+}

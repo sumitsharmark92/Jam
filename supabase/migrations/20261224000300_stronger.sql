@@ -17,6 +17,70 @@ create or replace function app.company(p_uid uuid, p_room uuid) returns setof ap
     where a.room_id = p_room and a.user_id = p_uid)
 $$;
 
+-- ---------- reading history ----------
+
+/* When somebody was in a room (or in every room), as stretches of time that don't overlap, however often they came back and on
+   however many devices. What they can read later is what was said in them; app.saw says the same about a single message. */
+create function app.stays(p_uid uuid, p_room uuid) returns table (room_id uuid, since timestamptz, last_at timestamptz) language sql stable set search_path = '' as $$
+  select r.room_id, lower(t.stay), upper(t.stay)
+  from (select v.room_id, range_agg(tstzrange(v.since, v.last_at, '[]')) as stays from app.visits v
+    where v.user_id = p_uid and v.since <= v.last_at and (p_room is null or v.room_id = p_room) group by v.room_id) r, unnest(r.stays) t (stay)
+$$;
+
+/* A page of old messages, newest first. It goes back stay by stay, and stops when nothing newer can come any more: a page costs
+   the same whether somebody has a hundred messages to look back on or a hundred thousand. */
+create or replace function app.history_chat(p_uid uuid, p jsonb) returns jsonb language plpgsql stable set search_path = '' as $$
+declare
+  v_before timestamptz := app.ts(p -> 'before');
+  v_like text := case when coalesce(p ->> 'q', '') <> '' then '%' || regexp_replace(left(p ->> 'q', 60), '([\\%_])', '\\\1', 'g') || '%' end;
+  v_page app.messages[] := array[]::app.messages[];
+  v record;
+begin
+  for v in select * from app.stays(p_uid, app.uuid(p ->> 'room')) s where s.since <= coalesce(v_before, 'infinity') order by s.last_at desc loop
+    exit when cardinality(v_page) = 60 and v_page[60].at > v.last_at;
+    v_page := array(select y.x from (
+        select x from unnest(v_page) x
+        union all
+        (select m from app.messages m where m.room_id = v.room_id and m.at between v.since and least(v.last_at, v_before)
+          and (v_before is null or (m.at, m.id) < (v_before, coalesce(p ->> 'before_id', '')))
+          and (v_like is null or m.text ilike v_like)
+          and not exists (select 1 from app.blocks b where b.user_id = p_uid and b.blocked = m.user_id)
+          order by m.at desc, m.id desc limit 60)) y (x)
+      order by (y.x).at desc, (y.x).id desc limit 60);
+  end loop;
+  return (select jsonb_build_object('ok', true, 'more', count(*) = 60, 'messages', coalesce(jsonb_agg(app.message(m, a)
+      || jsonb_build_object('mine', a.id = p_uid, 'room', m.room_id, 'roomName', r.name) order by m.at desc, m.id desc), '[]'))
+    from unnest(v_page) m join app.profiles a on a.id = m.user_id join app.rooms r on r.id = m.room_id);
+end $$;
+
+/* The same for songs. */
+create or replace function app.history_songs(p_uid uuid, p jsonb) returns jsonb language plpgsql stable set search_path = '' as $$
+declare
+  v_before timestamptz := app.ts(p -> 'before');
+  v_like text := case when coalesce(p ->> 'q', '') <> '' then '%' || regexp_replace(left(p ->> 'q', 60), '([\\%_])', '\\\1', 'g') || '%' end;
+  v_page app.plays[] := array[]::app.plays[];
+  v record;
+begin
+  for v in select * from app.stays(p_uid, app.uuid(p ->> 'room')) t where t.since <= coalesce(v_before, 'infinity') order by t.last_at desc loop
+    exit when cardinality(v_page) = 60 and v_page[60].at > v.last_at;
+    v_page := array(select y.x from (
+        select x from unnest(v_page) x
+        union all
+        (select s from app.plays s where s.room_id = v.room_id and s.at between v.since and least(v.last_at, v_before)
+          and (v_before is null or (s.at, s.id) < (v_before, coalesce(p ->> 'before_id', '')))
+          and (v_like is null or (s.song ->> 'title') || ' ' || coalesce(s.song ->> 'author', '') ilike v_like)
+          order by s.at desc, s.id desc limit 60)) y (x)
+      order by (y.x).at desc, (y.x).id desc limit 60);
+  end loop;
+  return (select jsonb_build_object('ok', true, 'more', count(*) = 60, 'songs', coalesce(jsonb_agg(app.play(s)
+      || jsonb_build_object('room', s.room_id, 'roomName', r.name) order by s.at desc, s.id desc), '[]'))
+    from unnest(v_page) s join app.rooms r on r.id = s.room_id);
+end $$;
+
+-- Postgres compiles a query first when it expects a lot of work. These are all small, so that took longer than the work itself:
+-- the owner's numbers came after 1.3 seconds instead of 0.1 (with a million messages).
+alter function app.api(text, jsonb) set jit = off;
+
 -- ---------- deleted messages ----------
 
 -- Messages that were deleted: only their random ids, for 31 days. The live servers take them out of rooms, also out of
@@ -66,7 +130,7 @@ end $$;
 create function app.place(p_ip text) returns text language plpgsql immutable set search_path = '' as $$
 declare v_ip inet;
 begin
-  v_ip := regexp_replace(lower(btrim(p_ip)), '^::ffff:(?=[0-9.]+$)', '');
+  v_ip := regexp_replace(lower(btrim(p_ip)), '^::ffff:(?=[0-9.]+$)', '')::inet;
   return coalesce(case when family(v_ip) = 6 then host(network(set_masklen(v_ip, 64))) else host(v_ip) end, 'unknown');
 exception when others then return 'unknown';
 end $$;
@@ -259,3 +323,8 @@ begin
   delete from app.gone where at < now() - interval '31 days';
   delete from app.removed where at < now() - interval '31 days';
 end $$;
+
+-- ---------- who may do what ----------
+
+-- Postgres lets everyone run a new function. These three are only for the functions behind the doors.
+revoke all on function app.stays(uuid, uuid), app.place(text), app.caller() from public, anon, authenticated;

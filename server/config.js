@@ -22,7 +22,7 @@ export const config = {
   secretFile: env.SECRET_FILE || '.jamroom-secret',
   // Accounts and saved history (Supabase, see supabase/README.md). The first two are public; the third is a secret of the live server.
   supabaseUrl: (env.SUPABASE_URL || '').replace(/\/+$/, ''),
-  supabaseKey: env.SUPABASE_PUBLISHABLE_KEY || '',
+  supabaseKey: (env.SUPABASE_PUBLISHABLE_KEY || '').trim(),
   recordKey: env.SUPABASE_RECORD_KEY || '',
   // Music
   youtubeKey: env.YOUTUBE_API_KEY || '',
@@ -53,6 +53,13 @@ export const config = {
   dropMs: num(env.JAM_DROP_MS, 12000),            // how long someone keeps their place after losing signal
   saveMs: num(env.JAM_SAVE_MS, 10000),            // how often what happened in rooms goes to the database
 };
+
+// The publishable key goes to every browser. A secret one opens the whole database, so with that one nothing is built or started.
+// Supabase's older keys all look alike: which kind it is stands in their middle part.
+const roleOf = key => { try { return JSON.parse(Buffer.from(key.split('.')[1], 'base64url')).role; } catch { return ''; } };
+if (config.supabaseKey.startsWith('sb_secret_') || !['', 'anon', undefined].includes(roleOf(config.supabaseKey))) {
+  throw new Error('SUPABASE_PUBLISHABLE_KEY holds a secret key. Use the publishable one, because this value goes to every browser. If the secret one was ever online, replace it in Supabase.');
+}
 
 export function iceServers() {
   const servers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];

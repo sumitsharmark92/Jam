@@ -3,6 +3,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import net from 'node:net';
 import { startSupabase } from './pretend-supabase.mjs';
 import { person, startServer, until } from './helpers.mjs';
 
@@ -85,4 +86,29 @@ test('a deploy while the database is asleep: the next server saves what the last
   const second = await start(PORT + 5);
   t.after(() => second.stop());
   await until(async () => (await readable('Asha', 'asleep')).length === 1, { what: 'her message' });
+});
+
+test('a mistake nobody expected: it saves, lets everyone go, and ends with an error so that the host starts it anew', { skip }, async () => {
+  // A timer that fails when it gets a signal: no message from a browser is involved, so nothing catches it.
+  const mistake = `data:text/javascript,${encodeURIComponent("process.on('SIGUSR2', () => setTimeout(() => { throw new Error('a mistake in a timer'); }));")}`;
+  const server = await start(PORT + 6, { NODE_OPTIONS: `--import ${mistake}` });
+  const asha = join(server, 'Asha');
+  await asha.create({ roomName: 'Mistake' });
+  assert.ok((await asha.ask('chat:send', { text: 'mistake: still here?' })).ok);
+  const early = net.connect(PORT + 6, '127.0.0.1'); // browsers and proxies open connections in advance, and it would be waited for, like a phone without signal
+  await new Promise(r => early.once('connect', r));
+  const gone = new Promise(r => asha.socket.once('disconnect', r)), ended = new Promise(r => server.child.once('exit', (code, signal) => r({ code, signal }))), t0 = Date.now();
+  server.child.kill('SIGUSR2');
+  assert.deepEqual(await ended, { code: 1, signal: null });
+  assert.ok(Date.now() - t0 < 2500, `it took ${Date.now() - t0} ms to end, and until then nobody can come back`);
+  await gone;
+  assert.equal(await count("app.messages where text like 'mistake:%'"), 1, 'it saved the message itself: no other copy was there to do it');
+});
+
+test('an address that’s taken already: it says so and ends, instead of waiting for nothing', { skip }, async t => {
+  const first = await start(PORT + 6);
+  t.after(() => first.stop());
+  const { status, stderr } = spawnSync(process.execPath, ['jamroom-server.js'], { env: { ...process.env, ...env(), LOG_LEVEL: 'error', PORT: String(PORT + 6) }, encoding: 'utf8', timeout: 9000 });
+  assert.equal(status, 1);
+  assert.match(stderr, /EADDRINUSE/);
 });

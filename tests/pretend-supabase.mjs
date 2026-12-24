@@ -1,6 +1,7 @@
 // A stand-in for a Supabase project, for tests: the project's real SQL in a real Postgres (PGlite, which runs inside
 // Node), the real sign-up function, and just enough of Supabase Auth's own answers to sign in with.
-// What it can't show is whether the genuine service behaves the same; tests/browser/live.mjs checks that online.
+// What it can't show is whether the genuine service behaves the same. For that, the same tests run against the real
+// thing in Docker: npm run test:supabase (real-supabase.mjs takes this file's place).
 import { PGlite } from '@electric-sql/pglite';
 import crypto from 'node:crypto';
 import { createServer } from 'node:http';
@@ -25,21 +26,35 @@ export const PUBLISHABLE = 'sb_publishable_test', SECRET = 'sb_secret_test', LIV
 const sha = t => crypto.createHash('sha256').update(t).digest('hex');
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 
-export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}) {
+/** Everything a test needs from a Supabase project, pretended or genuine. */
+export async function startSupabase(port) {
+  const s = process.env.REAL_SUPABASE ? await (await import('./real-supabase.mjs')).start() : await pretend(port);
+  return { ...s, ...people(s) };
+}
+
+/** Before the first test: the live server's key, and the owner's user ID and code. */
+export const SETTINGS = [
+  ["insert into app.keys (name, hash) values ('live', $1), ('owner', $2)", [sha(LIVE_KEY), sha(OWNER_CODE.replaceAll('-', ''))]],
+  ["insert into app.settings values ('owner_id', 'sumit') on conflict do nothing", []],
+];
+
+/** Makes tokens like Supabase Auth's, for whoever holds its private key. */
+export const signer = (url, kid, privateKey) => (u, session, signedIn, life = 3600) => {
+  const now = Math.floor(Date.now() / 1000);
+  const body = `${b64({ alg: 'ES256', kid, typ: 'JWT' })}.${b64({ iss: `${url}/auth/v1`, sub: u.id, aud: 'authenticated', exp: now + life, iat: now, email: u.email, app_metadata: u.raw_app_meta_data, user_metadata: {}, role: 'authenticated', aal: 'aal1', amr: [{ method: 'password', timestamp: Math.floor(new Date(signedIn).getTime() / 1000) }], session_id: session, is_anonymous: false })}`;
+  return `${body}.${crypto.sign('sha256', Buffer.from(body), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
+};
+
+async function pretend(port) {
   const db = new PGlite();
   await db.exec(AUTH);
   for (const file of SQL) await db.exec(file);
-  await db.query("insert into app.keys (name, hash) values ('live', $1), ('owner', $2)", [sha(LIVE_KEY), sha(OWNER_CODE.replaceAll('-', ''))]);
-  await db.query("insert into app.settings values ('owner_id', $1)", [ownerId]);
+  for (const [sql, values] of SETTINGS) await db.query(sql, values);
 
   const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const kid = crypto.randomUUID(), jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'ES256', use: 'sig' };
-  const url = `http://localhost:${port}`, state = { ttl, down: false, calls: [] };
-  const token = (u, session, signedIn, life = state.ttl) => {
-    const now = Math.floor(Date.now() / 1000);
-    const body = `${b64({ alg: 'ES256', kid, typ: 'JWT' })}.${b64({ iss: `${url}/auth/v1`, sub: u.id, aud: 'authenticated', exp: now + life, iat: now, email: u.email, app_metadata: u.raw_app_meta_data, user_metadata: {}, role: 'authenticated', aal: 'aal1', amr: [{ method: 'password', timestamp: Math.floor(new Date(signedIn).getTime() / 1000) }], session_id: session, is_anonymous: false })}`;
-    return `${body}.${crypto.sign('sha256', Buffer.from(body), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
-  };
+  const url = `http://localhost:${port}`, state = { down: false };
+  const token = signer(url, kid, privateKey);
   const claimsOf = req => {
     const t = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1];
     if (!t || !t.includes('.')) return null;
@@ -63,7 +78,7 @@ export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}
     const { rows: [s] } = await db.query('insert into auth.sessions (user_id, refresh) values ($1, $2) returning *', [u.id, refresh]);
     return tokens(u, s);
   };
-  const tokens = (u, s) => ({ access_token: token(u, s.id, s.signed_in), token_type: 'bearer', expires_in: state.ttl, expires_at: Math.floor(Date.now() / 1000) + state.ttl, refresh_token: s.refresh, user: { id: u.id, email: u.email, app_metadata: u.raw_app_meta_data } });
+  const tokens = (u, s) => ({ access_token: token(u, s.id, s.signed_in), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: s.refresh, user: { id: u.id, email: u.email, app_metadata: u.raw_app_meta_data } });
   const err = (status, code, msg) => [status, { code: status, error_code: code, msg }];
 
   async function handle(req, path, query, body) {
@@ -143,20 +158,24 @@ export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
     let out;
     try { out = await handle(req, u.pathname, u.searchParams, raw ? JSON.parse(raw) : {}); } catch (e) { out = [500, { message: e.message }]; }
-    state.calls.push(`${u.pathname}${u.search} ${out[0]}`);
     res.writeHead(out[0], { ...cors, 'content-type': 'application/json' });
     res.end(out[1] === null ? undefined : JSON.stringify(out[1]));
   });
   await new Promise(r => server.listen(port, r));
+  const hourAgo = id => db.query("update auth.sessions set signed_in = now() - interval '1 hour' where user_id = $1", [id]);
+  return { url, key: PUBLISHABLE, db, state, token, hourAgo, stop: async () => { server.closeAllConnections?.(); await new Promise(r => server.close(r)); await db.close(); } };
+}
 
-  const post = async (path, body, headers = {}) => { const r = await fetch(`${url}${path}`, { method: 'POST', headers: { apikey: PUBLISHABLE, 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }); return r.json().catch(() => null); };
+/** What people and the live server do, through the project's front door. */
+function people({ url, key }) {
+  const post = async (path, body, headers = {}) => { const r = await fetch(`${url}${path}`, { method: 'POST', headers: { apikey: key, 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }); return r.json().catch(() => null); };
   const made = new Map();
   /** Signs someone in by name, making the account the first time. Any name will do; the user ID is made from it. */
   async function sessionOf(name, { face = '', id: wanted = name } = {}) {
     const id = `${wanted}`.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 20).replace(/\.$/, '').padEnd(3, 'x') || `guest${made.size + 1}`;
     if (!made.has(id.toLowerCase())) { const r = await post('/functions/v1/account', { action: 'signup', username: id, password: `${id.toLowerCase()}-pass-1`, agree: true, name, face }); if (!r.ok && r.reason !== 'taken') throw new Error(r.error); made.set(id.toLowerCase(), true); }
     const t = await post('/auth/v1/token?grant_type=password', { email: `${id.toLowerCase()}@users.sumit-labs.me`, password: `${id.toLowerCase()}-pass-1` });
-    return { url, id: t.user.id, user: t.user.app_metadata.username, admin: false, access: t.access_token, refresh: t.refresh_token, until: Date.now() + (state.ttl - 60) * 1000 };
+    return { url, id: t.user.id, user: t.user.app_metadata.username, admin: false, access: t.access_token, refresh: t.refresh_token, until: Date.now() + 3540_000 };
   }
   /** A script for a browser window: whoever opens it is signed in from the start. */
   async function signedIn(name, options) {
@@ -164,13 +183,12 @@ export async function startSupabase(port, { ttl = 3600, ownerId = 'sumit' } = {}
     return `try { localStorage.getItem('jam:account') || localStorage.setItem('jam:account', ${JSON.stringify(JSON.stringify(session))}); } catch {}`;
   }
   return {
-    url, key: PUBLISHABLE, db, state, rpc, post, token, sessionOf, signedIn,
-    env: { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE, SUPABASE_RECORD_KEY: LIVE_KEY },
+    post, sessionOf, signedIn,
+    env: { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key, SUPABASE_RECORD_KEY: LIVE_KEY },
     signup: (username, password = `${username.toLowerCase()}-pass-1`, more = {}) => post('/functions/v1/account', { action: 'signup', username, password, agree: true, ...more }),
     recover: (username, code, password) => post('/functions/v1/account', { action: 'recover', username, code, password }),
     signin: (username, password = `${username.toLowerCase()}-pass-1`) => post('/auth/v1/token?grant_type=password', { email: `${username.toLowerCase()}@users.sumit-labs.me`, password }),
     api: (accessToken, action, args = {}) => post('/rest/v1/rpc/api', { action, args }, accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
-    record: (batch, key = LIVE_KEY) => post('/rest/v1/rpc/record', { key, batch }),
-    stop: async () => { server.closeAllConnections?.(); await new Promise(r => server.close(r)); await db.close(); },
+    record: (batch, liveKey = LIVE_KEY) => post('/rest/v1/rpc/record', { key: liveKey, batch }),
   };
 }
