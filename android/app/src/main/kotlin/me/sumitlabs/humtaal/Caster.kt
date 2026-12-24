@@ -155,10 +155,18 @@ class Caster(
     private fun lookAfter() {
         soon(500) { lookAfter() }
         rounds++
-        if (last == null) { if (rounds > 16) on.stopped(); return } // Android said yes, and then shows nothing at all
+        if (last == null) return if (rounds > 24) on.stopped() else if (rounds % 3 == 0) nudge() else Unit
         fit()
         if (packer.chip && rounds % 4 == 0) checkPacker()
         if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) frames.handler.post(::repeat)
+    }
+
+    /** Android said yes, but on a slow start it sometimes doesn't send a single picture. Another size for a moment, and it sets the capture up again. */
+    private fun nudge() {
+        val right = wanted()
+        size = if (size == right) right.first to right.second - 16 else right // (once pictures come, `fit` puts it right)
+        Log.i("Humtaal", "no picture yet: a nudge")
+        camera.changeCaptureFormat(size.first, size.second, quality.fps)
     }
 
     // ----- on the capture's own thread -----
