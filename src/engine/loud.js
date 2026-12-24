@@ -212,7 +212,7 @@ export function chirpAt(server) {
 }
 /** Asks for the microphone, raw: anything a phone does to make voices nicer would ruin the chirps. */
 export const openEar = async () => (await openMicrophone({ raw: true })).stream;
-/** Records until the last chirp and says how late each was: [{ id, off (ms), score }]. The recording is thrown away. */
+/** Records until the last chirp and says how late each was: [{ id, round, off (ms), score }]. The recording is thrown away. */
 export async function hearChirps(stream, { at, slot, passes, order }) {
   await ctx.audioWorklet.addModule('/ear.js');
   const mic = ctx.createMediaStreamSource(stream), ear = new AudioWorkletNode(ctx, 'ear'), parts = [];
@@ -220,7 +220,7 @@ export async function hearChirps(stream, { at, slot, passes, order }) {
   const mute = ctx.createGain();
   mute.gain.value = 0;
   mic.connect(ear).connect(mute).connect(ctx.destination); // connected, so every browser keeps it running
-  const turns = Array.from({ length: passes * order.length }, (_, i) => ({ id: order[i % order.length], at: at + i * slot }));
+  const turns = Array.from({ length: passes * order.length }, (_, i) => ({ id: order[i % order.length], round: Math.floor(i / order.length), at: at + i * slot }));
   await new Promise(r => setTimeout(r, turns.at(-1).at + slot - serverNow()));
   mic.disconnect(); ear.disconnect(); mute.disconnect();
   stream.getTracks().forEach(t => t.stop());
@@ -229,7 +229,7 @@ export async function hearChirps(stream, { at, slot, passes, order }) {
   const rate = ctx.sampleRate, t0 = parts[0].from, last = parts.at(-1), all = new Float32Array(Math.round((last.from - t0) * rate) + last.sound.length);
   for (const p of parts) all.set(p.sound, Math.max(0, Math.min(all.length - p.sound.length, Math.round((p.from - t0) * rate))));
   const expected = turns.map(t => (t.at - middle(page) + middle(madeAt)) / 1000 - t0);
-  return findChirps(all, rate, expected).map((f, i) => f && { id: turns[i].id, off: (f.at - expected[i]) * 1000, score: f.score }).filter(Boolean);
+  return findChirps(all, rate, expected).map((f, i) => f && { id: turns[i].id, round: turns[i].round, off: (f.at - expected[i]) * 1000, score: f.score }).filter(Boolean);
 }
 /** This phone turned out to be late (+) or early (-) by this much. */
 export function adjustTrim(ms) {

@@ -57,18 +57,35 @@ export function findChirps(recording, rate, expected, { reach = 0.3, clear = 0.1
     return score < clear ? null : { at: (a + first + (bend ? (0.5 * (l - r)) / bend : 0)) / RATE, score };
   });
 }
+const average = list => list.reduce((a, b) => a + b, 0) / list.length;
+/** What most of these numbers have in common, and at least two of them. */
+function shared(numbers, agree) {
+  let most = [];
+  for (const from of numbers) {
+    const near = numbers.filter(n => n >= from && n - from <= agree);
+    if (near.length > most.length) most = near;
+  }
+  return most.length > 1 ? average(most) : 0;
+}
 /**
  * From the chirps that were heard to what each phone must change.
- * heard: [{ id, off }] with off = how much later than planned it sounded, in ms (one entry per chirp).
+ * heard: [{ id, round, off }] with off = how much later than planned it sounded, in ms (one entry per chirp).
+ * ids: the phones, in the order of their turns.
  * Returns { trims: { id: ms }, apart, missing }. A phone whose own two chirps disagree isn't trusted.
+ *
+ * A recording can slip: now and then the listening phone is too busy for a moment, and from then on everyone seems 10 ms later.
+ * That says nothing about the phones. So if some don't fit, look for the turn after which at least two changed by the same.
  */
 export function trimsFrom(heard, ids, { agree = 6 } = {}) {
-  const offs = new Map();
-  for (const id of ids) {
-    const mine = heard.filter(h => h.id === id).map(h => h.off);
-    if (!mine.length) continue;
-    const mean = mine.reduce((a, b) => a + b, 0) / mine.length;
-    if (Math.max(...mine) - Math.min(...mine) <= agree) offs.set(id, mean);
+  const chirps = ids.map((id, i) => ({ id, all: heard.filter(h => h.id === id).map(h => ({ turn: h.round * ids.length + i, off: h.off })) }));
+  /** How late each phone is that can be trusted, if the recording slipped by this much before this turn. */
+  const placed = (turn, slip) => new Map(chirps.map(({ id, all }) => [id, all.map(c => c.off - (c.turn < turn ? 0 : slip))])
+    .filter(([, offs]) => offs.length && Math.max(...offs) - Math.min(...offs) <= agree).map(([id, offs]) => [id, average(offs)]));
+  let offs = placed(0, 0);
+  for (let turn = 1; turn <= Math.max(...heard.map(h => h.round)) * ids.length + ids.length - 1 && offs.size < ids.length; turn++) {
+    const changes = chirps.map(({ all }) => [all.filter(c => c.turn < turn), all.filter(c => c.turn >= turn)].map(l => average(l.map(c => c.off)))).map(([a, b]) => b - a).filter(Number.isFinite);
+    const other = placed(turn, shared(changes, agree));
+    if (other.size > offs.size) offs = other;
   }
   const all = [...offs.values()].sort((a, b) => a - b), mid = all.length ? (all[(all.length - 1) >> 1] + all[all.length >> 1]) / 2 : 0;
   return { trims: Object.fromEntries([...offs].map(([id, off]) => [id, off - mid])), apart: all.length ? all.at(-1) - all[0] : 0, missing: ids.filter(id => !offs.has(id)) };

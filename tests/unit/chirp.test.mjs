@@ -33,12 +33,25 @@ test('silence, noise and music aren’t mistaken for a chirp', () => {
   const tune = Float32Array.from({ length: rate * 2 }, (_, i) => 0.4 * Math.sin((2 * Math.PI * 2500 * i) / rate) + 0.3 * Math.sin((2 * Math.PI * 440 * i) / rate));
   assert.deepEqual(findChirps(tune, rate, [0.5, 1.2]), [null, null]);
 });
+/** What was heard: for each round, how late every phone was (null: not heard). */
+const rounds = (ids, ...all) => all.flatMap((offs, round) => offs.flatMap((off, i) => (off === null ? [] : [{ id: ids[i], round, off }])));
 test('what each phone has to change: late phones play earlier, and a phone that contradicts itself is left alone', () => {
-  const { trims, apart, missing } = trimsFrom([{ id: 'a', off: 40 }, { id: 'b', off: 100 }, { id: 'c', off: 44 }, { id: 'a', off: 41 }, { id: 'b', off: 101 }, { id: 'c', off: 43 }, { id: 'd', off: 10 }, { id: 'd', off: 90 }], ['a', 'b', 'c', 'd', 'e']);
-  assert.deepEqual(trims, { a: -3, b: 57, c: 0 });
-  assert.equal(apart, 60);
+  const { trims, apart, missing } = trimsFrom(rounds('abcde', [40, 100, 44, 10], [41, 101, 43, 90]), [...'abcde']);
+  assert.deepEqual(Object.fromEntries(Object.entries(trims).map(([id, ms]) => [id, Math.round(ms * 10) / 10])), { a: -3, b: 57, c: 0 }); // (the server passes on tenths)
+  assert.equal(Math.round(apart), 60);
   assert.deepEqual(missing, ['d', 'e']);
   assert.deepEqual(trimsFrom([], ['a']), { trims: {}, apart: 0, missing: ['a'] });
+});
+test('a recording that slips a little halfway doesn’t matter: what counts is how the phones relate to each other', () => {
+  const between = trimsFrom(rounds('abc', [34, 94, 9], [44, 104, 19]), [...'abc']);
+  assert.deepEqual(between, { trims: { a: 0, b: 60, c: -25 }, apart: 85, missing: [] });
+  assert.deepEqual(trimsFrom(rounds('ab', [5, 25], [-15, 5]), [...'ab']), { trims: { a: -10, b: 10 }, apart: 20, missing: [] }, 'two phones, and the other way');
+  assert.deepEqual(trimsFrom(rounds('abcd', [34, 94, 9, null], [44, 104, 19, 44]), [...'abcd']).trims, { a: 0, b: 60, c: -25, d: 0 }, 'also for one that was heard only after it');
+  assert.deepEqual(trimsFrom(rounds('abc', [34, 94, 9], [34, 104, 19]), [...'abc']), between, 'in the middle of the second round');
+  assert.deepEqual(trimsFrom(rounds('abc', [34, 94, 19], [44, 104, 19]), [...'abc']), between, 'in the middle of the first');
+  // When only one phone changed, it could just as well be that phone. Better no answer than a wrong one.
+  assert.deepEqual(trimsFrom(rounds('abc', [34, 94, 9], [34, 94, 19]), [...'abc']), { trims: { a: -30, b: 30 }, apart: 60, missing: ['c'] });
+  assert.deepEqual(trimsFrom(rounds('ab', [0, 20], [0, 30]), [...'ab']).missing, ['b']);
 });
 test('the chirp itself is short, soft at its ends and within the range phone speakers play well', () => {
   const c = makeChirp(48000);

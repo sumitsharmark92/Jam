@@ -367,14 +367,19 @@ await section('Loud mode', async () => {
       return out.stream;
     };
   }));
-  await phone.tap('#loudTune');
-  await host.until(J(() => document.querySelector('#loudNote').textContent.includes('Lining up')), 'the quiet');
-  if (process.env.SHOTS) { await wait(2700); await phone.shot(`${process.env.SHOTS}/loud-tune.png`); }
-  await host.until(J(() => document.querySelector('#loudNote').textContent.includes('lined up')), 'the result', 15000)
-    .catch(async e => { throw new Error(`${e.message}. It says “${await host.text('#loudNote')}” and heard ${await phone.run(J(() => JSON.stringify(window.__jam.loud.heard?.map(h => Math.round(h.off)))))}`); });
-  const trims = await Promise.all(all.map(p => p.run(J(() => window.__jam.loud.trim))));
-  check(Math.abs(trims[0]) < 1.5 && Math.abs(trims[1] - 60) < 1.5 && Math.abs(trims[2] + 25) < 1.5, 'one phone listens, hears who’s late, and everyone shifts by the right amount', trims.map(t => `${t.toFixed(1)} ms`).join(', '));
-  check((await host.text('#loudNote')).startsWith('3 phones lined up. They were 85 ms apart'), 'and says what it found', await host.text('#loudNote'));
+  // Chrome drops 10 ms of a recording now and then. Lining up sees through that, unless it's in the first or the last turn. Then it says so, and people try again.
+  let said = '', tries = 0;
+  while (!said.startsWith('3 phones') && tries < 3) {
+    if (tries++) for (const p of all) await p.run(J(() => { window.__jam.loud.trim = 0; })); // (what the pretend microphone hears doesn't move along)
+    await phone.tap('#loudTune');
+    await host.until(J(() => document.querySelector('#loudNote').textContent.includes('Lining up')), 'the quiet');
+    if (process.env.SHOTS) { await wait(2700); await phone.shot(`${process.env.SHOTS}/loud-tune.png`); }
+    await host.until(J(() => !document.querySelector('#loudNote').textContent.includes('Lining up')), 'the result', 15000);
+    said = await host.text('#loudNote');
+  }
+  const trims = await Promise.all(all.map(p => p.run(J(() => window.__jam.loud.trim)))), heard = await phone.run(J(() => window.__jam.loud.heard?.map(h => Math.round(h.off)).join(' ')));
+  check(Math.abs(trims[0]) < 1.5 && Math.abs(trims[1] - 60) < 1.5 && Math.abs(trims[2] + 25) < 1.5, 'one phone listens, hears who’s late, and everyone shifts by the right amount', `${trims.map(t => `${t.toFixed(1)} ms`).join(', ')}; heard ${heard}${tries > 1 ? `, try ${tries}` : ''}`);
+  check(said.startsWith('3 phones lined up. They were 85 ms apart'), 'and says what it found', said);
   await host.run(J(() => window.__jam.socket.emitWithAck('player:seek', { position: 1 }))); // plenty of song left for what follows
   await wait(3500);
   const [a, b, d] = await Promise.all(all.map(startedAt));
