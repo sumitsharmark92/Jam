@@ -87,7 +87,7 @@ const shows = (p, colour, timeout = 15000) => until(async () => (await watching(
 const openTicket = t => shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://screen?ticket=${encodeURIComponent(t)}'`);
 /** A tap on the app's icon: opens it, or brings it back as it was. */
 const icon = () => shell(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${APP}/.HomeActivity`);
-const sharingNow = async () => (await shell(`dumpsys activity services ${APP}`)).includes('ScreenService');
+const sharingNow = async () => /ScreenService[\s\S]*isForeground=true/.test(await shell(`dumpsys activity services ${APP}/.ScreenService`));
 /** Everything the phone wrote down about crashes, and on request what our app and the parts it uses said last. */
 const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
 const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(Humtaal|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor/.test(l)).slice(-30).map(l => `     ${l.slice(0, 220)}`).join('\n');
@@ -158,6 +158,7 @@ await part('Sharing the whole screen', async () => {
     await shell('svc wifi disable');
     const t2 = Date.now(); await wait(1500); await stage(RED); await shows(bilal, 'red', 40000); await shows(kabir, 'red', 20000);
     check(true, 'Wi-Fi goes away and mobile data takes over: it goes on by itself', `${((Date.now() - t2) / 1000).toFixed(1)} s`);
+    console.log((await adb('logcat', '-d', '-v', 'time')).split('\n').filter(l => /I\/Humtaal|connectivity changed|StageActivity.*from uid|setWifiEnabled/.test(l)).slice(-26).map(l => `     ${l.slice(6, 150)}`).join('\n'));
     await shell('svc wifi enable'); await wait(6000);
     await stage(GREEN); await shows(bilal, 'green', 40000);
     check(true, 'and back again');
@@ -226,7 +227,7 @@ const browser = (await shell('dumpsys package com.android.chrome')).match(/versi
 await part('The site inside the app', async () => {
   if (!browser || Number(browser) < 111) return console.log(`  --   this phone’s Chrome is ${browser || 'missing'}, too old for the site. Skipped`);
   // Chrome on a fresh phone wants to be introduced first, and the site of this test has no certificate.
-  await shell(`echo "chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors-spki-list=${print} --disable-digital-asset-link-verification-for-url=${SAFE}" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; am force-stop com.android.chrome; pm grant ${APP} android.permission.POST_NOTIFICATIONS`).catch(() => {});
+  await shell(`echo "chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors-spki-list=${print} --disable-features=AutoupgradeMixedContent --disable-digital-asset-link-verification-for-url=${SAFE}" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; am force-stop com.android.chrome; pm grant ${APP} android.permission.POST_NOTIFICATIONS`).catch(() => {});
   await icon(); await wait(900); await shot('opening');
   await adb('forward', 'tcp:9377', 'localabstract:chrome_devtools_remote');
   const tab = await until(async () => { try { return (await (await fetch('http://127.0.0.1:9377/json')).json()).find(t => t.type === 'page' && t.url.startsWith(SAFE)); } catch { return null; } }, { what: 'the site in the app', timeout: 60000 });
@@ -252,7 +253,7 @@ await part('The site inside the app', async () => {
   await page.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'music on the phone', 20000);
   const kabir = await inRoom('Kabir', await page.run(J(() => window.__jam.S.roomCode)));
   await shot('a-room-in-the-app');
-  await finger('#roomMenuBtn');
+  await finger('#roomMenuBtn'); await wait(1500); // (it slides in)
   await tap(/^Share your screen$/, 'the room’s menu');
   await sees(/^Share your screen with “Priya’s room”\?$/, 'the app’s question, opened by the page');
   await shot('asked-from-the-page');

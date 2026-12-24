@@ -40,7 +40,7 @@ class Show(private val context: Context, private val consent: Intent, private va
 
     private val live: Live = Live(context.http, BuildConfig.LIVE, work, object : Live.Listener {
         override fun up() = comeIn()
-        override fun down() { show(state.copy(line = false)); giveUpAfter(5 * 60_000) }
+        override fun down() { Log.i("Humtaal", "no line"); show(state.copy(line = false)); giveUpAfter(5 * 60_000) }
         override fun said(event: String, data: JSONObject) {
             when (event) {
                 "rtc:signal" -> data.optJSONObject("data")?.let { caster?.heard(data.optString("from"), it) }
@@ -52,7 +52,7 @@ class Show(private val context: Context, private val consent: Intent, private va
     private val networks = context.getSystemService(ConnectivityManager::class.java)
     private val moved = object : ConnectivityManager.NetworkCallback() {
         private var was: Network? = null
-        override fun onAvailable(network: Network) { val new = was != null && was != network; was = network; if (new) soon { live.again() } }
+        override fun onAvailable(network: Network) { val new = was != null && was != network; was = network; if (new) soon { Log.i("Humtaal", "another network"); live.again() } }
         override fun onCapabilitiesChanged(network: Network, can: NetworkCapabilities) {
             val costs = !can.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
             soon { if (costs != mobileData) { mobileData = costs; caster?.onMobileData(costs) } }
@@ -77,6 +77,7 @@ class Show(private val context: Context, private val consent: Intent, private va
             over -> {}
             r == null -> soon(2_000) { if (!state.line) live.again() }
             r.optBoolean("ok") -> {
+                Log.i("Humtaal", "in the room")
                 pass = r.getString("pass")
                 patience?.cancel(false)
                 show(state.copy(room = r.getString("room"), line = true))

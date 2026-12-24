@@ -81,6 +81,7 @@ class Caster(
         override fun onIceCandidate(c: IceCandidate) = soon { if (alive()) on.say(id, JSONObject().put("kind", "ice").put("candidate", JSONObject().put("candidate", c.sdp).put("sdpMid", c.sdpMid).put("sdpMLineIndex", c.sdpMLineIndex))) }
         override fun onConnectionChange(state: PeerConnectionState) = soon {
             if (!alive()) return@soon
+            Log.i("Humtaal", "a viewer: $state")
             count()
             when (state) {
                 PeerConnectionState.CONNECTED -> { tries = 0; limit() }
