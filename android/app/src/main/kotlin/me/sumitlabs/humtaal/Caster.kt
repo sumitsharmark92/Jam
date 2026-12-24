@@ -155,7 +155,7 @@ class Caster(
     private fun lookAfter() {
         soon(500) { lookAfter() }
         fit()
-        if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) frames.forceFrame()
+        if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) { Log.i("Humtaal", "nothing new for ${(System.nanoTime() - lastFrame) / 1_000_000} ms, in use: ${frames.isTextureInUse}"); frames.forceFrame() }
     }
 
     fun heard(from: String, data: JSONObject) {

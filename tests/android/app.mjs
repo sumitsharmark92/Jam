@@ -112,7 +112,7 @@ const codecs = async () => {
   const all = (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n'), short = (l, n) => `     ${l.slice(6, n)}`;
   const said = all.filter(l => /\/(CCodec\w*|MediaCodec|GraphicBufferSource|C2Soft\w*|Codec2\w*|C2\w*|InputSurface\w*|BufferQueue\w*|SurfaceUtils|BLAST\w*) *\(/.test(l) && !/chromium|surfaceflinger/i.test(l)).slice(-40);
   const rtc = all.filter(l => /\/(libjingle|rtc|webrtc) *\(/i.test(l) && /encod|paus|suspend|drop|overuse|min_bitrate|allocat/i.test(l)).slice(-45);
-  return [...said, ...rtc].map(l => short(l, 260)).join('\n') + '\n' + all.filter(l => /I\/Humtaal.* < /.test(l)).map(l => short(l, 900)).join('\n');
+  return [...said.slice(-6), ...rtc].map(l => short(l, 260)).join('\n') + '\n' + all.filter(l => /I\/Humtaal|HardwareVideoEncoder/.test(l)).slice(-110).map(l => short(l, 700)).join('\n');
 };
 /** Mistakes that the app noticed itself and went on from. */
 const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
