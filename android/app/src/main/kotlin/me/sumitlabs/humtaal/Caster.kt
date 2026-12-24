@@ -112,17 +112,15 @@ class Caster(
     private var over = false
     @Volatile private var lastFrame = 0L
 
+    init { PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions()) } // before anything else of it
     private val egl = EglBase.create()
     private val packer = packing(egl.eglBaseContext)
     private val ears: JavaAudioDeviceModule? = sound?.let {
         JavaAudioDeviceModule.builder(context).setAudioBufferCallback(it).setInputSampleRate(SOUND_RATE).setUseStereoInput(true)
             .setUseHardwareAcousticEchoCanceler(false).setUseHardwareNoiseSuppressor(false).createAudioDeviceModule().apply { setAudioRecordEnabled(false) } // no microphone
     }
-    private val factory: PeerConnectionFactory = run {
-        PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions())
-        PeerConnectionFactory.builder().setVideoEncoderFactory(packer).setVideoDecoderFactory(SoftwareVideoDecoderFactory())
-            .apply { ears?.let(::setAudioDeviceModule) }.createPeerConnectionFactory()
-    }
+    private val factory: PeerConnectionFactory = PeerConnectionFactory.builder().setVideoEncoderFactory(packer).setVideoDecoderFactory(SoftwareVideoDecoderFactory())
+        .apply { ears?.let(::setAudioDeviceModule) }.createPeerConnectionFactory()
     private val setup = PeerConnection.RTCConfiguration(ways.map { PeerConnection.IceServer.builder(it.urls).setUsername(it.user).setPassword(it.password).createIceServer() }).apply {
         sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY // finds new ways by itself when the phone changes networks

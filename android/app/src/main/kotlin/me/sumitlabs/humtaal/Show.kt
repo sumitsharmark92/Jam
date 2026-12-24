@@ -99,7 +99,7 @@ class Show(private val context: Context, private val consent: Intent, private va
             override fun watching(people: Int) = show(state.copy(watching = people))
             override fun stopped() { live.say("screen:stop"); end("locked") }
         }).also { it.onMobileData(mobileData); it.start() }
-    } catch (e: RuntimeException) { // Android took its yes back in the meantime
+    } catch (e: Throwable) { // Android took its yes back in the meantime, or something doesn't work on this phone: either way, nobody should wait for a picture
         Log.w("Humtaal", "capture", e)
         live.say("screen:stop")
         end("locked")
