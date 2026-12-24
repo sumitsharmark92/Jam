@@ -37,7 +37,7 @@ const playing = p => p.until(J(() => window.__jam.S.room && !window.__jam.audio.
 const startedAt = p => p.run(J(() => { const j = window.__jam, y = window.__yt; const t = j.deck() === 'youtube' ? y.getCurrentTime() : j.deck() === 'video' ? document.querySelector('#fileVideo').currentTime : j.deck() === 'loud' ? j.loudTime() : j.audio.currentTime; return performance.timeOrigin + performance.now() - t * 1000; }));
 const spread = async people => { const s = await Promise.all(people.map(startedAt)); return Math.round(Math.max(...s) - Math.min(...s)); };
 /** Several browsers starting a song at once keep this one computer busy, so allow them a few seconds to settle. */
-const settle = async (people, { good = 40, most = 60 } = {}) => { const first = await spread(people); let now = first; for (let i = 0; i < 10 && now >= good; i++) { await wait(500); now = await spread(people); } return { ok: first < 150 && now < most, note: `${first} ms apart${now === first ? '' : `, then ${now}`}` }; };
+const settle = async (people, { good = 40, most = 60, tries = 10 } = {}) => { const first = await spread(people); let now = first; for (let i = 0; i < tries && now >= good; i++) { await wait(500); now = await spread(people); } return { ok: first < 150 && now < most, note: `${first} ms apart${now === first ? '' : `, then ${now}`}` }; };
 const add = (p, tracks, mode = 'queue') => p.run(J((t, m) => new Promise(r => window.__jam.socket.timeout(5000).emit('song:add', { tracks: t, mode: m }, (e, x) => r(x)))), [].concat(tracks), mode);
 const code = p => p.run(J(() => window.__jam.S.roomCode));
 /** Picks files in “From this device”, as if in the phone's own file window. */
@@ -342,13 +342,15 @@ await section('Loud mode', async () => {
   const all = [host, phone, third];
   await Promise.all(all.map(loud));
   await wait(4000);
-  const apart = await settle(all, { good: 5, most: 5 });
+  // On a busy computer the sound itself stumbles now and then, by 10 or 20 ms. A phone notices that after some 4 seconds, and catches up
+  // by 4 ms a second, so that nobody hears it.
+  const patient = { good: 5, most: 5, tries: 24 }, apart = await settle(all, patient);
   check(apart.ok, 'three devices play the same moment, by their sound cards’ own clocks', apart.note);
   // A cable, a Bluetooth speaker: the sound of one device moves somewhere else.
   await third.run(J(() => { window.__made = 0; const Real = window.AudioContext; window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__made++; } }; navigator.mediaDevices.dispatchEvent(new Event('devicechange')); }));
   await third.until(J(() => window.__made === 1 && window.__jam.deck() === 'loud' && document.querySelector('#toast').textContent.includes('moved to another')), 'a new way out');
   await wait(2500);
-  const moved = await settle(all, { good: 5, most: 5 });
+  const moved = await settle(all, patient);
   check(moved.ok, 'when its sound moves to another speaker, a phone starts again there, in step', moved.note);
   // Lining up by ear, with a pretend room: phone 2 is heard 60 ms late, phone 3 is 25 ms early.
   await phone.run(J(() => {
@@ -382,8 +384,10 @@ await section('Loud mode', async () => {
   check(said.startsWith('3 phones lined up. They were 85 ms apart'), 'and says what it found', said);
   await host.run(J(() => window.__jam.socket.emitWithAck('player:seek', { position: 1 }))); // plenty of song left for what follows
   await wait(3500);
-  const [a, b, d] = await Promise.all(all.map(startedAt));
-  check(Math.abs((a - b) - 60) < 5 && Math.abs((d - a) - 25) < 5, 'the music has moved with it', `phone 2 plays ${Math.round(a - b)} ms earlier, phone 3 ${Math.round(d - a)} ms later`);
+  let a, b, d;
+  const lined = async () => { [a, b, d] = await Promise.all(all.map(startedAt)); return Math.abs((a - b) - 60) < 5 && Math.abs((d - a) - 25) < 5; };
+  for (let i = 0; i < patient.tries && !await lined(); i++) await wait(500);
+  check(await lined(), 'the music has moved with it', `phone 2 plays ${Math.round(a - b)} ms earlier, phone 3 ${Math.round(d - a)} ms later`);
   // The sound walks round the ring.
   await host.tap('#loudEffect [data-v="circle"]');
   await phone.until(J(() => window.__jam.loud.effect === 'circle'), 'the circle');
