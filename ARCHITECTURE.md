@@ -102,6 +102,8 @@ A laptop's browser can share its screen. No browser on a phone can, so the Andro
 3. Then the app comes into the room **on a connection of its own** (`server/rooms/screen.js`). It isn't a person: it isn't counted, it's told nothing of what is said, and it may do nothing but show this one screen. Android can close the browser meanwhile, and the picture goes on.
 4. To the friends' browsers it looks like a laptop that shares: the same introductions, then picture and sound straight from the phone to each of them (WebRTC).
 
+The phone sends the picture to each viewer by itself, so it sends less to each when more people watch, and half on mobile data. When its network is cut and another takes over, everyone gets a new connection at once, and the picture is back in about a second.
+
 The share keeps its name through a lost signal or a change of network, with a pass it got when it came in. When it's really over, everyone hears the same message, whether the person tapped Stop, left the room, or the phone ran out of battery.
 
 ## A planned party needs no server memory

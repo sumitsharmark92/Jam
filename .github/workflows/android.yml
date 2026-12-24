@@ -43,6 +43,12 @@ jobs:
       - run: ./gradlew --console=plain lintRelease assembleRelease bundleRelease
         working-directory: android
       - run: sha256sum android/app/build/outputs/apk/release/*.apk android/app/build/outputs/bundle/release/*.aab # building it at home gives the same file
+      - name: Sign one with a throwaway key, only to try it on a virtual phone
+        run: |
+          keytool -genkeypair -keystore throwaway.jks -storetype PKCS12 -alias any -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway -storepass throwaway
+          $ANDROID_HOME/build-tools/36.0.0/apksigner sign --ks throwaway.jks --ks-pass pass:throwaway --out as-people-get-it.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - uses: actions/upload-artifact@v6
+        with: { name: throwaway, path: as-people-get-it.apk, retention-days: 2 }
       - uses: actions/upload-artifact@v6
         with: { name: not signed, path: "android/app/build/outputs/apk/release/*.apk\nandroid/app/build/outputs/bundle/release/*.aab", retention-days: 30 }
       - if: failure()
@@ -50,7 +56,7 @@ jobs:
         with: { name: what the checks say, path: android/app/build/reports, retention-days: 7 }
 
   phone:
-    needs: build
+    needs: [build, release]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -61,13 +67,14 @@ jobs:
           - { api: 34, image: google_apis }
           - { api: 30, image: default }
           - { api: 26, image: default } # the oldest that works: Android 8
+          - { api: 35, image: google_apis, real: true } # the app as people get it, with the real site
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci && npm run build
       - uses: actions/download-artifact@v7
-        with: { name: for tests }
+        with: { name: "${{ matrix.real && 'throwaway' || 'for tests' }}" }
       - name: Start a virtual phone
         env: { ANDROID_AVD_HOME: /home/runner/avd }
         run: |
@@ -83,7 +90,10 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           $ANDROID_HOME/platform-tools/adb devices
-      - run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures
+      - if: matrix.real
+        run: node tests/android/real.mjs as-people-get-it.apk pictures
+      - if: ${{ !matrix.real }}
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures
         env: { PICTURES_IN_LOG: 1 }
       - if: always()
         uses: actions/upload-artifact@v6

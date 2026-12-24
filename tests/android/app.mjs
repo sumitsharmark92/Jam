@@ -257,7 +257,7 @@ await part('The site inside the app', async () => {
     const spot = J((s, w) => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && (!w || x.textContent.trim() === w)); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; });
     await until(() => page.run(spot, selector, words), { what: `${words || selector} on the page`, timeout: 15000 });
     await wait(1200); // it may still be sliding in
-    web = (await look()).find(n => n.kind === 'android.webkit.WebView')?.box || web; // (while music plays, some phones can't say)
+    web ||= (await look()).find(n => n.kind === 'android.webkit.WebView').box; // (once is enough: while music plays, some phones take a minute to say)
     const at = await page.run(spot, selector, words);
     await tapAt(web[0] + at[0], web[1] + at[1]);
   };

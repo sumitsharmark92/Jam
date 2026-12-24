@@ -6,6 +6,8 @@ Listen together: the same song at the same second on every phone, even with the 
 
 ![A room on a phone](public/screens/room.png)
 
+**[An Android app](android/README.md)** shows the site full screen and can share your phone's whole screen, live for the room.
+
 ## What it does
 
 **It keeps playing with the phone locked.** The server keeps the time, not somebody's phone, and the next songs are already on your device. So music carries on in your pocket, in another app, through a tunnel, and even while the server restarts. Play, pause and skip work from the lock screen.
@@ -28,7 +30,8 @@ Listen together: the same song at the same second on every phone, even with the 
 - **Radio shows:** talk over the music while everyone listens; listeners can ask to speak
 - **Dance floor:** everyone in the room as a dancer, with the DJ at the decks. Good on a TV
 - **Films you all have:** each person picks their own copy, and they play in step, with chat over the picture
-- Chat, voice, screen sharing from a laptop, Guess the Song, a big-screen party view, and a recap at the end
+- **Your screen, live:** share it from a laptop's browser, or your phone's whole screen with its sound from the Android app
+- Chat, voice, Guess the Song, a big-screen party view, and a recap at the end
 
 **Your account keeps your things:** the rooms you've been in with their chats and songs for one year, your liked songs, playlists and friends, on every device you sign in on. It needs a user ID and a password, no email and no phone number. A recovery code gets you back in if you forget the password.
 
@@ -69,6 +72,8 @@ npm run test:docker    # the Docker image: starts it, kills it with people in a 
 npm run test:supabase  # accounts on the genuine Supabase, in Docker, and a backup brought back
 ```
 
+The Android app has its own tests, on virtual phones: see [android/README.md](android/README.md).
+
 On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Results from the last full run are in [AUDIT.md](AUDIT.md).
 
 ## Good to know
@@ -78,8 +83,8 @@ On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Resu
 - **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste one of their links and Humtaal searches for the song by name instead.
 - **Voice, radio shows and screen sharing connect people directly.** A few strict office and college networks block that. A TURN server fixes it (`TURN_URL`).
 - **A radio show has up to 30 listeners per speaker,** because each speaker's own phone sends their voice.
-- **Streaming films can't be shared.** Netflix, Prime Video and others lock their videos, so Humtaal plays files that everyone has.
+- **Streaming films can't be shared.** Netflix, Prime Video and others lock their videos. A shared screen shows them black, so Humtaal plays files that everyone has.
 
 ## Find your way around
 
-[PRODUCT.md](PRODUCT.md) is what Humtaal is for and where it's going. [ARCHITECTURE.md](ARCHITECTURE.md) is the map of the code and how to add a feature. [supabase/README.md](supabase/README.md) is the database. [DEPLOY.md](DEPLOY.md) is how the site is hosted, how to update it, and how to undo an update. [AUDIT.md](AUDIT.md) is what was tested and what wasn't.
+[PRODUCT.md](PRODUCT.md) is what Humtaal is for and where it's going. [ARCHITECTURE.md](ARCHITECTURE.md) is the map of the code and how to add a feature. [supabase/README.md](supabase/README.md) is the database. [android/README.md](android/README.md) is the Android app. [DEPLOY.md](DEPLOY.md) is how the site is hosted, how to update it, and how to undo an update. [AUDIT.md](AUDIT.md) is what was tested and what wasn't.
