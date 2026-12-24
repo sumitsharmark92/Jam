@@ -7,7 +7,6 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Bundle
-import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import kotlin.math.PI
@@ -28,10 +27,7 @@ class StageActivity : Activity() {
     override fun onDestroy() { tone?.release(); super.onDestroy() }
 
     private fun play(intent: Intent) {
-        intent.getStringExtra("chip")?.let { chip -> Packer.trying = chip; PretendChip.finish = chip == "finish"; Packer.withChip = { PretendChip(it, delivers = chip != "broken", direct = chip != "copies") } }
-        if (intent.getBooleanExtra("threads", false)) { // what everyone in the video library is doing right now, for when nothing moves
-            for ((thread, at) in Thread.getAllStackTraces()) if (at.any { "webrtc" in it.className }) Log.i("Humtaal", "${thread.name}: ${at.take(16).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }}")
-        }
+        intent.getStringExtra("chip")?.let { chip -> Packer.withChip = { PretendChip(it, delivers = chip == "works") } }
         findViewById<View>(android.R.id.content).setBackgroundColor(Color.parseColor(intent.getStringExtra("colour") ?: "#000000"))
         val hz = intent.getIntExtra("tone", 0)
         if (hz == 0) return

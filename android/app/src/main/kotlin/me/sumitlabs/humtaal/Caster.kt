@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjection
-import android.opengl.GLES20
 import android.os.Build
 import android.util.Log
 import android.view.Display
@@ -29,6 +28,7 @@ import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SoftwareVideoDecoderFactory
 import org.webrtc.SurfaceTextureHelper
+import org.webrtc.TextureBufferImpl
 import org.webrtc.VideoFrame
 import org.webrtc.audio.JavaAudioDeviceModule
 
@@ -109,9 +109,10 @@ class Caster(
     private var mobileData = false
     private var quality = Quality.whenWatchedBy(0)
     private var size = 0 to 0
-    private var over = false
+    @Volatile private var over = false
     private var rounds = 0
     @Volatile private var lastFrame = 0L
+    private var last: TextureBufferImpl? = null // what the last picture was like
 
     init { PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions()) } // before anything else of it
     private val egl = EglBase.create()
@@ -141,16 +142,7 @@ class Caster(
         camera.initialize(frames, context, object : CapturerObserver {
             override fun onCapturerStarted(ok: Boolean) = source.capturerObserver.onCapturerStarted(ok)
             override fun onCapturerStopped() = source.capturerObserver.onCapturerStopped()
-            override fun onFrameCaptured(frame: VideoFrame) {
-                lastFrame = max(System.nanoTime(), lastFrame + 1)
-                source.capturerObserver.onFrameCaptured(VideoFrame(frame.buffer, frame.rotation, lastFrame)) // (a picture that's shown again needs a time of its own)
-                if (Packer.trying == "pixel") { // TEMPORARY
-                    val t = frame.buffer as VideoFrame.TextureBuffer; val f = IntArray(1); GLES20.glGenFramebuffers(1, f, 0); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, f[0])
-                    GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, 0x8D65, t.textureId, 0)
-                    val b = java.nio.ByteBuffer.allocateDirect(4); GLES20.glReadPixels(5, 5, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, b)
-                    Log.i("Humtaal", "pixel ${b.get(0)} ${b.get(1)} ${b.get(2)}, ${GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)} ${GLES20.glGetError()}"); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0); GLES20.glDeleteFramebuffers(1, f, 0)
-                }
-            }
+            override fun onFrameCaptured(frame: VideoFrame) { last = frame.buffer as? TextureBufferImpl; hand(frame.buffer) }
         })
         camera.startCapture(size.first, size.second, quality.fps)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) camera.mediaProjection?.let { sound?.open(it) }
@@ -162,8 +154,23 @@ class Caster(
     private fun lookAfter() {
         soon(500) { lookAfter() }
         fit()
-        if (packer.chip && rounds++ % 4 == 3 && Packer.trying != "norepeat") checkPacker()
-        if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) { Log.i("Humtaal", "nothing new for ${(System.nanoTime() - lastFrame) / 1_000_000} ms, in use: ${frames.isTextureInUse}"); if (Packer.trying != "norepeat") frames.forceFrame() }
+        if (packer.chip && rounds++ % 4 == 3) checkPacker()
+        if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) frames.handler.post(::repeat)
+    }
+
+    // ----- on the capture's own thread -----
+    /** Every picture gets a time of its own, also one that's shown again. */
+    private fun hand(buffer: VideoFrame.Buffer) {
+        lastFrame = max(System.nanoTime(), lastFrame + 1)
+        source.capturerObserver.onFrameCaptured(VideoFrame(buffer, 0, lastFrame))
+    }
+    /** The last picture once more. It's still where it was. (The library can also ask Android for it, but from Android 14 on the capture stops when there's nothing new.) */
+    private fun repeat() {
+        val was = last
+        if (over || was == null || frames.isTextureInUse) return
+        val again = TextureBufferImpl(was.width, was.height, was.type, was.textureId, was.transformMatrix, was.toI420Handler, was.yuvConverter, null)
+        hand(again)
+        again.release()
     }
 
     fun heard(from: String, data: JSONObject) {
@@ -214,7 +221,7 @@ class Caster(
             val packed = all.statsMap.values.filter { it.type == "outbound-rtp" && it.members["kind"] == "video" }.sumOf { (it.members["framesEncoded"] as? Number)?.toLong() ?: 0 }
             soon { w.packed(packed) }
         }
-        if (watchers.values.none { it.connected() && it.waits() > 6_000 }) return
+        if (watchers.values.none { it.connected() && it.waits() > 4_000 }) return
         Log.w("Humtaal", "the video chip delivers nothing, so the processor takes over")
         packer.chip = false
         watchers.keys.toList().forEach { offer(it, 0) }

@@ -107,16 +107,6 @@ const sharingNow = async () => /ScreenService[\s\S]*isForeground=true/.test(awai
 /** Everything the phone wrote down about crashes, and on request what our app and the parts it uses said last. */
 const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
 const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(Humtaal|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor/.test(l)).slice(-30).map(l => `     ${l.slice(0, 220)}`).join('\n');
-/** For looking into a picture that stands still: what the encoder and Android's codecs said, and what every thread is doing. */
-const codecs = async () => {
-  const all = (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n'), short = (l, n) => `     ${l.slice(6, n)}`;
-  const said = all.filter(l => /\/(CCodec\w*|MediaCodec|GraphicBufferSource|C2Soft\w*|Codec2\w*|C2\w*|InputSurface\w*|BufferQueue\w*|SurfaceUtils|BLAST\w*) *\(/.test(l) && !/chromium|surfaceflinger/i.test(l)).slice(-40);
-  const rtc = all.filter(l => /\/(libjingle|rtc|webrtc) *\(/i.test(l) && /encod|paus|suspend|drop|overuse|min_bitrate|allocat/i.test(l)).slice(-45);
-  const composer = all.filter(l => /\/(SurfaceFlinger|BufferQueue\w*|BLAST\w*|HWC\w*|hwc\w*|gralloc\w*|\w*[mM]apper\w*|RenderEngine|GLConsumer|SurfaceTexture\w*|VirtualDisplay\w*|MediaProjection\w*|DisplayManager\w*|EGL\w*|goldfish\w*|ranchu\w*|ConsumerBase|Gralloc\w*|HostConnection) *\(/.test(l)).slice(-70);
-  const dump = (await shell('dumpsys SurfaceFlinger').catch(e => e.message)).split('\n'), at = dump.findIndex(l => /WebRTC_ScreenCapture/.test(l));
-  console.log(`     the composer:\n${composer.map(l => short(l, 260)).join('\n')}\n     its virtual screen (${dump.length} lines, at ${at}):\n${dump.filter(l => /WebRTC|[vV]irtual/.test(l)).slice(0, 25).map(l => `     ${l.slice(0, 220)}`).join('\n')}`);
-  return [...said.slice(-6), ...rtc].map(l => short(l, 260)).join('\n') + '\n' + all.filter(l => /I\/Humtaal|HardwareVideoEncoder/.test(l)).slice(-110).map(l => short(l, 700)).join('\n');
-};
 /** Mistakes that the app noticed itself and went on from. */
 const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------') && !/the processor takes over/.test(l)).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
 
@@ -127,12 +117,10 @@ async function part(name, fn) {
   await turn(false).catch(() => {});
   try { await fn(); } catch (e) {
     failed++;
-    await shell(`am start -n ${APP}/.StageActivity --ez threads true`).catch(() => {});
     console.log(`  FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`);
     await shot(`FAIL-${name.replace(/\W+/g, '-').slice(0, 40)}`);
     console.log(`     on the phone: ${(await look()).map(n => n.text).filter(Boolean).join(' | ').slice(0, 900)}`);
     console.log(`     its log:\n${await lately()}`);
-    if (/chip/.test(name)) console.log(`     its codecs:\n${await codecs()}`);
   }
   const bad = await crashes();
   if (bad) { failed++; console.log(`  FAIL something on the phone crashed:\n${bad}`); }
@@ -250,9 +238,8 @@ await part('Locking the phone, and a room full of friends', async () => {
   for (const p of [asha, bilal]) await p.quit();
 });
 
-/** H.264, from the first picture to a full room. */
-const packed = kind => async () => {
-  await stage('#000000', 0, kind);
+await part('Packed by a video chip, as on a real phone', async () => {
+  await stage('#000000', 0, 'works'); // (Android's own H.264 plays the chip)
   const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
   await openTicket(await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })));
   await tap(/^Share my screen$/);
@@ -276,17 +263,6 @@ const packed = kind => async () => {
   const ways = await Promise.all([bilal, ...more].map(async p => (await arrives(p)).how));
   check(true, 'five friends at once', [...new Set(ways)].join(', '));
   for (const p of [asha, bilal, ...more]) await p.quit();
-};
-
-await part('Packed by a video chip, as on a real phone', packed('works'));
-await part('H.264 from copies', packed('copies'));
-if (/^try/.test(only)) for (const x of ['norepeat', 'finish', 'pixel']) await part(`try ${x} chip`, packed(x));
-await part('Android’s own recorder', async () => {
-  const film = adb('shell', 'screenrecord --verbose --size 720x1520 --time-limit 12 /sdcard/film.mp4');
-  await wait(2500);
-  for (const c of [RED, GREEN, BLUE, RED]) { await stage(c); await wait(1800); }
-  const said = await film.catch(e => e.message);
-  console.log(said.split('\n').filter(l => /frames|fps|error|fail|Encoder/i.test(l)).slice(-12).map(l => `     ${l.trim().slice(0, 200)}`).join('\n'));
 });
 
 await part('A video chip that delivers nothing', async () => {
