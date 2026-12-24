@@ -204,6 +204,7 @@ setInterval(() => { if (S.room && !document.hidden) emit('tick'); }, 250);
 // ---------- the room's own bar ----------
 $('#roomDown').onclick = () => go('home');
 $('#roomId').onclick = () => emit('tab:show', 'people');
+const myScreen = () => !!S.room.sharerId && (S.room.sharerId === socket.id || S.room.sharer?.pid === S.myPid); // from here, or from a phone of mine
 $('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
   { label: S.isCtl ? 'Room settings' : 'Settings', icon: 'gear', run: () => emit('settings:open') },
   { label: 'Listening options', icon: 'device', run: () => emit('listening:open') },
@@ -212,7 +213,7 @@ $('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
   { label: 'Dance floor', icon: 'dance', run: () => emit('floor:open') },
   { label: 'Big screen', icon: 'big', run: () => emit('big:toggle') },
   can('add') && { label: 'Watch a film together', icon: 'film', run: () => emit('film:open') },
-  { label: 'Share a screen', icon: 'screen', run: () => emit('screen:open') },
+  { label: myScreen() ? 'Stop sharing your screen' : 'Share your screen', icon: 'screen', run: () => emit('screen:press') },
   { label: 'Room recap', icon: 'recap', run: () => emit('recap:open') },
   S.account && !S.offline && S.role !== 'owner' && { label: 'Report this room', icon: 'flag', run: () => emit('report:open', { kind: 'room', name: S.room.name }) },
   '-',

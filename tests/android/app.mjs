@@ -250,14 +250,14 @@ await part('The site inside the app', async () => {
   await page.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'music on the phone', 20000);
   const kabir = await inRoom('Kabir', await page.run(J(() => window.__jam.S.roomCode)));
   await shot('a-room-in-the-app');
-  await page.run(J(() => { if (!document.querySelector('#shareBtn').offsetParent) document.querySelector('#tab-play').click(); }));
-  await finger('#shareBtn');
+  await finger('#roomMenuBtn');
+  await tap(/^Share your screen$/, 'the room’s menu');
   await sees(/^Share your screen with “Priya’s room”\?$/, 'the app’s question, opened by the page');
   await shot('asked-from-the-page');
   await tap(/^Share my screen$/);
   await sayYes(sharingNow);
   await kabir.until(J(() => document.querySelector('.screen video')?.videoWidth > 0), 'Priya’s phone', 30000);
-  check((await kabir.text('.screen .row span')) === 'Priya is sharing their screen', 'one tap on Share in the room, and friends see her phone');
+  check((await kabir.text('.screen .row span')) === 'Priya is sharing their screen', '“Share your screen” in the room’s menu, and friends see her phone');
   await stage(RED);
   await shows(kabir, 'red');
   await wait(3000);

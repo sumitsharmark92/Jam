@@ -629,7 +629,7 @@ await section('A phone’s screen, shared with the app', async () => {
   await phone.tap('dialog.confirm .primary');
   check(await phone.run(J(() => !window.__intent)), 'without the app, a phone says what’s needed');
   await phone.run(J(() => sessionStorage.setItem('jam:app', '1'))); // as when the page was opened by the app
-  await button(phone);
+  await menu(phone, 'Share your screen');
   await phone.until(J(() => window.__intent), 'the app being asked');
   const intent = await phone.run(J(() => window.__intent)), ticket = decodeURIComponent(/^intent:\/\/screen\?ticket=([^#]+)#Intent;scheme=humtaal;package=me\.sumitlabs\.humtaal;end$/.exec(intent)?.[1] || '');
   check(!!ticket && await laptop.run(J(() => !window.__jam.S.room.sharerId)), 'with the app, one tap hands it a ticket. Nothing is shown yet');
@@ -679,6 +679,8 @@ await section('A phone’s screen, shared with the app', async () => {
   check(Math.abs(heard[0] - 500) < 15 && Math.abs(heard[1] - 900) < 15, 'and hear its sound in stereo', `${heard[0]} Hz on the left, ${heard[1]} on the right`);
   await phone.until(J(() => document.querySelector('#shareBtn').textContent === 'Stop sharing'), 'the button to stop');
   check(await phone.run(J(() => /phone’s screen/.test(document.querySelector('#shareText').textContent) && !document.querySelector('.screen'))) && await app.run(J(() => window.__app.asked === 1)), 'her own page says so, and doesn’t watch itself');
+  await menu(laptop, 'Share your screen');
+  check(await laptop.text('#toast') === 'Priya is sharing right now.', 'one at a time: the others hear whose screen it is');
   // The app's connection breaks and comes back: the picture stays.
   const same = await app.run(J(async () => { const old = window.__app.socket; old.io.engine.close(); window.__app.socket = window.__app.connect(); return (await window.__app.socket.emitWithAck('screen:join', { pass: window.__app.pass })).ok; }));
   const at = await laptop.run(J(() => document.querySelector('.screen video').currentTime));

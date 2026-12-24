@@ -1,7 +1,7 @@
 // Screen sharing: straight from a laptop, or from a phone with the Android app, to each viewer (WebRTC).
 // Never starts by itself: a note about privacy first, then the browser's own picker. On a phone the app does both (see
 // android/): this page only gets it a ticket, and from then on the app is in the room by itself (server/rooms/screen.js).
-// Listens: render, room:entered, room:rejoined, room:left, screen:open
+// Listens: render, room:entered, room:rejoined, room:left, screen:press (the same as the button, from the room's menu)
 import './share.css';
 import { $, btn, confirmDialog, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -12,7 +12,6 @@ import { toast } from '../../ui/toast.js';
 import { isAndroid, isPhone, isIOS } from '../../utils/links.js';
 import { hasApp, openScreen } from '../../utils/android.js';
 import { session } from '../../utils/storage.js';
-import { showTab } from '../shell/index.js';
 
 let mine = null, warned = false;
 const viewers = new Map(); // viewer id -> connection, while I'm sharing
@@ -73,16 +72,18 @@ function draw() {
 on('render', draw);
 let placedFor = '';
 on('render', () => { const t = S.room.media?.type; if (win && t !== placedFor) { placedFor = t; place(); } });
-on('screen:open', () => showTab('play'));
-$('#shareBtn').onclick = async () => {
+async function press() {
   if (mine) return stop();
   if (myPhone()) return socket.emit('screen:stop');
+  if (S.room.sharerId) return toast(`${sharer()} is sharing right now.`);
   if (!canCapture && isAndroid) return withApp();
   if (!canCapture) return confirmDialog({ title: 'This browser can’t share its screen', text: isIOS ? 'iPhone and iPad browsers don’t allow it. Use Chrome, Edge or Firefox on a computer. You can still watch what others share.' : isPhone ? 'Phone browsers don’t allow it. Share from a computer instead. You can still watch what others share.' : 'Use Chrome, Edge or Firefox over a secure (https) connection.', yes: 'OK', no: 'Close' });
   if (!warned && !(await confirmDialog({ title: 'Before you share', text: 'Everyone in this room will see what you share, live. Close anything private first, like messages and passwords. You can stop at any time.', yes: 'Choose what to share' }))) return;
   warned = true;
   start();
-};
+}
+$('#shareBtn').onclick = press;
+on('screen:press', press);
 /** A phone: the app asks what this page can't, and says which room will see the screen. */
 async function withApp() {
   if (S.offline) return toast('Sharing your screen needs the internet.');
