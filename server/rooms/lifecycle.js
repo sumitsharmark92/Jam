@@ -9,7 +9,7 @@ import { LEAD_RESUME_MS } from '../../shared/timeline.js';
 import {
   rooms, net, PERMS, THEMES, EMPTY_KEEP_MS, agree, allUsers, canControl, defaultName, exclusive, forget, freshStats, gameOn, getRoom, moment, newCode, newRoom, peopleIn, refresh, roleOf, touch,
 } from './model.js';
-import { HOST_GRACE_MS, broadcast, outsideView, stateMessage, systemMsg } from './state.js';
+import { HOST_GRACE_MS, broadcast, outsideView, systemMsg, wholeRoom } from './state.js';
 import { arm, makeItem, settle, topUp } from './playback.js';
 import { endGame, ensureClock } from './game.js';
 import { bestMoment } from './pins.js';
@@ -20,6 +20,7 @@ import { readLink } from '../sources/index.js';
 import { accountsOn, NEEDS_ACCOUNT } from '../accounts.js';
 import * as saving from '../saving.js';
 import { tidy } from './safety.js';
+import { anyCover, find as findCovers, nameCovers } from './covers.js';
 
 // By account where there is one, otherwise by address. A whole class can share one address.
 const allowCreate = windowLimit(12, 10 * 60 * 1000), allowCreateHere = windowLimit(accountsOn ? 120 : 12, 10 * 60 * 1000);
@@ -50,6 +51,7 @@ export function identity(socket, p) {
   return {
     id: socket.id, clientId: key, pid: publicId(key), name: decent(profile?.name || p.name, 24) || account?.username || 'Guest', ...(account ? { account: account.id, user: account.username } : {}),
     photo: profile?.photo || '', face: cleanFace(p.face), verified: !!profile, joined: Date.now(), status: 'listening', stopped: null, files: [],
+    ...(p.packed ? { packed: true } : {}), // this browser can unpack (see shared/parcel.js)
   };
 }
 /** Someone who was here as a guest comes back with an account: what was theirs stays theirs. */
@@ -93,7 +95,8 @@ export async function resync() {
       for (const u of room.users.values()) await store.setPresence(room.code, u);
       await agree(room);
       arm(room); ensureClock(room);
-      net.io.local.to(room.code).emit('room:sync', { state: await stateMessage(room, 'sync'), messages: room.messages.slice(-60) });
+      const users = await allUsers(room);
+      net.io.local.to(room.code).emit('room:sync', { state: await wholeRoom(room, 'sync', { users, packed: users.every(u => u.packed) }), messages: room.messages.slice(-60) });
     })).catch(e => log.warn('resync', { message: e.message }));
   }
 }
@@ -191,7 +194,9 @@ async function left(room, socket, user, quiet, at) {
   broadcast(room, 'users', 'people', 'meta', ...(wasLoud ? ['loud'] : []));
 }
 
-async function enter(socket, r, user, cb, { quiet = false, resume = null, was = '' } = {}) {
+/** What somebody hasn't read yet. A few more than that, in case the last ones reached them in another order. */
+const unread = (messages, seen) => { const i = seen ? messages.findLastIndex(m => m.id === seen) : -1; return i < 0 ? messages : messages.slice(Math.max(0, i - 10)); };
+async function enter(socket, r, user, cb, { quiet = false, resume = null, was = '', known = [], seen = '' } = {}) {
   const before = await allUsers(r);
   const already = before.some(u => u.clientId === user.clientId);
   // The same person, back after losing signal (or after their server copy died): their old self shouldn't linger in the list.
@@ -241,7 +246,7 @@ async function enter(socket, r, user, cb, { quiet = false, resume = null, was = 
   armPlan(r);
   broadcast(r, 'users', 'people', 'meta', 'play', ...(r.loud ? ['loud'] : []));
   count('joins');
-  cb({ ok: true, you: socket.id, pid: user.pid, pass: makePass(r.code, user.clientId, roleOf(r, user.clientId)), state: await stateMessage(r, 'enter', undefined, users), messages: r.messages });
+  cb({ ok: true, you: socket.id, pid: user.pid, pass: makePass(r.code, user.clientId, roleOf(r, user.clientId)), state: await wholeRoom(r, 'enter', { users, packed: !!user.packed, known }), messages: unread(r.messages, seen) });
 }
 
 /** A phone that kept playing while everyone was cut off knows best where the music is. */
@@ -261,13 +266,18 @@ function adopt(room, { id, position, playing }) {
   room.playing = playing !== false;
 }
 
-/** Gives someone back the role they hold a genuine pass for, in a room that was rebuilt after a restart. */
+/** Gives someone back their place and the role they hold a genuine pass for, in a room that was set up again. Only the first
+ *  time they're back: after that, what the hosts decide counts, not an old pass. */
 function regainRole(r, user, role) {
+  if (r.members.includes(user.clientId)) return;
+  r.members.push(user.clientId); // so a locked room still knows them
   if (role === 'owner' && !r.ownerClientId) r.ownerClientId = user.clientId;
   if (['owner', 'host'].includes(role) && !r.hostClientId) { r.hostClientId = user.clientId; r.hostName = user.name; }
   if (role === 'cohost' && !r.coHosts.includes(user.clientId)) r.coHosts.push(user.clientId);
 }
-/** Without shared storage a restart forgets rooms, so the first person back can rebuild theirs. */
+const rebuiltArt = art => anyCover(art) || (/^https:\/\//.test(art || '') || (config.fakeMusic && String(art).startsWith(config.fakeMusic)) ? String(art).slice(0, 1000) : '');
+/** A server without storage forgets its rooms when it restarts, and storage can be lost too. The phones still know the room,
+ *  so the first person back can set it up again. */
 function rebuild(code, user, s, party = null) {
   const r = newRoom(code, null);
   r.rebuilt = true;
@@ -280,7 +290,7 @@ function rebuild(code, user, s, party = null) {
     const said = ['file', 'copy'].includes(t.src) ? decent : clean; // titles of people's own files were typed by them
     return makeItem({
       src: t.src, ref: clean(t.ref, 64), type: t.type === 'youtube' ? 'youtube' : t.src === 'copy' ? 'video' : 'audio', bg: t.src !== 'youtube', live: !!t.live, title: said(t.title, 200), author: said(t.author, 100),
-      duration: Math.max(0, Math.min(86400, Number(t.duration) || 0)), art: String(t.art || '').slice(0, 30000), artBig: String(t.artBig || t.art || '').slice(0, 30000), url: t.url.slice(0, 1000),
+      duration: Math.max(0, Math.min(86400, Number(t.duration) || 0)), art: rebuiltArt(t.art), artBig: rebuiltArt(t.artBig || t.art), url: t.url.slice(0, 1000),
       alt: [], page: '', genre: '', videoId: /^[\w-]{11}$/.test(t.videoId || '') ? t.videoId : undefined, size: Number(t.size) || undefined, mime: clean(t.mime, 30) || undefined,
     }, { name: decent(t.by, 24), pid: clean(t.byPid, 12) }, { id: Number(t.id) || undefined, auto: !!t.auto });
   };
@@ -295,6 +305,7 @@ function rebuild(code, user, s, party = null) {
   r.media = s.media && !s.media.hidden ? item(s.media) : null;
   r.queue = (Array.isArray(s.queue) ? s.queue.slice(0, 200) : []).map(item).filter(Boolean);
   r.auto = (Array.isArray(s.auto) ? s.auto.slice(0, 4) : []).map(item).filter(Boolean);
+  nameCovers(r, [r.media, ...r.queue, ...r.auto].filter(Boolean));
   r.playing = !!(r.media && s.playing);
   r.position = Math.max(0, Number(s.position) || 0);
   r.at = Date.now();
@@ -332,7 +343,9 @@ export async function preview(code, party = null) {
     return { ...outsideView({ ...newRoom(code, null), name: p.name, hostName: p.host, plan: p.plan }, 0), locked: false, full: false, game: false };
   }
   const users = rooms.has(code) ? await allUsers(r) : await store.getPresence(code).catch(() => []) || [];
-  return { ...outsideView(r, peopleIn(users)), locked: !!r.settings.locked, full: peopleIn(users) >= (r.settings.capacity || 50), game: gameOn(r) };
+  const view = outsideView(r, peopleIn(users)), art = view.now && r.media.art;
+  if (art && !view.now.art) view.now.art = (await findCovers(r, [art]))[art] || '';
+  return { ...view, locked: !!r.settings.locked, full: peopleIn(users) >= (r.settings.capacity || 50), game: gameOn(r) };
 }
 
 /** Ends a room for everyone in it. */
@@ -386,20 +399,24 @@ export function register(on, socket, ctx) {
     let r = await getRoom(code);
     // Only someone who was really in the room can bring it back (their pass proves it).
     const pass = back ? readPass(back.pass, code, user.clientId) : null;
-    if (!r && back && !store.enabled && typeof back.name === 'string' && (pass || !secretLasts)) r = rebuild(code, user, back, readParty(code, p.party));
-    if (r?.rebuilt && pass) regainRole(r, user, pass);
+    if (!r && back && (pass || !secretLasts) && !await store.wasEnded(code).catch(() => false)) {
+      if (typeof back.name !== 'string') return reply({ ok: false, reason: 'lost', error: 'Room not found. It may have ended.' }); // "tell me about it"
+      r = rooms.get(code) || rebuild(code, user, back, readParty(code, p.party)); // a whole crowd may be coming back at this moment
+    }
     if (!r) r = await findRoom(code, p.party);
     if (!r) return reply({ ok: false, reason: 'not_found', error: 'Room not found. It may have ended, or the code is wrong.' });
     r.usedAt = Date.now();
     if (socket.data.room) await leaveRoom(socket, { quiet: socket.data.room === code });
     await exclusive(r, async () => {
+      if (r.rebuilt && pass) regainRole(r, user, pass);
       if (user.account) takeOver(r, guestKey(socket, p), user.clientId);
       if (r.bans.includes(user.clientId)) return reply({ ok: false, reason: 'banned', error: 'You were removed from this room.' });
       if (user.user && r.blocked.includes(user.user.toLowerCase())) return reply({ ok: false, reason: 'banned', error: 'You can’t join this room.' });
       if (r.settings.locked && !r.members.includes(user.clientId)) return reply({ ok: false, reason: 'locked', error: 'This room is locked. Ask the host to unlock it.' });
       const others = new Set((await allUsers(r)).map(u => u.clientId).filter(c => c !== user.clientId));
       if (others.size >= r.settings.capacity && !canControl(r, user.clientId)) return reply({ ok: false, reason: 'full', error: 'This room is full right now. Try again later.' });
-      await enter(socket, r, user, reply, { quiet: !!back, resume: back?.now || null, was: clean(back?.was, 40) });
+      const known = Array.isArray(back?.known) ? back.known.slice(0, 1000).filter(n => typeof n === 'string') : [];
+      await enter(socket, r, user, reply, { quiet: !!back, resume: back?.now || null, was: clean(back?.was, 40), known, seen: clean(back?.seen, 40) });
     });
   });
 
@@ -414,6 +431,9 @@ export function register(on, socket, ctx) {
   });
 
   wrap('rooms:live', async (p, reply) => reply({ ok: true, rooms: await liveRooms() }));
+
+  // A browser noticed that it missed something (see shared/parcel.js).
+  on('room:state', async (r, p, reply, user) => { count('catch_ups'); reply({ ok: true, state: await wholeRoom(r, 'sync', { packed: !!user.packed }) }); }, { own: true });
 
   on('room:settings', async (r, p, reply) => {
     if (clean(p.name, 40) && decent(p.name, 40) !== r.name) { r.name = decent(p.name, 40); r.autoName = false; }

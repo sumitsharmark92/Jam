@@ -14,6 +14,7 @@ import { ensureClock } from './rooms/game.js';
 import * as lifecycle from './rooms/lifecycle.js';
 import * as playback from './rooms/playback.js';
 import * as queue from './rooms/queue.js';
+import * as covers from './rooms/covers.js';
 import * as chat from './rooms/chat.js';
 import * as people from './rooms/people.js';
 import * as game from './rooms/game.js';
@@ -27,7 +28,7 @@ import * as safety from './rooms/safety.js';
 import * as friends from './friends.js';
 
 // Add a feature: give it a register(on, socket, ctx) function and list it here.
-const FEATURES = [lifecycle, playback, queue, chat, people, game, share, taste, plan, loudMode, show, floor, safety, friends];
+const FEATURES = [lifecycle, playback, queue, covers, chat, people, game, share, taste, plan, loudMode, show, floor, safety, friends];
 
 hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); plan.armPlan(room); } };
 hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };

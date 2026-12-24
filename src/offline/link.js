@@ -97,3 +97,31 @@ export function unwrap(x) {
   msg.a[msg.at].data = x.slice(4 + n);
   return msg;
 }
+// A channel takes 256 KB in one go (see max-message-size above) and drops the rest without a word. So long messages travel in
+// pieces: + means there's more to come, = that this was the last.
+const PIECE = 60000, MOST = 8e6;
+export function post(ch, msg) {
+  if (ch.readyState !== 'open') return;
+  try {
+    const x = wrap(msg);
+    if (typeof x !== 'string' || x.length <= PIECE) return void ch.send(x);
+    for (let i = 0, end; i < x.length; i = end) {
+      end = Math.min(x.length, i + PIECE);
+      if (end < x.length && /[\ud800-\udbff]/.test(x[end - 1])) end--; // never through the middle of an emoji
+      ch.send((end < x.length ? '+' : '=') + x.slice(i, end));
+    }
+  } catch { /* it's closing */ }
+}
+/** For the other end: takes what arrives, and returns each message once it's complete (null until then). */
+export function reader() {
+  let so = '';
+  return x => {
+    if (typeof x !== 'string' || (x[0] !== '+' && x[0] !== '=')) return unwrap(x);
+    so += x.slice(1);
+    if (so.length > MOST) so = '';
+    if (x[0] === '+') return null;
+    const all = so;
+    so = '';
+    return unwrap(all);
+  };
+}

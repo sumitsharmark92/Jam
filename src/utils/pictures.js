@@ -13,12 +13,16 @@ function addresses(src) {
   const all = [url, ...spare.split(',').map(h => url.replace(/^https:\/\/[^/]+/, `https://${h}`))];
   return [...all.filter(u => !down(u)), ...all.filter(down)];
 }
+// Covers of people's own songs have no address, only a name that starts with ~. core/covers.js knows how to get them.
+let named = { now: () => '', soon: async () => '' };
+export const namedPictures = how => { named = how; };
 /** The address that's most likely to work, for places that can't try twice, like the lock screen. */
-export const bestPicture = src => (src ? addresses(src)[0] : '');
+export const bestPicture = src => (!src ? '' : src[0] === '~' ? named.now(src) : addresses(src)[0]);
 
 const seen = img => { if (!img.isConnected) return true; const r = img.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
 /** Loads a picture into an image. `gone` is called when no server has it. */
 export function loadPicture(img, src, gone = () => {}) {
+  if (src[0] === '~') return void named.soon(src, img).then(picture => (picture ? loadPicture(img, picture, gone) : gone()));
   const list = addresses(src);
   let i = 0, timer, looks = 0;
   const go = () => {

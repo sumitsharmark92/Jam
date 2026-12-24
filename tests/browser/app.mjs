@@ -7,6 +7,7 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startChrome } from './chrome.mjs';
+import { ownSongs } from './own-songs.mjs';
 import { startFakeMusic } from '../fake-music.mjs';
 import { person, startServer, until, wait } from '../helpers.mjs';
 import { slowLine } from '../slow-line.mjs';
@@ -39,6 +40,8 @@ const spread = async people => { const s = await Promise.all(people.map(startedA
 const settle = async (people, { good = 40, most = 60 } = {}) => { const first = await spread(people); let now = first; for (let i = 0; i < 10 && now >= good; i++) { await wait(500); now = await spread(people); } return { ok: first < 150 && now < most, note: `${first} ms apart${now === first ? '' : `, then ${now}`}` }; };
 const add = (p, tracks, mode = 'queue') => p.run(J((t, m) => new Promise(r => window.__jam.socket.timeout(5000).emit('song:add', { tracks: t, mode: m }, (e, x) => r(x)))), [].concat(tracks), mode);
 const code = p => p.run(J(() => window.__jam.S.roomCode));
+/** Picks files in “From this device”, as if in the phone's own file window. */
+const pickFiles = async (p, files) => { await p.send('DOM.enable'); const { root } = await p.send('DOM.getDocument'), { nodeId } = await p.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#filePicker' }); await p.send('DOM.setFileInputFiles', { nodeId, files }); };
 const menu = async (p, label) => { await p.tap('#roomMenuBtn'); await p.run(J(l => [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click()), label); await wait(300); };
 async function section(name, fn) {
   if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
@@ -451,6 +454,30 @@ await section('Songs from your own phone', async () => {
   await host.run(J(() => window.__jam.go('library')));
   await wait(1600);
   check((await host.text('#libBody')).includes('1 song'), 'the song is still in “From this device” after a refresh');
+});
+
+await section('A phone full of songs, covers and all', async () => {
+  const files = ownSongs(60);
+  const { host, friends: [phone] } = await room(['Priya'], { songs: [] });
+  for (const from of [0, 30]) {
+    await pickFiles(host, files.slice(from, from + 30));
+    await host.until(J(() => document.querySelector('#toast button')?.textContent === 'Play in the room'), 'the songs being read', 40000);
+    await host.tap('#toast button');
+    await phone.until(`() => window.__jam.S.room.queue.length === ${from + 29}`, `song ${from + 30} reaching a friend`, 20000);
+  }
+  check(true, 'sixty songs in two goes: a friend sees them all');
+  const covers = J(s => { const all = [...document.querySelectorAll(`${s} .cover img`)], near = all.filter(i => i.getBoundingClientRect().top < innerHeight); return { near: near.length, there: near.filter(i => i.naturalWidth > 0).length, all: all.filter(i => i.src).length }; });
+  await phone.tap('#tab-queue');
+  await phone.until(J(() => { const near = [...document.querySelectorAll('#queueList .cover img')].filter(i => i.getBoundingClientRect().top < innerHeight); return near.length > 3 && near.every(i => i.naturalWidth > 0); }), 'the covers', 15000);
+  const seen = await phone.run(covers, '#queueList');
+  check(seen.there === seen.near && seen.all < 40, 'covers come from her phone, only the ones he’s about to see', `${seen.all} of 59 fetched`);
+  if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/own-songs.png`);
+  const before = await host.run(J(() => { const { S, socket } = window.__jam, id = S.myId; socket.io.engine.close(); return { id, queue: S.room.queue.map(q => q.id).join() }; }));
+  await host.until(`() => { const { S, socket } = window.__jam; return socket.connected && S.myId === socket.id && S.myId !== '${before.id}'; }`, 'coming back with sixty songs', 15000);
+  check((await host.run(J(() => window.__jam.S.room.queue.map(q => q.id).join()))) === before.queue, 'a lost signal: she’s back in the room, with every song');
+  await phone.run(J(() => document.querySelector('#queueList .song:last-child').scrollIntoView()));
+  await phone.until(J(() => document.querySelector('#queueList .song:last-child .cover img')?.naturalWidth > 0), 'the last cover', 15000);
+  check(true, 'further down the list, the covers there come too');
 });
 
 await section('A film everyone has', async () => {
@@ -905,6 +932,11 @@ await section('A jam without internet', async () => {
     await host.run(J(() => window.__jam.socket.emitWithAck('media:next')));
     await friend.until(J(() => window.__jam.plan().item?.title === 'Offline Song 5' && window.__jam.audio.currentTime > 0.6), 'the next song', 20000);
     check(true, 'and so does the queue');
+    await pickFiles(host, ownSongs(30, 'Hostel'));
+    await friend.until(J(() => window.__jam.S.room.queue.length === 30), 'thirty more songs', 40000);
+    await friend.tap('#tab-queue');
+    await friend.until(J(() => { const near = [...document.querySelectorAll('#queueList .cover img')].filter(i => i.getBoundingClientRect().top < innerHeight); return near.length > 3 && near.every(i => i.naturalWidth > 0); }), 'their covers', 15000);
+    check(true, 'thirty more songs at once arrive too, with their covers');
     if (process.env.SHOTS) await friend.shot(`${process.env.SHOTS}/offline-room.png`);
     await host.run(J(() => { window.__jam.socket.emit('room:leave', {}); }));
   } finally { server = await startServer(PORT, serverEnv); }

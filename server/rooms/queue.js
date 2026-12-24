@@ -6,19 +6,20 @@ import { can, canControl, exclusive, gameOn, touch, PERM_ERRORS } from './model.
 import { broadcast, systemMsg } from './state.js';
 import { makeItem, startMedia, topUp } from './playback.js';
 import { waiting } from './plan.js';
+import { anyCover, nameCovers } from './covers.js';
 
 const MAX_QUEUE = 200;
 const MAX_PER_PERSON = 15;
 const MAX_FILE = 80 * 1024 * 1024;
 
 /** Song from someone's own device. The file itself never touches the server: friends' browsers fetch it
- *  from the person who added it. Only its name, length and a tiny cover are kept here. */
+ *  from the person who added it. Only its name, length and a tiny cover are kept here (the cover apart, see covers.js). */
 function fileTrack(p) {
   const ref = String(p.ref || '');
   if (!/^[a-f0-9]{32}$/.test(ref)) return null;
   const size = Number(p.size), duration = Number(p.duration);
   if (!(size > 1000 && size <= MAX_FILE) || !(duration > 1 && duration < 6 * 3600)) return null;
-  const art = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(p.art || '') && p.art.length < 30000 ? p.art : '';
+  const art = anyCover(p.art);
   const mime = /^audio\/[\w.+-]{2,30}$/.test(p.mime || '') ? p.mime : 'audio/mpeg';
   return { src: 'file', ref, type: 'audio', bg: true, title: decent(p.title, 200) || 'Untitled', author: decent(p.author, 100), duration, size, mime, art, artBig: art, url: '', alt: [], page: '', genre: '' };
 }
@@ -95,6 +96,7 @@ export function register(on) {
       tracks = tracks.filter(t => t && t !== BUSY);
     }
     if (!tracks.length) return reply({ ok: false, error });
+    if (!r.settings.public) await nameCovers(r, tracks);
 
     await exclusive(r, () => {
       // Room rules: background-only rooms, and no personal files where strangers can join.

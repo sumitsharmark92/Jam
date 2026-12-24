@@ -1,5 +1,5 @@
 // Chat: messages never get lost (they wait in an outbox and retry), replies, @mentions, links, typing.
-// Sends: chat:message ({ m, history }). Listens: room:entering, room:entered, room:rejoined, room:synced, tab:change, render
+// Sends: chat:message ({ m, history }). Listens: room:joining, room:entering, room:entered, room:rejoined, room:synced, tab:change, render
 import './chat.css';
 import { $, btn, confirmDialog, el } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -135,7 +135,9 @@ function add(m, history = false) {
   if (!m.system && !mine && mentionsMe(m.text) && !visible()) notify(m);
   emit('chat:message', { m, history });
 }
-socket.on('chat', m => { if (S.roomCode) add(m); });
+const early = []; // written while we were still on our way in
+socket.on('chat', m => { if (S.roomCode) add(m); else if (early.push(m) > 50) early.shift(); });
+on('room:joining', () => { early.length = 0; }); // the last words of a room we just left
 
 /** A mention while you're elsewhere: a message here, or a phone notification if you've allowed them. */
 function notify(m) {
@@ -248,7 +250,7 @@ pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagati
 
 // ---------- the room ----------
 on('room:entering', () => { box.replaceChildren(); waiting.clear(); outbox.length = 0; unread = 0; typers.clear(); drawUnread(); stopReply(); stopPin(); $('#peek').textContent = ''; });
-on('room:entered', r => { r.messages.forEach(m => add(m, true)); drawEmpty(); bottom(true); });
+on('room:entered', r => { r.messages.forEach(m => add(m, true)); for (const m of early.splice(0)) if (m.id && !find(m.id)) add(m); drawEmpty(); bottom(true); });
 const catchUp = r => { for (const m of r.messages) if (m.id && !find(m.id) && !(m.cid && waiting.has(m.cid)) && !m.system) add(m, true); flush(); bottom(); };
 on('room:rejoined', catchUp);
 on('room:synced', catchUp);

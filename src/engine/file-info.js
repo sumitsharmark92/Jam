@@ -99,7 +99,7 @@ async function mp4(file) {
   return out;
 }
 
-/** A small square cover (under 30 KB) that can travel with the song's name. */
+/** A small square cover (under 30 KB) to show friends. WebP is about a third smaller; browsers that can't write it give something else. */
 export async function makeCover(blob) {
   const img = await createImageBitmap(blob);
   const c = document.createElement('canvas');
@@ -107,7 +107,7 @@ export async function makeCover(blob) {
     c.width = c.height = px;
     const s = Math.min(img.width, img.height);
     c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, px, px);
-    const url = c.toDataURL('image/jpeg', q);
+    const webp = c.toDataURL('image/webp', q), url = webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', q);
     if (url.length < 28000) return url;
   }
   return '';

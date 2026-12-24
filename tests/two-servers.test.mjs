@@ -61,6 +61,13 @@ describe('two server copies, one Redis', { skip: url ? false : 'no Redis here: i
     await until(() => a.chat.some(m => m.text === 'hello from the other copy'), { what: 'the message' });
   });
 
+  test('fifteen people walk in at the same moment, and every one of them sees all the others', async () => {
+    for (let round = 0; round < 3; round++) {
+      const { people } = await crowd(15);
+      for (const p of people) await p.sees(r => r.users.length === 15, 'everybody', 1500);
+    }
+  });
+
   test('twenty people on two copies add a song at the same moment: none is lost', async () => {
     const { people } = await crowd(20);
     await people[0].ask('song:add', { track: fake(4), mode: 'now' });
@@ -206,6 +213,34 @@ describe('two server copies, one Redis', { skip: url ? false : 'no Redis here: i
     assert.equal(back.room.queue.length, 1);
     const now = Date.now(), drift = Math.abs(positionAt(back.room, now) - positionAt({ ...play }, now));
     assert.ok(back.room.playing && drift < 0.6, `the song carried on (${drift.toFixed(2)} s apart)`);
+  });
+
+  test('covers from someone’s phone reach people on the other copy', async () => {
+    const { people: [a, b], code } = await crowd(2), art = `data:image/webp;base64,${'QUJD'.repeat(4000)}`;
+    await a.ask('song:add', { track: { src: 'file', ref: 'c'.repeat(32), title: 'Mine', duration: 100, size: 5000, mime: 'audio/mpeg', art }, mode: 'now' });
+    await b.sees(r => /^~[0-9a-f]{16}$/.test(r.media?.art), 'the song');
+    const name = b.room.media.art;
+    assert.equal((await b.ask('covers:get', { names: [name] })).covers[name], art);
+    assert.equal((await at(two, 'Curious').ask('room:peek', { code })).now.art, art, 'and the invite page');
+  });
+
+  test('storage and both copies are lost at once: the first phone back brings the room, on whichever copy', { skip: own ? false : 'needs its own Redis' }, async () => {
+    const { people, code } = await crowd(12), [a, b] = people;
+    await a.ask('song:add', { tracks: [fake(4), fake(1), fake(2)], mode: 'now' });
+    await b.sees(r => r.playing && r.queue.length === 2, 'music');
+    const { name, media, queue, settings } = b.room, whole = { name, media, queue, settings, playing: true, position: 3 };
+    redis.kill('SIGKILL');
+    await Promise.all([one.stop(), two.stop()]);
+    await startRedis();
+    [one, two] = await Promise.all([startServer(4132, env()), startServer(4133, env())]);
+    const back = people.map((p, i) => at(i % 2 ? two : one, p.name, p.clientId)), [a2, b2] = back;
+    assert.equal((await b2.join(code, { restore: { pass: b.pass } })).reason, 'lost');
+    const answers = await Promise.all(back.map((p, i) => p.join(code, { restore: { ...whole, pass: people[i].pass } }))); // everybody at the same moment
+    assert.ok(answers.every(r => r.ok), JSON.stringify(answers.filter(r => !r.ok)));
+    for (const p of back) await p.sees(r => r.users.length === 12 && r.users.find(u => u.name === 'P1').role === 'owner', 'everyone in one room, with its owner');
+    assert.deepEqual(a2.room.queue.map(q => q.ref), ['fake1', 'fake2']);
+    assert.ok((await a2.ask('player:pause')).ok);
+    await b2.sees(r => !r.playing && r.media.ref === 'fake4', 'one room again, on both copies');
   });
 
   test('Redis itself goes down and comes back empty: people keep their music and their buttons', { skip: own ? false : 'needs its own Redis' }, async () => {

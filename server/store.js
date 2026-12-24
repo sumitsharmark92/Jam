@@ -44,7 +44,7 @@ export async function healthy() {
 const K = {
   room: c => `jam4:{${c}}:room`, rev: c => `jam4:{${c}}:rev`, lock: c => `jam4:{${c}}:lock`, presence: c => `jam4:{${c}}:people`,
   died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`, taste: c => `jam4:{${c}}:taste`, over: c => `jam4:{${c}}:over`,
-  copy: n => `jam4:copy:${n}`, library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret',
+  covers: c => `jam4:{${c}}:covers`, copy: n => `jam4:copy:${n}`, library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret',
 };
 
 /** The secret all copies sign with: the first copy's one is kept, the others take it over. */
@@ -103,12 +103,41 @@ export async function remoteRev(code) {
 export async function deleteRoom(code) {
   const r = redis();
   if (!r) return;
-  await r.del(K.room(code), K.rev(code), K.presence(code), K.died(code), K.taste(code));
+  await r.del(K.room(code), K.rev(code), K.presence(code), K.died(code), K.taste(code), K.covers(code));
   await r.set(K.over(code), 1, 'EX', 60 * DAY);
   await r.zrem(K.public, code);
 }
 export async function roomExists(code) {
   return (await redis()?.exists(K.room(code))) === 1;
+}
+
+// ---------- covers of songs from people's own phones (see rooms/covers.js) ----------
+const COVERS_TTL = 3 * DAY; // counted from the last time somebody added or fetched one. Those songs need their owner's phone anyway
+// Adds what isn't there yet, as long as the room's pictures fit in ARGV[1] characters. The field # holds their size.
+const PUT_COVERS = `
+local size, ok = tonumber(redis.call('HGET', KEYS[1], '#') or '0'), 1
+for i = 3, #ARGV, 2 do
+  if redis.call('HEXISTS', KEYS[1], ARGV[i]) == 0 then
+    if size + #ARGV[i + 1] > tonumber(ARGV[1]) then ok = 0 break end
+    redis.call('HSET', KEYS[1], ARGV[i], ARGV[i + 1])
+    size = size + #ARGV[i + 1]
+  end
+end
+redis.call('HSET', KEYS[1], '#', size)
+redis.call('EXPIRE', KEYS[1], ARGV[2])
+return ok`;
+export const putCovers = async (code, list, most) => (await redis().eval(PUT_COVERS, 1, K.covers(code), String(most), String(COVERS_TTL), ...list.flat())) === 1;
+const DROP_COVERS = `
+local keep, size = {}, 0
+for i = 1, #ARGV do keep[ARGV[i]] = true end
+for _, name in ipairs(redis.call('HKEYS', KEYS[1])) do
+  if keep[name] then size = size + redis.call('HSTRLEN', KEYS[1], name) elseif name ~= '#' then redis.call('HDEL', KEYS[1], name) end
+end
+redis.call('HSET', KEYS[1], '#', size)`;
+export const dropCovers = (code, keep) => redis().eval(DROP_COVERS, 1, K.covers(code), ...keep);
+export async function getCovers(code, names) {
+  const [[, found]] = await redis().multi().hmget(K.covers(code), ...names).expire(K.covers(code), COVERS_TTL).exec();
+  return found;
 }
 
 // ---------- which server copies are running ----------

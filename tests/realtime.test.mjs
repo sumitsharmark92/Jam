@@ -2,12 +2,20 @@
 //   node --test tests/realtime.test.mjs            (add REDIS_TEST_URL to also test two server copies)
 import test, { after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { startFakeMusic, DURATIONS } from './fake-music.mjs';
 import { person, startServer, until, wait } from './helpers.mjs';
 import { positionAt } from '../shared/timeline.js';
 
 const fake = i => ({ src: 'audius', ref: `fake${i}` });
+/** A cover the way phones make them: a small picture, written as text. */
+const picture = (n = 18000) => `data:image/jpeg;base64,${crypto.randomBytes(Math.round(n * 0.75)).toString('base64')}`;
+const nameOf = art => `~${crypto.createHash('sha256').update(art).digest('hex').slice(0, 16)}`;
+/** A song from somebody's own phone. */
+const own = (i, art = '') => ({ src: 'file', ref: i.toString(16).padStart(32, '0'), title: `My song ${i}`, duration: 200, size: 5e6, mime: 'audio/mpeg', art });
+/** How much reaches someone while `fn` runs, in KB. */
+const heard = async (p, fn) => { let n = 0; const add = x => { n += x.data?.length || 0; }; p.socket.io.engine.on('packet', add); await fn(); await wait(150); p.socket.io.engine.off('packet', add); return n / 1024; };
 let music, server, base;
 const open = [];
 const who = (name, id) => { const p = person(base, name, id); open.push(p); return p; };
@@ -247,6 +255,129 @@ describe('playback runs on the server', () => {
       await b2.sees(r => r.users.find(u => u.name === 'Asha')?.role === 'owner' && r.hostName === 'Asha', 'the host being host again');
       for (const p of [stranger, a2, b2]) p.close();
     } finally { await other.stop(); }
+  });
+  test('a server that lost the room asks for it; locked stays locked, ended stays ended, lost covers come from the phones', async () => {
+    const env = { JAM_FAKE_MUSIC: music.url, SESSION_SECRET: 'test-secret-that-survives-the-restart' };
+    let other = await startServer(4113, env);
+    try {
+      const at = (name, id) => person(other.base, name, id), a = at('Asha', 'lo-a'), b = at('Bilal', 'lo-b'), art = picture();
+      const { state: { code }, pass: passA } = await a.create();
+      const { pass: passB } = await b.join(code);
+      await a.ask('song:add', { track: own(1, art), mode: 'now' });
+      await a.ask('user:role', { id: b.socket.id, role: 'cohost' });
+      const { pass: asCohost } = await new Promise(r => { b.socket.once('pass', r); });
+      const { media, queue } = a.room, restore = { name: 'Terrace', playing: true, position: 7, media, queue, settings: { locked: true } };
+      assert.equal(media.art, nameOf(art));
+      a.close(); b.close();
+      await other.stop();
+      other = await startServer(4113, env);
+      const b2 = at('Bilal', 'lo-b'), a2 = at('Asha', 'lo-a'), stranger = at('Mallory', 'lo-x');
+      assert.equal((await b2.join(code, { restore: { pass: asCohost } })).reason, 'lost', '“tell me about it”');
+      assert.ok((await b2.join(code, { restore: { ...restore, pass: asCohost } })).ok);
+      assert.equal(b2.room.users[0].role, 'cohost');
+      assert.equal((await stranger.join(code, { restore: { ...restore, pass: passA } })).reason, 'locked');
+      assert.ok((await a2.join(code, { restore: { pass: passA } })).ok, 'the door is open for whoever was in');
+      // The picture is gone, but Asha's phone still has it.
+      a2.socket.on('covers:wanted', ({ names }) => { if (names.includes(nameOf(art))) a2.ask('covers:put', { covers: [art] }); });
+      const ask = again => b2.ask('covers:get', { names: [media.art], again: again ? [media.art] : [] });
+      assert.deepEqual((await ask(false)).covers, {});
+      await until(async () => (await ask(true)).covers[media.art] === art, { what: 'the cover from Asha’s phone' });
+      // What a host decides now counts more than an old pass.
+      await a2.ask('user:role', { id: b2.socket.id, role: 'member' });
+      await b2.sees(r => r.users.find(u => u.name === 'Bilal').role === 'member', 'the new role');
+      const b3 = at('Bilal', 'lo-b');
+      assert.ok((await b3.join(code, { restore: { ...restore, pass: asCohost } })).ok);
+      assert.equal(b3.room.users.find(u => u.id === b3.socket.id).role, 'member');
+      assert.ok((await a2.ask('room:end')).ok);
+      await wait(100);
+      assert.equal((await at('Bilal', 'lo-b').join(code, { restore: { ...restore, pass: passB } })).reason, 'not_found', 'nobody brings back what the host ended');
+      for (const p of [a2, b2, b3, stranger]) p.close();
+    } finally { await other.stop(); }
+  });
+});
+
+describe('big rooms, small messages', () => {
+  /** A room with 100 songs from somebody's phone, covers and all. */
+  const full = async (...others) => {
+    const a = who('Asha'), { state: { code } } = await a.create();
+    await a.ask('room:settings', { autoplay: false });
+    for (let i = 0; i < 100; i += 20) assert.ok((await a.ask('song:add', { tracks: Array.from({ length: 20 }, (_, n) => own(i + n, picture())) })).ok);
+    for (const p of others) assert.ok((await p.join(code)).ok);
+    await a.sees(r => r.queue.length === 99 && r.users.length === others.length + 1, 'the whole queue');
+    return { a, code };
+  };
+  test('one vote is a small message, and everyone still sees the whole queue, with an older app too', async () => {
+    const b = who('Bilal'), { a, code } = await full(b);
+    let song = a.room.queue[60];
+    const kb = await heard(b, () => a.ask('queue:vote', { id: song.id }));
+    assert.ok(kb < 5, `${kb.toFixed(1)} KB for one vote`);
+    await b.sees(r => r.queue[0].id === song.id && r.queue[0].votes === 1, 'the vote');
+    assert.deepEqual(b.room.queue, a.room.queue);
+    const old = person(base, 'Olga', undefined, { packed: false }); // her page has been open since before parcels
+    open.push(old);
+    assert.ok((await old.join(code)).ok);
+    song = a.room.queue[60];
+    await b.ask('queue:vote', { id: song.id });
+    for (const p of [a, b, old]) await p.sees(r => r.queue[1].id === song.id && r.users.length === 3, 'the second vote');
+    assert.equal(old.known.size, 0, 'nothing was packed for her');
+    assert.deepEqual(old.room.queue, b.room.queue);
+    old.close();
+    await a.sees(r => r.users.length === 2, 'Olga gone');
+    await a.ask('queue:remove', { id: song.id });
+    await b.sees(r => r.queue.length === 98, 'packed again');
+    assert.equal(b.missed, 0);
+  });
+  test('whoever missed something notices and catches up; coming back costs only what’s new', async () => {
+    const b = who('Bilal'), { a, code } = await full(b);
+    b.known.clear(); // as if messages got lost
+    await a.ask('queue:remove', { id: a.room.queue[5].id });
+    await b.sees(r => r.queue.length === 98, 'the queue after all');
+    assert.equal(b.missed, 1);
+    assert.deepEqual(b.room.queue, a.room.queue);
+    b.close();
+    await a.ask('queue:vote', { id: a.room.queue[40].id });
+    const talkers = Array.from({ length: 14 }, (_, i) => who(`T${i}`));
+    for (const p of talkers) assert.ok((await p.join(code)).ok);
+    let read;
+    for (let i = 0; i < 140; i++) { const { id } = await talkers[i % 14].ask('chat:send', { text: `message ${i}, about as long as people write` }); if (i === 134) read = id; }
+    const back = who('Bilal', b.clientId);
+    back.known = b.known;
+    const kb = await heard(back, () => back.join(code, { restore: { pass: b.pass, seen: read, known: [...b.known.keys()] } }));
+    assert.ok(kb < 14, `${kb.toFixed(1)} KB to come back`);
+    assert.ok(back.chat.length < 25 && back.chat.some(m => m.id === read) && back.chat.some(m => m.text.startsWith('message 139')), `the messages he missed, not all (${back.chat.length})`);
+    assert.deepEqual(back.room.queue, a.room.queue);
+    assert.equal(back.missed, 0);
+  });
+  test('covers from phones: kept once, fetched when needed, by people in the room', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris'), art = picture(), later = picture();
+    const { state: { code } } = await a.create();
+    await b.join(code);
+    await a.ask('song:add', { track: own(1, art), mode: 'now' }); // an older app sends the picture along
+    await b.sees(r => r.media?.art === nameOf(art) && r.media.artBig === nameOf(art), 'the song');
+    const get = async (...names) => (await b.ask('covers:get', { names })).covers;
+    assert.deepEqual(await get(nameOf(art), nameOf(later), 'nonsense', 5, { a: 1 }), { [nameOf(art)]: art });
+    await a.ask('song:add', { track: own(2, nameOf(later)) }); // a newer one names it and sends it after
+    await a.ask('covers:put', { covers: [later, 'javascript:alert(1)', picture(40000), 7] });
+    await b.sees(r => r.queue[0]?.art === nameOf(later), 'the second song');
+    assert.deepEqual(await get(nameOf(later)), { [nameOf(later)]: later });
+    assert.equal((await c.ask('room:peek', { code })).now.art, art, 'an invite shows the picture itself');
+    assert.equal((await c.ask('covers:get', { names: [nameOf(art)] })).reason, 'no_room');
+    await a.ask('room:settings', { perms: { add: 'hosts' } });
+    assert.equal((await b.ask('covers:put', { covers: [picture()] })).ok, false, 'only from people who may add songs');
+  });
+  test('covers can’t fill the server: old ones make way, and songs work without', async () => {
+    const a = who('Asha');
+    await a.create();
+    await a.ask('room:settings', { autoplay: false });
+    const arts = Array.from({ length: 80 }, () => picture(29000)), has = async i => !!(await a.ask('covers:get', { names: [nameOf(arts[i])] })).covers[nameOf(arts[i])];
+    for (let i = 0; i < 80; i += 20) assert.ok((await a.ask('song:add', { tracks: arts.slice(i, i + 20).map((x, n) => own(i + n, x)) })).ok); // 2.3 MB of pictures
+    await a.sees(r => r.queue.length === 79, 'all songs');
+    assert.deepEqual([await has(0), await has(50), await has(79)], [true, true, false]);
+    await a.ask('queue:clear');
+    const fresh = picture(29000);
+    await a.ask('song:add', { tracks: Array.from({ length: 12 }, (_, i) => own(200 + i, i ? picture(29000) : fresh)) });
+    assert.equal((await a.ask('covers:get', { names: [nameOf(fresh)] })).covers[nameOf(fresh)], fresh);
+    assert.deepEqual([await has(0), await has(50)], [true, false], 'the one that’s playing stays, the cleared ones are gone');
   });
 });
 

@@ -5,6 +5,7 @@ import { $, btn, el, icon } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, alone, can, gameRunning, waiting } from '../../core/state.js';
 import { ask, reply } from '../../core/socket.js';
+import { nameCovers } from '../../core/covers.js';
 import { cover } from '../../ui/art.js';
 import { openMenu } from '../../ui/menu.js';
 import { toast } from '../../ui/toast.js';
@@ -14,12 +15,19 @@ import { isPlaying, nowPlaying } from '../../engine/index.js';
 import { isLiked, library, toggleLike, addToPlaylist } from '../library/store.js';
 
 const short = t => (t.length > 42 ? `${t.slice(0, 40)}…` : t);
+/** Sends up to 50 songs to the room. Covers of songs from this phone follow by themselves: all in one message would be too much. */
+async function send(list, mode) {
+  const { tracks, follow } = await nameCovers(list.slice(0, 50).map(forServer));
+  const r = await ask('song:add', { ...(tracks.length === 1 ? { track: tracks[0] } : { tracks }), mode });
+  if (r?.ok) follow();
+  return r;
+}
 /** Adds songs. mode: 'now', 'next' or 'queue'. Resolves true when it worked. */
 export async function addSongs(songs, mode = 'queue') {
   const list = Array.isArray(songs) ? songs : [songs];
   if (!list.length) return false;
   if (!S.roomCode) { startRoomWith(list); return true; }
-  const r = await ask('song:add', { ...(list.length === 1 ? { track: forServer(list[0]) } : { tracks: list.slice(0, 50).map(forServer) }), mode });
+  const r = await send(list, mode);
   if (!r?.ok) { toast(r?.error || 'Couldn’t add that song.'); return false; }
   const what = r.added > 1 ? `${r.added} songs` : `“${short(r.title)}”`;
   if (r.waiting && !r.pending) toast(`Added ${what} for the party`);
@@ -32,7 +40,7 @@ export async function addSongs(songs, mode = 'queue') {
   return true;
 }
 function startRoomWith(list) {
-  emit('room:create', { then: () => ask('song:add', { ...(list.length === 1 ? { track: forServer(list[0]) } : { tracks: list.slice(0, 50).map(forServer) }), mode: 'now' }).then(reply) });
+  emit('room:create', { then: () => send(list, 'now').then(reply) });
 }
 /** A plain tap on a song. `rest` are the songs after it in the same list, queued behind it when it plays now. */
 export function tapSong(t, rest = []) {

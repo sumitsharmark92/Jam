@@ -2,7 +2,7 @@
 // Gives the app a "line" that looks like its connection to the server (see core/socket.js, attachLine).
 import { decodeQR } from 'qr/decode.js';
 import { connect } from './hub.js';
-import { answer, invite, unwrap, wrap } from './link.js';
+import { answer, invite, post, reader } from './link.js';
 
 const copy = x => (typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
 const isFn = x => typeof x === 'function';
@@ -17,12 +17,12 @@ export function hostLine(tell) {
     emit(event, args) { const [a, cb] = split(args); const x = copy(a); setTimeout(() => me.receive(event, x, cb && (r => setTimeout(() => cb(...r))))); },
     /** A friend's phone has been scanned in: their messages go to the server here, and its news to them. */
     add(pc, ch, gone) {
-      const push = m => { if (ch.readyState === 'open') try { ch.send(wrap(m)); } catch { /* it's closing */ } };
+      const push = m => post(ch, m), read = reader();
       const them = connect((event, args) => push({ e: event, a: args }));
       push({ id: them.id });
       const end = () => { if (!friends.delete(end)) return; them.close(); pc.close(); gone(); };
       friends.add(end);
-      ch.onmessage = ({ data }) => { let m; try { m = unwrap(data); } catch { return; } if (typeof m.e === 'string' && Array.isArray(m.a)) them.receive(m.e, m.a, m.n ? r => push({ n: m.n, a: r }) : null); };
+      ch.onmessage = ({ data }) => { let m; try { m = read(data); } catch { return; } if (typeof m?.e === 'string' && Array.isArray(m.a)) them.receive(m.e, m.a, m.n ? r => push({ n: m.n, a: r }) : null); };
       ch.onclose = end;
       pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'failed') end(); });
     },
@@ -31,7 +31,7 @@ export function hostLine(tell) {
 }
 /** A friend's line: every message goes over the hotspot to the host's phone. */
 export function guestLine(pc, ch, tell) {
-  const waiting = new Map();
+  const waiting = new Map(), read = reader();
   let n = 0;
   return new Promise((ok, no) => {
     const line = {
@@ -39,13 +39,14 @@ export function guestLine(pc, ch, tell) {
       emit(event, args) {
         const [a, cb] = split(args), m = { e: event, a };
         if (cb) { m.n = ++n; waiting.set(n, cb); }
-        if (ch.readyState === 'open') try { ch.send(wrap(m)); } catch { /* it's closing */ }
+        post(ch, m);
       },
       close() { line.connected = false; ch.close(); pc.close(); },
     };
     const end = () => { if (!line.connected) return; line.connected = false; pc.close(); tell('disconnect', 'offline jam over'); };
     ch.onmessage = ({ data }) => {
-      const m = unwrap(data);
+      const m = read(data);
+      if (!m) return;
       if (m.id) { line.id = m.id; return ok(line); }
       if (m.n) { const cb = waiting.get(m.n); waiting.delete(m.n); return cb?.(...m.a); }
       tell(m.e, ...m.a);

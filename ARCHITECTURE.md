@@ -30,7 +30,7 @@ src/                 the website
   offline/           the live server's room code, packed for a phone (jam without internet)
   ui/                shared pieces: colours and type (base.css), menus, faces, covers
   utils/             small helpers without any interface
-shared/              the timeline maths and the word filter, for server and browser
+shared/              the timeline maths, how rooms are packed, and the word filter, for server and browser
 server/              the live server
   rooms/             what happens in rooms: playback, queue, chat, people, game, plans, shows
   friends.js         who is online among friends. Keeps nothing
@@ -62,11 +62,15 @@ YouTube is the exception, on purpose: its rules require the player to be visible
 
 The server sends a room in slices (`meta`, `play`, `queue`, `people`, `pins`, `loud`, `game`, `history`), so a vote sends the queue and nothing else. Browsers keep the newest version of each slice.
 
+A list of 100 songs is still a lot to send for one vote. So a song or a person goes out once, under a name made from what it says, and lists only hold the names (`shared/parcel.js`). A vote in that room is 2 KB for each person instead of 53. A browser that finds an unknown name in a list has missed something, and asks for the whole room (`room:state`). Someone who comes back after a lost signal says which names and messages they still have, and gets the rest. The song that's playing is never packed: it's the most urgent thing there is.
+
+**Covers from people's own phones** are pictures, not addresses, and a hundred of them are megabytes. Songs only name them (`~` and a fingerprint). The room keeps each picture once (`server/rooms/covers.js`), and phones fetch the ones they're about to show, a few at a time (`src/core/covers.js`). When a picture is lost, the server asks a phone in the room that still has it.
+
 With Redis, any number of server copies can share the work. Two people can then act on one room at the same moment on different copies, so every change goes through `exclusive(room, fn)` in `server/rooms/model.js`: take the room's turn, start from the newest saved version, change it, save it, give the turn back. Answers go out only after saving. **Look things up on the internet before calling it, never inside**, or the whole room waits.
 
 If Redis goes away, rooms carry on from memory and agree again when it's back. If a server copy dies, the others notice within a minute, and its people reconnect on their own.
 
-Without Redis, one server keeps rooms in memory. After a restart, the first person back brings the room with them. Everyone holds a signed pass that says who they were, so nobody can come back as the host who wasn't.
+Without Redis, one server keeps rooms in memory. When it restarts, or when Redis itself loses everything, the server answers "lost" to whoever comes back, their phone sends the room as it knows it, and the room is set up again. Everyone holds a signed pass that says who they were, so nobody can come back as the host who wasn't, and nobody can bring back a room its host ended.
 
 ## Loud mode: many phones as one speaker
 
@@ -97,7 +101,7 @@ A party's day, name and host are inside its link, sealed with `SESSION_SECRET`. 
                              └── a line to the host   (no internet)
 ```
 
-`core/socket.js` is the only place that knows the difference, so no feature had to change. Two phones find each other by scanning a code from each other's screen (`link.js`): it holds what WebRTC needs to connect them over the hotspot. Songs, chat and votes then go through that connection.
+`core/socket.js` is the only place that knows the difference, so no feature had to change. Two phones find each other by scanning a code from each other's screen (`link.js`): it holds what WebRTC needs to connect them over the hotspot. Songs, chat and votes then go through that connection. It takes 256 KB in one go and drops the rest without a word, so longer messages travel in pieces.
 
 ## Accounts and saved history
 
@@ -118,7 +122,6 @@ Accounts are on when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set. With
 - **The word filter** (`shared/words.js`) runs on the live server before anyone sees a message or a name. The database has the same list for names and user IDs.
 
 ## Friends
-
 
 Two people who add each other share a random key, kept in their browsers (and, with accounts, in their own saved library). While both are online they wait at the same address on the server, which is a hash of that key, and tell each other what they're playing. The server passes it on and keeps nothing. Joining a friend always takes a yes, unless they've said friends can walk in.
 

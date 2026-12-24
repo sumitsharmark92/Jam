@@ -1,12 +1,15 @@
 // What browsers see. The room is sent in slices, so a vote sends the queue and nothing else.
+import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { scramble } from '../text.js';
 import { positionAt } from '../../shared/timeline.js';
+import { pack } from '../../shared/parcel.js';
 import { net, allUsers, loud, peopleIn, roleOf, canControl } from './model.js';
 import { pinsNow } from './pins.js';
 import { linkOf, publicPlan } from './plan.js';
 import { publicLoud } from './loud.js';
 import { publicShow } from './show.js';
+import { openly } from './covers.js';
 
 export const HOST_GRACE_MS = config.hostGraceMs;
 
@@ -78,14 +81,25 @@ const SLICES = {
 };
 const ALL = Object.keys(SLICES);
 
-export async function stateMessage(room, reason, slices = ALL, users = null) {
-  users = users || await allUsers(room);
-  return { code: room.code, rev: room.rev, now: Date.now(), reason, slices: Object.fromEntries(slices.map(k => [k, SLICES[k](room, users)])) };
+/** Names for the things in a room's lists (see shared/parcel.js). Long enough that nobody can give their song the name of another one. */
+const nameOf = text => crypto.createHash('sha256').update(text).digest('base64url').slice(0, 11);
+const message = (room, reason, slices, users) => ({ code: room.code, rev: room.rev, now: Date.now(), reason, slices: Object.fromEntries(slices.map(k => [k, SLICES[k](room, users)])) });
+/** The whole room, for people who come in (or missed something). `known`: names of things they still have from before. */
+export async function wholeRoom(room, reason, { users = null, packed = true, known = [] } = {}) {
+  const all = message(room, reason, ALL, users || await allUsers(room));
+  return packed ? pack(all, nameOf, new Set(known)).message : all;
 }
 /** Sends the named slices of a room to everyone in it (every slice when none are named). */
 export async function broadcast(room, reason, ...slices) {
   if (!slices.length || slices.includes('play') || slices.includes('game')) loud(room);
-  net.io.to(room.code).emit('state', await stateMessage(room, reason, slices.length ? slices : ALL));
+  const users = await allUsers(room);
+  let news = message(room, reason, slices.length ? slices : ALL, users);
+  if (users.every(u => u.packed)) { // everyone here can unpack: leave out what they were sent last time
+    const small = pack(news, nameOf, new Set(Object.values(room.sent).flat()));
+    Object.assign(room.sent, small.named);
+    news = small.message;
+  } else room.sent = {};
+  net.io.to(room.code).emit('state', news);
 }
 
 /** A room as strangers may see it: invite previews and Live rooms. */
@@ -93,7 +107,7 @@ export function outsideView(room, people) {
   const m = room.media && !room.media.hidden ? room.media : null;
   return {
     code: room.code, name: room.name, description: room.settings.description || '', theme: room.theme, people, host: room.hostName,
-    now: m ? { title: m.title, author: m.author || '', art: m.art || '', live: !!m.live, playing: room.playing } : null,
+    now: m ? { title: m.title, author: m.author || '', art: openly(m.art), live: !!m.live, playing: room.playing } : null,
     position: positionAt(room, Date.now()), pocket: room.settings.source === 'audio', plan: publicPlan(room, 12), onAir: !!room.show,
   };
 }
