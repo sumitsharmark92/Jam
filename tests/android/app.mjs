@@ -107,6 +107,13 @@ const sharingNow = async () => /ScreenService[\s\S]*isForeground=true/.test(awai
 /** Everything the phone wrote down about crashes, and on request what our app and the parts it uses said last. */
 const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
 const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(Humtaal|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor/.test(l)).slice(-30).map(l => `     ${l.slice(0, 220)}`).join('\n');
+/** For looking into a picture that stands still: what the encoder and Android's codecs said, and what every thread is doing. */
+const codecs = async () => {
+  const all = (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n'), short = (l, n) => `     ${l.slice(6, n)}`;
+  const said = all.filter(l => /\/(CCodec\w*|MediaCodec|GraphicBufferSource|C2Soft\w*|Codec2\w*|C2\w*|InputSurface\w*|BufferQueue\w*|SurfaceUtils|BLAST\w*) *\(/.test(l) && !/chromium|surfaceflinger/i.test(l)).slice(-40);
+  const rtc = all.filter(l => /\/(libjingle|rtc|webrtc) *\(/i.test(l) && /encod|paus|suspend|drop|overuse|min_bitrate|allocat/i.test(l)).slice(-45);
+  return [...said, ...rtc].map(l => short(l, 260)).join('\n') + '\n' + all.filter(l => /I\/Humtaal.* < /.test(l)).map(l => short(l, 900)).join('\n');
+};
 /** Mistakes that the app noticed itself and went on from. */
 const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
 
@@ -117,10 +124,12 @@ async function part(name, fn) {
   await turn(false).catch(() => {});
   try { await fn(); } catch (e) {
     failed++;
+    await shell(`am start -n ${APP}/.StageActivity --ez threads true`).catch(() => {});
     console.log(`  FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`);
     await shot(`FAIL-${name.replace(/\W+/g, '-').slice(0, 40)}`);
     console.log(`     on the phone: ${(await look()).map(n => n.text).filter(Boolean).join(' | ').slice(0, 900)}`);
     console.log(`     its log:\n${await lately()}`);
+    if (/chip/.test(name)) console.log(`     its codecs:\n${await codecs()}`);
   }
   const bad = await crashes();
   if (bad) { failed++; console.log(`  FAIL something on the phone crashed:\n${bad}`); }

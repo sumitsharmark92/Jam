@@ -29,6 +29,8 @@ const SESSION_DAYS = 30;
 
 const b64u = buf => Buffer.from(buf).toString('base64url');
 const sign = data => crypto.createHmac('sha256', secret).update(data).digest('base64url');
+/** Is this the mark we'd have made? (Strange letters can take more bytes than they are characters, so it's the bytes that count.) */
+const same = (mark, ours) => { const a = Buffer.from(mark || ''), b = Buffer.from(ours); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 
 /** Verifies a Google ID token with Google and returns a signed Humtaal session. */
 export async function signInWithGoogle(credential) {
@@ -53,9 +55,8 @@ export async function signInWithGoogle(credential) {
 /** Returns the profile inside a valid session token, or null. */
 export function readSession(token) {
   if (typeof token !== 'string' || !token.includes('.')) return null;
-  const [body, mac] = token.split('.');
-  const expected = sign(body);
-  if (!mac || mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
+  const [body, mark] = token.split('.');
+  if (!same(mark, sign(body))) return null;
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString());
     return p.exp > Date.now() ? p : null;
@@ -64,15 +65,15 @@ export function readSession(token) {
 
 /** A short seal for things people carry around in links. Only this server can make one that fits. */
 export const seal = text => sign(`seal:${text}`).slice(0, 16);
-export const sealFits = (mark, text) => { const fits = seal(text); return mark.length === fits.length && crypto.timingSafeEqual(Buffer.from(mark), Buffer.from(fits)); };
+export const sealFits = (mark, text) => same(mark, seal(text));
 
 /** A note that only this server can write: what it says, for one kind of use, until its time is up. */
 export const writeNote = (kind, says, ms) => { const body = b64u(JSON.stringify({ ...says, until: Date.now() + ms })); return `${body}.${sign(`${kind}:${body}`)}`; };
 /** What a genuine note of this kind says, or null. */
 export function readNote(kind, note) {
   if (typeof note !== 'string' || note.length > 2000) return null;
-  const [body, mac] = note.split('.'), expected = sign(`${kind}:${body}`);
-  if (!mac || mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
+  const [body, mark] = note.split('.');
+  if (!same(mark, sign(`${kind}:${body}`))) return null;
   try { const says = JSON.parse(Buffer.from(body, 'base64url').toString()); return says.until > Date.now() ? says : null; } catch { return null; }
 }
 
@@ -83,8 +84,7 @@ export const makePass = (code, clientId, role) => { const body = b64u(JSON.strin
 /** The role in a genuine pass for this room and person, or null. */
 export function readPass(pass, code, clientId) {
   if (typeof pass !== 'string' || pass.length > 600) return null;
-  const [body, mac] = pass.split('.');
-  const expected = sign(`pass:${body}`);
-  if (!mac || mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
+  const [body, mark] = pass.split('.');
+  if (!same(mark, sign(`pass:${body}`))) return null;
   try { const [c, who, role] = JSON.parse(Buffer.from(body, 'base64url').toString()); return c === code && who === clientId ? role : null; } catch { return null; }
 }

@@ -4,6 +4,9 @@ name: Android app
 
 on:
   workflow_dispatch:
+    inputs: # for looking into something: one phone, and only the parts of the test with a certain word in their name
+      api: { description: 'Only a phone with this API level (34 is Android 14)', default: '' }
+      part: { description: 'Only the parts with this word', default: '' }
   push:
     paths: ['android/**', 'tests/android/**', 'server/rooms/screen.js', 'src/features/share/**', 'src/utils/android.js', '.github/workflows/android.yml']
 
@@ -64,12 +67,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { api: 36, image: google_apis } # with Chrome, so the site can be tried inside the app, too
-          - { api: 34, image: google_apis }
-          - { api: 30, image: default }
-          - { api: 26, image: default } # the oldest that works: Android 8
-          - { api: 35, image: google_apis, real: true } # the app as people get it, with the real site
+        # Android 16 and 14 come with Chrome, so the site can be tried inside the app, too. Android 8 is the oldest that works. The one
+        # with Android 15 gets the app as people get it, with the real site.
+        include: ${{ fromJSON(inputs.api && format('[{{"api":"{0}","image":"google_apis"}}]', inputs.api) || '[{"api":36,"image":"google_apis"},{"api":34,"image":"google_apis"},{"api":30,"image":"default"},{"api":26,"image":"default"},{"api":35,"image":"google_apis","real":true}]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -95,7 +95,7 @@ jobs:
       - if: matrix.real
         run: node tests/android/real.mjs as-people-get-it.apk pictures
       - if: ${{ !matrix.real }}
-        run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures "${{ inputs.part }}"
         env: { PICTURES_IN_LOG: 1 }
       - if: always()
         uses: actions/upload-artifact@v6

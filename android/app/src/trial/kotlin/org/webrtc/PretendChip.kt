@@ -4,6 +4,7 @@ import android.media.MediaCodecList
 
 /** Only in the build for tests. Android's own H.264 encoder plays the video chip that a virtual phone doesn't have: it works in software, but it's driven by the same code as a real chip. */
 class PretendChip(private val egl: EglBase.Context) : VideoEncoderFactory {
+    init { Logging.enableLogToDebugOutput(Logging.Severity.LS_INFO) }
     private val processor = DefaultVideoEncoderFactory(egl, false, false)
     override fun getSupportedCodecs(): Array<VideoCodecInfo> = arrayOf(VideoCodecInfo("H264", H264Utils.getDefaultH264Params(false), emptyList<String>())) + processor.supportedCodecs
     override fun createEncoder(info: VideoCodecInfo): VideoEncoder? {

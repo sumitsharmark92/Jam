@@ -204,7 +204,7 @@ test('tickets: made up, changed, for somebody who left, or for a room they were 
   const t = await asha.ask('screen:ticket'), [body, mark] = t.ticket.split('.');
   const says = JSON.parse(Buffer.from(body, 'base64url').toString());
   const forged = `${Buffer.from(JSON.stringify({ ...says, code: 'AAAAAA' })).toString('base64url')}.${mark}`;
-  for (const ticket of ['', 'x', 'x.y', forged, `${body}.`, undefined, 7, null]) assert.equal((await app().ask('screen:join', { ticket })).ok, false, String(ticket));
+  for (const ticket of ['', 'x', 'x.y', forged, `${body}.`, `${body}.${'é'.repeat(mark.length)}`, undefined, 7, null]) assert.equal((await app().ask('screen:join', { ticket })).ok, false, String(ticket));
   assert.equal((await app().ask('screen:join', { pass: t.ticket })).ok, false, 'a ticket isn’t a pass');
   await asha.ask('room:leave');
   const late = await app().ask('screen:join', { ticket: t.ticket });
