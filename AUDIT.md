@@ -36,7 +36,7 @@ These were found on the virtual phones, and fixed. Otherwise the first real ones
 - *Share, Humtaal* in other apps only opened Home, on the website as well. Browsers leave out a mark that the site was waiting for.
 - On Android 16 a new room was bright blue instead of golden brown: that colour lies a hair outside what a screen can show.
 - After Wi-Fi was cut, friends saw a still picture for five seconds.
-- On Android 14, up to half of the shares began without a picture: Android says yes and then sends nothing. Now the app notices after a second and sets the capture up again.
+- On Android 14, sharing often began without a picture: Android says yes and then sends nothing. Now the app notices after a second and sets the capture up again, which it had to do up to five times in eight starts.
 - With H.264 on Android 14 and 16, the picture could freeze as soon as nothing had moved for a moment.
 - When the very first request for a picture got lost, the friend never saw anything. And all shared sound arrived in mono, from laptops too.
 
