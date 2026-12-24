@@ -70,6 +70,10 @@ With Redis, any number of server copies can share the work. Two people can then 
 
 If Redis goes away, or just stops answering for three seconds, rooms carry on from memory. Once it's back the copies agree again: the newest version of a room counts for the music and the queue, but everything that was said on any copy stays, and what was deleted on any copy is gone (`talk()` in `server/rooms/model.js`). Everyone is then told what they missed. If a server copy dies, the others notice within a minute, and its people reconnect on their own.
 
+When Redis is full, it lets go of what nobody has used for longest (`volatile-lru`, see `render.yaml`). So every copy marks the rooms with people in them as in use every 15 seconds, and if one is dropped all the same, the copy with the newest version of it saves it again (`inUse()` in `server/store.js`). If Redis takes nothing at all any more, that's the same as if it had gone away.
+
+A room that was ended stays ended. Redis refuses to save it again, so a copy that didn't hear of it can't bring it back: it sends its people home instead. If Redis itself can't be told, the copy keeps trying.
+
 Without Redis, one server keeps rooms in memory. When it restarts, or when Redis itself loses everything, the server answers "lost" to whoever comes back, their phone sends the room as it knows it, and the room is set up again. Everyone holds a signed pass that says who they were, so nobody can come back as the host who wasn't, and nobody can bring back a room its host ended.
 
 ## Loud mode: many phones as one speaker
@@ -133,6 +137,7 @@ Two people who add each other share a random key, kept in their browsers (and, w
 - **A mistake nobody expected** ends that copy of the server: it saves what it has, lets everyone go, and exits with an error, so that the host starts a fresh one. Phones keep playing and come back by themselves. Carrying on would mean carrying on with nobody knowing what else is broken.
 - **A mistake in a timer** only spoils that one run. Everything that happens by the clock, or because another copy said so, goes through `safely(event, fn)` in `server/log.js`, which writes the mistake down and counts it.
 - **Stopping takes a second.** Deploys and restarts save first, then say goodbye. Whoever doesn't answer the goodbye, like a phone without signal, isn't waited for.
+- **The owner hears when it's down.** GitHub asks every three hours whether everything answers (`tests/up.mjs`), and writes an email when it doesn't.
 - **You can see how it's doing.** The owner's page (Numbers, "The live server") says in words whether it answers, saves and has its storage. `/readyz` says the same for a program. `/metrics` has the numbers for Prometheus or Grafana: how long people wait for an answer, for the storage and for the database, how busy and how full the server is, and how many mistakes there were.
 
 ## Rules the code follows

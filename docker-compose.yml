@@ -13,7 +13,7 @@ services:
     restart: unless-stopped
   redis:
     image: redis:7-alpine
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy volatile-lru # when it's full, rooms nobody has used for longest go first
     volumes: ['rooms:/data']
     healthcheck: { test: ['CMD', 'redis-cli', 'ping'], interval: 5s, retries: 10 }
     restart: unless-stopped

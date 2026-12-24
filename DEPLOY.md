@@ -55,6 +55,12 @@ curl -s -H 'X-Forwarded-For: 192.0.2.1' -H 'content-type: application/json' -d '
 - **Website:** Vercel, project `jamroom`, Deployments, the last good one, **Instant Rollback**.
 - **Live server:** Render, `jamroom-live`, Events, the last good deploy, **Rollback**.
 
+## Who notices when it's down
+
+GitHub looks every three hours whether the website, the live server, the room storage and the database all answer, and whether both sides run the same version (Actions, **Is it up**). If something is wrong for four minutes, it opens an [issue](https://github.com/sumitsharmark92/Jam/issues) that says what, and assigns it to you, so GitHub sends you an email. Another one comes when all is well again. This costs nothing.
+
+It starts by itself once this code is on `main`. GitHub [switches such checks off after 60 days without a change in the repository](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows). Then press **Enable workflow** on that page.
+
 ## If something looks wrong
 
 The owner's page (Settings, Humtaal's admin page, Numbers) says under "The live server" what's wrong in words. If that page doesn't open either:

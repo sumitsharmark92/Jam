@@ -1,0 +1,26 @@
+# Is the site up, with everything behind it? When it isn't, this opens an issue for the owner, so GitHub sends an email. The
+# issue closes by itself once all is well again. It starts by itself only from the main branch, and GitHub switches it off after
+# 60 days without any change in the repository (Actions, "Is it up", Enable workflow).
+name: Is it up
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */3 * * *'
+
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: up
+
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version }
+      - run: node tests/up.mjs https://sumit-labs.me
+        env: { GITHUB_TOKEN: '${{ github.token }}' }

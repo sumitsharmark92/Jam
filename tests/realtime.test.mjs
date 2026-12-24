@@ -264,8 +264,9 @@ describe('playback runs on the server', () => {
       const { state: { code }, pass: passA } = await a.create();
       const { pass: passB } = await b.join(code);
       await a.ask('song:add', { track: own(1, art), mode: 'now' });
+      const newPass = new Promise(r => { b.socket.once('pass', r); }); // (it can come before the answer to who asked)
       await a.ask('user:role', { id: b.socket.id, role: 'cohost' });
-      const { pass: asCohost } = await new Promise(r => { b.socket.once('pass', r); });
+      const { pass: asCohost } = await newPass;
       const { media, queue } = a.room, restore = { name: 'Terrace', playing: true, position: 7, media, queue, settings: { locked: true } };
       assert.equal(media.art, nameOf(art));
       a.close(); b.close();
