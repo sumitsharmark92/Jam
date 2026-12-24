@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjection
-import android.opengl.GLES20
 import android.os.Build
 import android.util.Log
 import android.view.Display
@@ -13,7 +12,6 @@ import kotlin.math.max
 import org.json.JSONObject
 import org.webrtc.CapturerObserver
 import org.webrtc.DataChannel
-import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
@@ -30,12 +28,8 @@ import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SoftwareVideoDecoderFactory
 import org.webrtc.SurfaceTextureHelper
-import org.webrtc.VideoEncoderFactory
 import org.webrtc.VideoFrame
 import org.webrtc.audio.JavaAudioDeviceModule
-
-/** What packs the picture: the phone's video chip, or its processor where the chip can't. (A virtual phone has no chip, so a test puts something in its place.) */
-internal var packing: (EglBase.Context) -> VideoEncoderFactory = { DefaultVideoEncoderFactory(it, true, false) }
 
 /**
  * The screen, sent straight to everyone who watches. Browsers in the room ask for it, and each of them gets a connection of its
@@ -59,6 +53,10 @@ class Caster(
         var tries = 0
         private val born = System.nanoTime()
         fun age() = (System.nanoTime() - born) / 1_000_000
+        private var pictures = 0L
+        private var since = born // when the last picture was packed for them
+        fun packed(sum: Long) { if (sum > pictures) { pictures = sum; since = System.nanoTime() } }
+        fun waits() = (System.nanoTime() - since) / 1_000_000
         private var answered = false
         private val early = ArrayList<IceCandidate>()
 
@@ -88,7 +86,7 @@ class Caster(
             Log.i("Humtaal", "a viewer: $state")
             count()
             when (state) {
-                PeerConnectionState.CONNECTED -> { tries = 0; limit() }
+                PeerConnectionState.CONNECTED -> { tries = 0; since = System.nanoTime(); limit() }
                 PeerConnectionState.DISCONNECTED -> soon(4_000) { if (alive() && !connected()) again(this) }
                 PeerConnectionState.FAILED -> again(this)
                 else -> {}
@@ -111,11 +109,12 @@ class Caster(
     private var quality = Quality.whenWatchedBy(0)
     private var size = 0 to 0
     private var over = false
+    private var rounds = 0
     @Volatile private var lastFrame = 0L
 
     init { PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions()) } // before anything else of it
     private val egl = EglBase.create()
-    private val packer = packing(egl.eglBaseContext)
+    private val packer = Packer(egl.eglBaseContext)
     private val ears: JavaAudioDeviceModule? = sound?.let {
         JavaAudioDeviceModule.builder(context).setAudioBufferCallback(it).setInputSampleRate(SOUND_RATE).setUseStereoInput(true)
             .setUseHardwareAcousticEchoCanceler(false).setUseHardwareNoiseSuppressor(false).createAudioDeviceModule().apply { setAudioRecordEnabled(false) } // no microphone
@@ -144,7 +143,6 @@ class Caster(
             override fun onFrameCaptured(frame: VideoFrame) {
                 lastFrame = max(System.nanoTime(), lastFrame + 1)
                 source.capturerObserver.onFrameCaptured(VideoFrame(frame.buffer, frame.rotation, lastFrame)) // (a picture that's shown again needs a time of its own)
-                GLES20.glFinish()
             }
         })
         camera.startCapture(size.first, size.second, quality.fps)
@@ -157,6 +155,7 @@ class Caster(
     private fun lookAfter() {
         soon(500) { lookAfter() }
         fit()
+        if (packer.chip && rounds++ % 4 == 3) checkPacker()
         if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) { Log.i("Humtaal", "nothing new for ${(System.nanoTime() - lastFrame) / 1_000_000} ms, in use: ${frames.isTextureInUse}"); frames.forceFrame() }
     }
 
@@ -192,7 +191,8 @@ class Caster(
         w.line.setBitrate(null, quality.kbps * 500, null) // where it starts looking for the right amount. (By itself it would start with a blur.)
         watchers[to] = w
         val out = RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_ONLY, listOf("screen"))
-        w.line.addTransceiver(picture, out).apply { if (chip) runCatching { setCodecPreferences(favourites) } }
+        val codecs = factory.getRtpSenderCapabilities(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO).codecs.sortedBy { if (it.name.equals(packer.favourite, true)) 0 else 1 }
+        w.line.addTransceiver(picture, out).apply { runCatching { setCodecPreferences(codecs) } }
         music?.let { w.line.addTransceiver(it, out) }
         w.offer()
         count()
@@ -201,9 +201,17 @@ class Caster(
     private fun again(w: Watcher) { if (w.tries < 6) soon(500L * w.tries) { if (w.alive() && !w.connected()) offer(w.id, w.tries + 1) } else gone(w.id) }
     private fun drop(id: String): Boolean { val w = watchers.remove(id) ?: return false; w.line.dispose(); return true }
 
-    /** Most phones have a chip that packs H.264, which saves battery and heat. Then that's what we'd like to use. */
-    private val chip = packer.supportedCodecs.any { it.name.equals("H264", true) } // (the processor alone doesn't offer it)
-    private val favourites by lazy { factory.getRtpSenderCapabilities(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO).codecs.sortedBy { if (it.name.equals("H264", true)) 0 else 1 } }
+    /** Does anything come out of the packer? There's always something to pack (see lookAfter), so silence means that this phone's chip lets us down. */
+    private fun checkPacker() {
+        for (w in watchers.values) if (w.connected()) w.line.getStats { all ->
+            val packed = all.statsMap.values.filter { it.type == "outbound-rtp" && it.members["kind"] == "video" }.sumOf { (it.members["framesEncoded"] as? Number)?.toLong() ?: 0 }
+            soon { w.packed(packed) }
+        }
+        if (watchers.values.none { it.connected() && it.waits() > 6_000 }) return
+        Log.w("Humtaal", "the video chip delivers nothing, so the processor takes over")
+        packer.chip = false
+        watchers.keys.toList().forEach { offer(it, 0) }
+    }
 
     private fun count() {
         on.watching(watchers.values.count { it.connected() })

@@ -28,7 +28,7 @@ class StageActivity : Activity() {
     override fun onDestroy() { tone?.release(); super.onDestroy() }
 
     private fun play(intent: Intent) {
-        if (intent.getBooleanExtra("chip", false)) packing = ::PretendChip
+        intent.getStringExtra("chip")?.let { chip -> Packer.withChip = { PretendChip(it, delivers = chip == "works") } }
         if (intent.getBooleanExtra("threads", false)) { // what everyone in the video library is doing right now, for when nothing moves
             for ((thread, at) in Thread.getAllStackTraces()) if (at.any { "webrtc" in it.className }) Log.i("Humtaal", "${thread.name}: ${at.take(16).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }}")
         }

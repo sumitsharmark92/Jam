@@ -88,7 +88,7 @@ const tones = p => p.run(J(async () => {
 }));
 const silent = ([l, r]) => [l, r].every(x => (x.db ?? -999) < -60); // (no number at all: perfect silence)
 const near = ([l, r], hz) => Math.abs(l.hz - hz) < 12 && Math.abs(r.hz - hz * 1.5) < 12 && l.db > -60;
-const stage = (colour, hz = 0, chip = false) => shell(`am start -n ${APP}/.StageActivity --es colour '${colour}' --ei tone ${hz} --ez chip ${chip}`);
+const stage = (colour, hz = 0, chip = '') => shell(`am start -n ${APP}/.StageActivity --es colour '${colour}' --ei tone ${hz} ${chip && `--es chip ${chip}`}`);
 /** Keeps a friend's connections at hand, to see what comes through them. */
 const listenIn = `{ const Real = RTCPeerConnection; window.__lines = []; window.RTCPeerConnection = class extends Real { constructor(...a) { super(...a); window.__lines.push(this); } }; }`;
 const arrives = p => p.run(J(async () => { const all = [...(await window.__lines.at(-1).getStats()).values()], v = all.find(s => s.type === 'inbound-rtp' && s.kind === 'video'); return { how: all.find(s => s.id === v?.codecId)?.mimeType, frames: v?.framesDecoded, lost: v?.framesDropped }; }));
@@ -112,10 +112,13 @@ const codecs = async () => {
   const all = (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n'), short = (l, n) => `     ${l.slice(6, n)}`;
   const said = all.filter(l => /\/(CCodec\w*|MediaCodec|GraphicBufferSource|C2Soft\w*|Codec2\w*|C2\w*|InputSurface\w*|BufferQueue\w*|SurfaceUtils|BLAST\w*) *\(/.test(l) && !/chromium|surfaceflinger/i.test(l)).slice(-40);
   const rtc = all.filter(l => /\/(libjingle|rtc|webrtc) *\(/i.test(l) && /encod|paus|suspend|drop|overuse|min_bitrate|allocat/i.test(l)).slice(-45);
+  const composer = all.filter(l => /\/(SurfaceFlinger|BufferQueue\w*|BLAST\w*|HWC\w*|hwc\w*|gralloc\w*|\w*[mM]apper\w*|RenderEngine|GLConsumer|SurfaceTexture\w*|VirtualDisplay\w*|MediaProjection\w*|DisplayManager\w*|EGL\w*|goldfish\w*|ranchu\w*|ConsumerBase|Gralloc\w*|HostConnection) *\(/.test(l)).slice(-70);
+  const dump = (await shell('dumpsys SurfaceFlinger').catch(e => e.message)).split('\n'), at = dump.findIndex(l => /WebRTC_ScreenCapture/.test(l));
+  console.log(`     the composer:\n${composer.map(l => short(l, 260)).join('\n')}\n     its virtual screen (${dump.length} lines, at ${at}):\n${dump.filter(l => /WebRTC|[vV]irtual/.test(l)).slice(0, 25).map(l => `     ${l.slice(0, 220)}`).join('\n')}`);
   return [...said.slice(-6), ...rtc].map(l => short(l, 260)).join('\n') + '\n' + all.filter(l => /I\/Humtaal|HardwareVideoEncoder/.test(l)).slice(-110).map(l => short(l, 700)).join('\n');
 };
 /** Mistakes that the app noticed itself and went on from. */
-const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
+const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------') && !/the processor takes over/.test(l)).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
 
 async function part(name, fn) {
   if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
@@ -248,7 +251,7 @@ await part('Locking the phone, and a room full of friends', async () => {
 });
 
 await part('Packed by a video chip, as on a real phone', async () => {
-  await stage('#000000', 0, true); // (Android's own H.264 plays the chip)
+  await stage('#000000', 0, 'works'); // (Android's own H.264 plays the chip)
   const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
   await openTicket(await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })));
   await tap(/^Share my screen$/);
@@ -272,6 +275,20 @@ await part('Packed by a video chip, as on a real phone', async () => {
   const ways = await Promise.all([bilal, ...more].map(async p => (await arrives(p)).how));
   check(true, 'five friends at once', [...new Set(ways)].join(', '));
   for (const p of [asha, bilal, ...more]) await p.quit();
+});
+
+await part('A video chip that delivers nothing', async () => {
+  await stage('#000000', 0, 'broken');
+  const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
+  await openTicket(await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })));
+  await tap(/^Share my screen$/);
+  await sayYes(sharingNow);
+  const t0 = Date.now();
+  await stage(RED); await shows(bilal, 'red', 40000);
+  const { how } = await arrives(bilal);
+  check(how === 'video/VP8', 'the app notices, and the phone’s processor takes over', `${((Date.now() - t0) / 1000).toFixed(1)} s, ${how}`);
+  await stage(GREEN); await shows(bilal, 'green');
+  for (const p of [asha, bilal]) await p.quit();
 });
 
 const browser = (await shell('dumpsys package com.android.chrome')).match(/versionName=(\d+)/)?.[1];
