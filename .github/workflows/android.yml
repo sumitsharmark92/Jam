@@ -42,6 +42,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - run: ./gradlew --console=plain lintRelease assembleRelease bundleRelease
         working-directory: android
+      - run: sha256sum android/app/build/outputs/apk/release/*.apk android/app/build/outputs/bundle/release/*.aab # building it at home gives the same file
       - uses: actions/upload-artifact@v6
         with: { name: not signed, path: "android/app/build/outputs/apk/release/*.apk\nandroid/app/build/outputs/bundle/release/*.aab", retention-days: 30 }
       - if: failure()
@@ -83,6 +84,7 @@ jobs:
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           $ANDROID_HOME/platform-tools/adb devices
       - run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures
+        env: { PICTURES_IN_LOG: 1 }
       - if: always()
         uses: actions/upload-artifact@v6
         with: { name: 'phone ${{ matrix.api }}', path: "pictures\nemulator.txt", retention-days: 14 }

@@ -2,7 +2,7 @@
 // this computer. Needs one running phone that adb can see, and the build for tests (android/README.md).
 //   xvfb-run -a node tests/android/app.mjs path/to/app-trial.apk [folder for pictures] [word: only parts with it]
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { connect, startChrome } from '../browser/chrome.mjs';
 import { startFakeMusic } from '../fake-music.mjs';
 import { startServer, until, wait } from '../helpers.mjs';
@@ -12,10 +12,28 @@ const [apk, out = '/tmp/phone', only = ''] = process.argv.slice(2), APP = 'me.su
 mkdirSync(out, { recursive: true });
 let passed = 0, failed = 0, shots = 0;
 const check = (ok, label, note = '') => { if (ok) passed++; else failed++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' && note != null ? ` (${note})` : ''}`); return ok; };
-const shot = name => picture(`${out}/${String(++shots).padStart(2, '0')}-${name}.png`).catch(() => {});
+async function shot(name) {
+  const file = `${out}/${String(++shots).padStart(2, '0')}-${name}.png`;
+  try { await picture(file); await inLog(name, file); } catch (e) { console.log(`     no picture of ${name}: ${e.message}`); }
+}
+/** Small copies of the pictures in the log, for reading a run without downloading it. A page makes them small. */
+let painter = null;
+async function inLog(name, file) {
+  if (!process.env.PICTURES_IN_LOG) return;
+  painter ||= await chrome.person(BASE);
+  const data = await painter.run(J(async src => {
+    const i = new Image(); i.src = src; await i.decode();
+    const much = Math.min(1, 460 / i.width), c = Object.assign(document.createElement('canvas'), { width: i.width * much, height: i.height * much });
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.6).split(',')[1];
+  }), `data:image/png;base64,${readFileSync(file, 'base64')}`);
+  for (let i = 0; i < data.length; i += 4000) console.log(`PICTURE ${name} ${i / 4000} ${data.slice(i, i + 4000)}`);
+}
 
 const api = Number(await shell('getprop ro.build.version.sdk')), model = `Android ${(await shell('getprop ro.build.version.release')).trim()}`;
 console.log(`${model} (API ${api})`);
+/** The oldest virtual phones have mobile data only. */
+const wifi = await until(async () => /WIFI.{0,160}CONNECTED\/CONNECTED/.test(await shell('dumpsys connectivity')), { what: 'Wi-Fi', timeout: 15000 }).then(() => true, () => false);
 const music = await startFakeMusic(4403), server = await startServer(4400, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '3000' });
 for (const port of [4400, 4403]) await adb('reverse', `tcp:${port}`, `tcp:${port}`); // the phone finds this computer under its own "localhost"
 await adb('install', '-r', '-t', apk);
@@ -54,7 +72,9 @@ const openTicket = t => shell(`am start -a android.intent.action.VIEW -c android
 /** A tap on the app's icon: opens it, or brings it back as it was. */
 const icon = () => shell(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${APP}/.HomeActivity`);
 const sharingNow = async () => (await shell(`dumpsys activity services ${APP}`)).includes('ScreenService');
-const errors = async () => (await adb('logcat', '-d', '-v', 'brief', 'AndroidRuntime:E', 'Humtaal:V', '*:S')).split('\n').filter(l => /AndroidRuntime|FATAL/.test(l)).slice(0, 12).join('\n     ');
+/** Everything the phone wrote down about crashes, and on request what our app and the parts it uses said last. */
+const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
+const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /Humtaal|sumitlabs|webrtc|MediaProjection|ScreenCaptur|AudioRecord|AudioTrack|AudioPolicy|chromium/i.test(l) && !/uiautomator|Accessibility/i.test(l)).slice(-45).map(l => `     ${l.slice(0, 220)}`).join('\n');
 
 async function part(name, fn) {
   if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
@@ -64,9 +84,11 @@ async function part(name, fn) {
     console.log(`  FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`);
     await shot(`FAIL-${name.replace(/\W+/g, '-').slice(0, 40)}`);
     console.log(`     on the phone: ${(await look()).map(n => n.text).filter(Boolean).join(' | ').slice(0, 900)}`);
+    console.log(`     its log:\n${await lately()}`);
   }
-  const bad = await errors();
-  if (bad) { failed++; console.log(`  FAIL the app crashed:\n     ${bad}`); await adb('logcat', '-c').catch(() => {}); }
+  const bad = await crashes();
+  if (bad) { failed++; console.log(`  FAIL something on the phone crashed:\n${bad}`); }
+  await adb('logcat', '-b', 'all', '-c').catch(() => {});
 }
 const inRoom = async (name, code) => { const p = await chrome.person(code ? `${BASE}/?room=${code}` : BASE, { name }); p.name = name; await p.tap(code ? '#joinGo' : '#startBtn'); await p.until(J(() => window.__jam.S.roomCode), `${name} in the room`); return p; };
 
@@ -77,7 +99,7 @@ await part('Sharing the whole screen', async () => {
   await openTicket(ticket);
   await sees(/^Share your screen with “Film night”\?$/, 'which room will see it');
   await sees(/^You’re there as Asha, with 1 other person\.$/, 'whose ticket it is, and how many people are there');
-  check(!(await look()).some(n => /mobile data/.test(n.text)), 'on Wi-Fi there’s nothing to say about mobile data');
+  if (wifi) check(!(await look()).some(n => /mobile data/.test(n.text)), 'on Wi-Fi there’s nothing to say about mobile data');
   await shot('the-question');
   check(!(await watching(bilal)).on, 'the app says which room will see the screen, and nothing is shown yet');
   await tap(/^Share my screen$/);
@@ -89,7 +111,7 @@ await part('Sharing the whole screen', async () => {
   await shows(bilal, 'red');
   const { w, h, sound } = await watching(bilal);
   check(h > w && Math.min(w, h) >= 320, 'the whole screen, upright', `${w} x ${h}`);
-  await bilal.shot(`${out}/friend-sees.png`);
+  await bilal.shot(`${out}/friend-sees.png`); await inLog('friend-sees', `${out}/friend-sees.png`);
   const t0 = Date.now(); await stage(GREEN); await shows(bilal, 'green');
   check(true, 'live, in other apps too', `another colour after ${Date.now() - t0} ms, starting it included`);
   if (api >= 29) {
@@ -109,12 +131,14 @@ await part('Sharing the whole screen', async () => {
   await shell('settings put system user_rotation 0');
 
   // A change of network: Wi-Fi goes away, mobile data takes over.
-  await shell('svc wifi disable');
-  const t2 = Date.now(); await wait(1500); await stage(RED); await shows(bilal, 'red', 40000); await shows(kabir, 'red', 20000);
-  check(true, 'Wi-Fi goes away and mobile data takes over: it goes on by itself', `${((Date.now() - t2) / 1000).toFixed(1)} s`);
-  await shell('svc wifi enable'); await wait(6000);
-  await stage(GREEN); await shows(bilal, 'green', 40000);
-  check(true, 'and back again');
+  if (wifi) {
+    await shell('svc wifi disable');
+    const t2 = Date.now(); await wait(1500); await stage(RED); await shows(bilal, 'red', 40000); await shows(kabir, 'red', 20000);
+    check(true, 'Wi-Fi goes away and mobile data takes over: it goes on by itself', `${((Date.now() - t2) / 1000).toFixed(1)} s`);
+    await shell('svc wifi enable'); await wait(6000);
+    await stage(GREEN); await shows(bilal, 'green', 40000);
+    check(true, 'and back again');
+  } else console.log('  --   this phone has no Wi-Fi, so it can’t change networks');
   await kabir.quit();
 
   const use = /TOTAL\s+(\d+)/.exec(await shell(`dumpsys meminfo ${APP}`))?.[1];
