@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_target" translatable="false">{\"action\": \"http://localhost:4400/?share=1\", \"method\": \"GET\", \"params\": {\"title\": \"title\", \"text\": \"text\"}}</string>
+</resources>

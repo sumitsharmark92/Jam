@@ -1,6 +1,5 @@
 package me.sumitlabs.humtaal
 
-import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -15,7 +14,7 @@ class LiveTest {
     @Test fun `comes in with a ticket, hears who asks, and comes back with its pass`() {
         val base: String = System.getenv("HUMTAAL_LIVE") ?: ""; val ticket: String = System.getenv("HUMTAAL_TICKET") ?: ""
         assumeTrue("only with tests/android/line.mjs", base.isNotEmpty() && ticket.isNotEmpty())
-        val work = Executors.newSingleThreadScheduledExecutor()
+        val work = Work()
         val news = LinkedBlockingQueue<String>()
         fun next() = news.poll(8, TimeUnit.SECONDS) ?: "nothing"
         fun next(what: String): String { while (true) { val n = next(); if (n == "nothing" || n.startsWith(what)) return n } }
@@ -34,18 +33,18 @@ class LiveTest {
             override fun said(event: String, data: JSONObject) { news += if (event == "rtc:signal") "asked by ${data.getString("from")}" else "$event ${data.optString("why")}" }
         })
         try {
-            work.execute { live.open() }
+            work.soon { live.open() }
             assertEquals("look Film “night” 🎬, Asha, 1", next("look"))
             assertEquals("join true", next("join"))
             val who = next("asked by").removePrefix("asked by ")
-            work.execute { say(who, "offer") }
+            work.soon { say(who, "offer") }
             Thread.sleep(300)
-            work.execute { live.again() } // as when the phone changes networks
+            work.soon { live.again() } // as when the phone changes networks
             assertEquals("down", next("down"))
             assertEquals("again true", next("again"))
             assertTrue(next("asked by").endsWith(who))
-            work.execute { say(who, "done") } // now the page stops it
+            work.soon { say(who, "done") } // now the page stops it
             assertEquals("screen:end page", next("screen:end"))
-        } finally { work.execute { live.close() }; work.shutdown() }
+        } finally { work.soon { live.close() }; work.end() }
     }
 }

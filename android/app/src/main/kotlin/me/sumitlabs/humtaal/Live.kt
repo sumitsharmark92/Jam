@@ -1,9 +1,6 @@
 package me.sumitlabs.humtaal
 
-import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.math.min
 import kotlin.random.Random
 import okhttp3.OkHttpClient
@@ -17,7 +14,7 @@ import org.json.JSONObject
  * The line to the live server. When it breaks it comes back by itself, for as long as it's wanted.
  * Everything here happens on one thread, `work`, and that's where it has to be called.
  */
-class Live(private val http: OkHttpClient, private val base: String, private val work: ScheduledExecutorService, private val on: Listener) {
+class Live(private val http: OkHttpClient, private val base: String, private val work: Work, private val on: Listener) {
     interface Listener {
         fun up()
         fun down() {}
@@ -49,7 +46,7 @@ class Live(private val http: OkHttpClient, private val base: String, private val
         val id = asked++
         waiting[id] = then
         line?.send(Wire.event(event, data, id))
-        later(ms) { waiting.remove(id)?.invoke(null) }
+        work.soon(ms) { waiting.remove(id)?.invoke(null) }
     }
 
     private fun connect() {
@@ -62,11 +59,10 @@ class Live(private val http: OkHttpClient, private val base: String, private val
         listen()
     }
 
-    private fun here(from: WebSocket, what: () -> Unit) { try { work.execute { if (from === line) what() } } catch (_: RejectedExecutionException) { /* it's over */ } }
-    private fun later(ms: Long, what: () -> Unit) = try { work.schedule({ what() }, ms, MILLISECONDS) } catch (_: RejectedExecutionException) { null }
+    private fun here(from: WebSocket, what: () -> Unit) { work.soon { if (from === line) what() } }
 
     /** Nothing heard for too long means the line is dead, even if nobody said so. */
-    private fun listen() { silence?.cancel(false); val mine = line; silence = later(patience) { if (mine === line && wanted) { mine?.cancel(); lost() } } }
+    private fun listen() { silence?.cancel(false); val mine = line; silence = work.soon(patience) { if (mine === line && wanted) { mine?.cancel(); lost() } } }
 
     private fun heard(text: String) {
         listen()
@@ -93,6 +89,6 @@ class Live(private val http: OkHttpClient, private val base: String, private val
     private fun lost() {
         hangUp()
         // (not all at the same moment, when it was the server that went away)
-        if (wanted) later(min(400L shl min(tries++, 5), 8_000) + Random.nextLong(400)) { if (wanted && line == null) connect() }
+        if (wanted) work.soon(min(400L shl min(tries++, 5), 8_000) + Random.nextLong(400)) { if (wanted && line == null) connect() }
     }
 }

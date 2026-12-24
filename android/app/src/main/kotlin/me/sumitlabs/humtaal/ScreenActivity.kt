@@ -18,7 +18,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
-import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
@@ -26,7 +25,7 @@ import org.json.JSONObject
  * not from the link, so another site or a trick link can't pretend to be a room of yours. Then Android asks once more itself.
  */
 class ScreenActivity : Activity() {
-    private val work = Executors.newSingleThreadScheduledExecutor()
+    private val work = Work()
     private var live: Live? = null
     private var ticket = ""
     private var tries = 0
@@ -55,7 +54,7 @@ class ScreenActivity : Activity() {
         begin()
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); begin() }
-    override fun onDestroy() { runCatching { work.execute { live?.close(); work.shutdown() } }; super.onDestroy() }
+    override fun onDestroy() { work.soon { live?.close(); work.end() }; super.onDestroy() }
 
     private fun begin() {
         ticket = Ticket.of(intent.data?.getQueryParameter("ticket"))
@@ -67,14 +66,14 @@ class ScreenActivity : Activity() {
         draw(getString(R.string.looking), "", ready = false)
         go.isVisible = false
         no.setText(R.string.not_now)
-        work.execute {
+        work.soon {
             live?.close()
             live = Live(http, BuildConfig.LIVE, work, object : Live.Listener {
                 override fun up() { live?.ask("screen:look", JSONObject().put("ticket", ticket)) { r -> live?.close(); runOnUiThread { if (!isDestroyed) heard(r) } } }
             }).also { it.open() }
         }
         val mine = ++tries
-        go.postDelayed({ if (!isDestroyed && mine == tries) { work.execute { live?.close() }; heard(null) } }, 25_000)
+        go.postDelayed({ if (!isDestroyed && mine == tries) { work.soon { live?.close() }; heard(null) } }, 25_000)
     }
     private fun heard(r: JSONObject?) {
         tries++ // whoever still waits for an answer needn't any more

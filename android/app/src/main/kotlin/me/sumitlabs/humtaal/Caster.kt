@@ -5,14 +5,9 @@ import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjection
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.Display
 import android.view.Surface
-import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.math.max
 import org.json.JSONObject
 import org.webrtc.CapturerObserver
@@ -46,7 +41,7 @@ import org.webrtc.audio.JavaAudioDeviceModule
  */
 class Caster(
     private val context: Context, consent: Intent, private val sound: PhoneSound?, ways: List<Way>,
-    private val work: ScheduledExecutorService, private val on: Listener,
+    private val work: Work, private val on: Listener,
 ) {
     interface Listener {
         fun say(to: String, data: JSONObject)
@@ -134,12 +129,6 @@ class Caster(
     }
     private val music = hearing?.let { factory.createAudioTrack("sound", it) }
     private val camera = ScreenCapturerAndroid(consent, object : MediaProjection.Callback() { override fun onStop() = soon { if (!over) on.stopped() } })
-    private val displays = context.getSystemService(DisplayManager::class.java)
-    private val turned = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(id: Int) {}
-        override fun onDisplayRemoved(id: Int) {}
-        override fun onDisplayChanged(id: Int) { if (id == Display.DEFAULT_DISPLAY) soon { fit() } }
-    }
 
     fun start() {
         size = wanted()
@@ -154,12 +143,15 @@ class Caster(
         camera.startCapture(size.first, size.second, quality.fps)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) camera.mediaProjection?.let { sound?.open(it) }
         source.adaptOutputFormat(size.first, size.second, quality.fps)
-        displays.registerDisplayListener(turned, Handler(Looper.getMainLooper()))
-        still()
+        lookAfter()
     }
 
-    /** Android sends a picture only when something changes. Whoever comes in while nothing moves has to see something, too. */
-    private fun still() { soon(500) { if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) frames.forceFrame(); still() } }
+    /** Twice a second: has the phone been turned? And does anything move? Android sends a picture only when something changes, but whoever comes in while nothing moves has to see something, too. */
+    private fun lookAfter() {
+        soon(500) { lookAfter() }
+        fit()
+        if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) frames.forceFrame()
+    }
 
     fun heard(from: String, data: JSONObject) {
         val w = watchers[from]
@@ -203,18 +195,19 @@ class Caster(
     private fun count() {
         on.watching(watchers.values.count { it.connected() })
         val now = Quality.whenWatchedBy(watchers.size, mobileData)
-        if (now != quality) { quality = now; fit(); watchers.values.forEach { it.limit() } }
+        if (now != quality) { quality = now; fit(true); watchers.values.forEach { it.limit() } }
     }
 
-    /** The phone was turned, unfolded, or has more people watching. */
-    private fun fit() {
-        val now = wanted()
-        if (over || size == 0 to 0) return
-        if (now != size) { size = now; camera.changeCaptureFormat(now.first, now.second, quality.fps) }
+    /** The phone was turned or unfolded, or (`anyway`) more people are watching. */
+    private fun fit(anyway: Boolean = false) {
+        val now = wanted(); val same = now == size
+        if (size == 0 to 0 || (same && !anyway)) return // (not started yet, or nothing new)
+        size = now
+        if (!same) camera.changeCaptureFormat(now.first, now.second, quality.fps)
         source.adaptOutputFormat(now.first, now.second, quality.fps)
     }
     private fun wanted(): Pair<Int, Int> {
-        val screen = displays.getDisplay(Display.DEFAULT_DISPLAY)
+        val screen = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
         val lying = screen.rotation == Surface.ROTATION_90 || screen.rotation == Surface.ROTATION_270
         val (w, h) = screen.mode.physicalWidth to screen.mode.physicalHeight
         return if (lying) Quality.size(h, w, quality.side) else Quality.size(w, h, quality.side)
@@ -223,7 +216,6 @@ class Caster(
     fun stop() {
         if (over) return
         over = true
-        displays.unregisterDisplayListener(turned)
         watchers.keys.toList().forEach(::drop)
         sound.let { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) it?.stop() }
         runCatching { camera.stopCapture() }
@@ -237,5 +229,5 @@ class Caster(
         egl.release()
     }
 
-    private fun soon(ms: Long = 0, what: () -> Unit) { try { work.schedule({ if (!over) what() }, ms, MILLISECONDS) } catch (_: RejectedExecutionException) { /* it's over */ } }
+    private fun soon(ms: Long = 0, what: () -> Unit) { work.soon(ms) { if (!over) what() } }
 }

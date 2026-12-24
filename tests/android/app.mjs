@@ -32,8 +32,7 @@ async function inLog(name, file) {
 
 const api = Number(await shell('getprop ro.build.version.sdk')), model = `Android ${(await shell('getprop ro.build.version.release')).trim()}`;
 console.log(`${model} (API ${api})`);
-/** The oldest virtual phones have mobile data only. */
-const wifi = await until(async () => /WIFI.{0,160}CONNECTED\/CONNECTED/.test(await shell('dumpsys connectivity')), { what: 'Wi-Fi', timeout: 15000 }).then(() => true, () => false);
+const wifi = await until(async () => /ni\{[^}]{0,20}WIFI[^}]{0,90}\bCONNECTED\b/.test(await shell('dumpsys connectivity')), { what: 'Wi-Fi', timeout: 45000 }).then(() => true, () => false); // it comes a little later than the rest
 const music = await startFakeMusic(4403), server = await startServer(4400, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '3000' });
 for (const port of [4400, 4403]) await adb('reverse', `tcp:${port}`, `tcp:${port}`); // the phone finds this computer under its own "localhost"
 await adb('install', '-r', '-t', apk);
@@ -74,11 +73,14 @@ const icon = () => shell(`am start -a android.intent.action.MAIN -c android.inte
 const sharingNow = async () => (await shell(`dumpsys activity services ${APP}`)).includes('ScreenService');
 /** Everything the phone wrote down about crashes, and on request what our app and the parts it uses said last. */
 const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
-const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /Humtaal|sumitlabs|webrtc|MediaProjection|ScreenCaptur|AudioRecord|AudioTrack|AudioPolicy|chromium/i.test(l) && !/uiautomator|Accessibility/i.test(l)).slice(-45).map(l => `     ${l.slice(0, 220)}`).join('\n');
+const lately = async () => (await adb('logcat', '-d', '-v', 'time', 'Humtaal:V', 'org.webrtc.Logging:V', 'TWALauncherActivity:V', 'AndroidRuntime:E', '*:S').catch(() => '')).split('\n').filter(l => !/NetworkMonitor/.test(l)).slice(-25).map(l => `     ${l.slice(0, 220)}`).join('\n');
+/** Mistakes that the app noticed itself and went on from. */
+const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
 
 async function part(name, fn) {
   if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
   console.log(`\n${name}`);
+  await shell(`am force-stop ${APP}; cmd statusbar collapse; settings put system accelerometer_rotation 0; settings put system user_rotation 0; input keyevent HOME`).catch(() => {});
   try { await fn(); } catch (e) {
     failed++;
     console.log(`  FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`);
@@ -88,6 +90,8 @@ async function part(name, fn) {
   }
   const bad = await crashes();
   if (bad) { failed++; console.log(`  FAIL something on the phone crashed:\n${bad}`); }
+  const noticed = await mistakes();
+  check(!noticed, 'the app noticed no mistakes of its own', noticed && `\n${noticed}\n     `);
   await adb('logcat', '-b', 'all', '-c').catch(() => {});
 }
 const inRoom = async (name, code) => { const p = await chrome.person(code ? `${BASE}/?room=${code}` : BASE, { name }); p.name = name; await p.tap(code ? '#joinGo' : '#startBtn'); await p.until(J(() => window.__jam.S.roomCode), `${name} in the room`); return p; };
@@ -95,7 +99,7 @@ const inRoom = async (name, code) => { const p = await chrome.person(code ? `${B
 await part('Sharing the whole screen', async () => {
   const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
   await asha.run(J(() => window.__jam.socket.emitWithAck('room:settings', { name: 'Film night' })));
-  const { ticket } = await asha.run(J(() => window.__jam.socket.emitWithAck('screen:ticket')));
+  const ticket = await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })); // (what Share does; her own page needn't watch)
   await openTicket(ticket);
   await sees(/^Share your screen with “Film night”\?$/, 'which room will see it');
   await sees(/^You’re there as Asha, with 1 other person\.$/, 'whose ticket it is, and how many people are there');
@@ -123,7 +127,7 @@ await part('Sharing the whole screen', async () => {
   const kabir = await inRoom('Kabir', code), t1 = Date.now();
   await shows(kabir, 'green', 12000);
   check(true, 'whoever comes later sees it too, even when nothing moves', `${Date.now() - t1} ms`);
-  await shell('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
+  await shell('settings put system user_rotation 1');
   await until(async () => { const x = await watching(bilal); return x.w > x.h; }, { what: 'the picture turning with the phone', timeout: 15000 });
   const lying = await watching(bilal);
   await stage(BLUE); await shows(bilal, 'blue'); await shows(kabir, 'blue');
@@ -219,7 +223,23 @@ await part('The site inside the app', async () => {
   await kabir.until(J(() => !document.querySelector('.screen')), 'the end', 15000);
   await until(async () => !await sharingNow(), { what: 'the app stopping', timeout: 10000 });
   check(true, 'and Stop on the page ends it');
-  page.close(); await kabir.quit();
+  await kabir.quit();
+
+  // Two more ways into the app: a friend's invite link, and "Share" in another app.
+  const zoya = await inRoom('Zoya'), invite = `${BASE}/r/${await zoya.run(J(() => window.__jam.S.roomCode))}`;
+  await shell('input keyevent HOME'); await wait(1000);
+  await shell(`am start -a android.intent.action.VIEW -d '${invite}' -n ${APP}/.HomeActivity`);
+  await page.until(J(() => document.querySelector('#joinGo')?.offsetParent && document.querySelector('#joinGo').closest('dialog, section')?.textContent.includes('Zoya')), 'the invitation', 25000);
+  await wait(1500); await shot('an-invite-link');
+  await finger('#joinGo');
+  await zoya.until(J(() => window.__jam.S.room.users.some(u => u.name === 'Priya')), 'Priya in Zoya’s room', 20000);
+  check(!(await look()).some(n => /url_bar|location_bar/.test(n.id)), 'a friend’s invite link opens in the app and leads into their room');
+  await shell('input keyevent HOME'); await wait(1000);
+  await shell(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Slow Rain' -n ${APP}/.HomeActivity`);
+  await page.until(J(() => document.querySelector('#searchInput')?.value.includes('Slow Rain')), 'the search', 25000);
+  await wait(1500); await shot('shared-from-another-app');
+  check(true, '“Share” in another app lands in the search');
+  page.close(); await zoya.quit();
 });
 
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nAll ${passed} checks passed on ${model}`);

@@ -7,8 +7,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.util.Log
 import java.io.IOException
-import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
@@ -30,7 +28,7 @@ class Show(private val context: Context, private val consent: Intent, private va
         fun ended(show: Show, why: String)
     }
 
-    private val work = Executors.newSingleThreadScheduledExecutor { Thread(it, "screen") }
+    private val work = Work()
     private var state = State()
     private var pass = ""
     private var ways = Way.USUAL
@@ -41,7 +39,7 @@ class Show(private val context: Context, private val consent: Intent, private va
 
     private val live: Live = Live(context.http, BuildConfig.LIVE, work, object : Live.Listener {
         override fun up() = comeIn()
-        override fun down() { show(state.copy(line = false)); patience = later(5 * 60_000) { end("lost") } }
+        override fun down() { show(state.copy(line = false)); giveUpAfter(5 * 60_000) }
         override fun said(event: String, data: JSONObject) {
             when (event) {
                 "rtc:signal" -> data.optJSONObject("data")?.let { caster?.heard(data.optString("from"), it) }
@@ -61,7 +59,7 @@ class Show(private val context: Context, private val consent: Intent, private va
     }
 
     fun start() = soon {
-        patience = later(90_000) { end("lost") }
+        giveUpAfter(90_000)
         networks.registerDefaultNetworkCallback(moved)
         // First the ways through home networks, because whoever watches asks for the picture the moment we're in.
         val quick = context.http.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
@@ -76,14 +74,14 @@ class Show(private val context: Context, private val consent: Intent, private va
     private fun comeIn(): Unit = live.ask("screen:join", if (pass.isEmpty()) JSONObject().put("ticket", ticket) else JSONObject().put("pass", pass)) { r ->
         when {
             over -> {}
-            r == null -> later(2_000) { if (!state.line) live.again() }
+            r == null -> soon(2_000) { if (!state.line) live.again() }
             r.optBoolean("ok") -> {
                 pass = r.getString("pass")
                 patience?.cancel(false)
                 show(state.copy(room = r.getString("room"), line = true))
                 caster?.back() ?: begin()
             }
-            r.optString("reason") == "slow_down" -> later(15_000) { live.again() }
+            r.optString("reason") == "slow_down" -> soon(15_000) { live.again() }
             else -> end(r.optString("error"))
         }
     }
@@ -106,9 +104,9 @@ class Show(private val context: Context, private val consent: Intent, private va
         runCatching { networks.unregisterNetworkCallback(moved) }
         caster?.stop()
         live.close()
-        work.shutdownNow()
+        work.end()
         on.ended(this, why)
     }
-    private fun soon(what: () -> Unit) { try { work.execute { if (!over) what() } } catch (_: RejectedExecutionException) { /* it's over */ } }
-    private fun later(ms: Long, what: () -> Unit) = work.schedule({ if (!over) what() }, ms, TimeUnit.MILLISECONDS)
+    private fun soon(ms: Long = 0, what: () -> Unit) { work.soon(ms) { if (!over) what() } }
+    private fun giveUpAfter(ms: Long) { patience?.cancel(false); patience = work.soon(ms) { end("lost") } }
 }
