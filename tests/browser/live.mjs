@@ -33,7 +33,8 @@ const send = (p, event, payload) => p.run((e, x) => new Promise(r => window.__ja
 
 const people = await throwawayPeople(SITE), signedIn = async (name, face) => (people ? people.before(name || 'Guest', face) : '');
 const chrome = await startChrome({ internet: true }), pages = [], open = chrome.person;
-chrome.person = async (url, { stranger = !url.startsWith(SITE), before = '', ...o } = {}) => { const p = await open(url, { ...o, before: `${before};${stranger ? '' : await signedIn(o.name, o.face)}` }); pages.push(p); return p; };
+// "from" is when their page was opened: making an account for them first doesn't count
+chrome.person = async (url, { stranger = !url.startsWith(SITE), before = '', ...o } = {}) => { const who = stranger ? '' : await signedIn(o.name, o.face), from = Date.now(), p = await open(url, { ...o, before: `${before};${who}` }); p.from = from; pages.push(p); return p; };
 /** What each open page looks like and knows, when something went wrong. */
 async function lookAround() {
   for (const [i, p] of pages.entries()) {
@@ -62,7 +63,7 @@ async function accounts() {
 }
 /** The first visitor after a quiet spell: one tap on a song, and then patience. */
 async function firstVisitor() {
-  const t0 = Date.now(), seconds = () => ((Date.now() - t0) / 1000).toFixed(0), p = await chrome.person(SITE, { name: 'Asha', phone: true });
+  const p = await chrome.person(SITE, { name: 'Asha', phone: true }), seconds = () => ((Date.now() - p.from) / 1000).toFixed(0);
   await p.until(() => document.querySelectorAll('.strip .card .hit').length > 12, 'shelves', 30000);
   await p.tap('#shelves .shelf .card .hit');
   const told = await until(() => p.run(() => document.querySelector('#wakeDialog').open), { what: 'the waking message', timeout: 5000 }).then(() => true, () => false);
@@ -101,8 +102,8 @@ try {
   check(full.every(([, n]) => n >= 6), 'every shelf on Home has music', full.map(([s, n]) => `${s} ${n}`).join(', '));
 
   // ---------- a first visit on a phone ----------
-  const t0 = Date.now();
-  const phone = await chrome.tab(SITE, { before: `localStorage.setItem('jam:name','Priya');${await signedIn('Priya')}` });
+  const priya = await signedIn('Priya'), t0 = Date.now();
+  const phone = await chrome.tab(SITE, { before: `localStorage.setItem('jam:name','Priya');${priya}` });
   await phone.until(() => document.querySelectorAll('.strip .card .hit').length > 12, 'shelves', 30000);
   check(true, 'Home fills with music', `${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await wait(7000);
@@ -127,11 +128,10 @@ try {
   const code = await phone.run(() => window.__jam.S.roomCode);
 
   // ---------- a friend joins by link ----------
-  const t2 = Date.now();
   const friend = await chrome.person(`${SITE}/?room=${code}`, { name: 'Rohan', face: '🐼' });
   await friend.tap('#joinGo');
   await friend.until(playing, 'the friend’s music', 30000);
-  check(true, 'a friend joins by link and hears it', `${((Date.now() - t2) / 1000).toFixed(1)} s including opening the page`);
+  check(true, 'a friend joins by link and hears it', `${((Date.now() - friend.from) / 1000).toFixed(1)} s including opening the page`);
   await wait(6000);
   const apart = [];
   for (let i = 0; i < 5; i++) { const [a, b] = await Promise.all([phone.run(startedAt), friend.run(startedAt)]); apart.push(Math.abs(a - b)); await wait(700); }
