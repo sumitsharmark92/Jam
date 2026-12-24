@@ -189,8 +189,9 @@ await part('Sharing the whole screen', async () => {
   // A change of network: Wi-Fi goes away, mobile data takes over.
   if (switches) {
     await shell('svc wifi disable');
-    const t2 = Date.now(); await wait(1500); await stage(RED); await shows(bilal, 'red', 40000); await shows(kabir, 'red', 20000);
+    const t2 = Date.now(); await wait(1500); await stage(RED); console.log(`     red after ${Date.now() - t2}`); await shows(bilal, 'red', 40000); console.log(`     bilal ${Date.now() - t2}`); await shows(kabir, 'red', 20000); console.log(`     kabir ${Date.now() - t2}`); // TEMPORARY
     check(true, 'Wi-Fi goes away and mobile data takes over: it goes on by itself', `${((Date.now() - t2) / 1000).toFixed(1)} s`);
+    console.log((await adb('logcat', '-d', '-v', 'time')).split('\n').filter(l => /\/Humtaal|StageActivity|svc|WifiService.*(disable|enable)|setWifiEnabled|Default network|changed default/i.test(l) && !/GlShader/.test(l)).slice(-45).map(l => `     ${l.slice(0, 210)}`).join('\n')); // TEMPORARY
     await shell('svc wifi enable'); await wait(6000);
     await stage(GREEN); await shows(bilal, 'green', 40000);
     check(true, 'and back again');
