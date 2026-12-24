@@ -38,7 +38,7 @@ Humtaal is for moments when friends want to listen or watch together and aren’
 
 ## What’s in it
 
-Everything for the website is live, with accounts and saved history since 24 December 2026. The Android app comes next.
+Everything for the website is live, with accounts and saved history since 24 December 2026. The Android app is built and tested on virtual phones. A real phone comes next.
 
 | Part | What it does | Status |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Everything for the website is live, with accounts and saved history since 24 Dec
 | Accounts | User ID and password for everyone, with a recovery code | Live |
 | History | Chats and songs of your rooms, kept for one year, with search | Live |
 | Safety | Report, block, delete your account, and an admin page | Live |
-| Android app | Installs from the Play Store and shares the phone’s screen | Next |
+| Android app | Shares the phone’s whole screen with its sound, opens invite links, and takes songs shared from other apps | Ready to try on a phone, not in the Play Store yet |
 
 ## What similar apps leave open
 
@@ -108,14 +108,12 @@ Advice: pay Google after trying the app on your own phone. Take the US$7 server 
 
 ## Where it stands, and what comes next
 
-Since 24 December 2026 the website runs version 5.1.0 at [sumit-labs.me](https://sumit-labs.me), with user IDs, saved history, safety tools, the word filter and the admin page. The Android app is not built yet.
+Since 24 December 2026 the website is live at [sumit-labs.me](https://sumit-labs.me), with user IDs, saved history, safety tools, the word filter and the admin page. The Android app is built and works on virtual phones with Android 8 to 16.
 
-1. **Sumit** makes the account “Sumit” with the owner code, and becomes the admin.
-2. **Claude** builds the Android app, tests it on a virtual phone and hands over the APK.
-3. **Sumit** tries the APK on his Android phone: locked phone, earbuds, screen sharing.
-4. **Sumit** opens the Google developer account and pays the US$25.
-5. **Sumit** invites at least 12 people to test for 14 days.
-6. The app goes to the Play Store, with the texts and pictures prepared by Claude.
+1. **Sumit** tries the APK on his Android phone: locked phone, earbuds, sharing the screen with a friend.
+2. **Sumit** opens the Google developer account and pays the US$25.
+3. **Sumit** invites at least 12 people to test for 14 days.
+4. The app goes to the Play Store, with the texts and pictures prepared by Claude.
 
 ## What it can’t do
 

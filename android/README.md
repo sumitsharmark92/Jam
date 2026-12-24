@@ -28,6 +28,7 @@ Android 8 or newer. Package name `me.sumitlabs.humtaal`. The version is the one 
 - **A new network** (Wi-Fi to mobile data and back) needs nothing from anyone.
 - **Sound** is what other apps play: films, games, videos. Android 10 or newer. Never the microphone, and not the browser, because the room's own music comes from there. Apps can forbid it, and many film apps do. They also show friends a black picture. That's their right, and the app doesn't work around it.
 - **How much:** 720p with 30 pictures a second for up to 2 people, less for more, at most 12 people. Half of that on mobile data, up to 0.6 GB an hour for each friend. The question says so.
+- **The phone's video chip** packs the picture (H.264), which saves battery and heat. There are hundreds of different ones, and some take every picture and deliver nothing. The app notices after six seconds, and the processor takes over (VP8).
 
 ## The files
 
@@ -38,10 +39,12 @@ Android 8 or newer. Package name `me.sumitlabs.humtaal`. The version is the one 
 | `ScreenService.kt` | Keeps a share going while you're in other apps, with the notice |
 | `Show.kt` | One share, from its ticket to its end |
 | `Caster.kt` | The picture, sent to each viewer |
+| `Packer.kt` | Makes video of it, with the phone's chip or without |
 | `PhoneSound.kt` | What the phone plays |
 | `Live.kt`, `Wire.kt` | The line to the live server |
+| `Work.kt` | The one thread that a share lives on |
 | `Quality.kt`, `Notes.kt` | How much for how many; tickets and ways through home networks |
-| `src/trial` | Only for tests: a server on the computer next to it, and a coloured "other app" that plays two tones |
+| `src/trial` | Only for tests: a server on the computer next to it, a coloured "other app" that plays two tones and shows a film, and something that plays the video chip, because virtual phones don't have one |
 
 The live server's part is `server/rooms/screen.js`, the website's part `src/features/share` and `src/utils/android.js`.
 
@@ -66,6 +69,8 @@ runs the app's own connection code against a real live server, without a phone. 
 ```bash
 npm run build && xvfb-run -a node tests/android/app.mjs android/app/build/outputs/apk/trial/app-trial.apk pictures
 ```
+
+A word at the end runs only the parts with that word in their name, for example `film`. On GitHub the same goes for *Run workflow* under **Actions**, *Android app*: one version of Android, and only some parts of the test.
 
 ## Signing it
 

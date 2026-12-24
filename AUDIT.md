@@ -1,8 +1,44 @@
 # What was tested
 
-Version 5.1.0, 24 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 5.2.0, 24 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below.
+
+## New in 5.2.0: the Android app
+
+The whole app runs on virtual phones on GitHub's computers, with a live server and with friends in real Chrome windows who watch (`tests/android`, Actions, **Android app**). On every change, a phone is operated like a person would: tapping, saying yes to Android's own questions, opening other apps.
+
+| What happens | Android 8 | 11 | 14 | 16 |
+|---|---|---|---|---|
+| The question says which room will see the screen, whose ticket it is and how many people are there, before anything is shown | yes | yes | yes | yes |
+| Friends see the whole phone, upright, also when another app opens. Until they see it: 0.1 to 0.3 seconds | yes | yes | yes | yes |
+| They hear what that app plays, left and right as it should be | Android can from 10 on | yes | yes | yes |
+| Somebody comes in while nothing moves on the phone, and sees it within about a second | yes | yes | yes | yes |
+| The phone is turned, and the picture turns | yes | yes | yes | yes |
+| Wi-Fi is cut and mobile data takes over: the picture is back by itself, 0.3 seconds after Android has found the new network (Android itself takes about a second for that, once almost three) | can't be tried | yes | yes | yes |
+| Five friends watch, and each gets a smaller picture. When four leave, the fifth gets the full one again | yes | yes | yes | yes |
+| Packed as H.264, through the code that drives a real phone's video chip: right colours, turning, coming in later, five friends | yes | yes | yes | yes |
+| A video chip that takes every picture and delivers nothing: the processor takes over, and friends see the screen after 8 to 9 seconds | yes | yes | yes | yes |
+| A film moves the whole time. Different pictures a second, packed by the processor / as H.264. (Virtual phones have no video chip, so everything here is done by a few slow processors) | 15 / 14 | 11 / 3 | 13 / 7 | 8 / 4 |
+| Sharing is started and stopped eight times in a row, and friends see it every time. The slowest start | 0.3 s | 1.7 s | 1.7 s | 1.7 s |
+| The phone is locked and opened again, and the picture goes on | yes | yes | yes | yes |
+| *Stop sharing* in the notice ends it for everyone | yes | yes | yes | yes |
+| A made-up link leads nowhere | yes | yes | yes | yes |
+| The site in the app: full screen, no address bar. *Share your screen* in a room opens the app's question | no Chrome there | no Chrome there | Chrome 113 | Chrome 133 |
+| The room's music plays on while she's in another app, and friends don't hear it twice | | | yes | yes |
+| Invite links open in the app, and *Share* in another app lands in the search | | | yes | yes |
+
+On a fifth phone, with Android 15, the app exactly as people get it opened the real site and found the real live server.
+
+These were found on the virtual phones, and fixed. Otherwise the first real ones would have found them:
+
+- The app crashed the moment sharing began: a part that the video library needs had been left out to save space. It also crashed when opening the site.
+- *Share, Humtaal* in other apps only opened Home, on the website as well. Browsers leave out a mark that the site was waiting for.
+- On Android 16 a new room was bright blue instead of golden brown: that colour lies a hair outside what a screen can show.
+- After Wi-Fi was cut, friends saw a still picture for five seconds.
+- On Android 14, up to half of the shares began without a picture: Android says yes and then sends nothing. Now the app notices after a second and sets the capture up again.
+- With H.264 on Android 14 and 16, the picture could freeze as soon as nothing had moved for a moment.
+- When the very first request for a picture got lost, the friend never saw anything. And all shared sound arrived in mono, from laptops too.
 
 ## New in 5.1.0: a backend that takes a beating
 
@@ -34,11 +70,12 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | One person against everyone: made-up addresses, floods of connections, songs, searches and buttons | 4 of 4 |
 | Servers that die or stop: with one copy, with two, while the database is asleep, after a mistake | 5 of 5 |
 | The word filter: every word on the list, words dressed up, innocent words | 6 of 6 |
-| All server tests together | 210 of 210 |
+| A phone's screen as the live server sees it: tickets, lost signals, two copies of the server, everything that may end it | 11 of 11 |
+| All server tests together | 225 of 225 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
-| The whole app with everyone signed in | 191 of 191 |
-| The whole app without accounts | 192 of 192 |
+| The whole app with everyone signed in | 205 of 205 |
+| The whole app without accounts | 206 of 206 |
 | Music on a locked phone | 27 of 27 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1175 of 1175 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |
@@ -125,7 +162,9 @@ Times leave out the internet between people. The free server is slower than this
 
 ## Not tested
 
-- **Real phones.** Everything above is Chrome on computers, set up like a phone. Try a locked Android phone and an iPhone first.
+- **Real phones.** Everything above is Chrome on computers, set up like a phone, or a virtual phone. Try a locked Android phone and an iPhone first.
+- **The Android app on a real phone.** Its real video chip, how warm it gets, and what it costs the battery. Some makers (Xiaomi, Oppo, Vivo) close apps in the background to save power, which may end a share.
+- **A shared phone screen between two real networks,** for example mobile data and a friend's Wi-Fi. Without a TURN server some pairs of networks won't connect, and the friend sees nothing.
 - **Real earbuds.** The fix follows Chrome's own source code, but only a real phone can confirm it.
 - **iPhone at all.** Safari can't run on these machines. Apple has open bugs where Home Screen web apps stop between songs, so the advice is to use Safari itself.
 - **Loud mode in a real room**, with real speakers and microphones. Bluetooth speakers are the hardest case.
@@ -135,7 +174,6 @@ Times leave out the internet between people. The free server is slower than this
 - **Voice, radio shows and screen sharing between two different networks.** Without a TURN server some strict networks will block them.
 - **Google sign-in, Jamendo and YouTube search**, which need keys that aren't set.
 - **Many people at once on the real servers.** Supabase and Render were tried with a handful of visitors at a time. The free live server has a tenth of one processor. With two people in a room it used 0.3% of one, and 65 MB of memory.
-- **The Android app.** The one in `android/` is an old version that was never built. The new one isn't written yet.
 
 ## Known limits
 
