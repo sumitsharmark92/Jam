@@ -7,13 +7,14 @@ on:
     inputs: # for looking into something: one phone, and only the parts of the test with a certain word in their name
       api: { description: 'Only a phone with this API level (34 is Android 14)', default: '' }
       part: { description: 'Only the parts with this word', default: '' }
+      gpu: { description: 'What draws the virtual phone’s graphics (see the emulator’s -gpu)', default: '' }
   push:
     paths: ['android/**', 'tests/android/**', 'server/rooms/screen.js', 'src/features/share/**', 'src/utils/android.js', '.github/workflows/android.yml']
 
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.api }}-${{ inputs.part }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.api }}-${{ inputs.part }}-${{ inputs.gpu }}
   cancel-in-progress: true
 
 jobs:
@@ -88,7 +89,7 @@ jobs:
           $TOOLS/sdkmanager emulator platform-tools "$IMAGE" > sdk.txt || { tail -c 2000 sdk.txt; exit 1; }
           echo no | $TOOLS/avdmanager create avd --force -n phone -k "$IMAGE" -d pixel_4 >/dev/null
           printf 'hw.ramSize=3072\nhw.keyboard=yes\n' >> $ANDROID_AVD_HOME/phone.avd/config.ini
-          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none > emulator.txt 2>&1 &
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu ${{ inputs.gpu || 'swiftshader_indirect' }} -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none > emulator.txt 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           $ANDROID_HOME/platform-tools/adb devices
