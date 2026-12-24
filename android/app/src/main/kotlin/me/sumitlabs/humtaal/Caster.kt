@@ -142,21 +142,7 @@ class Caster(
         camera.initialize(frames, context, object : CapturerObserver {
             override fun onCapturerStarted(ok: Boolean) = source.capturerObserver.onCapturerStarted(ok)
             override fun onCapturerStopped() = source.capturerObserver.onCapturerStopped()
-            override fun onFrameCaptured(frame: VideoFrame) {
-                if (deaf && nudges == 0) return
-                val t = frame.buffer as TextureBufferImpl
-                last = t; hand(t); fresh++
-                when (Packer.trying) { // TEMPORARY
-                    "flush" -> android.opengl.GLES20.glFlush()
-                    "finish" -> android.opengl.GLES20.glFinish()
-                    "draw" -> {
-                        android.opengl.GLES20.glBindFramebuffer(android.opengl.GLES20.GL_FRAMEBUFFER, tiny.frameBufferId)
-                        drawer.drawOes(t.textureId, org.webrtc.RendererCommon.convertMatrixFromAndroidGraphicsMatrix(t.transformMatrix), 4, 4, 0, 0, 4, 4)
-                        android.opengl.GLES20.glBindFramebuffer(android.opengl.GLES20.GL_FRAMEBUFFER, 0); android.opengl.GLES20.glFlush()
-                    }
-                    "read" -> t.cropAndScale(0, 0, t.width, t.height, 16, 16).run { toI420()?.release(); release() }
-                }
-            }
+            override fun onFrameCaptured(frame: VideoFrame) { last = frame.buffer as? TextureBufferImpl; hand(frame.buffer) }
         })
         camera.startCapture(size.first, size.second, quality.fps)
         listen()
@@ -180,18 +166,14 @@ class Caster(
         }
         fit()
         if (packer.chip && rounds % 4 == 0) checkPacker()
-        if (rounds % 4 == 0) for (w in watchers.values) if (w.connected()) w.line.getStats { all -> // TEMPORARY
-            val v = all.statsMap.values.filter { it.type == "outbound-rtp" && it.members["kind"] == "video" }
-            soon { Log.i("Humtaal", "LOOK ${Packer.trying} ${System.nanoTime() / 1_000_000 % 1_000_000} fresh $fresh repeated $repeated packed ${v.map { it.members["framesEncoded"] }} time ${v.map { it.members["totalEncodeTime"] }} limit ${v.map { it.members["qualityLimitationReason"] }} ${v.map { "${it.members["frameWidth"]}x${it.members["frameHeight"]}" }} in use ${frames.isTextureInUse}") }
-        }
         if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) frames.handler.post(::repeat)
     }
 
-    /** Android said yes, but on a slow start it sometimes doesn't send a single picture. Another size for a moment, and it sets the capture up again. */
+    /** Android said yes, but sometimes it doesn't send a single picture (seen on virtual phones with Android 14). Another size for a moment, and it sets the capture up again. */
     private fun nudge() {
         val right = wanted()
         size = if (size == right) right.first to right.second - 16 else right // (once pictures come, `fit` puts it right)
-        Log.i("Humtaal", "no picture yet: a nudge"); nudges++ // TEMPORARY
+        Log.i("Humtaal", "no picture yet: a nudge")
         camera.changeCaptureFormat(size.first, size.second, quality.fps)
     }
 
@@ -210,7 +192,7 @@ class Caster(
         if (over || was == null || frames.isTextureInUse) return
         val again = TextureBufferImpl(was.width, was.height, was.type, was.textureId, was.transformMatrix, was.toI420Handler, was.yuvConverter, null)
         hand(again)
-        again.cropAndScale(0, 0, was.width, was.height, 16, 16).run { toI420()?.release(); release() }; repeated++
+        again.cropAndScale(0, 0, was.width, was.height, 16, 16).run { toI420()?.release(); release() }
         again.release()
     }
 
@@ -306,8 +288,4 @@ class Caster(
     }
 
     private fun soon(ms: Long = 0, what: () -> Unit) { work.soon(ms) { if (!over) what() } }
-    @Volatile private var nudges = 0 // TEMPORARY
-    @Volatile private var fresh = 0; @Volatile private var repeated = 0
-    private val drawer by lazy { org.webrtc.GlRectDrawer() }; private val tiny by lazy { org.webrtc.GlTextureFrameBuffer(android.opengl.GLES20.GL_RGBA).apply { setSize(4, 4) } }
-    companion object { @Volatile internal var deaf = false } // TEMPORARY
 }
