@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjection
+import android.opengl.GLES20
 import android.os.Build
 import android.util.Log
 import android.view.Display
@@ -143,6 +144,7 @@ class Caster(
             override fun onFrameCaptured(frame: VideoFrame) {
                 lastFrame = max(System.nanoTime(), lastFrame + 1)
                 source.capturerObserver.onFrameCaptured(VideoFrame(frame.buffer, frame.rotation, lastFrame)) // (a picture that's shown again needs a time of its own)
+                GLES20.glFinish()
             }
         })
         camera.startCapture(size.first, size.second, quality.fps)
