@@ -285,7 +285,7 @@ describe('playback runs on the server', () => {
       await until(async () => (await ask(true)).covers[media.art] === art, { what: 'the cover from Asha’s phone' });
       // What a host decides now counts more than an old pass.
       await a2.ask('user:role', { id: b2.socket.id, role: 'member' });
-      await b2.sees(r => r.users.find(u => u.name === 'Bilal').role === 'member', 'the new role');
+      await b2.sees(r => r.users.find(u => u.name === 'Bilal')?.role === 'member', 'the new role');
       const b3 = at('Bilal', 'lo-b');
       assert.ok((await b3.join(code, { restore: { ...restore, pass: asCohost } })).ok);
       assert.equal(b3.room.users.find(u => u.id === b3.socket.id).role, 'member');
@@ -492,9 +492,9 @@ describe('chat and people', () => {
     const { state } = await a.create();
     await b.join(state.code);
     b.socket.emit('presence:status', { status: 'pocket' });
-    await a.sees(r => r.users.find(u => u.name === 'Bilal').status === 'pocket', 'pocket');
+    await a.sees(r => r.users.find(u => u.name === 'Bilal')?.status === 'pocket', 'pocket');
     b.socket.emit('presence:status', { status: 'stopped', position: 42.5 });
-    await a.sees(r => r.users.find(u => u.name === 'Bilal').stopped === 42.5, 'the stopped position');
+    await a.sees(r => r.users.find(u => u.name === 'Bilal')?.stopped === 42.5, 'the stopped position');
     b.socket.emit('presence:status', { status: 'hacking' });
     await wait(80);
     assert.equal(a.room.users.find(u => u.name === 'Bilal').status, 'stopped');

@@ -171,7 +171,6 @@ await part('Sharing the whole screen', async () => {
     await shell('svc wifi disable');
     const t2 = Date.now(); await wait(1500); await stage(RED); await shows(bilal, 'red', 40000); await shows(kabir, 'red', 20000);
     check(true, 'Wi-Fi goes away and mobile data takes over: it goes on by itself', `${((Date.now() - t2) / 1000).toFixed(1)} s`);
-    console.log((await adb('logcat', '-d', '-v', 'time')).split('\n').filter(l => /I\/Humtaal|connectivity changed|StageActivity.*from uid|setWifiEnabled/.test(l)).slice(-26).map(l => `     ${l.slice(6, 150)}`).join('\n'));
     await shell('svc wifi enable'); await wait(6000);
     await stage(GREEN); await shows(bilal, 'green', 40000);
     check(true, 'and back again');
@@ -252,12 +251,15 @@ await part('The site inside the app', async () => {
   const on = await look(), bar = on.find(n => /url_bar|location_bar/.test(n.id));
   check(!bar && await page.run(J(() => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)), 'the site is there full screen, without an address bar', `Chrome ${browser}`);
   check(await page.run(J(() => document.referrer.startsWith('android-app://me.sumitlabs.humtaal'))), 'the page knows it’s inside the app');
-  /** A finger on something in the page. */
-  const finger = async selector => {
-    await page.until(J(`() => { const e = document.querySelector(${JSON.stringify(selector)}); e?.scrollIntoView({ block: 'center' }); return e?.offsetParent !== null; }`), selector);
-    await wait(400);
-    const web = (await look()).find(n => n.kind === 'android.webkit.WebView'), at = await page.run(J(s => { const r = document.querySelector(s).getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; }), selector);
-    await tapAt(web.box[0] + at[0], web.box[1] + at[1]);
+  /** A finger on something in the page: the first thing that matches, or the one with these words. */
+  let web = null; // where on the screen the page is
+  const finger = async (selector, words = '') => {
+    const spot = J((s, w) => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && (!w || x.textContent.trim() === w)); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; });
+    await until(() => page.run(spot, selector, words), { what: `${words || selector} on the page`, timeout: 15000 });
+    await wait(1200); // it may still be sliding in
+    web = (await look()).find(n => n.kind === 'android.webkit.WebView')?.box || web; // (while music plays, some phones can't say)
+    const at = await page.run(spot, selector, words);
+    await tapAt(web[0] + at[0], web[1] + at[1]);
   };
   await page.run(J(() => { localStorage.setItem('jam:name', 'Priya'); window.__jam.S.myName = 'Priya'; }));
   await finger('#startBtn');
@@ -269,8 +271,8 @@ await part('The site inside the app', async () => {
   await page.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'music on the phone', 20000);
   const kabir = await inRoom('Kabir', await page.run(J(() => window.__jam.S.roomCode)));
   await shot('a-room-in-the-app');
-  await finger('#roomMenuBtn'); await wait(1500); // (it slides in)
-  await tap(/^Share your screen$/, 'the room’s menu');
+  await finger('#roomMenuBtn');
+  await finger('.menu button', 'Share your screen');
   await sees(/^Share your screen with “Priya’s room”\?$/, 'the app’s question, opened by the page');
   await shot('asked-from-the-page');
   await tap(/^Share my screen$/);
@@ -290,8 +292,8 @@ await part('The site inside the app', async () => {
   await page.until(J(() => document.querySelector('#shareBtn')?.textContent === 'Stop sharing'), 'her page knowing');
   await wait(1200); await shot('sharing-seen-from-the-page');
   check(await page.run(J(() => !document.querySelector('.screen'))), 'her own page says that she’s sharing, and doesn’t show it to her');
-  await finger('#roomMenuBtn'); await wait(1500);
-  await tap(/^Stop sharing your screen$/, 'the way to stop');
+  await finger('#roomMenuBtn');
+  await finger('.menu button', 'Stop sharing your screen');
   await kabir.until(J(() => !document.querySelector('.screen')), 'the end', 15000);
   await until(async () => !await sharingNow(), { what: 'the app stopping', timeout: 10000 });
   check(true, 'and “Stop sharing your screen” in the menu ends it');
