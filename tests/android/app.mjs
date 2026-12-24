@@ -280,6 +280,7 @@ const packed = kind => async () => {
 
 await part('Packed by a video chip, as on a real phone', packed('works'));
 await part('H.264 from copies', packed('copies'));
+if (/^try/.test(only)) for (const x of ['norepeat', 'finish', 'pixel']) await part(`try ${x} chip`, packed(x));
 await part('Android’s own recorder', async () => {
   const film = adb('shell', 'screenrecord --verbose --size 720x1520 --time-limit 12 /sdcard/film.mp4');
   await wait(2500);

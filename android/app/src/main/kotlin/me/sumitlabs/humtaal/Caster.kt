@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjection
+import android.opengl.GLES20
 import android.os.Build
 import android.util.Log
 import android.view.Display
@@ -143,6 +144,12 @@ class Caster(
             override fun onFrameCaptured(frame: VideoFrame) {
                 lastFrame = max(System.nanoTime(), lastFrame + 1)
                 source.capturerObserver.onFrameCaptured(VideoFrame(frame.buffer, frame.rotation, lastFrame)) // (a picture that's shown again needs a time of its own)
+                if (Packer.trying == "pixel") { // TEMPORARY
+                    val t = frame.buffer as VideoFrame.TextureBuffer; val f = IntArray(1); GLES20.glGenFramebuffers(1, f, 0); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, f[0])
+                    GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, 0x8D65, t.textureId, 0)
+                    val b = java.nio.ByteBuffer.allocateDirect(4); GLES20.glReadPixels(5, 5, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, b)
+                    Log.i("Humtaal", "pixel ${b.get(0)} ${b.get(1)} ${b.get(2)}, ${GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)} ${GLES20.glGetError()}"); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0); GLES20.glDeleteFramebuffers(1, f, 0)
+                }
             }
         })
         camera.startCapture(size.first, size.second, quality.fps)
@@ -156,7 +163,7 @@ class Caster(
         soon(500) { lookAfter() }
         fit()
         if (packer.chip && rounds++ % 4 == 3) checkPacker()
-        if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) { Log.i("Humtaal", "nothing new for ${(System.nanoTime() - lastFrame) / 1_000_000} ms, in use: ${frames.isTextureInUse}"); frames.forceFrame() }
+        if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) { Log.i("Humtaal", "nothing new for ${(System.nanoTime() - lastFrame) / 1_000_000} ms, in use: ${frames.isTextureInUse}"); if (Packer.trying != "norepeat") frames.forceFrame() }
     }
 
     fun heard(from: String, data: JSONObject) {

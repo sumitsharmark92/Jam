@@ -8,6 +8,7 @@ import android.util.Log
  * software, but it's driven by the same code as a real chip. Or (`delivers` = false) a chip that takes every picture and gives nothing back.
  */
 class PretendChip(private val egl: EglBase.Context, private val delivers: Boolean, private val direct: Boolean) : VideoEncoderFactory {
+    companion object { var finish = false }
     private val processor = DefaultVideoEncoderFactory(egl, false, false)
     override fun getSupportedCodecs(): Array<VideoCodecInfo> = arrayOf(VideoCodecInfo("H264", H264Utils.getDefaultH264Params(false), emptyList<String>())) + processor.supportedCodecs
     override fun createEncoder(info: VideoCodecInfo): VideoEncoder? {
@@ -29,7 +30,8 @@ class PretendChip(private val egl: EglBase.Context, private val delivers: Boolea
         private fun note(what: String) { Log.i("Humtaal", "encoder ${System.identityHashCode(this) % 1000}, ${(System.nanoTime() - began) / 1_000_000} ms: $what") }
         override fun initEncode(settings: VideoEncoder.Settings, on: VideoEncoder.Callback): VideoCodecStatus =
             real.initEncode(settings) { image, info -> made++; if (made < 6 || made % 30 == 0) note("picture $made is ready"); on.onEncodedFrame(image, info) }.also { note("start ${settings.width} x ${settings.height}: $it") }
-        override fun encode(frame: VideoFrame, info: VideoEncoder.EncodeInfo): VideoCodecStatus = (if (delivers) real.encode(frame, info) else VideoCodecStatus.OK).also { given++; if (given < 6 || given % 30 == 0 || it != VideoCodecStatus.OK) note("given $given, $made ready: $it") }
+        override fun encode(frame: VideoFrame, info: VideoEncoder.EncodeInfo): VideoCodecStatus = (if (delivers) real.encode(frame, info) else VideoCodecStatus.OK).also { if (finish) android.opengl.GLES20.glFinish()
+             given++; if (given < 6 || given % 30 == 0 || it != VideoCodecStatus.OK) note("given $given, $made ready: $it") }
         override fun release(): VideoCodecStatus = real.release().also { note("the end, given $given, $made ready: $it") }
         override fun setRateAllocation(rate: VideoEncoder.BitrateAllocation, fps: Int): VideoCodecStatus = real.setRateAllocation(rate, fps)
         override fun setRates(rates: VideoEncoder.RateControlParameters): VideoCodecStatus = real.setRates(rates).also { note("rate ${rates.bitrate.sum} at ${rates.framerateFps}: $it") }
