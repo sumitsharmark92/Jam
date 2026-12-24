@@ -162,7 +162,7 @@ class Caster(
     private fun lookAfter() {
         soon(500) { lookAfter() }
         fit()
-        if (packer.chip && rounds++ % 4 == 3) checkPacker()
+        if (packer.chip && rounds++ % 4 == 3 && Packer.trying != "norepeat") checkPacker()
         if (watchers.isNotEmpty() && System.nanoTime() - lastFrame > 400_000_000) { Log.i("Humtaal", "nothing new for ${(System.nanoTime() - lastFrame) / 1_000_000} ms, in use: ${frames.isTextureInUse}"); if (Packer.trying != "norepeat") frames.forceFrame() }
     }
 
