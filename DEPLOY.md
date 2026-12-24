@@ -34,7 +34,9 @@ git commit -m "What changed"
 git push origin HEAD:jamroom-v4 HEAD:main
 ```
 
-Both update in about a minute without anyone being thrown out: phones keep playing and reconnect. GitHub runs all the tests at the same time (Actions tab). To check the real site afterwards, open Actions, **Live site**, **Run workflow**: it visits the site in a real browser, joins with a friend, locks the phone and plays the radio.
+**The first time, look whether the website really changes.** Up to 4.2.6 nothing was ever pushed to `main` (it holds only a README): the website was put online from `jamroom-v4` by hand. On Vercel, project `jamroom`, Deployments, the push to `main` should start one marked **Production**. If there's only a **Preview**, [promote it](https://vercel.com/docs/deployments/promote-preview-to-production).
+
+Both update in about a minute without anyone being thrown out: phones keep playing and reconnect. GitHub runs all the tests at the same time (Actions tab), and again every Monday, because security holes in the packages we use become known all the time. To check the real site afterwards, open Actions, **Live site**, **Run workflow**: it visits the site in a real browser, joins with a friend, locks the phone and plays the radio.
 
 **After the first deploy, and whenever you move to another host:** check that visitors can be told apart. The limits (searches, sign-ups, connections) count people by internet address, so nobody may be able to make one up. This asks with a made-up address:
 

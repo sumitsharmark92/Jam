@@ -3,9 +3,14 @@ import crypto from 'node:crypto';
 import { mask } from '../shared/words.js';
 
 /** Cut to a length, but never through the middle of an emoji: nothing can show half of one, and Postgres can't keep it. */
-export const cut = (s, max) => s.trimStart().slice(0, max).replace(/\p{Surrogate}/gu, '').trimEnd();
+export const cut = (s, max) => s.trimStart().slice(0, max).replace(/\p{Surrogate}/gu, '').trimEnd().replace(/(?<!\p{M})[\u200c\u200d]+$/u, '');
+/** Characters nobody can see are only good for tricks: a name that looks empty, or like someone else's. */
+const UNSEEN = /[\u0000-\u001f\u007f\u00ad\u115f\u1160\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\uffa0]+/g;
+/** Except a joiner that belongs to an emoji (❤️‍🔥) or to the spelling of a word (दर्‍या): between two such characters, or after a
+ *  sign on a letter. Those scripts start with Arabic; before it come Latin, Greek and Cyrillic, which have no use for joiners. */
+const unseen = (c, at, all) => (/^[\u200c\u200d]$/.test(c) && all[at - 1] >= '\u0600' && (all[at + 1] >= '\u0600' || /\p{M}/u.test(all[at - 1])) ? c : ' ');
 /** One line of clean text, cut to a length. */
-export const clean = (s, max) => cut(String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]+/g, ' ').replace(/\s+/g, ' '), max);
+export const clean = (s, max) => cut(String(s ?? '').replace(/\s+/g, ' ').replace(UNSEEN, unseen).replace(/ {2,}/g, ' '), max);
 /** The same for what people write to each other: line breaks stay, but no more than one empty line in a row. */
 export const cleanLines = (s, max) => cut(String(s ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e]|[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').replace(/ {2,}/g, ' ').replace(/\n{3,}/g, '\n\n'), max);
 /** The same, for names and titles that people type and others see: abusive words are dotted out. */

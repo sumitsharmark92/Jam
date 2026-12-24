@@ -32,6 +32,11 @@ test('a title doesn’t repeat the artist', () => {
 });
 test('clues show only first letters', () => assert.equal(maskTitle('Tum Hi Ho (Official Video)'), 'T__  H_  H_'));
 test('names can’t smuggle control or direction characters', () => assert.equal(clean('  Ra\u202Ehul\n\u0007 S ', 24), 'Ra hul S'));
+test('invisible joiners stay where they hold an emoji or a letter together, and nowhere else', () => {
+  for (const fine of ['Riya ❤️\u200d🔥', '👨\u200d👩\u200d👧', '👩🏽\u200d💻 Asha', 'दर्\u200dया', 'র\u200d্যাপ', 'ශ්\u200dරී', 'അവന്\u200d വന്നു', 'അവന്\u200d', 'می\u200cخواهم']) assert.equal(clean(fine, 60), fine);
+  for (const [tricky, seen] of [['As\u200dha', 'As ha'], ['Са\u200dша', 'Са ша'], ['Rene\u0301\u200d', 'Rene\u0301'], ['\u200d\u200c', ''], ['Asha\u200d', 'Asha'], ['\u200dया', 'या'], ['या\u200d\u200d\u200dया', 'या या'], ['या\u200bया', 'या या'], ['🔥 \u200d 🔥', '🔥 🔥'], ['\u2003\u200d\u2003', ''], ['\u3164', ''], ['\u2800', ''], ['As\u00adha\u2060', 'As ha']]) assert.equal(clean(tricky, 60), seen);
+  assert.equal(clean('👨\u200d👩\u200d👧', 3), '👨', 'cut in the middle: no loose joiner at the end');
+});
 test('a text cut to its length never ends in half an emoji, and nothing odd gets through', () => {
   assert.equal(clean(`${'x'.repeat(39)}🎉`, 40), 'x'.repeat(39));
   assert.equal(clean(`${'x'.repeat(38)}🎉`, 40), `${'x'.repeat(38)}🎉`);

@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { config } from './config.js';
 import { log, count, gauge, safely, timing } from './log.js';
 import * as store from './store.js';
+import { publicId } from './text.js';
 import { moment } from './rooms/model.js';
 
 export const savingOn = !!(config.supabaseUrl && config.supabaseKey && config.recordKey);
@@ -19,7 +20,6 @@ const KEEP = ['removed', 'report']; // when too many are waiting, these go last
 const me = crypto.randomBytes(4).toString('hex'); // keeps this server's keys apart from those of other copies
 const waiting = new Map(); // key -> { key, n, room, k: what kind of thing, x: the thing }, oldest first
 const there = new Set();   // rooms with people in them, to save that they're still there
-const accounts = new Map(); // public id -> account id, to say who added a song after they've left
 let number = 0, timer = null, line = Promise.resolve(), trouble = 0, lastSaved = 0, started = false;
 let heard; // how far the database has told this server what was deleted
 const hooks = { rooms: () => [], closed: () => {}, removed: () => {}, gone: () => {} };
@@ -82,11 +82,7 @@ function note(room, k, x, key = '', done = []) {
 const ifOn = fn => (room, ...rest) => { if (savingOn && room.uid) fn(room, ...rest); };
 
 export const entered = ifOn((room, user) => {
-  if (!user.account) return;
-  accounts.delete(user.pid);
-  accounts.set(user.pid, user.account);
-  if (accounts.size > 10000) accounts.delete(accounts.keys().next().value);
-  note(room, 'entered', { u: user.account, since: Math.min(user.came, room.messages[0]?.ts ?? user.came), at: user.came }); // they were shown the messages from before
+  if (user.account) note(room, 'entered', { u: user.account, since: Math.min(user.came, room.messages[0]?.ts ?? user.came), at: user.came }); // they were shown the messages from before
 });
 /** `at`: the room's moment when they left. What's said from then on isn't theirs to read. */
 export const left = ifOn((room, user, at) => { if (user.account && user.came) note(room, 'left', { u: user.account, came: user.came, at }); });
@@ -95,11 +91,13 @@ export const said = ifOn((room, msg, user) => {
 });
 export const reacted = ifOn((room, msg) => { if (msg.user) note(room, 'reactions', { [msg.id]: Object.fromEntries(Object.entries(msg.reactions).map(([e, who]) => [e, who.length])) }, `reacted ${msg.id}`); });
 export const unsaid = ifOn((room, id) => note(room, 'removed', id, `removed ${id}`, [`said ${id}`, `reacted ${id}`].filter(key => waiting.delete(key))));
+/** The account of whoever added a song, by their public id. They may be on another copy, or have left before this one started. */
+const adder = (room, pid) => room.members.find(m => m.startsWith('a:') && publicId(m) === pid)?.slice(2) || null;
 export const played = ifOn((room, item) => {
   if (item.hidden || item.src === 'game') return;
   const art = String(item.art || ''), url = String(item.page || item.url || '');
   note(room, 'plays', {
-    id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`, u: accounts.get(item.byPid) || null, at: moment(room),
+    id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`, u: adder(room, item.byPid), at: moment(room),
     song: { src: item.src, ref: String(item.ref || '').slice(0, 1000), type: item.type, title: item.title, author: item.author || '', duration: Math.round(item.duration || 0), art: art.startsWith('https:') ? art.slice(0, 600) : '', ...(item.live ? { live: true } : {}), ...(url.startsWith('https:') && !['file', 'copy'].includes(item.src) ? { url: url.slice(0, 1000) } : {}) },
   });
 });

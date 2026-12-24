@@ -64,6 +64,8 @@ test('one of two copies dies: the other one finishes its job, while its people a
   await asha.create({ roomName: 'Two copies' });
   await bilal.join(asha.room.code);
   for (let i = 0; i < 5; i++) assert.ok((await asha.ask('chat:send', { text: `pair: ${i}` })).ok);
+  for (const n of ['one', 'two']) assert.ok((await bilal.ask('song:add', { track: { src: 'link', url: `https://cdn.example.com/songs/${n}.mp3` } })).ok);
+  assert.ok((await asha.ask('media:next')).ok);
   await kill(one);
   const again = join(two, 'Asha');
   assert.ok((await again.join(asha.room.code)).ok);
@@ -73,6 +75,7 @@ test('one of two copies dies: the other one finishes its job, while its people a
   assert.equal(await count("app.messages where text like 'pair:%'"), 6, 'each of them once');
   assert.equal((await readable('Asha', 'pair')).length, 6);
   assert.equal((await readable('Bilal', 'pair')).length, 6);
+  assert.deepEqual((await s.api(tokens.Bilal.access_token, 'history.songs')).songs.filter(x => x.roomName === 'Two copies').map(x => x.by), ['Bilal', 'Bilal'], 'who added a song is known on the other copy too');
 });
 
 test('a deploy while the database is asleep: the next server saves what the last one couldn’t', { skip }, async t => {

@@ -12,7 +12,7 @@ import { asking, origin, visitor } from './visitors.js';
 import { log, metricsText, count } from './log.js';
 import { clean } from './text.js';
 
-// The same list is in vercel.json. tests/unit/headers.test.mjs fails when they differ.
+// The same list is in vercel.json. tests/unit/server.test.mjs fails when they differ.
 export const securityHeaders = {
   'Content-Security-Policy': [
     "default-src 'self'",

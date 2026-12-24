@@ -67,6 +67,8 @@ npx supabase db dump --remote="$DB" -f backup.sql --data-only --use-copy --schem
 
 **This file holds everyone's chats and the hashes of their passwords.** Keep it somewhere private and locked. Never put it in this repository or its Actions: both are public.
 
+**What people delete is still in it.** The privacy page promises that deleting works right away. So before the first backup, add to `public/privacy.html` that copies are kept for up to 30 days, and then do delete older ones. Accounts that were deleted after a backup come back with it: delete them again, if the old database can still tell you which (`app.gone`).
+
 **Bringing it back.** Make a new project and set it up as above, steps 1 and 2, with the same version of `migrations/` that the backup was made with. That gives you the tables, everyone's rights, the triggers and the nightly cleaning. Then fill it:
 
 ```bash
