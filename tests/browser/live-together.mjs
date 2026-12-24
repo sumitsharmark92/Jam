@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
+import { io } from 'socket.io-client';
 import { startChrome } from './chrome.mjs';
 import { wait } from '../helpers.mjs';
 
@@ -61,6 +62,18 @@ export async function together({ chrome, site, check, shot, songs, find = 'love'
   for (let i = 1; i <= 4 && !(await host.run(theirs)); i++) { await guest.tap(`#searchResults .song:nth-child(${i}) .acts .icon`); await wait(2000); } // the first may be in the queue already
   await host.until(theirs, 'the guest’s song', 15000);
   check(await guest.run(J(() => window.__jam.audio.paused)), 'a guest scans, searches and adds a song, and their phone stays silent');
+
+  // ---------- a phone's whole screen ---------- (as far as the Android app gets before the picture itself: that's tested on virtual phones, see tests/android)
+  const live = await host.run(J(() => document.querySelector('meta[name="jam-live-url"]')?.content)) || site;
+  const app = io(live, { path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'], forceNew: true, reconnection: false }), ended = new Promise(r => app.once('screen:end', e => r(e.why)));
+  const { ticket } = await phone.run(J(() => window.__jam.socket.emitWithAck('screen:ticket')));
+  const about = await app.timeout(20000).emitWithAck('screen:look', { ticket }), came = await app.timeout(20000).emitWithAck('screen:join', { ticket });
+  await host.until(J(() => window.__jam.S.room.sharer?.name === 'Priya'), 'the phone that shares', 15000);
+  await phone.run(J(() => window.__jam.socket.emit('screen:stop')));
+  check(about.name === 'Priya' && about.others >= 1 && came.ok && await ended === 'page', 'the Android app gets in with a ticket, everyone hears about it, and Stop on the page ends it');
+  app.close();
+  const [own] = await fetch(`${site}/.well-known/assetlinks.json`, { redirect: 'error' }).then(x => x.json()).catch(() => []);
+  check(own?.target?.package_name === 'me.sumitlabs.humtaal', 'the site says which Android app belongs to it');
 
   // ---------- a radio show ----------
   await menu(host, 'Go on air');
