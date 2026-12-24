@@ -88,7 +88,10 @@ const tones = p => p.run(J(async () => {
 }));
 const silent = ([l, r]) => [l, r].every(x => (x.db ?? -999) < -60); // (no number at all: perfect silence)
 const near = ([l, r], hz) => Math.abs(l.hz - hz) < 12 && Math.abs(r.hz - hz * 1.5) < 12 && l.db > -60;
-const stage = (colour, hz = 0) => shell(`am start -n ${APP}/.StageActivity --es colour '${colour}' --ei tone ${hz}`);
+const stage = (colour, hz = 0, chip = false) => shell(`am start -n ${APP}/.StageActivity --es colour '${colour}' --ei tone ${hz} --ez chip ${chip}`);
+/** Keeps a friend's connections at hand, to see what comes through them. */
+const listenIn = `{ const Real = RTCPeerConnection; window.__lines = []; window.RTCPeerConnection = class extends Real { constructor(...a) { super(...a); window.__lines.push(this); } }; }`;
+const arrives = p => p.run(J(async () => { const all = [...(await window.__lines.at(-1).getStats()).values()], v = all.find(s => s.type === 'inbound-rtp' && s.kind === 'video'); return { how: all.find(s => s.id === v?.codecId)?.mimeType, frames: v?.framesDecoded, lost: v?.framesDropped }; }));
 const [RED, GREEN, BLUE] = ['#E02020', '#18A038', '#2030E0'];
 /** Turns the phone. Each version of Android listens to something else. */
 async function turn(lying) {
@@ -125,7 +128,7 @@ async function part(name, fn) {
   check(!noticed, 'the app noticed no mistakes of its own', noticed && `\n${noticed}\n     `);
   await adb('logcat', '-b', 'all', '-c').catch(() => {});
 }
-const inRoom = async (name, code) => { const p = await chrome.person(code ? `${BASE}/?room=${code}` : BASE, { name }); p.name = name; await p.tap(code ? '#joinGo' : '#startBtn'); await p.until(J(() => window.__jam.S.roomCode), `${name} in the room`); return p; };
+const inRoom = async (name, code) => { const p = await chrome.person(code ? `${BASE}/?room=${code}` : BASE, { name, before: listenIn }); p.name = name; await p.tap(code ? '#joinGo' : '#startBtn'); await p.until(J(() => window.__jam.S.roomCode), `${name} in the room`); return p; };
 
 await part('Sharing the whole screen', async () => {
   const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
@@ -233,6 +236,33 @@ await part('Locking the phone, and a room full of friends', async () => {
     check(true, 'this Android ends sharing when the phone is locked, and friends see that at once');
   }
   for (const p of [asha, bilal]) await p.quit();
+});
+
+await part('Packed by a video chip, as on a real phone', async () => {
+  await stage('#000000', 0, true); // (Android's own H.264 plays the chip)
+  const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
+  await openTicket(await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })));
+  await tap(/^Share my screen$/);
+  await sayYes(sharingNow);
+  await stage(RED); await shows(bilal, 'red', 30000);
+  const { how } = await arrives(bilal), full = await watching(bilal);
+  check(how === 'video/H264' && Math.min(full.w, full.h) >= 700, 'friends get H.264, in the right colours', `${how}, ${full.w} x ${full.h}`);
+  await turn(true);
+  await until(async () => { const x = await watching(bilal); return x.w > x.h; }, { what: 'the picture turning with the phone', timeout: 15000 });
+  await stage(BLUE); await shows(bilal, 'blue');
+  await turn(false);
+  await until(async () => { const x = await watching(bilal); return x.h > x.w; }, { what: 'the picture turning back', timeout: 15000 });
+  check(true, 'it turns with the phone');
+  const t0 = Date.now(), kabir = await inRoom('Kabir', code);
+  await shows(kabir, 'blue', 15000);
+  check(true, 'whoever comes later sees it, even when nothing moves', `${Date.now() - t0} ms, coming in included`);
+  const more = [kabir];
+  for (const name of ['Zoya', 'Meera', 'Dev']) more.push(await inRoom(name, code));
+  await stage(GREEN);
+  for (const p of [bilal, ...more]) await shows(p, 'green', 30000);
+  const ways = await Promise.all([bilal, ...more].map(async p => (await arrives(p)).how));
+  check(true, 'five friends at once', [...new Set(ways)].join(', '));
+  for (const p of [asha, bilal, ...more]) await p.quit();
 });
 
 const browser = (await shell('dumpsys package com.android.chrome')).match(/versionName=(\d+)/)?.[1];

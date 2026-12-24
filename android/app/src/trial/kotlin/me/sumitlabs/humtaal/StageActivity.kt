@@ -11,6 +11,7 @@ import android.view.View
 import android.view.WindowManager
 import kotlin.math.PI
 import kotlin.math.sin
+import org.webrtc.PretendChip
 
 /** Only in the build for tests: "some other app", all in one colour, playing one tone on the left and a higher one on the right. So the test knows what friends should see and hear. */
 class StageActivity : Activity() {
@@ -26,6 +27,7 @@ class StageActivity : Activity() {
     override fun onDestroy() { tone?.release(); super.onDestroy() }
 
     private fun play(intent: Intent) {
+        if (intent.getBooleanExtra("chip", false)) packing = ::PretendChip
         findViewById<View>(android.R.id.content).setBackgroundColor(Color.parseColor(intent.getStringExtra("colour") ?: "#000000"))
         val hz = intent.getIntExtra("tone", 0)
         if (hz == 0) return

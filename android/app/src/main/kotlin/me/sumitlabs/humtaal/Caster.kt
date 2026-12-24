@@ -14,7 +14,6 @@ import org.webrtc.CapturerObserver
 import org.webrtc.DataChannel
 import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
-import org.webrtc.HardwareVideoEncoderFactory
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
@@ -30,8 +29,12 @@ import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SoftwareVideoDecoderFactory
 import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoEncoderFactory
 import org.webrtc.VideoFrame
 import org.webrtc.audio.JavaAudioDeviceModule
+
+/** What packs the picture: the phone's video chip, or its processor where the chip can't. (A virtual phone has no chip, so a test puts something in its place.) */
+internal var packing: (EglBase.Context) -> VideoEncoderFactory = { DefaultVideoEncoderFactory(it, true, false) }
 
 /**
  * The screen, sent straight to everyone who watches. Browsers in the room ask for it, and each of them gets a connection of its
@@ -110,13 +113,14 @@ class Caster(
     @Volatile private var lastFrame = 0L
 
     private val egl = EglBase.create()
+    private val packer = packing(egl.eglBaseContext)
     private val ears: JavaAudioDeviceModule? = sound?.let {
         JavaAudioDeviceModule.builder(context).setAudioBufferCallback(it).setInputSampleRate(SOUND_RATE).setUseStereoInput(true)
             .setUseHardwareAcousticEchoCanceler(false).setUseHardwareNoiseSuppressor(false).createAudioDeviceModule().apply { setAudioRecordEnabled(false) } // no microphone
     }
     private val factory: PeerConnectionFactory = run {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions())
-        PeerConnectionFactory.builder().setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, false)).setVideoDecoderFactory(SoftwareVideoDecoderFactory())
+        PeerConnectionFactory.builder().setVideoEncoderFactory(packer).setVideoDecoderFactory(SoftwareVideoDecoderFactory())
             .apply { ears?.let(::setAudioDeviceModule) }.createPeerConnectionFactory()
     }
     private val setup = PeerConnection.RTCConfiguration(ways.map { PeerConnection.IceServer.builder(it.urls).setUsername(it.user).setPassword(it.password).createIceServer() }).apply {
@@ -198,7 +202,7 @@ class Caster(
     private fun drop(id: String): Boolean { val w = watchers.remove(id) ?: return false; w.line.dispose(); return true }
 
     /** Most phones have a chip that packs H.264, which saves battery and heat. Then that's what we'd like to use. */
-    private val chip by lazy { HardwareVideoEncoderFactory(egl.eglBaseContext, true, false).supportedCodecs.any { it.name.equals("H264", true) } }
+    private val chip = packer.supportedCodecs.any { it.name.equals("H264", true) } // (the processor alone doesn't offer it)
     private val favourites by lazy { factory.getRtpSenderCapabilities(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO).codecs.sortedBy { if (it.name.equals("H264", true)) 0 else 1 } }
 
     private fun count() {
