@@ -165,8 +165,8 @@ class Caster(
     /** Somebody closed the page. */
     fun gone(id: String) { if (drop(id)) count() }
 
-    /** The live server hears us again, maybe from another network. WebRTC often finds a new way by itself; whoever it doesn't reach gets a new connection. */
-    fun back() = soon(1_500) { watchers.values.filterNot { it.connected() }.forEach { offer(it.id, it.tries) } }
+    /** The live server hears us again, maybe from another network. WebRTC mostly finds a new way by itself; whoever it doesn't reach soon gets a new connection. */
+    fun back() = soon(3_000) { watchers.values.filterNot { it.connected() }.forEach { offer(it.id, it.tries) } }
     /** On mobile data it costs somebody money. */
     fun onMobileData(yes: Boolean) { mobileData = yes; count() }
 
@@ -216,9 +216,9 @@ class Caster(
     fun stop() {
         if (over) return
         over = true
+        runCatching { camera.stopCapture() } // first of all: from here on nobody sees anything, whatever happens below
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) sound?.stop()
         watchers.keys.toList().forEach(::drop)
-        sound.let { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) it?.stop() }
-        runCatching { camera.stopCapture() }
         camera.dispose()
         picture.dispose(); music?.dispose()
         source.dispose(); hearing?.dispose()

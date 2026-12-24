@@ -44,7 +44,7 @@ android {
             buildConfigField("String", "SITE", "\"http://localhost:4400\"")
             buildConfigField("String", "LIVE", "\"http://localhost:4400\"")
             manifestPlaceholders["host"] = "localhost"
-            manifestPlaceholders["site"] = "http://localhost:4400"
+            manifestPlaceholders["site"] = "https://localhost:4443" // the same server behind an encrypted door, because links have to be https
         }
     }
     buildFeatures { buildConfig = true; resValues = true }

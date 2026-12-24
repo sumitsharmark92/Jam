@@ -34,6 +34,7 @@ class Show(private val context: Context, private val consent: Intent, private va
     private var ways = Way.USUAL
     private var caster: Caster? = null
     private var patience: ScheduledFuture<*>? = null
+    private val unsent = ArrayList<JSONObject>()
     private var mobileData = false
     private var over = false
 
@@ -79,6 +80,8 @@ class Show(private val context: Context, private val consent: Intent, private va
                 pass = r.getString("pass")
                 patience?.cancel(false)
                 show(state.copy(room = r.getString("room"), line = true))
+                unsent.forEach { live.say("rtc:signal", it) }
+                unsent.clear()
                 caster?.back() ?: begin()
             }
             r.optString("reason") == "slow_down" -> soon(15_000) { live.again() }
@@ -87,7 +90,8 @@ class Show(private val context: Context, private val consent: Intent, private va
     }
     private fun begin(): Unit = try {
         caster = Caster(context, consent, sound, ways, work, object : Caster.Listener {
-            override fun say(to: String, data: JSONObject) = live.say("rtc:signal", JSONObject().put("to", to).put("data", data))
+            /** While the line is away, it waits: the phone's new address is just what the others need to hear once we're back. */
+            override fun say(to: String, data: JSONObject) { val it = JSONObject().put("to", to).put("data", data); if (state.line) live.say("rtc:signal", it) else if (unsent.size < 300) unsent += it }
             override fun watching(people: Int) = show(state.copy(watching = people))
             override fun stopped() { live.say("screen:stop"); end("locked") }
         }).also { it.onMobileData(mobileData); it.start() }
@@ -101,8 +105,8 @@ class Show(private val context: Context, private val consent: Intent, private va
     private fun end(why: String) {
         if (over) return
         over = true
+        runCatching { caster?.stop() }.onFailure { Log.w("Humtaal", "stopping", it) } // whatever happens, the rest has to happen as well
         runCatching { networks.unregisterNetworkCallback(moved) }
-        caster?.stop()
         live.close()
         work.end()
         on.ended(this, why)
