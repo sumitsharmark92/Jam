@@ -1,0 +1,97 @@
+# Humtaal for Android
+
+The app shows the website full screen, in the phone's own browser. So everything works exactly as on the site, music goes on with the phone locked, and most updates arrive without a new app.
+
+One thing is written for Android itself, because no browser on a phone can do it: **sharing the phone's whole screen, with its sound, live for the room.**
+
+Android 8 or newer. Package name `me.sumitlabs.humtaal`. The version is the one in the project's `package.json`.
+
+## How sharing works
+
+```
+ The room's page (Chrome)          The app                        Live server            Friends
+        │                             │                               │                     │
+        │── "screen:ticket" ──────────┼──────────────────────────────►│                     │
+        │◄─ a ticket, good 5 minutes ─┼───────────────────────────────│                     │
+        │── humtaal://screen?ticket ─►│                               │                     │
+        │                             │── "screen:look" ─────────────►│                     │
+        │                             │   says which room will see it │                     │
+        │                             │   you agree, Android asks too │                     │
+        │                             │── "screen:join" ─────────────►│── a screen is on ──►│
+        │                             │◄──────── introductions ───────┼────────────────────►│
+        │                             │══════════ picture and sound, straight to each ═════►│
+```
+
+- **Only the live server can make a ticket**, and the app talks to no other server. What stands in the question (the room, how many people, whose name) comes from that server, never from the link. So a trick link can't pretend to be a room of yours.
+- **The share belongs to the person, not to their page.** Android may close the browser in the background; the picture goes on.
+- **It ends** with *Stop sharing* in the notice or on the page, when you leave the room or it ends, five minutes after the last person has left, when Android ends it (newer versions do when the phone is locked), and after a lost connection of 36 seconds as seen by the server.
+- **A new network** (Wi-Fi to mobile data and back) needs nothing from anyone.
+- **Sound** is what other apps play: films, games, videos. Android 10 or newer. Never the microphone, and not the browser, because the room's own music comes from there. Apps can forbid it, and many film apps do. They also show friends a black picture. That's their right, and the app doesn't work around it.
+- **How much:** 720p with 30 pictures a second for up to 2 people, less for more, at most 12 people. Half of that on mobile data, up to 0.6 GB an hour for each friend. The question says so.
+
+## The files
+
+| File | What it does |
+|---|---|
+| `App.kt` | The site, full screen (Google's helper library does it, from what the manifest says) |
+| `ScreenActivity.kt` | The question before anything is shown |
+| `ScreenService.kt` | Keeps a share going while you're in other apps, with the notice |
+| `Show.kt` | One share, from its ticket to its end |
+| `Caster.kt` | The picture, sent to each viewer |
+| `PhoneSound.kt` | What the phone plays |
+| `Live.kt`, `Wire.kt` | The line to the live server |
+| `Quality.kt`, `Notes.kt` | How much for how many; tickets and ways through home networks |
+| `src/trial` | Only for tests: a server on the computer next to it, and a coloured "other app" that plays two tones |
+
+The live server's part is `server/rooms/screen.js`, the website's part `src/features/share` and `src/utils/android.js`.
+
+## Building it
+
+Needs JDK 21 and the Android SDK (`ANDROID_HOME`). In this folder:
+
+```bash
+./gradlew lintRelease testTrialUnitTest assembleRelease bundleRelease
+```
+
+GitHub does the same on every change here (**Actions**, *Android app*) and attaches the files to the run. They aren't signed.
+
+## Testing it
+
+```bash
+node tests/android/line.mjs
+```
+
+runs the app's own connection code against a real live server, without a phone. The whole app runs on virtual phones on GitHub, with friends in real Chrome windows. With a phone on a cable (USB debugging on), the same test runs at home, in the project's main folder:
+
+```bash
+npm run build && xvfb-run -a node tests/android/app.mjs android/app/build/outputs/apk/trial/app-trial.apk pictures
+```
+
+## Signing it
+
+Phones and the Play Store only take an app that's signed, always with the same key. **The key isn't in this project and must never be.** Whoever has it can publish as you; whoever loses it can't update the app any more. For a file to install directly:
+
+```bash
+$ANDROID_HOME/build-tools/36.0.0/apksigner sign --ks humtaal-upload.jks --out humtaal.apk app-release-unsigned.apk
+```
+
+For the Play Store:
+
+```bash
+jarsigner -keystore humtaal-upload.jks -signedjar humtaal.aab app-release.aab upload
+```
+
+The key's public fingerprint stands in `public/.well-known/assetlinks.json`. That's how Chrome knows that this app and the site belong together. Without it, the app shows an address bar and invite links open in the browser. A new key needs its fingerprint there, too:
+
+```bash
+keytool -list -v -keystore humtaal-upload.jks -alias upload | grep SHA256
+```
+
+## The Play Store
+
+1. In the Play Console, make the app `me.sumitlabs.humtaal` and upload the signed `.aab`.
+2. Google signs what people install with a key of its own. Copy its SHA-256 from **Setup, App signing** into `assetlinks.json`, next to the first one, and put the site online again. (Or give Google this key during setup. Then the file you send around and the one from the store are the same app to a phone.)
+3. Under **App content**, describe sharing the screen (*foreground service, media projection*) and link a short video of it.
+4. Set `ANDROID_APP_URL` on Vercel to the app's page in the store. Then the site offers the app to people on Android.
+
+A second upload of the same version needs a higher number: add `-Pagain=1` when building.

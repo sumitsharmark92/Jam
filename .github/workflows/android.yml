@@ -57,14 +57,16 @@ jobs:
       - uses: actions/download-artifact@v7
         with: { name: for tests }
       - name: Start a virtual phone
+        env: { ANDROID_AVD_HOME: /home/runner/avd }
         run: |
+          mkdir -p $ANDROID_AVD_HOME
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin IMAGE="system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64"
           yes | $TOOLS/sdkmanager --licenses >/dev/null || true
-          $TOOLS/sdkmanager emulator platform-tools "$IMAGE" | grep -v '^\[' | tail -3
+          $TOOLS/sdkmanager emulator platform-tools "$IMAGE" > sdk.txt || { tail -c 2000 sdk.txt; exit 1; }
           echo no | $TOOLS/avdmanager create avd --force -n phone -k "$IMAGE" -d pixel_4 >/dev/null
-          printf 'hw.ramSize=3072\nhw.keyboard=yes\n' >> ~/.android/avd/phone.avd/config.ini
+          printf 'hw.ramSize=3072\nhw.keyboard=yes\n' >> $ANDROID_AVD_HOME/phone.avd/config.ini
           nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none > emulator.txt 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'

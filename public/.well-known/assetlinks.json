@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "me.sumitlabs.humtaal",
+      "sha256_cert_fingerprints": [
+        "10:EA:95:5B:7C:57:40:4E:38:DD:75:D7:B5:F6:5A:C9:C6:AA:90:DA:FB:96:14:8B:36:14:51:1D:F4:89:C6:A3"
+      ]
+    }
+  }
+]

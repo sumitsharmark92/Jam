@@ -39,6 +39,7 @@ server/              the live server
   sources/           where music comes from: audius, radio, youtube, jamendo
   store.js           Redis, when there is one
 supabase/            the database: tables, rules, and the sign-up function
+android/             the Android app: the site full screen, and sharing the phone's whole screen
 api/                 the same routes as small Vercel Functions
 jamroom-server.js    website and live server as one program
 build.mjs            src/ and public/ into dist/
@@ -91,6 +92,17 @@ Android treats an open microphone as a phone call. Bluetooth earbuds have one li
 `src/utils/microphone.js` avoids the call. With Bluetooth earbuds it opens the phone's own microphone with echo cancelling off, and the music keeps its full sound. When earbuds come or go during a talk, it opens the microphone the other way. A phone decides where a sound goes when that sound starts, so afterwards voices, shared screens and music start again (`afterMicrophone()` in `src/engine/index.js`). Some browsers hide the names of microphones. If Humtaal can't tell whether there are earbuds, it starts the sounds again to be safe. The same happens when someone presses pause and play, or **Start the sound again**.
 
 No test computer has earbuds. `tests/browser/pretend-phone.js` stands in for them. It follows Chrome's own rules for where each sound goes.
+
+## A phone's whole screen
+
+A laptop's browser can share its screen. No browser on a phone can, so the Android app does it (`android/`), and the site stays the same for everyone.
+
+1. The page asks the live server for a **ticket** and hands it to the app in a link. The ticket is a note signed by the server: this person, this room, for five minutes.
+2. The app shows it to the server and asks the person in plain words: which room will see the screen, and how many people are there. All of that comes from the server, so a link can't pretend to be something else.
+3. Then the app comes into the room **on a connection of its own** (`server/rooms/screen.js`). It isn't a person: it isn't counted, it's told nothing of what is said, and it may do nothing but show this one screen. Android can close the browser meanwhile, and the picture goes on.
+4. To the friends' browsers it looks like a laptop that shares: the same introductions, then picture and sound straight from the phone to each of them (WebRTC).
+
+The share keeps its name through a lost signal or a change of network, with a pass it got when it came in. When it's really over, everyone hears the same message, whether the person tapped Stop, left the room, or the phone ran out of battery.
 
 ## A planned party needs no server memory
 

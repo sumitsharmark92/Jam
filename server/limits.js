@@ -30,7 +30,7 @@ export function windowLimit(max, windowMs) {
   };
 }
 
-/** Files and phone screens go from browser to browser. When that's impossible they pass through the server, which
+/** People's own songs go from browser to browser. When that's impossible they pass through the server, which
  *  uses up its traffic, and free hosts have little of that. Returns false once today's share is used. */
 const today = { day: '', bytes: 0 };
 export function mayRelay(bytes) {

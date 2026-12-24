@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="512" android:viewportHeight="512">
-    <group android:pivotX="256" android:pivotY="256" android:scaleX="1.18" android:scaleY="1.18">
-        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M22,256a58,58 0 1,0 116,0a58,58 0 1,0 -116,0zM49,252q13,-19 26,0h-9q-4,-6 -8,0zM85,252q13,-19 26,0h-9q-4,-6 -8,0zM62,276q18,22 36,0h-10q-8,8 -16,0z" />
-        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M198,256a58,58 0 1,0 116,0a58,58 0 1,0 -116,0zM225,252q13,-19 26,0h-9q-4,-6 -8,0zM261,252q13,-19 26,0h-9q-4,-6 -8,0zM238,276q18,22 36,0h-10q-8,8 -16,0z" />
-        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M374,256a58,58 0 1,0 116,0a58,58 0 1,0 -116,0zM401,252q13,-19 26,0h-9q-4,-6 -8,0zM437,252q13,-19 26,0h-9q-4,-6 -8,0zM414,276q18,22 36,0h-10q-8,8 -16,0z" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="316" android:viewportHeight="316">
+    <group android:pivotX="262" android:pivotY="256" android:scaleX="1" android:scaleY="1" android:translateX="-104" android:translateY="-98">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M203.77,210.34A58,58 0 1,0 203.77,301.66A74,74 0 0,1 203.77,210.34zM124,254q11,-17 22,0h-8q-3,-5 -6,0zM160,254q11,-17 22,0h-8q-3,-5 -6,0zM135,274q18,23 36,0h-10q-8,8 -16,0z" />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M297.77,210.34A58,58 0 1,0 297.77,301.66A74,74 0 0,1 297.77,210.34zM218,254q11,-17 22,0h-8q-3,-5 -6,0zM254,254q11,-17 22,0h-8q-3,-5 -6,0zM229,274q18,23 36,0h-10q-8,8 -16,0z" />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M298,256a58,58 0 1,0 116,0a58,58 0 1,0 -116,0zM327,254q11,-17 22,0h-8q-3,-5 -6,0zM363,254q11,-17 22,0h-8q-3,-5 -6,0zM338,274q18,23 36,0h-10q-8,8 -16,0z" />
     </group>
 </vector>
