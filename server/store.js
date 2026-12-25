@@ -57,6 +57,7 @@ export async function healthy() {
 const K = {
   room: c => `jam4:{${c}}:room`, rev: c => `jam4:{${c}}:rev`, lock: c => `jam4:{${c}}:lock`, presence: c => `jam4:{${c}}:people`,
   died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`, taste: c => `jam4:{${c}}:taste`, over: c => `jam4:{${c}}:over`,
+  push: w => `jam4:push:${w}`, met: w => `jam4:met:${w}`,
   covers: c => `jam4:{${c}}:covers`, copy: n => `jam4:copy:${n}`, unsaved: n => `jam4:unsaved:${n}`, heir: n => `jam4:unsaved:${n}:heir`, behind: 'jam4:unsaved', library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret', check: 'jam4:check',
 };
 
@@ -296,6 +297,32 @@ export async function tally(code, key, who) {
   if (!r) return null;
   const res = await r.multi().sadd(K.tally(code, key), who).expire(K.tally(code, key), 3600).scard(K.tally(code, key)).exec();
   return res[2][1];
+}
+
+// ---------- notifications: whose browser may be called, and who a host has met in their rooms ----------
+const CALL_TTL = 90 * DAY, MET_MOST = 200, here = { push: new Map(), met: new Map() }; // (without storage: in memory)
+export async function setPush(who, x) {
+  const r = redis();
+  if (!r) return void (x ? here.push.set(who, x) : here.push.delete(who));
+  if (x) await r.set(K.push(who), JSON.stringify(x), 'EX', CALL_TTL); else await r.del(K.push(who));
+}
+export async function getPush(who) {
+  const r = redis();
+  if (!r) return here.push.get(who) || null;
+  const x = await r.get(K.push(who));
+  return x ? JSON.parse(x) : null;
+}
+export async function addMet(host, who, x) {
+  const r = redis();
+  if (!r) { if (!here.met.has(host)) here.met.set(host, {}); here.met.get(host)[who] = x; return; }
+  await r.multi().hset(K.met(host), who, JSON.stringify(x)).expire(K.met(host), CALL_TTL).exec();
+  if (await r.hlen(K.met(host)) > MET_MOST) { const old = Object.entries(await getMet(host)).sort((a, b) => a[1].at - b[1].at).slice(0, 40).map(e => e[0]); if (old.length) await r.hdel(K.met(host), ...old); }
+}
+export async function dropMet(host) { here.met.delete(host); await redis()?.del(K.met(host)); }
+export async function getMet(host) {
+  const r = redis();
+  if (!r) return here.met.get(host) || {};
+  return Object.fromEntries(Object.entries(await r.hgetall(K.met(host))).map(([k, v]) => [k, JSON.parse(v)]));
 }
 
 /** The likes people added to a room, by public id. null without storage. */

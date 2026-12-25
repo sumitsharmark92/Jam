@@ -11,7 +11,7 @@ if (out) mkdirSync(out, { recursive: true });
 const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
 const PORT = Number(process.env.PORT) || 4240, BASE = `http://localhost:${PORT}`;
 const music = await startFakeMusic(PORT + 1);
-const server = await startServer(PORT, { JAM_FAKE_MUSIC: music.url });
+const server = await startServer(PORT, { JAM_FAKE_MUSIC: music.url, PUSH_PUBLIC_KEY: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', PUSH_PRIVATE_KEY: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw' });
 const chrome = await startChrome({ port: 5137 + PORT, headless: true });
 let failed = 0, passed = 0;
 const problems = [];
@@ -197,6 +197,8 @@ for (const [w, h] of [[320, 568], [360, 740], [1440, 900]].filter(([w]) => wante
   await p.run(() => document.querySelector('#settingsDialog').close());
   await p.tap('#inviteBtn'); await wait(400); await audit(p, `${w} invite dialog`, { phone }); await checkAxe(p, `${w} invite dialog`);
   await p.run(() => document.querySelector('#inviteDialog').close());
+  await p.tap('#inviteBtn'); await p.tap('#inviteCall'); await wait(500); await audit(p, `${w} call people back`, { phone }); await checkAxe(p, `${w} call people back`);
+  await p.run(() => document.querySelector('#callDialog').close());
   await p.run(() => { window.__jam.socket.emit('song:add', { tracks: [1, 2, 3, 4, 5].map(i => ({ src: 'audius', ref: `fake${i}` })), mode: 'now' }); }); await wait(900);
   await p.run(() => { window.__jam.socket.emit('game:start', { query: 'Trending', mode: 'tap' }); }); await wait(2200);
   await audit(p, `${w} game`, { phone }); await checkAxe(p, `${w} game`);

@@ -15,6 +15,7 @@ import { endGame, ensureClock } from './game.js';
 import { bestMoment } from './pins.js';
 import { swapPhone } from './loud.js';
 import { swapSpeaker } from './show.js';
+import { met } from './call.js';
 import { armPlan, findRoom, newPlan, partyOn, readLink as readParty, waiting } from './plan.js';
 import { readLink } from '../sources/index.js';
 import { accountsOn, NEEDS_ACCOUNT } from '../accounts.js';
@@ -254,6 +255,7 @@ async function enter(socket, r, user, cb, { quiet = false, resume = null, was = 
   if (user.clientId === r.ownerClientId && socket.data.blocks) r.blocked = socket.data.blocks;
   tidy(r);
   saving.entered(r, user);
+  met(r, user);
   if (!quiet && !already) systemMsg(r, `${user.name} joined`, 'join');
   touch(r);
   arm(r);

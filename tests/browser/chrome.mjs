@@ -43,6 +43,7 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
       const set = (k, v) => (v ? `localStorage.getItem('${k}') || localStorage.setItem('${k}', ${JSON.stringify(v)});` : '');
       await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${set('jam:name', name)} ${set('jam:face', face)} } catch {} ${before}` });
       page.open = async u => { const loaded = new Promise(r => page.on('Page.loadEventFired', r)); await page.send('Page.navigate', { url: u }); await Promise.race([loaded, wait(8000)]); await wait(250); };
+      page.allow = (origin, ...permissions) => browser.send('Browser.grantPermissions', { origin, permissions, browserContextId });
       page.quit = async () => { page.close(); await browser.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {}); };
       await page.open(url);
       return page;

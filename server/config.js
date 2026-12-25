@@ -33,6 +33,10 @@ export const config = {
   jamendoId: env.JAMENDO_CLIENT_ID || '',
   fakeMusic: env.JAM_FAKE_MUSIC || '', // tests only: base URL of generated test tones
   androidApp: /^https:\/\//.test(env.ANDROID_APP_URL || '') ? env.ANDROID_APP_URL : '', // where people get the Android app, once it can be had
+  // Notifications (Web Push): a pair of keys, made with `node server/push-keys.js`. Only the live server needs them.
+  pushPublic: (env.PUSH_PUBLIC_KEY || '').trim(),
+  pushPrivate: (env.PUSH_PRIVATE_KEY || '').trim(),
+  pushTest: env.JAM_PUSH_TEST || '', // tests only: a pretend push service
   // Calls between browsers
   turnUrls: list(env.TURN_URL),
   turnUser: env.TURN_USERNAME || '',

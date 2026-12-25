@@ -51,7 +51,7 @@ function drawTag(m) {
 
 /** One message at a time, the most useful one. Never drawn over a video. */
 function notice(m) {
-  const n = (text, ...actions) => ({ text, actions });
+  const n = (text, ...actions) => ({ text, actions: actions.filter(Boolean) });
   if (document.body.classList.contains('offline')) return n(isPlaying() && m?.type !== 'youtube' ? 'No connection. The music keeps going; you’ll catch up when it’s back.' : 'No connection. Reconnecting…');
   if (!m) return null;
   if (needsTap()) return n('Your browser needs a tap before it plays sound.', btn('btn primary small', 'Listen', goLive));
@@ -60,7 +60,7 @@ function notice(m) {
   if (failed()) return n(failMessage || 'This song can’t play here.', S.isCtl ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
   if (m.src === 'file' && !getFile(m.ref)) return n(`Getting this song from ${m.by || 'a friend'}… ${Math.round(fileProgress(m.ref) * 100)}%`);
   if (!isPlaying() && !S.isCtl) return n('Paused by the host.');
-  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n('YouTube stops when your phone locks. Songs and radio don’t.', btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
+  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n('YouTube stops when you switch apps or lock the phone. That’s its rule. Songs and radio play on.', S.isCtl ? btn('btn small', 'Find one that plays on', () => emit('search:songs', m)) : null, btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
   return null;
 }
 function drawNotice(m) {

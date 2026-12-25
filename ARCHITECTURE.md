@@ -66,6 +66,10 @@ Black, white, and otherwise only the colours of the music: `--a` and `--b` are t
 
 Shorts come from YouTube's search (one of the day's 100 searches brings 50, kept for half a day). A reel from Instagram is shown in Instagram's own frame, which needs no key and can't be started or steered from outside, so there everyone presses play. Nothing lies over either, which is why swiping happens on the panel below.
 
+## Calling people back
+
+`server/rooms/call.js` remembers for 90 days who was in a host's rooms, and which browsers may be called. A call goes out as Web Push: `server/push.js` encrypts it for that one browser and signs it with this site's key, and the browser's own service delivers it, also when Humtaal is closed. `src/sw.js` shows it. People turn calls on themselves, a host can't call the same person twice in half an hour, and blocked hosts can't call at all. Hosts see names and whether somebody can be called, never an address. The server only knocks at the known services of the browser makers.
+
 ## Songs known only by name
 
 Playlists from Spotify's data file, or from any list, are read in the browser (`features/bring/read.js`, `zip.js`); the file goes nowhere. Their songs have the source `find`. When one is about to play, `/api/match` looks for it: on Audius if title and artist are right, otherwise on YouTube. From then on the playlist holds the real song under the name it always had. A long playlist follows into the room's queue a few songs at a time, so it doesn't bury what friends add.

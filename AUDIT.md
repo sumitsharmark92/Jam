@@ -1,8 +1,22 @@
 # What was tested
 
-Version 6.1.0, 25 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 6.2.0, 25 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 6.2.0: calling people back, and a tidy Home
+
+| What happens | Result |
+|---|---|
+| The encryption of a notification, against the example in the standard (RFC 8291) | letter by letter the same |
+| A host calls: a pretend push service gets the letter, a pretend browser opens it | right words, right room, signed by this site |
+| Somebody who never turned calls on, an address that's gone, a guest who tries to call, the same person twice | nothing sent |
+| A call reaches Chrome with Humtaal in the background | shows as a notification that leads into the room |
+| A room that has ended | leaves *Your rooms* by itself. Any other goes with one tap |
+| The signed Android app with the real site, on virtual phones with Android 14, 15 and 16 | full screen, no address bar |
+| A framed video when the phone's Home button is pressed, full screen before (Android 15) | Chrome stops it. So YouTube can't go on in a small window |
+
+**Not tested:** a call through Google's or Apple's real service, and the app on a phone whose default browser isn't Chrome.
 
 ## New in 6.1.0: reels together, and the way to the Android app
 
@@ -112,11 +126,11 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | Servers that die or stop: with one copy, with two, while the database is asleep, after a mistake | 5 of 5 |
 | The word filter: every word on the list, words dressed up, innocent words | 6 of 6 |
 | A phone's screen as the live server sees it: tickets, lost signals, two copies of the server, everything that may end it | 11 of 11 |
-| All server tests together | 234 of 234 |
+| All server tests together | 237 of 237 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
-| The whole app with everyone signed in | 238 of 238 |
-| The whole app without accounts | 239 of 239 |
+| The whole app with everyone signed in | 245 of 245 |
+| The whole app without accounts | 246 of 246 |
 | Music on a locked phone | 27 of 27 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1175 of 1175 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |

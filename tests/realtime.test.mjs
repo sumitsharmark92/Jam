@@ -1,5 +1,6 @@
 // The realtime server, tested the way browsers use it: a real server process and real sockets.
 //   node --test tests/realtime.test.mjs            (add REDIS_TEST_URL to also test two server copies)
+import http from 'node:http';
 import test, { after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -830,6 +831,45 @@ describe('friends', () => {
     await b.ask('friend:accept', { id: got[0].from, key: KEY });
     await until(() => got.length === 2, { what: 'the yes' });
     assert.deepEqual([got[1].name, got[1].pid], ['Bilal', b.pid]);
+  });
+});
+
+describe('calling people back', () => {
+  test('a host calls those who were here and want it: encrypted, not too often, and not the others', async () => {
+    const got = [], shop = http.createServer((q, r) => { const parts = []; q.on('data', d => parts.push(d)); q.on('end', () => { got.push({ path: q.url, head: q.headers, body: Buffer.concat(parts) }); r.writeHead(q.url === '/gone' ? 410 : 201); r.end(); }); });
+    await new Promise(done => shop.listen(4397, done));
+    const pair = crypto.createECDH('prime256v1'); pair.generateKeys();
+    const site = await startServer(4396, { JAM_FAKE_MUSIC: music.url, JAM_LIMIT_SCALE: '1', JAM_PUSH_TEST: 'http://localhost:4397/', PUSH_PUBLIC_KEY: pair.getPublicKey('base64url'), PUSH_PRIVATE_KEY: pair.getPrivateKey('base64url') });
+    try {
+      const at = n => person(`http://localhost:4396`, n), browser = () => { const e = crypto.createECDH('prime256v1'); e.generateKeys(); return { e, auth: crypto.randomBytes(16) }; };
+      const a = at('Asha'), b = at('Bilal'), c = at('Chris'), d = at('Dev'), mine = browser(), old = browser();
+      const sub = (path, x) => ({ endpoint: `http://localhost:4397${path}`, keys: { p256dh: x.e.getPublicKey('base64url'), auth: x.auth.toString('base64url') } });
+      const { state } = await a.create({ roomName: 'Rooftop' });
+      for (const p of [b, c, d]) await p.join(state.code);
+      assert.equal((await b.ask('call:me', { sub: sub('/bilal', mine) })).ok, true);
+      assert.equal((await d.ask('call:me', { sub: sub('/gone', old) })).ok, true);
+      assert.equal((await c.ask('call:me', { sub: { endpoint: 'https://evil.example/', keys: sub('/x', old).keys } })).ok, false);
+      assert.equal((await a.ask('call:list')).people.length, 0, 'whoever is here needs no call');
+      assert.equal((await b.ask('call:ring', {})).ok, false, 'a guest can’t call');
+      for (const p of [b, c, d]) { await p.ask('room:leave', {}).catch(() => {}); p.socket.close(); }
+      await a.sees(r => r.users.length === 1, 'everyone gone');
+      const { people } = await a.ask('call:list');
+      assert.deepEqual(people.map(p => [p.name, p.can]).sort(), [['Bilal', true], ['Chris', false], ['Dev', true]]);
+      await a.ask('song:add', { tracks: [{ src: 'audius', ref: 'fake2' }], mode: 'now' });
+      assert.deepEqual(await a.ask('call:ring', {}), { ok: true, sent: 1, rest: 0 });
+      // Bilal's browser opens the letter, the way the standard says.
+      const { body, head } = got.find(x => x.path === '/bilal'), salt = body.subarray(0, 16), theirs = body.subarray(21, 86), kdf = (s, k, i, n) => Buffer.from(crypto.hkdfSync('sha256', k, s, i, n));
+      const ikm = kdf(mine.auth, mine.e.computeSecret(theirs), Buffer.concat([Buffer.from('WebPush: info\0'), mine.e.getPublicKey(), theirs]), 32);
+      const open = crypto.createDecipheriv('aes-128-gcm', kdf(salt, ikm, Buffer.from('Content-Encoding: aes128gcm\0'), 16), kdf(salt, ikm, Buffer.from('Content-Encoding: nonce\0'), 12));
+      open.setAuthTag(body.subarray(-16));
+      const note = JSON.parse(Buffer.concat([open.update(body.subarray(86, -16)), open.final()]).subarray(0, -1).toString());
+      assert.deepEqual([note.title, note.body, note.url], ['Asha is jamming', 'Rooftop: Marigold, The Terrace. Tap to join.', `/?room=${state.code}`]);
+      const [, jwt] = /^vapid t=([^,]+), k=/.exec(head.authorization), [h, p, sig] = jwt.split('.'), pub = pair.getPublicKey();
+      assert.ok(crypto.verify('sha256', Buffer.from(`${h}.${p}`), { key: crypto.createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: pub.subarray(1, 33).toString('base64url'), y: pub.subarray(33).toString('base64url') } }), dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')), 'signed by this site');
+      assert.equal(JSON.parse(Buffer.from(p, 'base64url')).aud, 'http://localhost:4397');
+      assert.deepEqual((await a.ask('call:list')).people.map(x => [x.name, x.can]).sort(), [['Bilal', true], ['Chris', false], ['Dev', false]], 'an address that’s gone is forgotten');
+      assert.deepEqual(await a.ask('call:ring', {}), { ok: true, sent: 0, rest: 1 }, 'the same person isn’t called twice in a row');
+    } finally { await site.stop(); shop.close(); }
   });
 });
 

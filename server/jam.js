@@ -24,13 +24,14 @@ import * as taste from './rooms/taste.js';
 import * as plan from './rooms/plan.js';
 import * as loudMode from './rooms/loud.js';
 import * as show from './rooms/show.js';
+import * as call from './rooms/call.js';
 import * as reels from './rooms/reels.js';
 import * as floor from './rooms/floor.js';
 import * as safety from './rooms/safety.js';
 import * as friends from './friends.js';
 
 // Add a feature: give it a register(on, socket, ctx) function and list it here.
-const FEATURES = [lifecycle, playback, queue, covers, chat, people, game, share, screen, taste, plan, loudMode, show, reels, floor, safety, friends];
+const FEATURES = [lifecycle, playback, queue, covers, chat, people, game, share, screen, taste, plan, loudMode, show, call, reels, floor, safety, friends];
 
 hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); plan.armPlan(room); } };
 hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };
@@ -59,7 +60,7 @@ export function attachJam(io) {
       ip: visitor(socket.handshake), ack: cb => (typeof cb === 'function' ? cb : () => {}),
       room: () => rooms.get(socket.data.room), me: () => ctx.room()?.users.get(socket.id), allowJoin: () => lifecycle.allowJoin(ctx.ip),
     };
-    socket.emit('hello', { version: config.version, accounts: accountsOn, user: socket.data.account?.username || null });
+    socket.emit('hello', { version: config.version, accounts: accountsOn, user: socket.data.account?.username || null, push: config.pushPrivate ? config.pushPublic : '' });
 
     // Whatever a browser sends, a mistake in one handler must never stop the server for everyone. Floods are ignored.
     const listen = socket.on.bind(socket), flood = bucket(1500, 150);

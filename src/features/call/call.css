@@ -1,0 +1,1 @@
+.call-list { display: grid; gap: .2rem; max-height: 46vh; overflow-y: auto; margin: 0 -.3rem; } .call-list .person { padding: .4rem .3rem; } #callDialog .btn.big { width: 100%; }

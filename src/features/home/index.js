@@ -11,7 +11,7 @@ import { currentView, go } from '../../core/views.js';
 import { hallPic } from '../../ui/hall-pic.js';
 import { nowPlaying } from '../../engine/index.js';
 import { face } from '../../ui/faces.js';
-import { recentRooms } from '../../utils/storage.js';
+import { recentRooms, setRecentRooms } from '../../utils/storage.js';
 import { isAndroid, roomCodeIn } from '../../utils/links.js';
 import { inApp } from '../../utils/android.js';
 import { changed } from '../../utils/changed.js';
@@ -105,25 +105,33 @@ function drawYours() {
 }
 
 // ---------- rooms ----------
+let shown = []; // the rooms that are drawn right now
 const inside = new Map(); // code -> what we last heard about that room
 /** A room as a small hall in the colours of what plays there. */
-function posterCard({ code, name, line, now, live }) {
+function posterCard({ code, name, line, now, live, mine = false }) {
   const li = el('li', 'poster-card');
   li.append(hallPic(now || { title: name, author: name }), live ? el('span', 'led on-now', 'LIVE') : '', el('span', 'what', el('b', null, name), el('span', 'cut', line)), btn('hit', '', () => emit('join:open', code), { aria: `Go to ${name}` }));
+  if (mine) li.append(btn('icon poster-x', '', () => forget(code), { icon: 'x', aria: `Take ${name} off this list` }));
   return li;
 }
+/** Takes a room off this device's list. The room itself goes on. */
+function forget(code) {
+  setRecentRooms(recentRooms().filter(r => r.code !== code));
+  inside.delete(code);
+  drawRecent();
+}
 function drawRecent() {
-  const list = recentRooms().filter(r => r.code !== S.roomCode && !partyFor(r.code)).slice(0, 6);
+  const list = shown = recentRooms().filter(r => r.code !== S.roomCode && !partyFor(r.code)).slice(0, 6);
   $('#roomsShelf').hidden = !list.length;
-  $('#roomCards').replaceChildren(...list.map(r => { const p = inside.get(r.code); return posterCard({ code: r.code, name: r.name || r.code, line: p ? lineOf(p) : `Code ${r.code}`, now: p?.now, live: p?.people > 0 && !!p.now }); }));
+  $('#roomCards').replaceChildren(...list.map(r => { const p = inside.get(r.code); return posterCard({ code: r.code, name: r.name || r.code, line: p ? lineOf(p) : `Code ${r.code}`, now: p?.now, live: p?.people > 0 && !!p.now, mine: true }); }));
   // Ask who's there now, so the card says something useful.
   for (const r of list) socket.timeout(5000).emit('room:peek', { code: r.code }, (err, p) => {
-    if (err || !p?.ok) return;
+    if (err || !p?.ok || shown !== list) return;
     const i = list.indexOf(r), old = $('#roomCards').children[i];
     if (!old) return;
-    if (!p.exists) { inside.delete(r.code); old.querySelector('.what span').textContent = 'This room has ended'; return drawBill(); }
+    if (!p.exists) { inside.delete(r.code); forget(r.code); return drawBill(); } // it has ended: nothing to go back to
     inside.set(r.code, { ...p, code: r.code, mine: true });
-    old.replaceWith(posterCard({ code: r.code, name: p.name, now: p.now, line: lineOf(p), live: p.people > 0 && !!p.now }));
+    old.replaceWith(posterCard({ code: r.code, name: p.name, now: p.now, line: lineOf(p), live: p.people > 0 && !!p.now, mine: true }));
     drawBill();
   });
 }

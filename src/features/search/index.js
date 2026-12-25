@@ -201,4 +201,9 @@ on('app:ready', () => {
   run(link);
 });
 // From a song's menu, or dropped on the window.
+// A YouTube song that should go on while the phone does something else: the same words, but only songs that can.
+on('search:songs', m => {
+  const words = m.title.replace(/[([].*?[)\]]/g, ' ').split(/[|]/)[0].replace(/\b(official|video|lyrics?|full song|audio|hd|4k)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  go('search'); $('#searchKinds [data-kind="songs"]').click(); input.value = words; $('#searchClear').hidden = false; run(words);
+});
 on('search:for', words => { go('search'); input.value = words; $('#searchClear').hidden = false; run(words); });

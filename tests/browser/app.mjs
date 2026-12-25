@@ -4,6 +4,8 @@
 //   PORT=4320 …                                       a second one beside the first, on ports of its own
 //   LAG=120 xvfb-run -a node tests/browser/app.mjs    the same with a server that's far away (120 ms each way)
 //   ACCOUNTS=1 xvfb-run -a node tests/browser/app.mjs the same on a site with accounts, everyone signed in (as it runs online)
+import { createECDH } from 'node:crypto';
+import { createServer } from 'node:http';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -19,7 +21,10 @@ const check = (ok, label, note = '') => { if (ok) passed++; else failed++; conso
 const PORT = Number(process.env.PORT) || 4220, LAG = Number(process.env.LAG) || 0, BASE = `http://localhost:${LAG ? PORT + 2 : PORT}`;
 const music = await startFakeMusic(PORT + 1);
 const accounts = process.env.ACCOUNTS ? await (await import('../pretend-supabase.mjs')).startSupabase(PORT + 4) : null;
-const serverEnv = { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
+// A pretend push service, and this site's keys for it.
+const calls = [], shop = createServer((q, r) => { q.resume(); q.on('end', () => { calls.push(q.url); r.writeHead(201); r.end(); }); }).listen(PORT + 12), pushPair = createECDH('prime256v1');
+pushPair.generateKeys();
+const serverEnv = { JAM_PUSH_TEST: `http://localhost:${PORT + 12}/`, PUSH_PUBLIC_KEY: pushPair.getPublicKey('base64url'), PUSH_PRIVATE_KEY: pushPair.getPrivateKey('base64url'), JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
 let server = await startServer(PORT, serverEnv);
 const line = LAG && await slowLine(PORT + 2, PORT, LAG);
 const chrome = await startChrome({ port: 5135 + PORT, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
@@ -47,6 +52,7 @@ const code = p => p.run(J(() => window.__jam.S.roomCode));
 /** Picks files in “From this device”, as if in the phone's own file window. */
 const pickFiles = async (p, files) => { await p.send('DOM.enable'); const { root } = await p.send('DOM.getDocument'), { nodeId } = await p.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#filePicker' }); await p.send('DOM.setFileInputFiles', { nodeId, files }); };
 const menu = async (p, label) => { await p.tap('#roomMenuBtn'); await p.run(J(l => [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click()), label); await wait(300); };
+const menuLeave = async p => { await p.run(J(() => { window.__jam.socket.emit('room:leave', {}); })); await p.run(J(() => window.__jam.go('room'))); await menu(p, 'Leave room'); await wait(500); if (await p.run(J(() => document.querySelector('#recapDialog').open))) await p.tap('#recapLeave'); await p.until(J(() => !window.__jam.S.roomCode), 'having left'); };
 async function section(name, fn) {
   if (only.length && !only.some(o => name.toLowerCase().includes(o))) return;
   console.log(`\n${name}`);
@@ -652,6 +658,48 @@ await section('Guests at a party', async () => {
   check(await guest.run(J(() => localStorage.getItem('jam:remote') !== '1')), 'only for this party, not for good');
 });
 
+await section('Calling people back', async () => {
+  // Chrome's own push service can't be reached here, so this browser gives another address. Everything else is the real thing.
+  const before = `{ const pair = crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']).then(k => crypto.subtle.exportKey('raw', k.publicKey)); const b = x => btoa(String.fromCharCode(...new Uint8Array(x))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=/g, '');
+    PushManager.prototype.subscribe = async () => ({ endpoint: 'http://localhost:${PORT + 12}/priya', toJSON: () => sub, unsubscribe: async () => true }); let sub; pair.then(k => { sub = { endpoint: 'http://localhost:${PORT + 12}/priya', keys: { p256dh: b(k), auth: b(new Uint8Array(16)) } }; }); PushManager.prototype.getSubscription = async () => null; Notification.requestPermission = async () => 'granted'; }`;
+  const { host, code: c } = await room([]);
+  const phone = await join('Priya', { phone: true, url: `${BASE}/r/${c}`, before });
+  await phone.tap('#joinGo'); await playing(phone);
+  await phone.tap('#roomMenuBtn'); await phone.run(J(() => document.querySelector('.menu button').click()));
+  await phone.until(J(() => document.querySelector('#settingsDialog').open && !document.querySelector('#callsRow').hidden), 'the switch');
+  await phone.run(J(() => document.querySelector('#prefCalls').click()));
+  await phone.until(J(() => localStorage.getItem('jam:calls') === '1' && document.querySelector('#prefCalls').checked), 'calls being on');
+  check(true, 'one switch, and this phone can be called');
+  await phone.quit();
+  await host.until(J(() => window.__jam.S.room.users.length === 1), 'Priya having left', 20000);
+  await host.tap('#inviteBtn'); await host.tap('#inviteCall');
+  await host.until(J(() => document.querySelector('#callList .person')?.textContent.includes('Priya') && !document.querySelector('#callAll').hidden), 'Priya in the list');
+  await host.tap('#callAll');
+  await until(() => calls.includes('/priya'), { what: 'the call' });
+  check(true, 'the host sees who was here before, and one tap calls them');
+  // What arrives at a phone: the browser hands it to the part of Humtaal that works in the background.
+  const other = await join('Kabir', { phone: true });
+  let reg = null; other.on('ServiceWorker.workerRegistrationUpdated', e => { reg = e.registrations.find(r => r.scopeURL.startsWith(BASE))?.registrationId || reg; });
+  await other.allow(BASE, 'notifications');
+  await other.run(J(() => navigator.serviceWorker.ready.then(() => true)));
+  await other.send('ServiceWorker.enable'); await until(() => reg, { what: 'the background part' });
+  await other.send('ServiceWorker.deliverPushMessage', { origin: BASE, registrationId: reg, data: JSON.stringify({ title: 'Asha is jamming', body: 'Rooftop. Tap to join.', url: `/?room=${c}`, tag: 'call-1' }) });
+  await other.until(J(() => navigator.serviceWorker.ready.then(r => r.getNotifications()).then(l => l[0]?.title === 'Asha is jamming' && l[0].data.url.startsWith('/?room='))), 'the notification');
+  check(true, 'and it shows up as a notification that leads into the room');
+});
+
+await section('Rooms from before', async () => {
+  const p = await join('Asha', { phone: true, before: "localStorage.getItem('jam:recent') || localStorage.setItem('jam:recent', JSON.stringify([{ code: 'GHST23', name: 'A room that ended', at: Date.now() - 1e6 }]));" });
+  await p.until(J(() => document.querySelector('#roomsShelf').hidden && localStorage.getItem('jam:recent') === '[]'), 'the ended room being gone');
+  check(true, 'a room that has ended leaves the list on Home by itself');
+  await p.tap('#startBtn'); await p.until(J(() => window.__jam.S.roomCode), 'a room');
+  await add(p, song(1), 'now'); await p.run(J(() => window.__jam.go('home'))); await menuLeave(p);
+  await p.until(J(() => document.querySelectorAll('#roomCards .poster-card').length === 1), 'the room I left');
+  await p.tap('#roomCards .poster-x');
+  await p.until(J(() => document.querySelector('#roomsShelf').hidden), 'an empty list');
+  check(true, 'and any other can be taken off with one tap');
+});
+
 await section('Reels together', async () => {
   const { host, friends: [phone, laptop] } = await room(['Priya', 'Kabir']);
   const on = p => p.until(J(() => { const r = window.__jam.reels(); return r && (r.src === 'instagram' || (r.playing && r.at > 0.3)); }), `${p.name}: the reel`, 15000);
@@ -1214,7 +1262,7 @@ await chrome.stop();
 if (drawing) await drawing.stop();
 await server.stop().catch(() => {});
 if (line) line.close();
-music.close();
+music.close(); shop.close();
 if (accounts) await accounts.stop();
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nAll ${passed} checks passed`);
 process.exit(failed ? 1 : 0);

@@ -85,6 +85,7 @@ Set them on the host that needs them, then redeploy. Every setting is explained 
 | `SUPABASE_RECORD_KEY` | Render only | lets the live server save chats and songs. A secret: the database keeps only its hash |
 | `SITE_OWNER`, `SITE_CONTACT` | Vercel | who runs the site, on the privacy and terms pages |
 | `YOUTUBE_API_KEY` | both | YouTube in the search, and for songs of brought playlists that aren't on Audius (free, from Google Cloud). Pasted links work without it |
+| `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` | Render only | notifications that call people back into a room. Make the pair once with `node server/push-keys.js`; a new pair means everybody has to turn calls on again |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Vercel | voice and screen sharing on strict networks, the Android app included |
 | `ANDROID_APP_URL` | Vercel | where people get the Android app. Without it the site doesn't offer it (see [android/README.md](android/README.md)) |
 

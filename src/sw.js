@@ -26,11 +26,21 @@ self.addEventListener('fetch', e => {
     return res;
   })));
 });
+// A friend calls: "Asha is jamming". It comes from the live server through the browser's own service, also when Humtaal is closed.
+self.addEventListener('push', e => {
+  let n = {};
+  try { n = e.data.json(); } catch { /* shown in plain words then */ }
+  e.waitUntil(self.registration.showNotification(String(n.title || 'Humtaal'), {
+    body: String(n.body || 'A friend is jamming. Tap to join.'), tag: String(n.tag || 'call'), renotify: true, icon: '/icons/icon-192.png', badge: '/icons/badge.png', vibrate: [80, 60, 80],
+    data: { url: /^\/(?!\/)/.test(n.url) ? n.url : '/', call: true },
+  }));
+});
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const to = e.notification.data?.url || '/';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const open = list.find(c => new URL(c.url).origin === location.origin);
+    if (open && e.notification.data?.call) open.postMessage({ join: new URL(to, location.origin).searchParams.get('room') });
     return open ? open.focus() : self.clients.openWindow(to);
   }));
 });

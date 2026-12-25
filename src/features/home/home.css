@@ -55,3 +55,4 @@
 .way .hit { position: absolute; inset: 0; border-radius: inherit; }
 @media (hover: hover) { .way:hover { background: rgb(255 255 255 / .14); } }
 .home-foot { display: grid; gap: .5rem; justify-items: start; font-size: var(--fs-sm); padding-top: .6rem; } .home-foot a { color: var(--muted); } .home-foot a.btn { color: var(--text); } .home-foot p a + a { margin-left: .8rem; }
+.poster-x { position: absolute; z-index: 3; top: .35rem; right: .35rem; width: 44px; height: 44px; } .poster-x .i { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: rgb(0 0 0 / .62); }

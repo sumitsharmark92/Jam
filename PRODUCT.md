@@ -45,7 +45,8 @@ The website has been live with accounts and saved history since 24 December 2026
 | Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked | Live |
 | Music | Independent songs from Audius, live radio, links, your own files, and YouTube videos with the screen on | Live |
 | The look | Every room is a small concert: the song on a big screen, light in its colours, friends in the front row, flames and confetti for everyone at once | Live |
-| Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | In version 6.1 |
+| Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | Live |
+| Calling people back | A notification to people from the host's earlier rooms, if they want it | In version 6.2 |
 | Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | Live |
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |

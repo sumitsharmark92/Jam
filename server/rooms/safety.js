@@ -1,4 +1,5 @@
 // Keeping rooms decent: reports to the admin, people the room's owner has blocked, and accounts that were closed.
+import * as store from '../store.js';
 import { bucket } from '../limits.js';
 import { savingOn, report } from '../saving.js';
 import { net, rooms, allUsers, exclusive, getRoom, touch } from './model.js';
@@ -63,6 +64,7 @@ export async function gone(ids) {
   const fresh = [...ids].map(id => publicId(`a:${id}`)).filter(pid => !left.has(pid));
   if (!fresh.length) return;
   for (const pid of fresh) left.add(pid);
+  for (const id of ids) { store.setPush(`a:${id}`, null).catch(() => {}); store.dropMet(`a:${id}`).catch(() => {}); } // no calls to them, or by them
   for (const r of rooms.values()) if (r.messages.some(m => left.has(m.pid))) await exclusive(r, () => tidy(r));
 }
 /** Takes out what was deleted while this room was asleep: messages, and everything by people whose account is gone. */
