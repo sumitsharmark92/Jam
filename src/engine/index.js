@@ -22,6 +22,7 @@ import { fetchFile, getFile } from './files.js';
 import { getCopy } from './copies.js';
 import { clearLockScreen, onLockScreen, showOnLockScreen } from './lockscreen.js';
 import { every, wakeIn } from './ticker.js';
+import { awayOn, backAgain, comingAway, giveUpAway, takeAway, warmAway } from './away.js';
 
 /** Choices for this device only. */
 export const local = {
@@ -58,7 +59,7 @@ export function plan(now = serverNow()) {
 export const nowPlaying = () => plan()?.item || null;
 export const position = () => { const p = plan(); return p?.item ? Math.max(0, positionAt(p.play, serverNow())) : 0; };
 export const isPlaying = () => !!plan()?.play.playing;
-export const listening = () => !!deck && deck.playing() && !local.stopped && !local.remote;
+export const listening = () => !!deck && !loadedKey.startsWith('away:') && deck.playing() && !local.stopped && !local.remote;
 export const needsTap = () => blocked;
 export const failed = () => failedId !== null && failedId === nowPlaying()?.id;
 export const syncInfo = () => ({ drift: Math.round(drift * 1000), kind: deck?.kind || null, waiting: !!deck?.waiting?.(), hush: keepingAwake(), ready: S.room ? upcoming(S.room).slice(0, 1).map(isReady)[0] || false : false });
@@ -118,7 +119,9 @@ export function tick() {
 
   // Songs that are coming: load them early. Wait until the current one is flowing, so it isn't slowed down.
   const flowing = deck !== audioDeck || !audioDeck.item || audioDeck.item.live || audioDeck.bufferedTo() >= (audioDeck.duration() || Infinity) - 1 || positionAt(play, now) > 12;
-  if (flowing && !local.remote) prepare(item, p.next.filter(n => n.bg !== false));
+  const watching = item.type === 'youtube' && isPhone && !local.remote && !S.offline && awayOn();
+  if (watching) warmAway();
+  if (flowing && !local.remote) prepare(playingAway() ? deck.item : item, [...p.next.filter(n => n.bg !== false), watching && comingAway(S.room.queue)].filter(Boolean));
   if (endsAt(play) !== Infinity && !gameRunning()) wakeIn('end', endsAt(play) - early - now + 2, tick);
 
   if (local.remote) { if (deck) unload(); keepAwake(false); clearLockScreen(); return; }
@@ -127,6 +130,7 @@ export function tick() {
   // Nothing this phone may play right now (YouTube with the screen off, or the host paused).
   // Stay awake quietly for a while, so the next song or the host's "play" still reaches a locked phone.
   if (document.hidden && isPhone && (item.type === 'youtube' || !play.playing)) {
+    if (watching && play.playing && !blocked && playAway(item)) return;
     const quietFor = Date.now() - (hushSince || (hushSince = Date.now()));
     if (deck && deck !== audioDeck && deck.playing()) deck.pause();
     if (quietFor < MAX_HUSH_MS && !blocked) { if (deck === audioDeck) { deck = null; loadedKey = ''; } keepAwake(true); } else keepAwake(false);
@@ -141,6 +145,30 @@ export function tick() {
   if (key !== loadedKey || (item.type === 'audio' && !want.item)) return change(p, want, key, now);
   follow(p, now);
   lockScreen(p);
+}
+
+/** Other music on this phone while the room watches a video it may not play now (see away.js). False: there's none, so stay quiet. */
+const playingAway = () => loadedKey.startsWith('away:') && deck === audioDeck && !!audioDeck.item;
+let stumbles = 0;
+function playAway(video) {
+  const t = performance.now();
+  if (playingAway()) {
+    const d = audioDeck.duration(), over = !audioDeck.item.live && d > 0 && audioDeck.time() > d - 0.35 || !audioDeck.playing() && t - lastSeek > 5000;
+    if (!over) { lockScreenAway(audioDeck.item, video); return true; }
+  }
+  const song = takeAway(S.room.queue);
+  if (!song) return false;
+  if (deck && deck !== audioDeck && deck.playing()) deck.pause();
+  deck = audioDeck; loadedKey = `away:${song.id}`; loadedAt = 0; lastSeek = t; drift = 0; hushSince = 0;
+  audioDeck.load(song, 0, true);
+  applyVolume(audioDeck);
+  lockScreenAway(song, video);
+  emit('engine:change');
+  return true;
+}
+function lockScreenAway(song, video) {
+  showOnLockScreen({ title: song.title, artist: `${song.author ? `${song.author}. ` : ''}Until you’re back: the room is watching ${video.title}`, art: song.artBig || song.art || '', live: song.live, playing: true, position: audioDeck.time(), duration: song.live ? 0 : audioDeck.duration() });
+  lockShown = true;
 }
 
 /** Counting down to a party. The opening song loads early, and in the last hour a locked phone stays awake for it. */
@@ -393,8 +421,8 @@ export const seekTo = to => ask('player:seek', { position: to });
 
 const press = {
   play: () => { if (local.stopped || blocked) goLive(); else if (!isPlaying() && S.isCtl) ask('player:play'); else goLive(); },
-  pause: () => { if (S.isCtl && socket.connected && !gameRunning()) ask('player:pause'); else stopForMe(); },
-  next: () => { pressNext(); }, previous: () => { pressPrevious(); }, seek: seekTo, jump,
+  pause: () => { if (playingAway()) stopForMe(); else if (S.isCtl && socket.connected && !gameRunning()) ask('player:pause'); else stopForMe(); },
+  next: () => { if (playingAway()) { loadedKey = ''; tick(); } else pressNext(); }, // only this phone's song: the others are watching previous: () => { pressPrevious(); }, seek: seekTo, jump,
 };
 onLockScreen(press);
 
@@ -404,9 +432,9 @@ onAudio('duration', report);
 onVideo('duration', report);
 onAudio('progress', () => { const p = plan(); if (p && loadedKey && !loadedKey.startsWith(`${p.item?.id}:`)) tick(); });
 const onBlocked = () => { if (blocked) return; blocked = true; emit('engine:blocked'); emit('engine:change'); };
-onAudio('blocked', onBlocked);
+onAudio('blocked', () => { if (!playingAway()) return onBlocked(); giveUpAway(); unload(); });
 onVideo('blocked', onBlocked);
-onAudio('error', item => fail(item, item.src === 'link' ? 'That link isn’t an audio file this browser can play.' : 'This song didn’t load.'));
+onAudio('error', item => (playingAway() ? (++stumbles > 3 && giveUpAway(), unload(), tick()) : fail(item, item.src === 'link' ? 'That link isn’t an audio file this browser can play.' : 'This song didn’t load.')));
 onVideo('error', fail);
 // Paused by the phone (a call, headphones unplugged): wait for the person, don't blast the speaker.
 onAudio('pause', () => { if (!local.stopped && S.room?.playing) stopForMe('system'); });
@@ -421,6 +449,7 @@ on('state', () => tick());
 on('file:ready', () => tick());
 every(250, tick);
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { backAgain(); stumbles = 0; }
   if (document.hidden) hiddenSince = Date.now();
   else if (S.roomCode && Date.now() - hiddenSince > 60000) syncClock(3).then(tick);
   tick();

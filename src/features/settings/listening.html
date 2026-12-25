@@ -7,11 +7,12 @@
       <small id="sleepNote">Stops the music just for you.</small></div>
     <div class="field"><span>No sound here?</span><div class="row"><button type="button" class="btn small" id="soundAgain">Start the sound again</button></div><small>Helps after connecting earbuds or a speaker. Nobody else notices.</small></div>
     <div class="field"><span>Bluetooth sounds late? Shift this device</span><div class="row"><button type="button" class="btn small" id="delayLess">Later</button><input type="range" id="delay" min="-400" max="400" step="10" aria-label="Timing of this device, in milliseconds"><button type="button" class="btn small" id="delayMore">Earlier</button></div><small><span class="num" id="delayText"></span></small></div>
+    <label class="switch"><b>Music while YouTube can’t play</b><small>YouTube stops when you switch apps or lock the phone. Then other songs play on this phone until you’re back.</small><input type="checkbox" id="awayMusic"></label>
     <label class="switch"><b>Use as a remote only</b><small>No sound from this device. Handy when one speaker plays for the whole room.</small><input type="checkbox" id="remoteOnly"></label>
     <details class="data" id="lockHelp"><summary>Playing with the phone locked</summary>
       <ul class="tips">
         <li>Songs, radio and your own files keep playing when you lock the phone or open another app. The buttons are on your lock screen.</li>
-        <li>YouTube videos stop, because YouTube doesn’t allow background playing. Humtaal picks the music up again with the next song.</li>
+        <li>YouTube videos stop, because YouTube doesn’t allow background playing. Humtaal plays other music until you’re back, or until the room’s next song.</li>
         <li class="ios-only">On an iPhone, open Humtaal in Safari. From a Home Screen icon, iOS can stop between songs.</li>
         <li class="android-only">If your phone stops the music after a while, set Chrome’s battery use to “Unrestricted” in Android’s app settings.</li>
       </ul></details>

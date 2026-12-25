@@ -2,6 +2,7 @@
 // Real Chrome, a tab that is really hidden, a real server, other people in the room.
 //   xvfb-run -a node tests/browser/locked-phone.mjs          about 3 minutes
 //   xvfb-run -a node tests/browser/locked-phone.mjs --long    adds 8 minutes in the background
+import { readFileSync } from 'node:fs';
 import { startChrome } from './chrome.mjs';
 import { startFakeMusic, DURATIONS } from '../fake-music.mjs';
 import { person, startServer, until, wait } from '../helpers.mjs';
@@ -45,13 +46,37 @@ const listen = async () => {
 };
 const look = () => { const j = window.__jam, i = j.plan()?.item; return { hidden: document.hidden, song: i?.title, ref: i?.ref, t: j.audio.currentTime, playing: !j.audio.paused, src: j.audio.src.slice(0, 5), drift: j.syncInfo().drift, hush: j.syncInfo().hush, lock: navigator.mediaSession.metadata?.title, state: navigator.mediaSession.playbackState, gaps: window.__gaps }; };
 
+/** Watching a video, then a look into another app, and back. (--away runs only this) */
+async function awayAndBack() {
+  const host = person(`http://localhost:${PORT}`, 'Bilal', 'host-9'), { state } = await host.ask('room:create', { name: 'Bilal', clientId: 'host-9', roomName: 'Videos', packed: 1 });
+  const phone = await chrome.tab(`http://localhost:${PORT}/?room=${state.code}`, { before: `localStorage.setItem('jam:name','Priya');\n${readFileSync(new URL('./fake-youtube.js', import.meta.url), 'utf8')}` });
+  await phone.tap('#joinGo'); await phone.until(() => window.__jam.S.roomCode, 'the room');
+  const other = await chrome.tab('about:blank'); await phone.show();
+  await host.ask('song:add', { track: { src: 'youtube', ref: 'FAKEVIDEO02' }, mode: 'now' });
+  await phone.until(() => window.__yt?.getPlayerState() === 1 && window.__yt.getCurrentTime() > 2, 'the video', 15000);
+  const left = Date.now();
+  await other.show();
+  await until(async () => (await phone.run(() => document.hidden && !window.__jam.audio.paused && !window.__jam.syncInfo().hush && window.__jam.audio.currentTime > 0.2)), { what: 'other music', timeout: 8000 });
+  check(await phone.run(() => window.__yt.getPlayerState() !== 1), 'switching to another app during a video: the video stops, and other music starts', `${((Date.now() - left) / 1000).toFixed(1)} s`);
+  await wait(3000);
+  await phone.show();
+  await phone.until(() => !document.hidden && window.__jam.deck() === 'youtube' && window.__yt.getPlayerState() === 1 && window.__jam.audio.paused, 'the video again', 10000);
+  await wait(2500);
+  const s = await phone.run(() => { const j = window.__jam; return { at: window.__yt.getCurrentTime(), room: j.position?.() ?? null, drift: j.syncInfo().drift }; });
+  check(Math.abs(s.drift) < 900, 'back again: the other music stops, and the video goes on where the room is', `at ${s.at.toFixed(1)} s, ${s.drift} ms from the room`);
+  check(!phone.errors.length, 'and no errors on that page', phone.errors.join(' | ').slice(0, 300));
+  host.close(); phone.close(); other.close();
+}
+
 try {
+  await awayAndBack();
+  if (process.argv.includes('--away')) { await chrome.stop(); process.exit(failed ? 1 : 0); }
   // The host is on another device; the phone joins from an invite and taps once.
   const host = person(`http://localhost:${PORT}`, 'Asha', 'host-1');
   const { state } = await host.create();
   await host.ask('room:settings', { autoplay: false });
   await host.ask('song:add', { tracks: [song(3), song(5), song(1), song(0), song(6)], mode: 'now' });
-  const phone = await chrome.tab(`http://localhost:${PORT}/?room=${state.code}`, { before: "localStorage.setItem('jam:name','Priya')" });
+  const phone = await chrome.tab(`http://localhost:${PORT}/?room=${state.code}`, { before: `localStorage.setItem('jam:name','Priya');\n${readFileSync(new URL('./fake-youtube.js', import.meta.url), 'utf8')}` });
   await phone.tap('#joinGo');
   await phone.until(() => window.__jam.S.roomCode && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5, 'music after one tap');
   check(true, 'one tap on “Join and listen” starts the music');
@@ -100,13 +125,23 @@ try {
 
   // ---------- a YouTube video in the middle ----------
   await host.ask('song:add', { track: { src: 'youtube', ref: 'FAKEVIDEO00' }, mode: 'now' });
-  await until(async () => (await phone.run(look)).hush, { what: 'video on', timeout: 6000 });
-  s = await phone.run(look);
-  check(/^Video in the room/.test(s.lock), 'a YouTube video never plays on a locked phone; the lock screen says what’s on');
-  await wait(2500);
+  const heard = () => phone.run(() => { const a = window.__jam.audio, m = navigator.mediaSession.metadata; return { on: !a.paused && !window.__jam.syncInfo().hush && a.currentTime > 0.3, title: m?.title, artist: m?.artist, src: a.src, t: a.currentTime }; });
+  await until(async () => { const x = await heard(); return x.on && /^Until you’re back|Until you’re back: the room is watching Kesariya/.test(x.artist); }, { what: 'other music', timeout: 9000 });
+  const first = await heard();
+  check((await phone.run(look)).hidden, 'a YouTube video never plays on a locked phone: other music takes over on this phone', `“${first.title}”`);
+  await phone.run(() => window.__jam.press.next());
+  const second = await until(async () => { const x = await heard(); return x.on && x.title !== first.title && x; }, { what: 'another song', timeout: 6000 });
+  check(host.room.media.ref === 'FAKEVIDEO00' && host.room.playing, 'its “next” changes only this phone; the others go on watching', `“${second.title}”`);
+  await phone.run(() => { window.__jam.audio.currentTime = window.__jam.audio.duration - 0.8; });
+  await until(async () => { const x = await heard(); return x.on && x.title !== second.title; }, { what: 'a third song', timeout: 8000 });
+  check(true, 'when that one ends, the next one follows by itself');
+  await phone.run(() => localStorage.setItem('jam:away', '0'));
+  await until(async () => (await phone.run(look)).hush, { what: 'quiet', timeout: 6000 });
+  check(/^Video in the room/.test((await phone.run(look)).lock), 'switched off in the settings, the phone stays quiet and says what’s on');
+  await phone.run(() => localStorage.removeItem('jam:away'));
   await host.ask('media:next');
-  await until(async () => { const x = await phone.run(look); return x.playing && !x.hush && x.ref === 'fake0'; }, { what: 'song after the video', timeout: 6000 });
-  check(true, 'the music comes back with the next song');
+  await until(async () => { const x = await phone.run(look); return x.playing && !x.hush && x.ref === 'fake0' && Math.abs(x.drift) < 150; }, { what: 'song after the video', timeout: 8000 });
+  check(true, 'and the room’s own music takes over again, in step, with the next song');
 
   // ---------- no signal at all ----------
   await until(() => phone.run(() => window.__jam.syncInfo().ready), { what: 'the next song to load early', timeout: 20000 });

@@ -1,5 +1,6 @@
 // Room settings (hosts), your own preferences, and the listening options for this device.
 // Listens: settings:open, listening:open, listening:sound, engine:slept, room:left, tick
+import { awayOn, setAway } from '../../engine/away.js';
 import './settings.css';
 import { $, $$, btn, confirmDialog, dialogSetup, el, setText } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
@@ -102,6 +103,7 @@ function drawListen() {
   $('#delay').style.setProperty('--fill', `${(local.delay + 400) / 8}%`);
   setText($('#delayText'), local.delay ? `Playing ${Math.abs(local.delay)} ms ${local.delay > 0 ? 'earlier, to make up for a slow speaker' : 'later'}` : 'No shift. Move it until this speaker matches the others.');
   $('#remoteOnly').checked = local.remote;
+  $('#awayMusic').checked = awayOn();
 }
 let sleepPick = '0';
 $('#sleepChips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; sleepPick = b.dataset.v; setSleep(b.dataset.v === 'song' ? 'song' : Number(b.dataset.v)); drawListen(); });
@@ -109,6 +111,7 @@ $('#delay').oninput = e => { setDelay(Number(e.target.value)); drawListen(); };
 $('#delayLess').onclick = () => { setDelay(local.delay - 20); drawListen(); };
 $('#delayMore').onclick = () => { setDelay(local.delay + 20); drawListen(); };
 $('#soundAgain').onclick = () => { soundAgain(); drawListen(); toast('Started again. Still nothing? Turn up the volume on your earbuds or speaker.', { ms: 6000 }); };
+$('#awayMusic').onchange = e => setAway(e.target.checked);
 $('#remoteOnly').onchange = e => { setRemote(e.target.checked); drawListen(); };
 on('listening:open', () => { drawListen(); listen.showModal(); });
 on('listening:sound', () => setRemote(false));

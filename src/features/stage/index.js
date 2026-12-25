@@ -10,6 +10,7 @@ import { go } from '../../core/views.js';
 import { paintCover } from '../../ui/art.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
+import { awayOn } from '../../engine/away.js';
 import { isPhone } from '../../utils/links.js';
 import { store } from '../../utils/storage.js';
 import { ownFile } from '../../utils/media.js';
@@ -60,7 +61,7 @@ function notice(m) {
   if (failed()) return n(failMessage || 'This song can’t play here.', S.isCtl ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
   if (m.src === 'file' && !getFile(m.ref)) return n(`Getting this song from ${m.by || 'a friend'}… ${Math.round(fileProgress(m.ref) * 100)}%`);
   if (!isPlaying() && !S.isCtl) return n('Paused by the host.');
-  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n('YouTube stops when you switch apps or lock the phone. That’s its rule. Songs and radio play on.', S.isCtl ? btn('btn small', 'Find one that plays on', () => emit('search:songs', m)) : null, btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
+  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n(awayOn() ? 'YouTube stops when you switch apps. Humtaal plays other music until you’re back.' : 'YouTube stops when you switch apps or lock the phone. Songs and radio play on.', S.isCtl ? btn('btn small', 'Find one that plays on', () => emit('search:songs', m)) : null, btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
   return null;
 }
 function drawNotice(m) {

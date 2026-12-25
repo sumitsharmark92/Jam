@@ -409,6 +409,16 @@ await part('The site inside the app', async () => {
   await finger('#joinGo');
   await zoya.until(J(() => window.__jam.S.room.users.some(u => u.name === 'Priya')), 'Priya in Zoya’s room', 20000);
   check(!(await look()).some(n => /url_bar|location_bar/.test(n.id)), 'a friend’s invite link opens in the app and leads into their room');
+  // The room watches a video, and she looks into another app: YouTube has to stop there, so other music takes over on her phone.
+  await zoya.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'youtube', ref: 'FAKEVIDEO00' }], mode: 'now' })));
+  await page.until(J(() => window.__jam.plan()?.item?.type === 'youtube' && window.__jam.S.room.playing), 'the video in the room', 15000); await wait(6000);
+  await shell('input keyevent HOME'); const gone = Date.now();
+  const took = await page.until(J(() => document.hidden && !window.__jam.audio.paused && !window.__jam.syncInfo().hush && window.__jam.audio.currentTime > 0.5), 'other music', 15000).then(() => Date.now() - gone, () => 0);
+  const at = await page.run(J(() => window.__jam.audio.currentTime)); await wait(12000);
+  const now = await page.run(J(() => ({ t: window.__jam.audio.currentTime, hidden: document.hidden, on: !window.__jam.audio.paused, title: navigator.mediaSession.metadata?.title })));
+  check(took && now.hidden && now.on && now.t - at > 9, 'the room watches YouTube and she’s in another app: other music plays there', took ? `after ${(took / 1000).toFixed(1)} s, “${now.title}”, ${(now.t - at).toFixed(1)} s of it in 12` : JSON.stringify(now));
+  await shot('the-lock-screen-music');
+  await zoya.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake6' }], mode: 'now' }))); await wait(500);
   await shell('input keyevent HOME'); await wait(1000);
   await shell(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Slow Rain' -n ${APP}/.HomeActivity`);
   await page.until(J(() => document.querySelector('#searchInput')?.value.includes('Slow Rain')), 'the search', 25000);
