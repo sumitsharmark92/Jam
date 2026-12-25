@@ -85,7 +85,7 @@ Browsers let a page keep playing in the background as long as sound keeps coming
 5. **Corrects small drift by changing speed**, usually by less than 1%, without changing the pitch. Jumping would click.
 6. **Hands the lock screen its buttons** (`lockscreen.js`). Hosts control the room there; for guests, pause means "just me" and next is a vote.
 
-YouTube is the exception, on purpose: its rules require the player to be visible, so it stops when the screen locks and slides back in step when you return.
+YouTube is the exception, on purpose: its rules require the player to be visible, so it stops when the screen locks and slides back in step when you return. So that it isn't silent meanwhile, `src/engine/away.js` picks other music for this phone alone (songs from Audius that are in the queue anyway, then the *desi* shelf, then a radio station), loads the first one while you're still watching, and hands over as soon as the page is hidden. The lock-screen buttons then belong to this phone, not to the room. The room's next song, or coming back, ends it.
 
 ## Rooms and several servers
 

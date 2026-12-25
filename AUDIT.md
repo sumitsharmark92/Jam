@@ -1,8 +1,22 @@
 # What was tested
 
-Version 6.2.0, 25 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 6.3.0, 25 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 6.3.0: other music while YouTube can't play
+
+| What happens | Result |
+|---|---|
+| Somebody watching a video switches to another app: Chrome on a computer, page really hidden | the video stops, other music starts after 0.4 seconds |
+| The same on virtual phones with Android 14, 15 and 16 | other music after 1.8 to 4.5 seconds, and it goes on: 6 of 6 runs |
+| That song ends | another one follows |
+| *Next* and *pause* on the lock screen meanwhile | change only this phone, the others go on watching |
+| The room moves on to a song that may play in the background | the room's own music again, in step |
+| Coming back | the other music stops, the video goes on a tenth of a second from where the room is |
+| Switched off in *Listening options* | quiet, as before |
+
+**Not tested:** a real phone, and iPhones, where the system may not let a page start other music by itself. Then it stays quiet, as before.
 
 ## New in 6.2.0: calling people back, and a tidy Home
 
@@ -131,7 +145,7 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
 | The whole app with everyone signed in | 245 of 245 |
 | The whole app without accounts | 246 of 246 |
-| Music on a locked phone | 27 of 27 |
+| Music on a locked phone | 34 of 34 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1175 of 1175 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |
 

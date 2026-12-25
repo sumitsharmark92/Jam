@@ -24,6 +24,7 @@ Listen together: the same song at the same second on every phone, even with the 
 **A room that runs itself:** votes move songs up, half the room can skip one, "take turns" mixes everyone's songs fairly, and autoplay carries on when the queue runs out. Hosts can add co-hosts, approve songs first, lock the room, mute or remove people.
 
 **Things to do together**
+- **Never silent.** YouTube has to stop when you switch apps. Then other songs play on your phone until you're back, and the video goes on where the room is
 - **Call people back.** Start a room and send a notification to those who were in your rooms before: one tap and they're in. Only for people who want that
 - **Reels together.** Shorts by topic, and any reel you share from Instagram: everyone sees the same one, and one swipe moves the whole room
 - **Reactions that move the hall.** Flames, confetti, phone lights: everybody sees them at the same moment, and they come back at that second of the song
