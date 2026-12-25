@@ -10,7 +10,7 @@ mkdirSync(out, { recursive: true });
 async function shot(name) {
   try {
     await picture(`${out}/${name}.png`);
-    const data = execFileSync('convert', [`${out}/${name}.png`, '-resize', '460', '-quality', '60', 'jpg:-'], { maxBuffer: 5e7 }).toString('base64');
+    const data = execFileSync('python3', ['-c', 'import sys; from PIL import Image; i=Image.open(sys.argv[1]).convert("RGB"); i.resize((460, i.height*460//i.width)).save(sys.stdout.buffer, "JPEG", quality=60)', `${out}/${name}.png`], { maxBuffer: 5e7 }).toString('base64');
     for (let i = 0; i < data.length; i += 4000) console.log(`PICTURE ${name} ${i / 4000} ${data.slice(i, i + 4000)}`);
   } catch (e) { console.log(`  no picture of ${name}: ${e.message}`); }
 }
