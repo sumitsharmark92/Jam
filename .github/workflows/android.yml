@@ -69,8 +69,9 @@ jobs:
       fail-fast: false
       matrix:
         # Android 16 and 14 come with Chrome, so the site can be tried inside the app, too. Android 8 is the oldest that works. The one
-        # with Android 15 gets the app as people get it, with the real site.
-        include: ${{ fromJSON(inputs.api && format('[{{"api":"{0}","image":"google_apis"}}]', inputs.api) || '[{"api":36,"image":"google_apis"},{"api":34,"image":"google_apis"},{"api":30,"image":"default"},{"api":26,"image":"default"},{"api":35,"image":"google_apis","real":true}]') }}
+        # with Android 15 gets the app as people get it, with the real site. Android 16 draws with something else (lavapipe), because
+        # SwiftShader takes the whole virtual phone down with it there (see AUDIT.md).
+        include: ${{ fromJSON(inputs.api && format('[{{"api":"{0}","image":"google_apis"}}]', inputs.api) || '[{"api":36,"image":"google_apis","gpu":"lavapipe"},{"api":34,"image":"google_apis"},{"api":30,"image":"default"},{"api":26,"image":"default"},{"api":35,"image":"google_apis","real":true}]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -89,7 +90,7 @@ jobs:
           $TOOLS/sdkmanager emulator platform-tools "$IMAGE" > sdk.txt || { tail -c 2000 sdk.txt; exit 1; }
           echo no | $TOOLS/avdmanager create avd --force -n phone -k "$IMAGE" -d pixel_4 >/dev/null
           printf 'hw.ramSize=3072\nhw.keyboard=yes\n' >> $ANDROID_AVD_HOME/phone.avd/config.ini
-          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu ${{ inputs.gpu || 'swiftshader_indirect' }} -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none > emulator.txt 2>&1 &
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu ${{ inputs.gpu || matrix.gpu || 'swiftshader_indirect' }} -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none > emulator.txt 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           $ANDROID_HOME/platform-tools/adb devices

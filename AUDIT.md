@@ -27,7 +27,7 @@ Checking it on nine sizes and with the old tests found mistakes before anyone sa
 
 The drawing was seen here on a computer that only pretends to have a graphics chip. How smooth it is, and how warm it makes a phone, only a real one can say.
 
-The virtual phone with Android 16 is slow with this look: it can show a new page seconds late, and in several short runs right after its start it stopped answering; once the log showed that the whole virtual phone was gone. In full runs of this version it passes everything, like Android 8, 11, 14 and 15. A real phone with Android 16 is worth an early look.
+**Android 16 on a virtual phone.** Virtual phones have no graphics chip; the processor does its work. With Android 16 and the software that's normally used for it (SwiftShader), the whole virtual phone died in most runs with the new look, and never with the old one (8 of 8 fine). Leaving out single parts of the design didn't change that, leaving out everything that's painted did. With three other kinds of drawing software the phone stayed alive in 9 of 9 short runs, but 4 of them ran out of time. So the crash belongs to SwiftShader, and the new look gives a phone more to draw. Android 8, 11, 14 and 15 pass everything. **A real phone with Android 16, and a cheap one, should be tried early.**
 
 ## New in 5.2.0: the Android app
 

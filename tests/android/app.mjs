@@ -3,7 +3,7 @@
 //   xvfb-run -a node tests/android/app.mjs path/to/app-trial.apk [folder for pictures] [word: only parts with it]
 import { execFileSync } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { connect as dial, createServer as plainServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:tls';
@@ -12,7 +12,7 @@ import { startFakeMusic } from '../fake-music.mjs';
 import { startServer, until, wait } from '../helpers.mjs';
 import { adb, look, notice, picture, sayYes, sees, shell, tap, tapAt } from './phone.mjs';
 
-const [apk, out = '/tmp/phone', asked = ''] = process.argv.slice(2), [only, without = ''] = asked.split('|'), APP = 'me.sumitlabs.humtaal', BASE = 'http://localhost:4400', SAFE = 'https://localhost:4443', J = fn => fn;
+const [apk, out = '/tmp/phone', only = ''] = process.argv.slice(2), APP = 'me.sumitlabs.humtaal', BASE = 'http://localhost:4400', SAFE = 'https://localhost:4443', J = fn => fn;
 mkdirSync(out, { recursive: true });
 let passed = 0, failed = 0, shots = 0;
 const check = (ok, label, note = '') => { if (ok) passed++; else failed++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' && note != null ? ` (${note})` : ''}`); return ok; };
@@ -48,22 +48,6 @@ const api = Number(await shell('getprop ro.build.version.sdk')), model = `Androi
 console.log(`${model} (API ${api})`);
 const wifi = await until(async () => /ni\{[^}]{0,20}WIFI[^}]{0,90}\bCONNECTED\b/.test(await shell('dumpsys connectivity')), { what: 'Wi-Fi', timeout: 45000 }).then(() => true, () => false); // it comes a little later than the rest
 const switches = wifi && api > 27; // (before that, a test isn't allowed to switch it off)
-// For finding out what's too much for a phone: "site inside|fonts" runs that part without the fonts, "site inside|old=abc123" with an older page.
-const WITHOUT = {
-  blend: '*,*::before,*::after{mix-blend-mode:normal!important}', masks: '*,*::before,*::after{filter:none!important;-webkit-mask:none!important;mask:none!important;backdrop-filter:none!important}',
-  moves: '*,*::before,*::after{animation:none!important;transition:none!important}', fonts: '*,*::before,*::after{font-family:sans-serif!important;font-stretch:normal!important}',
-  edges: ':root{--rim:0 0 #0000!important}', edge1: ':root{--rim:inset 0 0 0 1px rgb(255 255 255/.12)!important}', soft: ':root{--pop:var(--rim)!important}.nav,.mini,.side,dialog,.toast,.pass,.wall,.hall-pic *,.led,.sign{box-shadow:none!important}',
-  boxes: '*,*::before,*::after{box-shadow:none!important}', glow: '*,*::before,*::after{text-shadow:none!important}', gradients: '*,*::before,*::after{background-image:none!important}',
-  paint: '*,*::before,*::after{box-shadow:none!important;text-shadow:none!important;background-image:none!important}', pictures: 'img,.scene-photo,.photo{display:none!important}',
-};
-const CANVAS = 'const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,o){return k==="2d"?get.call(this,k,{...o,willReadFrequently:true}):null};';
-if (without) {
-  const file = end => `dist/assets/${readdirSync('dist/assets').find(f => f.startsWith('app.') && f.endsWith(end))}`, parts = without.split('+'), old = parts.find(p => p.startsWith('old='))?.slice(4);
-  if (old) execFileSync('sh', ['-c', `git fetch -q --depth 1 origin ${old} && rm -rf src public && git checkout -q FETCH_HEAD -- src public build.mjs && node build.mjs`], { stdio: 'inherit' });
-  appendFileSync(file('.css'), parts.map(k => WITHOUT[k] || '').join('\n'));
-  if (parts.includes('canvas')) { const js = file('.js'); writeFileSync(js, CANVAS + readFileSync(js, 'utf8')); }
-  console.log(`Without: ${without}`);
-}
 const music = await startFakeMusic(4403), server = await startServer(4400, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '3000' });
 // The same server behind an encrypted door, as online, because invite links have to be https. Chrome is told to accept its certificate.
 const keys = mkdtempSync(`${tmpdir()}/door-`);
@@ -377,7 +361,7 @@ await part('The site inside the app', async () => {
   await finger('#startBtn');
   await page.until(J(() => window.__jam.S.roomCode), 'a room', 20000);
   await wait(2000); await shot('a-new-room');
-  console.log(`  --   graphics: ${await page.run(J(() => { const h = window.__jam.hall?.() || {}; return `${h.chip}; ${h.lit ? `drawing, ${h.sharp} pixels a point` : 'the plain picture'}; ${localStorage.getItem('jam:gl') || 'nothing noted'}`; }))}`);
+  console.log(`  --   graphics: ${await page.run(J(() => { const h = window.__jam.hall(); return `${h.chip}; ${h.lit ? `drawing, ${h.sharp} pixels a point` : 'the plain picture'}; ${localStorage.getItem('jam:gl') || 'nothing noted'}`; }))}`);
   // A virtual phone may show a new page some seconds after the page itself is ready.
   let seen = [];
   const amber = async () => { seen = await colourAt(0.03, 0.5); return seen[0] > seen[1] && seen[1] > seen[2] && seen[2] < 90; };
