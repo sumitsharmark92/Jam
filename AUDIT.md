@@ -1,8 +1,27 @@
 # What was tested
 
-Version 5.2.0, 24 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 6.0.0, 25 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
-**Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below.
+**Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. Version 6 isn't online yet.
+
+## New in 6.0.0: the new look, YouTube in the search, playlists from Spotify
+
+| What happens | Result |
+|---|---|
+| The hall hangs the song's cover exactly where the page has room for the big screen, and a friend's flames burn on everybody's screen | yes |
+| A phone without a graphics chip, or with "Less motion", shows the same hall as a picture | yes |
+| A swipe over the big screen turns it to the next song, for everyone. A small nudge changes nothing | yes |
+| Friends and their words stand in front of a YouTube video, never over it: 15 points of the player, on a phone | nothing covers it |
+| A song that only YouTube has is found without pressing Enter, comes first, and one tap adds it. A song that's on Audius comes first, because it plays with the phone locked | yes |
+| Spotify's own file (made up here, in the shape Spotify uses) dropped on the window, zipped or not: the same playlists, names, songs and order, other files in the zip aren't opened | yes |
+| *Play* on such a playlist: the first song starts, the others follow a few at a time, the one that nobody has is left out | yes |
+| Tables from export tools, .m3u, and lists copied as text, in any script | 6 of 6 |
+| Work for the processor while the hall moves, on this computer slowed to a quarter | about 120 of every 1,000 thousandths of a second, 54 to 60 pictures a second |
+| Lighthouse on Home, phone / laptop | speed 93 / 100, accessibility, best practices and SEO 100 on both |
+
+Checking it on nine sizes and with the old tests found mistakes before anyone saw them: messages lay over the buttons under the stage, the play button above an open sheet took no taps, on a laptop friends' heads reached a little into a video, and a very large Spotify library would have been sent to the account again and again without ever fitting. All are fixed.
+
+The drawing was seen here on a computer that only pretends to have a graphics chip. How smooth it is, and how warm it makes a phone, only a real one can say.
 
 ## New in 5.2.0: the Android app
 
@@ -71,11 +90,11 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | Servers that die or stop: with one copy, with two, while the database is asleep, after a mistake | 5 of 5 |
 | The word filter: every word on the list, words dressed up, innocent words | 6 of 6 |
 | A phone's screen as the live server sees it: tickets, lost signals, two copies of the server, everything that may end it | 11 of 11 |
-| All server tests together | 225 of 225 |
+| All server tests together | 232 of 232 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
-| Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
-| The whole app with everyone signed in | 205 of 205 |
-| The whole app without accounts | 206 of 206 |
+| Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | ACC of ACC, on the genuine Supabase as well |
+| The whole app with everyone signed in | SIGNED of SIGNED |
+| The whole app without accounts | 217 of 217 |
 | Music on a locked phone | 27 of 27 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1175 of 1175 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |
@@ -154,7 +173,6 @@ Times leave out the internet between people. The free server is slower than this
 
 ## Speed and safety
 
-- Lighthouse, on the home page of this version: phone 95 to 98 for speed in five runs, laptop 100. Accessibility, best practices and SEO 100 on both.
 - `npm audit`: no known vulnerabilities.
 - Only this site's own pages can open a live connection. Every action is checked on the server. Songs are looked up again at their source. Messages are shown as text, never run.
 - A specially made message could stop the live server in versions 4.0 and 4.1. Now every message is handled so that a mistake stays with whoever sent it, and a test sends nonsense to all events.
@@ -172,7 +190,8 @@ Times leave out the internet between people. The free server is slower than this
 - **Films in MP4.** The test films are WebM. MP4 plays where the browser can play it, which is nearly everywhere; MKV mostly isn't.
 - **YouTube playing on the real site**, see above.
 - **Voice, radio shows and screen sharing between two different networks.** Without a TURN server some strict networks will block them.
-- **Google sign-in, Jamendo and YouTube search**, which need keys that aren't set.
+- **YouTube search on the real site.** It needs a free key that only the owner can make ([DEPLOY.md](DEPLOY.md)). The part that asks YouTube was tested against made-up answers. **Google sign-in and Jamendo** need keys, too.
+- **Somebody's real Spotify file.** The readers follow the shape that others have described.
 - **Many people at once on the real servers.** Supabase and Render were tried with a handful of visitors at a time. The free live server has a tenth of one processor. With two people in a room it used 0.3% of one, and 65 MB of memory.
 
 ## Known limits

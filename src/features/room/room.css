@@ -32,7 +32,7 @@
 @media (max-width: 359px) { .room-bar #inviteBtn { width: 46px; min-height: 46px; padding: 0; gap: 0; font-size: 0; } .room-bar #inviteBtn .i { width: 24px; height: 24px; } }
 /* A phone on its side: the stage left, everything else right. */
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) {
-  .room:not(.video) .now { flex-direction: row; } .room:not(.video) .hall { flex: 1 1 46%; } .room:not(.video) .now-info { flex: 1 1 54%; align-content: center; }
+  .room .now { flex-direction: row; } .room .hall { flex: 1 1 46%; } .room .now-info { flex: 1 1 54%; align-content: center; }
 }
 
 /* Laptop: the stage is wide, the chat stands beside it, the deck is one or two rows. */

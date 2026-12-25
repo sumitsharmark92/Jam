@@ -987,6 +987,13 @@ describe('HTTP', () => {
     const s = await get('/api/search?q=mira');
     assert.ok(s.body.ok && s.body.songs.length === 2 && s.body.radio.length);
     assert.equal((await get('/api/search')).status, 400);
+    // The app asks for songs first and for YouTube by itself, so nobody waits for it.
+    const songsOnly = (await get('/api/search?q=pasoori&videos=0')).body, tube = await get('/api/search?q=pasoori&kind=videos');
+    assert.deepEqual([songsOnly.videos.length, tube.body.songs.length, tube.body.videos[0].title.startsWith('Pasoori')], [0, 0, true]);
+    // One particular song, for a playlist somebody brought along.
+    assert.equal((await get(`/api/match?${new URLSearchParams({ title: 'Marigold', artist: 'The Terrace' })}`)).body.track.ref, 'fake2');
+    assert.deepEqual((await get(`/api/match?${new URLSearchParams({ title: 'A Song Nobody Has', artist: 'No One' })}`)).body, { ok: true, track: null, why: 'none' });
+    assert.equal((await get('/api/match')).status, 400);
     assert.ok((await get('/api/browse?shelf=trending')).body.items.length >= 10);
     const ready = (await get('/readyz')).body;
     assert.ok(ready.ok && ready.version && ready.up >= 0 && ready.memory > 30, JSON.stringify(ready));

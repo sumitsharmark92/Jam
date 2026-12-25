@@ -28,7 +28,7 @@ src/                 the website
   engine/            playing music: audio, video, early loading, own files, lock screen
   features/          one folder per feature, each with its code, styles and HTML
   offline/           the live server's room code, packed for a phone (jam without internet)
-  ui/                shared pieces: colours and type (base.css), menus, faces, covers
+  ui/                shared pieces: colours and type (base.css), menus, covers, figures, the front row, the pass
   utils/             small helpers without any interface
 shared/              the timeline maths, how rooms are packed, and the word filter, for server and browser
 server/              the live server
@@ -45,6 +45,22 @@ jamroom-server.js    website and live server as one program
 build.mjs            src/ and public/ into dist/
 tests/               see "Check it" in the README
 ```
+
+## The hall
+
+A room looks like a small concert. Three layers make it, and none of them knows the others' insides:
+
+1. **The page** (`features/room`, `features/stage`) decides where the big screen and the front row stand, with ordinary CSS in "hall units" (`features/scene/scene.css`). It works without anything else.
+2. **The light** (`features/scene/index.js`) measures where the page put them and moves the hall behind it there. It knows the song's beat (`bpm` from Audius) and the shared clock, so everybody's lights move together. Without a known beat they drift slowly.
+3. **The drawing** (`features/scene/gl.js`) is one small shader on the graphics chip: haze, beams, crowd, flames, spotlight, all from one photo. Where there's no graphics chip, or somebody asked for less motion, the same photo stands there as a picture in the song's two colours.
+
+It draws only while somebody looks, half as often when the music is paused, and with fewer pixels on a phone that can't keep up. A YouTube video lies above all of it, and nothing may ever lie over the video.
+
+Black, white, and otherwise only the colours of the music: `--a` and `--b` are the two lights the cover throws (`ui/light.js`), and text never takes them. People are one of eight figures. The choice travels as a coloured heart, which servers and databases from before already understood.
+
+## Songs known only by name
+
+Playlists from Spotify's data file, or from any list, are read in the browser (`features/bring/read.js`, `zip.js`); the file goes nowhere. Their songs have the source `find`. When one is about to play, `/api/match` looks for it: on Audius if title and artist are right, otherwise on YouTube. From then on the playlist holds the real song under the name it always had. A long playlist follows into the room's queue a few songs at a time, so it doesn't bury what friends add.
 
 ## Music on a locked phone
 

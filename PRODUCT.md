@@ -1,6 +1,6 @@
 # Humtaal: what we’re making and why
 
-24 December 2026
+25 December 2026
 
 ## What Humtaal is
 
@@ -38,12 +38,14 @@ Humtaal is for moments when friends want to listen or watch together and aren’
 
 ## What’s in it
 
-Everything for the website is live, with accounts and saved history since 24 December 2026. The Android app is built and tested on virtual phones. A real phone comes next.
+The website has been live with accounts and saved history since 24 December 2026. Version 6 is ready and waits for the owner's yes: the new look, YouTube in the search, and playlists from Spotify. The Android app is built and tested on virtual phones. A real phone comes next.
 
 | Part | What it does | Status |
 | --- | --- | --- |
 | Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked | Live |
 | Music | Independent songs from Audius, live radio, links, your own files, and YouTube videos with the screen on | Live |
+| The look | Every room is a small concert: the song on a big screen, light in its colours, friends in the front row, flames and confetti for everyone at once | In version 6 |
+| Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | In version 6 |
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |
 | Playing | Guess the Song, dance floor, planned parties, loud mode, jam without internet | Live |
@@ -121,7 +123,8 @@ These limits come from other companies’ rules, not from missing work.
 
 | Wish | Why not | What works instead |
 | --- | --- | --- |
-| One person’s Spotify for the whole room | [Spotify forbids](https://developer.spotify.com/policy) playing one source to several listeners | The room’s own music: Audius, radio, your files, YouTube |
+| One person’s Spotify for the whole room | [Spotify forbids](https://developer.spotify.com/policy) playing one source to several listeners | Your Spotify playlists come along as lists, and their songs play from Audius or YouTube |
+| Reading a Spotify playlist from its link | Spotify shares it only with registered apps, and those may have five users until a company applies | Spotify’s own “Download your data” file, which holds all of them |
 | Netflix or Prime through one account | Their picture turns black when a screen is shared | Films you own, and YouTube videos |
 | Scrolling one person’s Instagram feed together | [Instagram closed this to ordinary accounts](https://developers.facebook.com/blog/post/2024/09/04/update-on-instagram-basic-display-api/) in December 2024 | Sharing the phone’s screen from the app |
 | YouTube with the phone locked | [YouTube forbids](https://developers.google.com/youtube/terms/developer-policies-guide) playing its videos in the background | Audius and radio go on with the phone locked |

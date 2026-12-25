@@ -5,7 +5,7 @@ main { max-width: 66ch; margin: 0 auto; padding: clamp(1.4rem, 6vw, 4rem) 1.3rem
 h1 { font-stretch: 116%; font-weight: 720; font-size: clamp(2.3rem, 8vw, 3.8rem); line-height: 1.04; letter-spacing: -.028em; margin: 2.4rem 0 1rem; }
 h2 { font-size: 1.35rem; font-stretch: 112%; font-weight: 700; letter-spacing: -.015em; margin: 2.2rem 0 .4rem; } p, li { color: #cfcfd6; } b { color: #fff; } li { margin: .35rem 0; }
 a { color: #fff; text-underline-offset: 3px; } a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.home { font-stretch: 122%; font-weight: 780; font-size: 1.6rem; letter-spacing: -.045em; text-decoration: none; color: #fff; }
+.home { display: inline-flex; align-items: center; min-height: 44px; font-stretch: 122%; font-weight: 780; font-size: 1.6rem; letter-spacing: -.045em; text-decoration: none; color: #fff; }
 .btn { display: inline-block; margin-top: 1rem; padding: .95rem 1.6rem; border-radius: 99px; background: #fff; color: #000; font-weight: 680; text-decoration: none; }
 form { display: grid; gap: 1.1rem; margin: 2rem 0 1.4rem; max-width: 30rem; }
 label { display: grid; gap: .35rem; color: #cfcfd6; font-size: .95rem; }

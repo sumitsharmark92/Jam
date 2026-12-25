@@ -9,3 +9,6 @@
 .hall-pic.wide { --span: 760; --wt: 30; }
 .hall-pic.wide .photo { left: calc(50cqw - 510 * var(--u)); top: calc((var(--wt) - 131) * var(--u)); width: calc(1020 * var(--u)); height: calc(680 * var(--u)); background-image: url(/stage/wide.webp); }
 .hall-pic.wide .cover { width: calc(238 * var(--u)); left: calc(50cqw - 119 * var(--u)); }
+@media (min-width: 900px) { /* the same, chosen by the window: for the picture that's in the page from the start */
+  .hall-pic.auto { --span: 760; --wt: 30; } .hall-pic.auto .photo { left: calc(50cqw - 510 * var(--u)); top: calc((var(--wt) - 131) * var(--u)); width: calc(1020 * var(--u)); height: calc(680 * var(--u)); background-image: url(/stage/wide.webp); }
+}

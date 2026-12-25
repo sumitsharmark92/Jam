@@ -97,6 +97,12 @@ test('a synced library keeps only known fields', () => {
   assert.equal(lib.liked[0].evil, undefined);
   assert.equal(lib.playlists[0].name, 'Playlist');
 });
+test('playlists from elsewhere are kept with their songs known by name', () => {
+  const [p] = cleanLibrary({ playlists: [{ id: 'a', name: 'Road trip', from: 'Spotify', items: [['Tum Hi Ho', 'Arijit Singh', 262.4], ['', 'nobody'], ['\u0007Pasoori', null], [{}], { src: 'audius', ref: 'x', title: 'Found', was: 'find:tum hi ho~arijit singh' }] }] }).playlists;
+  assert.deepEqual([p.from, p.items.length], ['Spotify', 3]);
+  assert.deepEqual(p.items.slice(0, 2), [['Tum Hi Ho', 'Arijit Singh', 262], ['Pasoori', '']]);
+  assert.equal(p.items[2].was, 'find:tum hi ho~arijit singh');
+});
 test('Vercel sends the same security headers as the server', () => {
   const v = JSON.parse(readFileSync('vercel.json', 'utf8')).headers.find(h => h.source === '/(.*)').headers;
   assert.deepEqual(Object.fromEntries(v.map(h => [h.key, h.value])), securityHeaders);

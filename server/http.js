@@ -117,7 +117,9 @@ const slim = t => (t && typeof t === 'object' && typeof t.ref === 'string' && ['
   src: t.src, ref: clean(t.ref, 1000), title: clean(t.title, 200), author: clean(t.author, 100), duration: Math.max(0, Number(t.duration) || 0),
   art: /^https:\/\//.test(t.art || '') ? String(t.art).slice(0, 600) : '', live: !!t.live, at: Number(t.at) || 0, ...(t.was ? { was: clean(t.was, 260) } : {}),
 } : null);
-const songs = (list, max) => (Array.isArray(list) ? list : []).slice(0, max).map(slim).filter(Boolean);
+/** A song known only by its name travels as [title, artist, seconds]. */
+const byName = t => (Array.isArray(t) && typeof t[0] === 'string' && t[0] ? [clean(t[0], 200), clean(t[1], 100), ...(Number(t[2]) > 0 ? [Math.round(Number(t[2]))] : [])] : null);
+const songs = (list, max) => (Array.isArray(list) ? list : []).slice(0, max).map(t => byName(t) || slim(t)).filter(Boolean);
 export function cleanLibrary(b) {
   return {
     liked: songs(b.liked, 1000), history: songs(b.history, 200), at: Number(b.at) || Date.now(),

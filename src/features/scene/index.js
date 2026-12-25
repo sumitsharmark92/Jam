@@ -292,5 +292,5 @@ on('sheet:change', () => requestAnimationFrame(() => fit({ smooth: true })));
 on('room:left', () => { hanging = ''; lit = null; fit(); });
 window.addEventListener('resize', () => fit());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { listen_(); setBeat(); wake(); } });
-/** For the tests and for pictures: what the hall is doing. */
-export const sceneState = () => ({ lit: !!light, kind, hanging, sharp, power: Number(power.toFixed(2)), cam, wall, effects: Object.keys(act), bits: bits.length });
+/** For the tests: what the hall is doing. */
+window.__jam.hall = () => ({ lit: !!light, kind, hanging, sharp, power: Number(power.toFixed(2)), cam, wall, effects: Object.keys(act), bits: bits.length });

@@ -9,15 +9,21 @@ import { recentRooms, setRecentRooms, store } from '../../utils/storage.js';
 import { friends, setFriends } from '../friends/store.js';
 import { parties, setParties } from '../party/store.js';
 import { keyOf, ownFile, slim } from '../../utils/media.js';
+import { toFind } from '../bring/read.js';
+import { toast } from '../../ui/toast.js';
 
 const KEY = 'jam:library';
-let lib = { liked: [], playlists: [], history: [], at: 0, ...store.json(KEY, {}) };
+// Songs known only by name are kept as [title, artist, seconds]: a whole Spotify library is thousands of them.
+const short = t => (t.src === 'find' ? [t.title, t.author, ...(t.duration ? [t.duration] : [])] : t);
+const long = t => (Array.isArray(t) ? toFind({ title: String(t[0] || ''), artist: String(t[1] || ''), duration: Number(t[2]) || 0 }) : t);
+const each = (l, how) => ({ ...l, liked: (l.liked || []).map(how), playlists: (l.playlists || []).map(p => ({ ...p, items: (p.items || []).map(how) })) });
+let lib = { history: [], at: 0, ...each(store.json(KEY, {}), long) };
 let likes = new Set(lib.liked.map(keyOf)), size = 1;
 
 function save({ quiet = false } = {}) {
   lib.at = Date.now();
   likes = new Set(lib.liked.map(keyOf));
-  const text = JSON.stringify(lib);
+  const text = JSON.stringify(each(lib, short));
   size = text.length;
   store.set(KEY, text);
   emit('library:change');
@@ -93,11 +99,11 @@ export function wipeLibrary() { lib = { liked: [], playlists: [], history: [], a
 // With an account: one document holds your library, friends, parties and recent rooms. If this device changed nothing
 // since the last time, the account's copy is simply taken over; if both changed, they're joined and nothing is lost.
 // With Google sign-in (a site without accounts) only the library is kept, on the server's own storage.
-let timer, busy = null, pulledAt = 0;
+let timer, busy = null, pulledAt = 0, told = false;
 const canSync = () => (accountsOn() ? signedIn() : !!S.session && S.config.sync);
 const mineAlone = () => !accountsOn();
 const google = (method, body) => fetch('/api/library', { method, headers: { authorization: `Bearer ${S.session}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-const bundle = () => ({ ...lib, friends: friends(), parties: parties(), rooms: recentRooms() });
+const bundle = () => ({ ...each(lib, short), friends: friends(), parties: parties(), rooms: recentRooms() });
 const DIRTY = 'jam:dirty', OWNER = 'jam:owner';
 
 function changedHere(wait = 1500) {
@@ -115,8 +121,9 @@ export async function saveLibraryNow() {
   if (busy) await busy;
   busy = (async () => {
     store.del(DIRTY); // a change made while this is on its way marks it again
-    let ok = false;
-    try { ok = mineAlone() ? (await google('PUT', lib)).ok : (await api('library.save', { data: bundle() })).ok; } catch { /* no connection */ }
+    let ok = false, much = false;
+    try { const r = mineAlone() ? await google('PUT', each(lib, short)) : await api('library.save', { data: bundle() }); ok = r.ok; much = r.status === 413 || r.reason === 'too_big'; } catch { /* no connection */ }
+    if (much) { if (!told) toast('Your library is too big for your account, so it stays on this device only. Fewer playlists would fit.', { ms: 9000 }); told = true; store.set(DIRTY, '1'); return; } // trying again wouldn't help
     if (!ok) { store.set(DIRTY, '1'); clearTimeout(timer); timer = setTimeout(saveLibraryNow, 60000); }
   })();
   try { await busy; } finally { busy = null; }
@@ -126,6 +133,7 @@ const newestFirst = (a, b, key, most) => [...new Map([...a, ...b].sort((x, y) =>
 function take(far, { join }) {
   applying = true;
   try {
+    far = { ...far, ...each({ liked: Array.isArray(far.liked) ? far.liked : [], playlists: Array.isArray(far.playlists) ? far.playlists : [] }, long) };
     const list = k => (Array.isArray(far[k]) ? far[k] : []), both = (a, b, key, most) => (join ? newestFirst(a, b, key, most) : b.slice(0, most));
     lib = { liked: both(lib.liked, list('liked'), keyOf, 1000), history: both(lib.history, list('history'), keyOf, 200), playlists: both(lib.playlists, list('playlists'), p => p.id, 200), at: Date.now() };
     save({ quiet: true });

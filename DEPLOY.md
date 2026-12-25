@@ -84,11 +84,11 @@ Set them on the host that needs them, then redeploy. Every setting is explained 
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | both | turn accounts on. Both are public by design |
 | `SUPABASE_RECORD_KEY` | Render only | lets the live server save chats and songs. A secret: the database keeps only its hash |
 | `SITE_OWNER`, `SITE_CONTACT` | Vercel | who runs the site, on the privacy and terms pages |
-| `YOUTUBE_API_KEY` | both | YouTube search (free, from Google Cloud). Pasted links work without it |
+| `YOUTUBE_API_KEY` | both | YouTube in the search, and for songs of brought playlists that aren't on Audius (free, from Google Cloud). Pasted links work without it |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Vercel | voice and screen sharing on strict networks, the Android app included |
 | `ANDROID_APP_URL` | Vercel | where people get the Android app. Without it the site doesn't offer it (see [android/README.md](android/README.md)) |
 
-**YouTube search**, step by step: [console.cloud.google.com](https://console.cloud.google.com), new project, enable **YouTube Data API v3**, Credentials, Create API key, restrict it to that API. Add it as `YOUTUBE_API_KEY` on Vercel and on Render. The free allowance is about 100 searches a day for the whole site, so nobody gets more than a quarter of them, and autoplay leaves half. When they're used up, songs, radio and pasted links still work.
+**YouTube in the search** needs one free key that only you can make, step by step: [console.cloud.google.com](https://console.cloud.google.com), new project, enable **YouTube Data API v3**, Credentials, Create API key, restrict it to that API. Add it as `YOUTUBE_API_KEY` on Vercel (the search) and on Render (autoplay). The free allowance is about 100 searches a day for the whole site. So answers are kept for a week for everybody, nobody gets more than a quarter of the searches, and autoplay leaves half. When they're used up, songs, radio and pasted links still work. [Google gives more for free](https://support.google.com/youtube/contact/yt_api_form) to apps that ask and keep YouTube's rules.
 
 ## Domain records at Namecheap
 

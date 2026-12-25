@@ -22,7 +22,7 @@ const accounts = process.env.ACCOUNTS ? await (await import('../pretend-supabase
 const serverEnv = { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
 let server = await startServer(PORT, serverEnv);
 const line = LAG && await slowLine(PORT + 2, PORT, LAG);
-const chrome = await startChrome({ port: 5135 + PORT, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
+const chrome = await startChrome({ port: 5135 + PORT, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const everyone = [];
 /** With accounts: a new one per section, so nobody brings songs or rooms along from an earlier test. */
 let part = 0;
@@ -170,6 +170,35 @@ await section('Pause just for me', async () => {
   const gone = !(await phone.run(shown));
   await wait(300); await phone.tap('#playBtn'); await playing(phone);
   check(was && gone, 'a tap puts a message away');
+});
+
+await section('The hall', async () => {
+  // A graphics chip, pretended by the processor: slow, but it draws the real thing. (Without one the page shows a plain picture.)
+  const chip = "localStorage.setItem('jam:gl', 'on');";
+  const host = await join('Asha', { face: '💗', phone: true, before: chip });
+  await host.tap('#startBtn'); await host.until(J(() => window.__jam.S.roomCode), 'a room');
+  await add(host, [song(4), song(9)], 'now'); await playing(host);
+  const phone = await join('Priya', { phone: true, url: `${BASE}/?room=${await code(host)}`, before: chip }), plain = await join('Kabir', { phone: true, url: `${BASE}/?room=${await code(host)}` });
+  for (const p of [phone, plain]) { await p.tap('#joinGo'); await playing(p); }
+  for (const p of [host, phone]) await p.until(J(() => window.__jam.hall().lit && window.__jam.hall().hanging.includes('cover-4')), `${p.name}: the cover on the big screen`, 20000);
+  check(await host.run(J(() => { const h = window.__jam.hall(), w = document.querySelector('#stage').getBoundingClientRect(); return Math.abs(h.cam[0] + h.wall[0] * h.cam[2] - w.x) < 1.5 && Math.abs(h.wall[2] * h.cam[2] - w.width) < 1.5; })), 'the light hangs the cover exactly where the page has room for it');
+  await phone.tap('#reacts [data-e="🔥"]');
+  await host.until(J(() => window.__jam.hall().effects.includes('fire')), 'the flames');
+  check(true, 'a friend’s flames burn in everybody’s hall');
+  check(await plain.run(J(() => !document.body.classList.contains('lit') && getComputedStyle(document.querySelector('#scenePhoto')).backgroundImage.includes('stage.webp') && getComputedStyle(document.querySelector('#stageCover')).opacity === '1')), 'a phone without a graphics chip shows the same hall as a picture');
+  const swipe = async (p, part) => {
+    const r = await p.run(J(() => { const b = document.querySelector('#wallBtn').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width }; })), m = (type, x, buttons) => p.send('Input.dispatchMouseEvent', { type, x, y: r.y, button: 'left', buttons, clickCount: 1 });
+    await m('mousePressed', r.x, 1); for (let i = 1; i <= 8; i++) { await m('mouseMoved', r.x + (r.w * part * i) / 8, 1); await wait(20); } await m('mouseReleased', r.x + r.w * part, 0);
+  };
+  await swipe(host, -0.12); await wait(500);
+  check((await host.text('#nowTitle')) === 'Neon Autorickshaw', 'a small nudge changes nothing');
+  await swipe(host, -0.45);
+  await phone.until(J(() => window.__jam.plan().item.title === 'Copper Wire' && window.__jam.hall().hanging.includes('cover-9')), 'the next song');
+  check(true, 'a swipe over the big screen turns it to the next song, for everyone');
+  await add(host, [{ src: 'youtube', ref: 'FAKEVIDEO00' }], 'now');
+  await phone.until(J(() => window.__jam.deck() === 'youtube' && document.querySelector('.fake-youtube')), 'the video');
+  await host.run(J(() => window.__jam.socket.emit('chat:send', { text: 'nothing may lie over the video, not even this long remark of mine', cid: 'x1' }))); await wait(900);
+  check(await phone.run(J(() => { const r = document.querySelector('.fake-youtube').getBoundingClientRect(); return [0.02, 0.25, 0.5, 0.75, 0.98].every(x => [0.02, 0.5, 0.985].every(y => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)?.closest('.fake-youtube'))); })), 'friends and their words stand in front of a video, never over it');
 });
 
 await section('Chat', async () => {
@@ -329,7 +358,7 @@ await section('Playlists from Spotify', async () => {
   check((await p.text('#nowTitle')) === 'Night Bus Home', 'Play starts a room with the first one, found on Audius');
   await p.until(J(() => window.__jam.S.room.queue.map(q => q.title).join('|') === 'Marigold|Paper Kites'), 'the others following');
   check(true, 'the others follow by themselves; the one that nobody has is left out');
-  await p.until(J(() => { const l = JSON.parse(localStorage.getItem('jam:library')).playlists.find(x => x.name.startsWith('Road')); return l.items.length === 4 && l.items[0].src === 'audius' && l.items[1].src === 'find' && l.items[0].was; }), 'the found songs in the playlist');
+  await p.until(J(() => { const l = JSON.parse(localStorage.getItem('jam:library')).playlists.find(x => x.name.startsWith('Road')); return l.items.length === 4 && l.items[0].src === 'audius' && Array.isArray(l.items[1]) && l.items[0].was; }), 'the found songs in the playlist');
   check(true, 'and the playlist remembers what was found');
   await p.run(J(() => { const dt = new DataTransfer(); dt.setData('text/uri-list', 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'); for (const type of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })); }));
   await p.until(J(() => document.querySelector('#bringDialog').open && document.querySelector('#bringHow').open), 'the explanation');

@@ -47,3 +47,5 @@
 }
 /* Little room beside the song's name: the slider comes out of the speaker when you point at it. */
 @container now (max-width: 760px) { .volume { width: auto; } .volume input { position: absolute; right: 100%; width: 0; padding: 0; height: 46px; border-radius: 23px; background: #26262c; opacity: 0; transition: width .3s var(--ease), opacity .2s; } .volume:is(:hover, :focus-within) input { width: 168px; padding: 0 16px; opacity: 1; z-index: 2; } }
+/* A phone on its side: the video beside the buttons, as large as both allow. No room for heads there. */
+@media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) { .room.video .hall { flex: 1 1 58%; } .room.video .now-info { flex: 1 1 42%; } .room.video .stage { width: min(100cqw, 100cqh * 16 / 9); } .room.video :is(.row-of, .says) { display: none; } }

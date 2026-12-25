@@ -149,7 +149,7 @@ function drawBill() {
   const best = S.room ? { code: S.roomCode, name: S.room.name, now: m && !m.hidden ? m : null, people: people().length, faces: people() } : [...inside.values(), ...open].filter(p => p.people > 0 && p.now).sort((a, b) => !!b.mine - !!a.mine || b.people - a.people)[0];
   box.hidden = !best;
   $('#hero').hidden = !!best;
-  if (!best) return hero(wide);
+  if (!best) return hero();
   if (!changed('bill', [best.code, best.name, best.now?.title, best.now?.art, best.people, !!S.room, wide, best.faces?.map(f => [f.pid, f.face])])) return;
   const text = best.now ? `${best.now.title}${best.now.author ? `, ${best.now.author}` : ''}` : 'Pick the first song', n = best.people;
   const who = S.room ? (n === 1 ? 'Just you so far' : `You and ${n - 1} ${n === 2 ? 'friend' : 'friends'}`) : `${n} listening`;
@@ -160,16 +160,10 @@ function drawBill() {
 on('render', drawBill);
 on('engine:change', drawBill);
 matchMedia('(min-width: 900px)').addEventListener('change', drawBill);
-function hero(wide) {
+function hero() {
   const known = recentRooms().length > 0 && mayJoin();
   setText($('#heroTitle'), known ? 'The stage is yours' : 'Same song, same second, every phone');
   setText($('#heroText'), known ? 'Start a room, send the link, and everyone hears it at the same second.' : 'Start a room and send the link. Everyone hears the same beat, and it keeps playing with the phone locked.');
-  if (!changed('hero', wide)) return;
-  $('#hero .hall-pic')?.remove();
-  const pic = hallPic({ title: 'Humtaal', author: 'humtaal' }, { wide });
-  pic.style.setProperty('--a', '#1cc7d6'); pic.style.setProperty('--b', '#ffb14d');
-  pic.querySelector('.cover').remove();
-  $('#hero').prepend(pic);
 }
 
 $('#signUpBtn').onclick = () => emit('account:open', { step: 'up' });

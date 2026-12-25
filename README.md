@@ -1,10 +1,10 @@
 # Humtaal
 
-Listen together: the same song at the same second on every phone, even with the phone locked. Pick a user ID and a password, start a room, send the link, press play.
+Listen together: the same song at the same second on every phone, even with the phone locked. Every room is a small concert: the song hangs on the big screen, its cover lights the hall, and your friends stand in the front row.
 
 **Live at [sumit-labs.me](https://sumit-labs.me)**
 
-![A room on a phone](public/screens/room.png)
+<img src="public/screens/room.jpg" width="300" alt="A room on a phone: the song on a big screen, friends in the front row, the buttons below">
 
 **[An Android app](android/README.md)** shows the site full screen and can share your phone's whole screen, live for the room.
 
@@ -18,17 +18,18 @@ Listen together: the same song at the same second on every phone, even with the 
 - Songs from [Audius](https://audius.co), where artists share their own music
 - Thousands of radio stations through [Radio Browser](https://www.radio-browser.info), with Hindi, Punjabi, Tamil and more on the front page
 - Songs from your own phone, sent straight to your friends' phones in private rooms
-- YouTube links and videos (with the screen on, which is YouTube's rule), and direct links to audio or video files
+- YouTube videos, found right in the search (with the screen on, which is YouTube's rule), and direct links to audio or video files
+- **Your playlists from Spotify,** just as they are: choose or drop the file from Spotify's "Download your data", or any list of songs. Humtaal finds each song on Audius or YouTube when it's about to play
 
 **A room that runs itself:** votes move songs up, half the room can skip one, "take turns" mixes everyone's songs fairly, and autoplay carries on when the queue runs out. Hosts can add co-hosts, approve songs first, lock the room, mute or remove people.
 
 **Things to do together**
-- **Reactions that stay on the song.** Tap 🔥 at the drop and it's pinned to that second, for everyone who hears it later
+- **Reactions that move the hall.** Flames, confetti, phone lights: everybody sees them at the same moment, and they come back at that second of the song
 - **Group picks:** songs chosen from what everyone in the room likes, with "Mix us" to queue a whole set
 - **Planned parties:** pick a day and time, friends say they're coming, and the music starts by itself
 - **Loud mode:** phones lying in one room play as one big speaker, and the sound can walk around them
 - **Radio shows:** talk over the music while everyone listens; listeners can ask to speak
-- **Dance floor:** everyone in the room as a dancer, with the DJ at the decks. Good on a TV
+- **Dance floor:** everyone down in the crowd, moving to the song's own beat. Good on a TV
 - **Films you all have:** each person picks their own copy, and they play in step, with chat over the picture
 - **Your screen, live:** share it from a laptop's browser, or your phone's whole screen with its sound from the Android app
 - Chat, voice, Guess the Song, a big-screen party view, and a recap at the end
@@ -80,7 +81,7 @@ On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Resu
 
 - **YouTube stops when the phone locks.** YouTube allows playback only while its player can be seen. The app marks those songs "Screen on", and a host can turn on a "Pocket room" that leaves them out.
 - **On an iPhone, use Safari** rather than the Home Screen icon. Apple has open bugs where installed web apps stop between songs.
-- **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste one of their links and Humtaal searches for the song by name instead.
+- **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste a song's link, or bring your playlists as a file, and Humtaal looks for the songs by name instead.
 - **Voice, radio shows and screen sharing connect people directly.** A few strict office and college networks block that. A TURN server fixes it (`TURN_URL`).
 - **A radio show has up to 30 listeners per speaker,** because each speaker's own phone sends their voice.
 - **Streaming films can't be shared.** Netflix, Prime Video and others lock their videos. A shared screen shows them black, so Humtaal plays files that everyone has.
