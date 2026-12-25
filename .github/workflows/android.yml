@@ -98,5 +98,7 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures "${{ inputs.part }}"
         env: { PICTURES_IN_LOG: 1 }
       - if: always()
+        run: tail -n 25 emulator.txt; free -m; sudo dmesg | grep -iE 'oom|killed|segfault|qemu' | tail -n 8 || true
+      - if: always()
         uses: actions/upload-artifact@v6
         with: { name: 'phone ${{ matrix.api }}', path: "pictures\nemulator.txt", retention-days: 14 }

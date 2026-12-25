@@ -3,7 +3,7 @@
 //   xvfb-run -a node tests/android/app.mjs path/to/app-trial.apk [folder for pictures] [word: only parts with it]
 import { execFileSync } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { connect as dial, createServer as plainServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:tls';
@@ -12,7 +12,7 @@ import { startFakeMusic } from '../fake-music.mjs';
 import { startServer, until, wait } from '../helpers.mjs';
 import { adb, look, notice, picture, sayYes, sees, shell, tap, tapAt } from './phone.mjs';
 
-const [apk, out = '/tmp/phone', only = ''] = process.argv.slice(2), APP = 'me.sumitlabs.humtaal', BASE = 'http://localhost:4400', SAFE = 'https://localhost:4443', J = fn => fn;
+const [apk, out = '/tmp/phone', asked = ''] = process.argv.slice(2), [only, without = ''] = asked.split('|'), APP = 'me.sumitlabs.humtaal', BASE = 'http://localhost:4400', SAFE = 'https://localhost:4443', J = fn => fn;
 mkdirSync(out, { recursive: true });
 let passed = 0, failed = 0, shots = 0;
 const check = (ok, label, note = '') => { if (ok) passed++; else failed++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' && note != null ? ` (${note})` : ''}`); return ok; };
@@ -48,6 +48,9 @@ const api = Number(await shell('getprop ro.build.version.sdk')), model = `Androi
 console.log(`${model} (API ${api})`);
 const wifi = await until(async () => /ni\{[^}]{0,20}WIFI[^}]{0,90}\bCONNECTED\b/.test(await shell('dumpsys connectivity')), { what: 'Wi-Fi', timeout: 45000 }).then(() => true, () => false); // it comes a little later than the rest
 const switches = wifi && api > 27; // (before that, a test isn't allowed to switch it off)
+// For finding out what's too much for a phone: "site inside|blend" runs that part without the mix of colours.
+const WITHOUT = { blend: '*,*::before,*::after{mix-blend-mode:normal!important}', halls: '.hall-pic{display:none!important}', strips: '.strip{display:none!important}', masks: '*,*::before,*::after{filter:none!important;-webkit-mask:none!important;mask:none!important;backdrop-filter:none!important}', figures: 'img[src*=stage],.portrait{display:none!important}', moves: '*,*::before,*::after{animation:none!important;transition:none!important}' };
+if (without) { const css = readdirSync('dist/assets').find(f => f.endsWith('.css') && f.startsWith('app.')); appendFileSync(`dist/assets/${css}`, without.split('+').map(k => WITHOUT[k]).join('\n')); console.log(`Without: ${without} (in ${css})`); }
 const music = await startFakeMusic(4403), server = await startServer(4400, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '3000' });
 // The same server behind an encrypted door, as online, because invite links have to be https. Chrome is told to accept its certificate.
 const keys = mkdtempSync(`${tmpdir()}/door-`);
@@ -418,6 +421,6 @@ await part('The site inside the app', async () => {
 });
 
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nAll ${passed} checks passed on ${model}`);
-try { execFileSync('sh', ['-c', `adb logcat -d > ${out}/log.txt`]); } catch { /* the phone is gone */ }
+try { execFileSync('sh', ['-c', `adb logcat -d > ${out}/log.txt`], { timeout: 30000 }); } catch { /* the phone is gone */ }
 await chrome.stop(); await server.stop(); music.close(); for (const d of doors) d.close();
 process.exit(failed ? 1 : 0);
