@@ -92,28 +92,48 @@ export async function picture(src) {
 export class Light {
   constructor(canvas) {
     // A computer that would have to draw this without a graphics chip shows the plain picture instead (scene.css).
-    const careful = !(localStorage.getItem('jam:gl') === 'on');
+    const said = localStorage.getItem('jam:gl') || '', careful = this.careful = said !== 'on';
+    if (careful && Date.now() - Number(said.split(' ')[1] || 0) < 30 * 86400000) throw new Error('this graphics chip was too slow'); // see tooSlow() in index.js
     const g = this.g = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: careful });
     if (!g) throw new Error('no 3D graphics here');
     const who = g.getExtension('WEBGL_debug_renderer_info');
-    if (careful && who && /swiftshader|llvmpipe|software|basic render/i.test(g.getParameter(who.UNMASKED_RENDERER_WEBGL))) { g.getExtension('WEBGL_lose_context')?.loseContext(); throw new Error('only a pretended graphics chip'); }
-    const make = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x) || 'shader'); return x; };
+    const name = this.name = who ? String(g.getParameter(who.UNMASKED_RENDERER_WEBGL)) : '';
+    if (careful && /swiftshader|llvmpipe|software|basic render/i.test(name)) { g.getExtension('WEBGL_lose_context')?.loseContext(); throw new Error('only a pretended graphics chip'); }
+    const make = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; };
     const p = g.createProgram();
     g.attachShader(p, make(g.VERTEX_SHADER, VERT)); g.attachShader(p, make(g.FRAGMENT_SHADER, FRAG));
-    g.bindAttribLocation(p, 0, 'a'); g.linkProgram(p); g.useProgram(p);
+    g.bindAttribLocation(p, 0, 'a'); g.linkProgram(p);
+    this.at = {}; this.program = p;
+    Object.assign(this, { canvas, photos: {}, wall: [57, 84, 276, 272], cam: [0, 0, 1], asp: [1, 1], hung: [null, null], v: { power: 1, mix: 0, flash: 0, wash: [0, 0, 0], spot: [195, 520, 0], spotCol: [1, 1, 1], fire: 0, jump: 1, on: 1 } });
+    this.prepared = this.prepare();
+  }
+  /** The chip translates the shader by itself, which can take a slow one a second. The page goes on meanwhile. */
+  async prepare() {
+    const g = this.g, p = this.program, side = g.getExtension('KHR_parallel_shader_compile');
+    while (side && !g.isContextLost() && !g.getProgramParameter(p, side.COMPLETION_STATUS_KHR)) await new Promise(r => setTimeout(r, 30));
+    if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p) || 'shader');
+    g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
     g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
     g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
-    this.at = {}; this.program = p;
-    Object.assign(this, { canvas, photos: {}, wall: [57, 84, 276, 272], cam: [0, 0, 1], asp: [1, 1], hung: [null, null], v: { power: 1, mix: 0, flash: 0, wash: [0, 0, 0], spot: [195, 520, 0], spotCol: [1, 1, 1], fire: 0, jump: 1, on: 1 } });
     ['uStage', 'uA', 'uB', 'uLA', 'uLB', 'uN'].forEach((n, i) => g.uniform1i(this.u(n), i));
     this.bind(5, this.texture(noise(), 256, { repeat: true }));
+    this.set = true;
+    if (this.sized) this.size(...this.sized);
   }
+  /** Notes where the chip is now. Returns a question to ask later: has it finished everything up to here? */
+  finishing() {
+    const g = this.g, f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    g.flush();
+    return () => !f || g.isContextLost() || g.getSyncParameter(f, g.SYNC_STATUS) === g.SIGNALED;
+  }
+  end() { this.g.getExtension('WEBGL_lose_context')?.loseContext(); }
   u(name) { return (this.at[name] ??= this.g.getUniformLocation(this.program, name)); }
   size(w, h, dpr) {
     const g = this.g, cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
-    this.dpr = dpr;
+    this.dpr = dpr; this.sized = [w, h, dpr];
     if (this.canvas.width !== cw || this.canvas.height !== ch) { this.canvas.width = cw; this.canvas.height = ch; }
+    if (!this.set) return;
     g.viewport(0, 0, cw, ch);
     g.uniform2f(this.u('uRes'), cw, ch); g.uniform1f(this.u('uK'), dpr);
   }
@@ -130,6 +150,7 @@ export class Light {
   /** Stands in the tall or the wide hall. Its photo is fetched the first time. */
   async hall(kind) {
     this.kind = kind;
+    await this.prepared;
     this.photos[kind] ||= picture(HALLS[kind].src).then(img => this.texture(img, 0, { mips: true }));
     const t = await this.photos[kind].catch(e => { this.photos[kind] = null; throw e; });
     if (this.kind !== kind) return;

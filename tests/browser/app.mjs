@@ -201,6 +201,27 @@ await section('The hall', async () => {
   check(await phone.run(J(() => { const r = document.querySelector('.fake-youtube').getBoundingClientRect(); return [0.02, 0.25, 0.5, 0.75, 0.98].every(x => [0.02, 0.5, 0.985].every(y => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)?.closest('.fake-youtube'))); })), 'friends and their words stand in front of a video, never over it');
 });
 
+await section('A graphics chip that’s too slow', async () => {
+  // Both have a chip that the page takes for a real one. The first never finishes a picture, the second needs an eighth of a second for each.
+  const chip = more => `{ const get = HTMLCanvasElement.prototype.getContext, gl = WebGL2RenderingContext.prototype, ask = gl.getParameter; window.__asked = 0;
+    HTMLCanvasElement.prototype.getContext = function (kind, o) { if (kind === 'webgl2') window.__asked++; return get.call(this, kind, kind === 'webgl2' ? { ...o, failIfMajorPerformanceCaveat: false } : o); };
+    gl.getParameter = function (n) { return n === 0x9246 ? 'Slow Chip 1' : ask.call(this, n); }; ${more} }`;
+  const stuck = await join('Asha', { phone: true, before: chip('gl.getSyncParameter = () => 0x9118;') });
+  await stuck.tap('#startBtn'); await stuck.until(J(() => window.__jam.S.roomCode), 'a room');
+  await add(stuck, [song(4), song(9)], 'now'); await playing(stuck);
+  const plain = J(() => !document.body.classList.contains('lit') && getComputedStyle(document.querySelector('#scenePhoto')).display !== 'none' && getComputedStyle(document.querySelector('#stageCover')).opacity === '1');
+  let always = true;
+  for (let i = 0; i < 40 && !await stuck.run(J(() => (localStorage.getItem('jam:gl') || '').startsWith('slow'))); i++) { always &&= await stuck.run(plain); await wait(150); }
+  check(always && await stuck.run(plain) && await stuck.run(J(() => window.__asked === 1 && localStorage.getItem('jam:gl').startsWith('slow'))), 'never a black hall: the plain picture stands there until the chip has drawn something, and stays if it doesn’t');
+  const lazy = await join('Priya', { phone: true, url: `${BASE}/?room=${await code(stuck)}`, before: chip('const draw = gl.drawArrays; gl.drawArrays = function (...a) { const t = performance.now(); while (performance.now() - t < 125); return draw.apply(this, a); };') });
+  await lazy.tap('#joinGo'); await playing(lazy);
+  await lazy.until(J(() => (localStorage.getItem('jam:gl') || '').startsWith('slow') && !document.body.classList.contains('lit')), 'giving up', 25000);
+  check(await lazy.run(plain), 'a chip that can’t keep up gives way to the plain picture');
+  await lazy.open(`${BASE}/?room=${await code(stuck)}`);
+  await lazy.until(J(() => window.__jam.S.room && document.querySelector('#scenePhoto').offsetParent !== undefined && !document.querySelector('#scene').hidden), 'the room again');
+  check(await lazy.run(J(() => window.__asked === 0 && !document.body.classList.contains('lit'))), 'and the phone remembers it');
+});
+
 await section('Chat', async () => {
   const { host, friends: [phone] } = await room(['Priya'], { songs: [] });
   await host.tab('chat');

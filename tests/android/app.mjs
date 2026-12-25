@@ -361,6 +361,7 @@ await part('The site inside the app', async () => {
   await finger('#startBtn');
   await page.until(J(() => window.__jam.S.roomCode), 'a room', 20000);
   await wait(2000); await shot('a-new-room');
+  console.log(`  --   graphics: ${await page.run(J(() => { const h = window.__jam.hall(); return `${h.chip}; ${h.lit ? `drawing, ${h.sharp} pixels a point` : 'the plain picture'}; ${localStorage.getItem('jam:gl') || 'nothing noted'}`; }))}`);
   const [red, green, blue] = await colourAt(0.03, 0.5);
   check(red > green && green > blue && blue < 90, 'a new room stands in the amber light it should have', `${red}, ${green}, ${blue}`); // (blue came out at 255 once)
   await page.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake4' }, { src: 'audius', ref: 'fake9' }], mode: 'now' })));

@@ -10,6 +10,7 @@ import { calm } from '../../ui/effects.js';
 import { hueOf } from '../../ui/faces.js';
 import { fromHue } from '../../ui/light.js';
 import { nextFrame } from '../../utils/frame.js';
+import { store } from '../../utils/storage.js';
 import { loadPicture } from '../../utils/pictures.js';
 import { isPlaying, local, needsTap, nowPlaying, position } from '../../engine/index.js';
 import { HALLS, Light } from './gl.js';
@@ -22,13 +23,41 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hall = () => (body.classList.contains('floor-on') ? $('#floorScene') : body.classList.contains('big-on') && !body.classList.contains('watching') ? $('#bigHall') : currentView() === 'room' && S.roomCode ? $('#hall') : null);
 
 // ---------- the graphics chip, or not ----------
-let tried = false;
+let tried = false, chip = '';
 function start() {
   if (tried) return;
   tried = true;
-  try { light = new Light($('#sceneLight')); } catch { return; } // the plain picture stays
+  try { light = new Light($('#sceneLight')); chip = light.name; } catch (e) { chip = e.message; return; } // the plain picture stays
   $('#sceneLight').addEventListener('webglcontextlost', e => { e.preventDefault(); body.classList.remove('lit'); light = null; });
   $('#sceneLight').addEventListener('webglcontextrestored', () => { tried = false; kind = ''; hanging = ''; start(); fit(); hangUp(); });
+}
+
+/** This device's chip can't keep up. The plain picture takes over, and stays for a month. */
+function tooSlow() {
+  const l = light;
+  light = null; tweens.clear(); body.classList.remove('lit', 'plain-wall');
+  store.set('jam:gl', `slow ${Date.now()}`);
+  l.end();
+  fit();
+}
+/** The first picture is drawn unseen, and only when the chip has really finished it does it take the place of the plain one. */
+async function prove() {
+  const l = light;
+  if (l.proving) return;
+  l.proving = true;
+  paint(performance.now(), 0, true);
+  const done = l.finishing();
+  for (let last = performance.now(), waited = 0; !done();) {
+    await new Promise(r => setTimeout(r, 40));
+    if (light !== l) return;
+    const now = performance.now();
+    if (!document.hidden) waited += Math.min(1000, now - last);
+    last = now;
+    if (l.careful && waited > 2500) return tooSlow();
+  }
+  l.proved = true;
+  body.classList.add('lit');
+  wake();
 }
 
 // ---------- measuring: where does the page want everything? ----------
@@ -144,8 +173,7 @@ async function hangUp(fresh = false) {
     light.settle(); light.hang(1, p);
     move('turn', 1000, k => { if (!light) return; light.v.mix = k; if (k === 1) light.settle(); });
   }
-  body.classList.add('lit');
-  wake();
+  if (light.proved) { body.classList.add('lit'); wake(); } else prove();
 }
 async function pictureOf(m) {
   for (const src of [m.artBig, m.art]) if (src) try { return { img: await load(src), own: false }; } catch { /* the next one */ }
@@ -154,7 +182,7 @@ async function pictureOf(m) {
 /** Turns the wall towards another song while a finger moves. Gives { to(0…1), back() }, or null when there's nothing to turn. */
 let peeled = null;
 export function peel(item) {
-  if (!light?.hung[0] || tweens.has('turn') || calm() || light.v.on === 0) return null;
+  if (!light?.proved || tweens.has('turn') || calm() || light.v.on === 0) return null;
   const mine = peeled = { key: `${kind}|${item.artBig || item.art || item.title}`, k: 0, there: false };
   pictureOf(item).then(({ img }) => { if (peeled !== mine || !light) return; try { light.hang(1, light.make(widen(img))); mine.there = true; } catch { peeled = null; } });
   return {
@@ -221,7 +249,7 @@ function setBeat() {
 }
 let raf = 0, last = 0, sum = 0, count = 0, power = 1, messy = false;
 const awake = () => !document.hidden && !!hall();
-const busy = () => !!light?.ready || tweens.size || bits.length || Object.keys(act).length;
+const busy = () => !!light?.proved || tweens.size || bits.length || Object.keys(act).length;
 function wake() {
   if (raf || !awake()) return;
   if (calm()) return paint(performance.now(), 0.016);
@@ -235,19 +263,26 @@ function loop(now) {
   if (d >= (quiet && !tweens.size && !Object.keys(act).length ? 31 : 0)) {
     last = now;
     paint(now, Math.min(0.05, d / 1000));
-    // A phone that can't keep up gets fewer pixels, not fewer pictures a second.
-    if (d < 120 && !quiet) { sum += d; if (++count === 45) { if (sum / 45 > 21.5 && sharp > 0.7) { sharp = Math.max(0.7, sharp * 0.78); light?.size(W, H, sharp); } sum = count = 0; } }
+    if (light?.proved && !quiet) keepUp(Math.min(400, d));
   }
   raf = requestAnimationFrame(loop);
 }
-function paint(now, dt) {
+/** A phone that can't keep up gets fewer pixels, not fewer pictures a second. If that isn't enough, it gets the plain picture. */
+function keepUp(d) {
+  sum += d; count++;
+  if (count < 45 && !(count >= 10 && sum / count > 100)) return;
+  const each = sum / count;
+  sum = count = 0;
+  if (each > 21.5 && sharp > 0.7) { sharp = Math.max(0.7, sharp * (each > 60 ? 0.5 : 0.78)); light.size(W, H, sharp); } else if (each > 70 && light.careful) tooSlow();
+}
+function paint(now, dt, first = false) {
   for (const [name, t] of tweens) { const k = Math.min(1, (now - t.from) / t.ms); if (k >= 1) tweens.delete(name); t.step(out(Math.max(0, k))); }
   const on_ = running(), bpm = pace(), pos = heard + (on_ ? (now - heardAt) / 1000 : 0), beats = (pos * (bpm || 60)) / 60, ease = r => (dt ? 1 - Math.exp(-dt * r) : 1);
   dim = value('dim', now);
   const flash = value('flash', now), fire = value('fire', now);
   power += ((on_ ? 1 - dim * 0.66 : nowPlaying() ? 0.34 : 0.62) - power) * ease(7);
   spotOn += ((lit ? 1 : 0) - spotOn) * ease(6);
-  if (light) {
+  if (light?.proved || first) {
     const v = light.v;
     follow(now);
     v.power = power * (lit ? 0.84 : 1); v.fire = fire; v.flash = flash;
@@ -293,8 +328,5 @@ on('sheet:change', () => requestAnimationFrame(() => fit({ smooth: true })));
 on('room:left', () => { hanging = ''; lit = null; fit(); });
 window.addEventListener('resize', () => fit());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { listen_(); setBeat(); wake(); } });
-// Getting the graphics chip ready takes a moment on a slow phone. It has time for that now, not when somebody walks in and the song starts.
-const idle = window.requestIdleCallback || (f => setTimeout(f, 1200));
-setTimeout(() => idle(start, { timeout: 5000 }), 800);
 /** For the tests: what the hall is doing. */
-window.__jam.hall = () => ({ lit: !!light, kind, hanging, sharp, power: Number(power.toFixed(2)), cam, wall, effects: Object.keys(act), bits: bits.length });
+window.__jam.hall = () => ({ lit: !!light?.proved, chip, kind, hanging, sharp, power: Number(power.toFixed(2)), cam, wall, effects: Object.keys(act), bits: bits.length });

@@ -75,11 +75,15 @@ export async function connect(wsUrl) {
   const waiting = new Map(), listeners = [];
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
-    if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w.no(new Error(m.error.message)); else w.ok(m.result); } else listeners.filter(l => l[0] === m.method).forEach(l => l[1](m.params));
+    if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); if (!w) return; if (m.error) w.no(new Error(m.error.message)); else w.ok(m.result); } else listeners.filter(l => l[0] === m.method).forEach(l => l[1](m.params));
   };
   const page = {
     errors: [],
-    send: (method, params = {}) => new Promise((ok, no) => { const id = ++n; waiting.set(id, { ok, no }); ws.send(JSON.stringify({ id, method, params })); }),
+    send: (method, params = {}) => new Promise((ok, no) => {
+      const id = ++n, late = setTimeout(() => { waiting.delete(id); no(new Error(`${page.name || 'The page'} hasn’t answered ${method} for 100 seconds`)); }, 100000);
+      waiting.set(id, { ok: r => { clearTimeout(late); ok(r); }, no: e => { clearTimeout(late); no(e); } });
+      ws.send(JSON.stringify({ id, method, params }));
+    }),
     on: (method, fn) => listeners.push([method, fn]),
     /** Runs a function in the page and returns its value. */
     async run(fn, ...args) {
