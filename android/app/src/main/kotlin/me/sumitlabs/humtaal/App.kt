@@ -2,7 +2,9 @@ package me.sumitlabs.humtaal
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import com.google.androidbrowserhelper.trusted.LauncherActivity
+import com.google.androidbrowserhelper.trusted.TwaLauncher
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
@@ -16,4 +18,11 @@ val Context.http get() = (applicationContext as App).http
  * The site, full screen, in the phone's own browser. The helper library does all of it, from what the manifest says: it opens
  * invite links, passes on what other apps share, and shows the site without an address bar once both say they belong together.
  */
-class HomeActivity : LauncherActivity()
+class HomeActivity : LauncherActivity() {
+    /** Some phones come with a browser of their own that keeps its address bar. Where Chrome is there, it opens the site; otherwise whatever is. */
+    override fun createTwaLauncher(): TwaLauncher = if (hasChrome()) TwaLauncher(this, CHROME) else super.createTwaLauncher()
+
+    private fun hasChrome() = runCatching { packageManager.getApplicationInfo(CHROME, 0).enabled && packageManager.queryIntentServices(Intent("android.support.customtabs.action.CustomTabsService").setPackage(CHROME), 0).isNotEmpty() }.getOrDefault(false)
+
+    private companion object { const val CHROME = "com.android.chrome" }
+}

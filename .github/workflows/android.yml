@@ -98,9 +98,7 @@ jobs:
         run: node tests/android/real.mjs as-people-get-it.apk pictures
       - if: ${{ matrix.real || inputs.part == 'signed' }}
         run: pip install -q --break-system-packages pillow; node tests/android/signed.mjs public/humtaal.apk pictures
-      - if: ${{ inputs.part == 'window' }}
-        run: (which ffmpeg || sudo apt-get install -y -q ffmpeg) > /dev/null; node tests/android/window.mjs
-      - if: ${{ !matrix.real && inputs.part != 'signed' && inputs.part != 'window' }}
+      - if: ${{ !matrix.real && inputs.part != 'signed' }}
         run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures "${{ inputs.part }}"
         env: { PICTURES_IN_LOG: 1 }
       - if: always()

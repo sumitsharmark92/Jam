@@ -14,7 +14,7 @@ async function shot(name) {
     for (let i = 0; i < data.length; i += 4000) console.log(`PICTURE ${name} ${i / 4000} ${data.slice(i, i + 4000)}`);
   } catch (e) { console.log(`  no picture of ${name}: ${e.message}`); }
 }
-const bar = async () => (await look()).filter(n => /url_bar|location_bar|toolbar|close_button/.test(n.id)).map(n => `${n.id.split('/').pop()}:${n.text}`).join(', ');
+const bar = async () => (await look()).filter(n => /url_bar|location_bar|toolbar|close_button/.test(n.id) && !/progress/.test(n.id)).map(n => `${n.id.split('/').pop()}:${n.text}`).join(', ');
 console.log(`Android ${(await shell('getprop ro.build.version.release')).trim()}, Chrome ${(await shell('dumpsys package com.android.chrome')).match(/versionName=(\S+)/)?.[1]}`);
 await adb('uninstall', APP).catch(() => {});
 await adb('install', '-r', apk);
