@@ -52,6 +52,7 @@ const switches = wifi && api > 27; // (before that, a test isn't allowed to swit
 const WITHOUT = {
   blend: '*,*::before,*::after{mix-blend-mode:normal!important}', masks: '*,*::before,*::after{filter:none!important;-webkit-mask:none!important;mask:none!important;backdrop-filter:none!important}',
   moves: '*,*::before,*::after{animation:none!important;transition:none!important}', fonts: '*,*::before,*::after{font-family:sans-serif!important;font-stretch:normal!important}',
+  boxes: '*,*::before,*::after{box-shadow:none!important}', glow: '*,*::before,*::after{text-shadow:none!important}', gradients: '*,*::before,*::after{background-image:none!important}',
   paint: '*,*::before,*::after{box-shadow:none!important;text-shadow:none!important;background-image:none!important}', pictures: 'img,.scene-photo,.photo{display:none!important}',
 };
 const CANVAS = 'const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,o){return k==="2d"?get.call(this,k,{...o,willReadFrequently:true}):null};';
