@@ -52,6 +52,7 @@ const switches = wifi && api > 27; // (before that, a test isn't allowed to swit
 const WITHOUT = {
   blend: '*,*::before,*::after{mix-blend-mode:normal!important}', masks: '*,*::before,*::after{filter:none!important;-webkit-mask:none!important;mask:none!important;backdrop-filter:none!important}',
   moves: '*,*::before,*::after{animation:none!important;transition:none!important}', fonts: '*,*::before,*::after{font-family:sans-serif!important;font-stretch:normal!important}',
+  edges: ':root{--rim:0 0 #0000!important}', edge1: ':root{--rim:inset 0 0 0 1px rgb(255 255 255/.12)!important}', soft: ':root{--pop:var(--rim)!important}.nav,.mini,.side,dialog,.toast,.pass,.wall,.hall-pic *,.led,.sign{box-shadow:none!important}',
   boxes: '*,*::before,*::after{box-shadow:none!important}', glow: '*,*::before,*::after{text-shadow:none!important}', gradients: '*,*::before,*::after{background-image:none!important}',
   paint: '*,*::before,*::after{box-shadow:none!important;text-shadow:none!important;background-image:none!important}', pictures: 'img,.scene-photo,.photo{display:none!important}',
 };
