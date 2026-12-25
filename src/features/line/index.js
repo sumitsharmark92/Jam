@@ -1,4 +1,4 @@
-// The line under the song: time, seeking, and everyone's faces riding the playhead together.
+// The line under the song: time, seeking, and the spot where a friend stopped who paused just for themselves.
 // Listens: render, tick, engine:change
 import './line.css';
 import { $, el, setText } from '../../ui/dom.js';
@@ -13,17 +13,10 @@ import { isPlaying, jump, local, needsTap, nowPlaying, position, seekTo, syncInf
 const line = $('#line'), seek = $('#seek');
 let dragging = false;
 
-function drawFaces(dur, at) {
-  const box = $('#lineFaces');
-  const everyone = people();
-  const late = dur ? everyone.filter(u => u.status === 'stopped' && u.stopped != null) : [];
-  const pack = everyone.filter(u => !late.includes(u) && u.status !== 'away').sort((a, b) => (b.pid === S.myPid) - (a.pid === S.myPid));
-  if (changed('faces', [pack.map(u => [u.pid, u.face, u.photo, u.name, u.status === 'pocket']), late.map(u => [u.pid, u.stopped]), dur])) {
-    const p = el('span', 'pack', ...pack.slice(0, 5).map(u => { const f = face(u, 32); if (u.status !== 'pocket') return f; const w = el('span', 'pocket', f); return w; }));
-    if (pack.length > 5) p.append(el('span', 'rest', `+${pack.length - 5}`));
-    box.replaceChildren(p, ...late.slice(0, 6).map(u => { const l = el('span', 'late', face(u, 26)); l.style.setProperty('--at', Math.min(1, u.stopped / dur)); return l; }));
-  }
-  box.firstChild?.style.setProperty('--at', at);
+function drawLate(dur) {
+  const late = dur ? people().filter(u => u.status === 'stopped' && u.stopped != null).slice(0, 6) : [];
+  if (!changed('late', [late.map(u => [u.pid, u.face, u.stopped]), dur])) return;
+  $('#lineFaces').replaceChildren(el('i', 'knob'), ...late.map(u => { const l = el('span', 'late', face(u, 22)); l.style.setProperty('--at', Math.min(1, u.stopped / dur)); return l; }));
 }
 
 function draw() {
@@ -40,7 +33,7 @@ function draw() {
     const before = Number(line.style.getPropertyValue('--p')) || 0;
     line.classList.toggle('smooth', isPlaying() && at >= before && (at - before) * dur < 1.5);
     line.style.setProperty('--p', at.toFixed(5));
-    drawFaces(dur, at.toFixed(5));
+    drawLate(dur);
     seek.value = Math.round(at * 1000);
     setText($('#timeNow'), live ? 'Live' : fmt(Math.min(pos, dur || pos)));
   }
@@ -70,7 +63,6 @@ seek.addEventListener('input', () => {
   line.classList.remove('smooth');
   const at = seek.value / 1000;
   line.style.setProperty('--p', at);
-  $('#lineFaces').firstChild?.style.setProperty('--at', at);
   setText($('#timeNow'), fmt(at * m.duration));
 });
 seek.addEventListener('change', () => {

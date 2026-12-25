@@ -1,13 +1,12 @@
 <dialog id="inviteDialog" aria-labelledby="inviteTitle">
   <div class="dlg-head"><h2 id="inviteTitle">Invite friends</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-body invite">
-    <div class="qr" id="inviteQr" role="img" aria-label="QR code for this room"></div>
+    <div class="invite-pass"><div class="qr" id="inviteQr" role="img" aria-label="QR code for this room"></div><p class="invite-code led" id="inviteCode"></p><span class="foil" aria-hidden="true"><b>Front row</b><i></i></span></div>
     <div class="invite-side">
       <div class="seg" id="inviteKind" role="group" aria-label="What the invite is for"><button type="button" data-v="listen" aria-pressed="true">Listen too</button><button type="button" data-v="guest" aria-pressed="false">Only add songs</button></div>
       <p class="muted" id="inviteNote">Scan it, send the link, or read out the code.</p>
-      <p class="invite-code num" id="inviteCode"></p>
-      <button type="button" class="btn primary" id="inviteShare"><svg class="i s"><use href="#i-share"/></svg>Send the link</button>
-      <button type="button" class="btn" id="inviteCopy"><svg class="i s"><use href="#i-link"/></svg>Copy link</button>
+      <button type="button" class="btn primary big" id="inviteShare"><svg class="i s"><use href="#i-share"/></svg>Send the link</button>
+      <button type="button" class="btn big" id="inviteCopy"><svg class="i s"><use href="#i-link"/></svg>Copy link</button>
       <div class="invite-friends" id="inviteFriends" role="group" aria-label="Friends who are online"></div>
     </div>
   </div>

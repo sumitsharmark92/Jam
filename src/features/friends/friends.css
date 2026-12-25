@@ -1,4 +1,4 @@
-.friend-face { position: relative; flex: none; } .friend-face.on::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 13px; height: 13px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--surface); }
-.friend.off .friend-face { opacity: .5; } .friend.off b { color: var(--muted); }
-.room-card.friend { padding-right: .3rem; gap: .7rem; }
-.invite-friends { display: flex; flex-wrap: wrap; gap: .5rem; } .invite-friends .btn { padding-left: .35rem; }
+.friend-face { position: relative; flex: none; } .friend-face .face { width: 58px !important; height: 58px !important; border-radius: 18px; } .friend-face.on::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--surface-2); }
+.friend.off .friend-face { opacity: .45; } .friend.off b { color: var(--muted); }
+.room-card.friend { padding-right: .4rem; }
+.invite-friends { display: flex; flex-wrap: wrap; gap: .5rem; } .invite-friends .btn { padding-left: .4rem; } .invite-friends:empty { display: none; }

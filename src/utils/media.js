@@ -11,7 +11,7 @@ export const keyOf = t => `${t.src}:${t.ref}`;
 /** The part of a song that's worth keeping in a library or sending back to the server. */
 export const slim = t => ({
   src: t.src, ref: t.ref, title: t.title, author: t.author || '', duration: t.duration || 0, art: t.src === 'file' ? '' : t.art || '',
-  ...(t.live ? { live: true } : {}), ...(t.src === 'link' ? { url: t.url || t.ref } : {}),
+  ...(t.live ? { live: true } : {}), ...(t.src === 'link' ? { url: t.url || t.ref } : {}), ...(t.was ? { was: t.was } : {}),
 });
 /** Everything the server needs to add this song. */
 export const forServer = t => (t.src === 'file'

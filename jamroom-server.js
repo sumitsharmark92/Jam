@@ -32,6 +32,7 @@ const safe = route => async (req, res, next) => { try { await route(req, res, re
 app.get('/api/config', safe(h.configHandler));
 app.get('/api/search', safe(h.searchHandler));
 app.get('/api/browse', safe(h.browseHandler));
+app.get('/api/match', safe(h.matchHandler));
 app.all('/api/library', safe(h.libraryHandler));
 app.post('/api/report', safe(h.reportHandler));
 app.get('/api/room/:code', safe(h.roomHandler));
@@ -48,7 +49,7 @@ app.use(express.static(path.join(dir, 'dist'), {
     const has = d => file.includes(`${path.sep}${d}${path.sep}`);
     if (file.endsWith('sw.js') || file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
     else if (has('assets') || has('fonts')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    else res.setHeader('Cache-Control', has('icons') ? 'public, max-age=604800' : 'public, max-age=3600');
+    else res.setHeader('Cache-Control', has('icons') || has('stage') ? 'public, max-age=604800' : 'public, max-age=3600');
   },
 }));
 const notFound = path.join(dir, 'dist', '404.html');

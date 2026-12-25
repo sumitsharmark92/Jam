@@ -1,5 +1,5 @@
 // Small DOM helpers used everywhere. Text always goes in as text, never as HTML.
-export const $ = s => document.querySelector(s);
+export const $ = (s, root = document) => root.querySelector(s);
 export const $$ = s => [...document.querySelectorAll(s)];
 
 /** el('div', 'song on', child, 'text', …) */

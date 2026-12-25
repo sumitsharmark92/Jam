@@ -297,7 +297,7 @@ await section('Reporting, blocking and the admin', async () => {
   await say(rude, 'first something ordinary');
   await say(rude, 'and then something awful');
   await asha.until(J(() => [...document.querySelectorAll('.m-text')].some(m => /awful/.test(m.textContent))), 'the message');
-  await asha.tap('#tab-chat');
+  await asha.tab('chat');
   await wait(500);
   await asha.run(J(() => [...document.querySelectorAll('.msg')].find(m => /awful/.test(m.textContent)).classList.add('open')));
   await shot(asha, '17-message-tools');
@@ -315,7 +315,7 @@ await section('Reporting, blocking and the admin', async () => {
   await rude.run(J(() => { document.querySelector('#chatInput').value = 'can you still see me'; document.querySelector('#chatForm').requestSubmit(); }));
   await wait(700);
   check(!(await asha.run(J(() => [...document.querySelectorAll('.m-text')].some(m => /still see me/.test(m.textContent))))), 'and what he writes next doesn’t show');
-  await asha.tap('#tab-people');
+  await asha.tab('people');
   await wait(400);
   await shot(asha, '19-people-blocked');
   check(/Blocked by you/.test(await text(asha, '#peopleList')), 'the list of people says so');
@@ -390,8 +390,8 @@ await section('Abusive words', async () => {
   await bilal.open(`${BASE}/?room=${await code(asha)}`);
   await bilal.tap('#joinGo');
   await bilal.until(J(() => window.__jam.S.roomCode), 'joining');
-  await asha.tap('#tab-chat');
-  await bilal.tap('#tab-chat');
+  await asha.tab('chat');
+  await bilal.tab('chat');
   await asha.run(J(t => { document.querySelector('#chatInput').value = t; document.querySelector('#chatForm').requestSubmit(); }), `you ${word}, my turn`);
   const has = t => J(`() => [...document.querySelectorAll('.msg:not(.sending) .m-text')].some(m => m.textContent.includes(${JSON.stringify(t)}))`);
   await asha.until(has(`you ${dotted}, my turn`), 'her own message to come back');

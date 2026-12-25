@@ -1,0 +1,31 @@
+/* A row of friends in front of the stage, seen from behind (ui/seats.js). Measured in hall units, like everything in the hall. */
+.row-of { position: absolute; z-index: 1; inset: auto 0 0; height: calc(112 * var(--u)); pointer-events: none; }
+.seat { position: absolute; left: calc(50% + var(--x) * 1px); bottom: calc(var(--y) * var(--u)); width: var(--w); height: calc(104 * var(--u)); margin-left: calc(var(--w) / -2); z-index: var(--z); pointer-events: auto; transition: left .6s var(--ease), transform .5s var(--ease); }
+.seat .body { position: absolute; inset: 0; animation: bob calc(var(--beat) * 2) var(--sync, 0s) infinite cubic-bezier(.45, 0, .55, 1); }
+.seat img { position: absolute; left: 50%; bottom: 0; width: calc(112 * var(--u)); height: calc(112 * var(--u)); margin-left: calc(-56 * var(--u)); transform-origin: 50% 100%; transform: scale(var(--s)); transition: transform .45s var(--ease), opacity .4s; pointer-events: none; -webkit-mask: linear-gradient(#000 78%, transparent 99%); mask: linear-gradient(#000 78%, transparent 99%); }
+.seat::before { content: ''; position: absolute; left: 50%; bottom: 18%; width: 130%; min-width: calc(120 * var(--u)); height: 110%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, var(--fc), transparent); opacity: 0; transition: opacity .4s; }
+.seat .seat-name { position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translate(-50%, 5px); max-width: 128px; padding: 3px 11px 4px; border-radius: 12px; background: rgb(0 0 0 / .82); box-shadow: inset 0 0 0 1px var(--fc); font-size: .84rem; line-height: 1.2; font-weight: 650; opacity: 0; transition: opacity .3s, transform .4s var(--ease); pointer-events: none; }
+/* With room to spare everybody wears their name on their back. */
+.row-of.roomy .seat .seat-name { bottom: calc(9 * var(--u)); max-width: calc(var(--w) - 2px); padding: 0 2px; background: none; box-shadow: none; opacity: 1; transform: translateX(-50%); font-size: max(.75rem, calc(12.5 * var(--u))); text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.row-of:not(.roomy).names .seat .seat-name, .row-of:not(.roomy) .seat:is(.talks, :focus-visible) .seat-name { opacity: 1; transform: translateX(-50%); }
+@media (hover: hover) { .row-of:not(.roomy) .seat:hover .seat-name { opacity: 1; transform: translateX(-50%); } }
+.seat:is(.talks, :hover, :focus-visible) { z-index: 9; }
+.seat.talks { transform: translateY(-8px); } .seat.talks img { transform: scale(calc(var(--s) * 1.12)); } .seat.talks::before { opacity: .5; }
+.row-of:has(.talks) .seat:not(.talks) img { opacity: .7; }
+.seat:is(.stopped, .away, .offline) img { opacity: .34; } .seat.stopped .body, .seat.away .body { animation-play-state: paused; }
+.seat .hop { animation: hop .6s var(--ease); }
+.seat .seat-sign { position: absolute; left: 50%; bottom: calc(30 * var(--u)); margin-left: -11px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / .8); color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / .3); } .seat .seat-sign .i { width: 13px; height: 13px; }
+.row-more { position: absolute; right: 10px; bottom: 6px; z-index: 8; pointer-events: auto; min-height: 34px; padding: 0 .8rem; border-radius: 17px; background: rgb(0 0 0 / .8); box-shadow: var(--rim); font-size: var(--fs-sm); font-weight: 650; }
+.quiet-hall .seat .body { animation-play-state: paused; }
+@keyframes bob { 0%, 50%, 100% { transform: translateY(0) rotate(-.7deg); } 25% { transform: translateY(-4px); } 75% { transform: translateY(-4px) rotate(.7deg); } }
+@keyframes hop { 32% { transform: translateY(-20px); } }
+
+/* What somebody says stands over their head for a moment. */
+.says { position: absolute; left: 0; right: 0; bottom: calc(108 * var(--u)); height: 0; z-index: 10; pointer-events: none; }
+.says p { position: absolute; left: calc(50% + var(--x) * 1px); bottom: var(--up); width: max-content; max-width: min(260px, 100cqw - 24px); padding: 9px 15px 10px; border-radius: 19px; background: rgb(0 0 0 / .82); box-shadow: inset 0 0 0 1.5px var(--fc); font-size: 1rem; line-height: 1.25; font-weight: 550; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; transform: translateX(var(--shift)); animation: say-in .5s var(--ease); transition: opacity .35s, bottom .45s var(--ease); }
+.says p.gone { opacity: 0; }
+/* Never over a video: YouTube asks for that, and it's right. */
+.room.video .says { bottom: 2px; } .room.video .says p { bottom: 4px; -webkit-line-clamp: 1; } .room.video .says .pop { animation-name: pop-low; } @keyframes pop-low { 0% { opacity: 0; transform: scale(.4); } 16%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.says .pop { position: absolute; left: calc(50% + var(--x) * 1px); bottom: 0; margin-left: -1.1rem; font-size: 1.9rem; line-height: 1.15; animation: pop-up 1.7s var(--ease) forwards; }
+@keyframes say-in { from { opacity: 0; transform: translateX(var(--shift)) translateY(18px) scale(.92); } }
+@keyframes pop-up { 0% { opacity: 0; transform: scale(.4); } 16% { opacity: 1; transform: scale(1.15) translateY(-8px); } 100% { opacity: 0; transform: translateY(-74px); } }

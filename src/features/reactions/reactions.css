@@ -1,0 +1,17 @@
+.now-foot { display: flex; align-items: center; gap: .3rem; }
+.say { position: relative; flex: 1; min-width: 0; } .say input { min-height: 48px !important; border-radius: 24px !important; background: rgb(255 255 255 / .12) !important; padding-inline: 1.15rem !important; }
+.say .send { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; background: #fff; color: #000; display: none; } .say.typing .send { display: grid; } .say.typing input { padding-right: 3.2rem !important; }
+.reacts { position: relative; display: flex; flex: none; }
+.reacts > button { position: relative; width: 45px; height: 48px; display: grid; place-items: center; border-radius: 24px; transition: transform .4s var(--ease), background .2s; }
+.reacts > button .i { width: 27px; height: 27px; }
+.reacts > button:active { transform: scale(1.3); }
+/* The count sits on the corner, so the row keeps its width when people start tapping. */
+.reacts > button span { position: absolute; right: 0; top: 0; min-width: 18px; padding: 0 .28rem; text-align: center; border-radius: 9px; background: #fff; font-size: .74rem; line-height: 18px; font-weight: 750; color: #000; } .reacts > button span:empty { display: none; }
+.quick { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 12; display: flex; gap: 2px; padding: 5px; border-radius: 30px; background: #1c1c22; box-shadow: var(--pop); animation: rise .25s var(--ease); } .quick[hidden] { display: none; }
+.quick button { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; font-size: 1.6rem; line-height: 1; } .quick button:active { transform: scale(1.2); }
+@media (hover: hover) { .reacts > button:hover, .quick button:hover { background: rgb(255 255 255 / .14); } }
+@media (max-width: 359px) { .reacts > button { width: 41px; } .say input { padding-inline: .9rem !important; } }
+/* A reaction over a film that fills the screen. */
+.floats { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.float { position: absolute; bottom: 0; display: grid; justify-items: center; animation: up 2.5s var(--ease) forwards; } .float span { font-size: 2rem; line-height: 1; } .float small { font-size: .74rem; font-weight: 600; padding: .1rem .5rem; border-radius: 9px; background: rgb(0 0 0 / .8); margin-top: .2rem; }
+@keyframes up { 0% { opacity: 0; transform: translateY(0) scale(.5); } 12% { opacity: 1; transform: translateY(-20px) scale(1.12); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sway, 0), -190px); } }

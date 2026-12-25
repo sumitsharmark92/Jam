@@ -1,12 +1,14 @@
 <div class="panel" id="panel-queue" role="tabpanel" aria-labelledby="tab-queue" tabindex="-1" hidden>
   <div class="row queue-tools" id="queueTools">
-    <button type="button" class="btn small" id="queueAdd"><svg class="i s"><use href="#i-plus"/></svg>Add songs</button>
+    <button type="button" class="btn primary small" id="queueAdd"><svg class="i s"><use href="#i-plus"/></svg>Add songs</button>
     <button type="button" class="btn small" id="queueFiles"><svg class="i s"><use href="#i-file"/></svg>My files</button>
     <span class="grow"></span>
     <button type="button" class="icon host-only" id="queueMore" aria-label="Queue options" aria-haspopup="menu"><svg class="i"><use href="#i-dots"/></svg></button>
   </div>
   <div id="pendingBox" class="queue-part" hidden><h2>Waiting for a yes</h2><ul class="songs" id="pendingList"></ul></div>
-  <div id="queueBox" class="queue-part"><h2 id="queueTitle">Next</h2><ul class="songs" id="queueList"></ul><p class="muted" id="queueEmpty">Nothing queued. Add a song, or let autoplay carry on.</p></div>
+  <div id="queueBox" class="queue-part"><h2 id="queueTitle">Next</h2><ul class="songs" id="queueList"></ul>
+    <div class="follow" id="follow" hidden><span class="grow" id="followText"></span><button type="button" class="btn small" id="followStop">Stop</button></div>
+    <p class="muted" id="queueEmpty">Nothing queued. Add a song, or let autoplay carry on.</p></div>
   <div id="picksBox" class="queue-part picks" hidden>
     <div class="row"><h2>For all of you</h2><button type="button" class="btn small" id="picksMix" hidden><svg class="i s"><use href="#i-shuffle"/></svg>Mix us</button></div>
     <p class="muted" id="picksText"></p>

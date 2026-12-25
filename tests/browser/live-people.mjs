@@ -88,7 +88,7 @@ export async function comesAndGoes({ site, chrome, people, check, playing }) {
   await p.tap('#accDone');
   await p.until(playing, 'music', 130000);
   check(true, 'somebody new taps a song, makes an account and hears it', `${since(t0)} after the last button`);
-  await p.tap('#tab-chat'); await p.type('#chatInput', words); await p.key('Enter');
+  await p.tab('chat'); await p.type('#chatInput', words); await p.key('Enter');
   const t1 = Date.now(), { access_token: token } = await people.signIn(me);
   const saved = await until(async () => { await wait(1000); return (await people.api(token, 'history.chat', { q: words })).messages?.length === 1; }, { timeout: 40000 }).then(() => true, () => false);
   check(saved, 'what they write is in their history', `after ${since(t1)}`);

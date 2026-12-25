@@ -1,15 +1,16 @@
 <section id="homeView" class="home" data-panel-view="home" aria-label="Home">
-  <h1 class="sr">Humtaal</h1>
   <header class="home-top">
-    <span class="mark" aria-hidden="true">Humtaal</span>
+    <h1 id="homeTitle" class="poster">Tonight</h1>
     <button type="button" class="home-me" id="homeMe" aria-label="Your name and picture" aria-haspopup="dialog"></button>
   </header>
 
-  <!-- First visit: what this is, shown rather than told. -->
-  <div class="hero" id="hero">
-    <h2 class="poster">Same song, same second, every phone</h2>
-    <p>Start a room and share the link. Everyone hears the same beat, and it keeps playing with the phone locked.</p>
-    <div class="hero-line" id="heroLine" aria-hidden="true"></div>
+  <!-- What's on: your room, a friend's, an open one, or what Humtaal is. -->
+  <div class="bill" id="tonight" hidden></div>
+  <div class="bill" id="hero">
+    <div class="bill-text">
+      <h2 class="poster" id="heroTitle">Same song, same second, every phone</h2>
+      <p id="heroText">Start a room and send the link. Everyone hears the same beat, and it keeps playing with the phone locked.</p>
+    </div>
   </div>
 
   <div class="start" id="start">
@@ -28,8 +29,8 @@
 
   <div class="shelf" id="friendsShelf" hidden><div class="shelf-head"><h2>Friends</h2></div><ul class="room-cards" id="friendCards"></ul></div>
   <div class="shelf" id="partyShelf" hidden><div class="shelf-head"><h2>Your parties</h2></div><ul class="room-cards" id="partyCards"></ul></div>
-  <div class="shelf" id="roomsShelf" hidden><div class="shelf-head"><h2 id="roomsTitle">Jump back in</h2></div><ul class="room-cards" id="roomCards"></ul></div>
-  <div class="shelf" id="liveShelf" hidden><div class="shelf-head"><h2>Open rooms right now</h2></div><ul class="room-cards" id="liveCards"></ul></div>
+  <div class="shelf" id="roomsShelf" hidden><div class="shelf-head"><h2 id="roomsTitle">Your rooms</h2></div><ul class="strip posters" id="roomCards"></ul></div>
+  <div class="shelf" id="liveShelf" hidden><div class="shelf-head"><h2>Open to everyone</h2></div><ul class="strip posters" id="liveCards"></ul></div>
   <div id="shelves" class="shelves"></div>
 
   <footer class="home-foot">

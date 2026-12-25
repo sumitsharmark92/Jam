@@ -1,70 +1,40 @@
-/* A paper theatre: flat shapes in the colours of the cover, a poster on the wall, decks at the back.
-   Only transforms and opacity move, so a phone can keep a full floor dancing. Nothing flashes. */
-.floor { position: fixed; inset: 0; z-index: 110; background: var(--sleeve); overflow: hidden; overflow: clip; }
+/* The dance floor: the same hall, and you're down in the crowd. Everybody moves on the song's own beat, walks where they
+   tap and shows off with a move. Only transforms and opacity move, so a phone can keep a full floor dancing. */
+.floor { position: fixed; inset: 0; z-index: 110; background: #000; display: flex; overflow: hidden; overflow: clip; }
 .floor[hidden] { display: none; }
-.floor-scene { --beat: .54s; --sync: 0s; --horizon: 40%; position: absolute; inset: 0; container-type: size; }
-.floor-poster { position: absolute !important; left: 50%; top: calc(var(--horizon) - 33cqh); width: min(34cqh, 46cqw); transform: translateX(-50%); box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
-.floor-plane { position: absolute; left: -45%; right: -45%; top: var(--horizon); height: 108%; transform-origin: 50% 0; transform: perspective(70cqh) rotateX(58deg); --tile: calc(190cqw / 18);
-  background: conic-gradient(var(--sleeve-2) 25%, color-mix(in oklab, var(--sleeve-2), var(--sleeve) 45%) 0 50%, var(--sleeve-2) 0 75%, color-mix(in oklab, var(--sleeve-2), var(--sleeve) 45%) 0) 0 0 / calc(var(--tile) * 2) calc(var(--tile) * 2); }
-.floor-plane i { position: absolute; width: var(--tile); height: var(--tile); transform: translate(calc(var(--tx) * 100%), calc(var(--ty) * 100%)); background: var(--accent); opacity: .2; transition: opacity 1.4s ease-in-out, transform 0s .7s; animation: glowtile 3.8s ease-in-out infinite; }
-@keyframes glowtile { 0%, 100% { opacity: 0; } 50% { opacity: .26; } }
-.floor-people { position: absolute; left: 0; right: 0; top: calc(var(--horizon) + 9%); bottom: 14%; container-type: size; cursor: pointer; }
+.floor .hall > * { --u: min(100cqw / 373, (100cqh - 330px) / 372); --top: calc(92px + var(--safe-t)); } .floor .hall[data-hall="wide"] > * { --u: min(100cqw / 640, (100cqh - 330px) / 372); --top: 96px; }
+.floor-people { position: absolute; left: 0; right: 0; top: calc(var(--top) + 366 * var(--u)); bottom: calc(92px + var(--safe-b)); container-type: size; cursor: pointer; }
 
-.booth { position: absolute; left: 50%; top: calc(var(--horizon) - 1%); width: min(38cqh, 60cqw); height: 11cqh; transform: translateX(-50%); display: flex; align-items: flex-start; justify-content: space-between; padding: 0 2.4cqh; border-radius: 8px 8px 3px 3px; background: var(--bg); box-shadow: inset 0 1.1cqh 0 var(--surface-3); }
-.booth .disc { width: 8cqh; height: 8cqh; margin-top: -3.4cqh; border-radius: 50%; background: #111; display: grid; place-items: center; transform: scaleY(.55); }
-.booth .disc .cover { width: 44%; border-radius: 50%; animation: turn 1.8s linear infinite; } .booth .mixer { width: 22%; height: 1.4cqh; margin-top: -.4cqh; border-radius: 3px; background: var(--accent); }
-/* Two speaker stacks, moving with the beat. */
-.stack { --w: 13cqh; position: absolute; top: calc(var(--horizon) + 8.5%); width: var(--w); height: calc(var(--w) * 1.9); transform: translateY(-100%); border-radius: 5px; background: var(--bg); display: grid; place-items: center; align-content: space-evenly; }
-.stack.l { left: calc(50% - min(27cqh, 38cqw)); } .stack.r { left: calc(50% + min(27cqh, 38cqw) - var(--w)); }
-.stack i { width: 72%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, var(--surface-3) 0 22%, var(--surface-2) 0 58%, var(--edge-strong) 0 66%, var(--surface) 0); animation: thump var(--beat) var(--sync) ease-out infinite; } .stack i + i { width: 48%; }
-@keyframes thump { 0% { transform: scale(1.07); } 60%, 100% { transform: none; } }
-@keyframes turn { to { transform: rotate(1turn); } }
-
-.dancer { --size: min(38cqh, 26cqw); --depth: calc(.6 + var(--y) * .004); position: absolute; left: 0; top: 0; width: var(--size); height: calc(var(--size) * 1.36); margin: calc(var(--size) * -1.31) 0 0 calc(var(--size) / -2); transform-origin: 50% 100%; transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * 1cqh)) scale(var(--depth)); transition: transform 1s var(--ease); pointer-events: none; --cloth: oklch(74% .13 var(--dh)); --deep: oklch(42% .09 var(--dh)); --skin: oklch(80% .06 var(--dh)); }
-.fig { position: relative; height: 100%; transform-origin: 50% 100%; animation: bounce var(--beat) var(--sync) ease-in-out infinite; }
-.cutout { position: absolute; left: 0; bottom: 0; width: 100%; overflow: visible; }
-.cutout path, .cutout circle { stroke-linecap: round; stroke-linejoin: round; } .cutout .cloth { fill: var(--cloth); } .cutout .line { fill: none; stroke: var(--deep); stroke-width: 3; }
-.cutout .arm path { stroke: var(--cloth); stroke-width: 12; fill: none; } .cutout .arm.l path { stroke: color-mix(in oklab, var(--cloth), #000 14%); } .cutout .arm circle { fill: var(--skin); }
-.cutout .leg path { stroke: var(--deep); stroke-width: 13; fill: none; } .cutout .leg .shoe { stroke: var(--text); stroke-width: 8; }
-.cutout .arm.l { transform-origin: 40px 62px; animation: armL calc(var(--beat) * 2) var(--sync) ease-in-out infinite; } .cutout .arm.r { transform-origin: 80px 62px; animation: armR calc(var(--beat) * 2) var(--sync) ease-in-out infinite; }
-.cutout .leg.l { transform-origin: 50px 104px; animation: step calc(var(--beat) * 2) var(--sync) ease-in-out infinite; } .cutout .leg.r { transform-origin: 70px 104px; animation: step calc(var(--beat) * 2) calc(var(--sync) - var(--beat)) ease-in-out infinite; }
-.cutout .trunk { transform-origin: 60px 104px; animation: sway calc(var(--beat) * 2) var(--sync) ease-in-out infinite; }
-.head { position: absolute; left: 50%; top: 0; transform-origin: 50% 90%; margin-left: calc(var(--size) * -.25); animation: nod calc(var(--beat) * 2) var(--sync) ease-in-out infinite; } .head .face { width: calc(var(--size) * .5) !important; height: calc(var(--size) * .5) !important; font-size: calc(var(--size) * .27) !important; box-shadow: 0 0 0 calc(var(--size) * .035) var(--cloth); }
-.dancer::before { content: ''; position: absolute; left: 16%; right: 16%; bottom: -2.5%; height: 8%; border-radius: 50%; background: rgb(0 0 0 / .2); }
-.dancer .who { position: absolute; left: 50%; bottom: -1.75em; transform: translateX(-50%); width: max-content; max-width: 9em; text-align: center; padding: 0 .6em; border-radius: 1em; font-size: calc(.82rem / var(--depth)); font-weight: 650; background: color-mix(in oklab, var(--bg) 55%, transparent); }
-.dancer.me .who { background: var(--accent); color: var(--ink); }
-.dancer.away { opacity: .45; filter: grayscale(.7); }
-.way1 .arm.l { animation-name: upL; } .way1 .arm.r { animation-name: upR; } .way2 .fig { animation-name: groove; }
-
-@keyframes bounce { 0%, 100% { transform: none; } 50% { transform: translateY(-4.5%) scaleY(1.02); } }
-@keyframes groove { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: translateY(-3%) rotate(2.5deg); } }
-@keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
-@keyframes nod { 0%, 100% { transform: rotate(-5deg) translateX(-2px); } 50% { transform: rotate(5deg) translateX(2px); } }
-@keyframes armL { 0%, 100% { transform: rotate(18deg); } 50% { transform: rotate(-26deg); } } @keyframes armR { 0%, 100% { transform: rotate(26deg); } 50% { transform: rotate(-18deg); } }
-@keyframes upL { 0%, 100% { transform: rotate(112deg); } 50% { transform: rotate(138deg); } } @keyframes upR { 0%, 100% { transform: rotate(-138deg); } 50% { transform: rotate(-112deg); } }
-@keyframes step { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-9px) rotate(5deg); } }
-
-/* The DJ stands behind the decks. */
-.dancer.dj { transform: translate(50cqw, -2cqh) scale(.8); z-index: 0 !important; } .dancer.dj .who, .dancer.dj::before { display: none; } .dancer.dj .head::before { content: ''; position: absolute; inset: -9% -11% 42%; border: calc(var(--size) * .045) solid var(--text); border-bottom: 0; border-radius: 99px 99px 0 0; }
+.dancer { --size: calc(118 * var(--u)); --depth: calc(.62 + var(--y) * .0052); position: absolute; left: 0; top: 0; width: var(--size); height: var(--size); margin: calc(var(--size) * -.94) 0 0 calc(var(--size) / -2); transform-origin: 50% 100%; transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * 1cqh)) scale(var(--depth)); transition: transform 1s var(--ease); pointer-events: none; }
+.dancer::before { content: ''; position: absolute; left: 50%; bottom: 4%; width: 118%; height: 104%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, var(--fc), transparent); opacity: 0; transition: opacity .4s; }
+.fig { position: relative; display: block; height: 100%; transform-origin: 50% 100%; animation: bounce var(--beat) var(--sync, 0s) ease-in-out infinite; }
+.fig img { width: 100%; height: 100%; display: block; -webkit-mask: linear-gradient(#000 74%, transparent 98%); mask: linear-gradient(#000 74%, transparent 98%); }
+.dancer .who { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: max-content; max-width: 8em; text-align: center; padding: .05em .6em .1em; border-radius: 1em; font-size: calc(.84rem / var(--depth)); font-weight: 680; background: rgb(0 0 0 / .72); }
+.dancer.me .who { background: #fff; color: #000; }
+.dancer.away { opacity: .4; }
+.way1 .fig { animation-name: groove; animation-duration: calc(var(--beat) * 2); } .way2 .fig { animation-name: sway; animation-duration: calc(var(--beat) * 2); }
+@keyframes bounce { 0%, 100% { transform: none; } 50% { transform: translateY(-6%) scaleY(1.02); } }
+@keyframes groove { 0%, 50%, 100% { transform: translateY(0) rotate(-3deg); } 25%, 75% { transform: translateY(-5%) rotate(3deg); } }
+@keyframes sway { 0%, 100% { transform: translateX(-4%) rotate(-2deg); } 25%, 75% { transform: translateY(-4%); } 50% { transform: translateX(4%) rotate(2deg); } }
+/* Whose song it is stands closest to the stage, in the light. */
+.dancer.dj { transform: translate(50cqw, 2cqh) scale(.84); z-index: 1 !important; } .dancer.dj::before { opacity: .5; }
 
 /* Moves */
-.dancer.jump .fig { animation: jump .55s 2 cubic-bezier(.3, 0, .4, 1); } .dancer.spin .fig { animation: spin .65s 2 linear; }
-.dancer.jump .arm.l, .dancer.arms .arm.l { animation: upL .3s infinite; } .dancer.jump .arm.r, .dancer.arms .arm.r { animation: upR .3s infinite; }
-.dancer.wave .arm.r { animation: wave .45s 4 ease-in-out; } .dancer.clap .arm.l { animation: clapL .4s 4 ease-in-out; } .dancer.clap .arm.r { animation: clapR .4s 4 ease-in-out; }
-@keyframes jump { 0%, 100% { transform: scaleY(.9); } 45% { transform: translateY(-34%) scaleY(1.05); } } @keyframes spin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
-@keyframes wave { 0%, 100% { transform: rotate(-150deg); } 50% { transform: rotate(-112deg); } } @keyframes clapL { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(-66deg); } } @keyframes clapR { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(66deg); } }
-.says { position: absolute; left: 50%; bottom: 104%; width: max-content; max-width: 15em; transform: translateX(-50%); padding: .4em .7em; border-radius: 1em 1em 1em .2em; background: var(--text); color: var(--bg); font-size: calc(.95rem / var(--depth)); line-height: 1.3; z-index: 2; animation: say .25s var(--ease); }
-.pop { position: absolute; left: 50%; bottom: 96%; font-size: 2rem; margin-left: -1rem; animation: pop 1.5s var(--ease) forwards; }
-@keyframes say { from { opacity: 0; transform: translateX(-50%) translateY(8px); } } @keyframes pop { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: translateY(-60px); } }
+.dancer:is(.jump, .spin, .wave, .clap, .arms)::before { opacity: .55; }
+.dancer.jump .fig { animation: leap .55s 2 cubic-bezier(.3, 0, .4, 1); } .dancer.spin .fig { animation: spin .65s 2 linear; } .dancer.wave .fig { animation: rock .45s 4 ease-in-out; } .dancer.clap .fig { animation: clap .4s 4 ease-out; }
+.dancer.arms .fig { animation: groove .5s 5 ease-in-out; } .dancer.arms::after { content: ''; position: absolute; left: 50%; top: -22%; width: 34%; aspect-ratio: 1; margin-left: -17%; border-radius: 50%; background: radial-gradient(circle, #fff 12%, rgb(220 235 255 / .6) 22%, transparent 68%); animation: light-wave .9s 3 ease-in-out; }
+@keyframes leap { 0%, 100% { transform: scaleY(.94); } 45% { transform: translateY(-38%) scaleY(1.04); } } @keyframes spin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+@keyframes rock { 0%, 100% { transform: rotate(-11deg); } 50% { transform: rotate(11deg); } } @keyframes clap { 0%, 100% { transform: none; } 30% { transform: scale(1.1); } } @keyframes light-wave { 0%, 100% { transform: translateX(-60%); } 50% { transform: translateX(60%); } }
+.dancer .line { position: absolute; left: 50%; bottom: 100%; width: max-content; max-width: 14em; transform: translateX(-50%); padding: .5em .85em .55em; border-radius: 1.2em; background: rgb(0 0 0 / .84); box-shadow: inset 0 0 0 1.5px var(--fc); font-size: calc(.98rem / var(--depth)); line-height: 1.25; z-index: 2; animation: said .3s var(--ease); }
+.dancer .pop { position: absolute; left: 50%; bottom: 92%; font-size: 2rem; margin-left: -1.1rem; animation: pop-up 1.6s var(--ease) forwards; }
+@keyframes said { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
 
-.floor-top { position: absolute; inset: 0 0 auto; display: flex; align-items: flex-start; gap: 1rem; padding: calc(1rem + var(--safe-t)) 1.2rem 0; } .floor-top h2 { font-size: clamp(1.5rem, 5.6vmin, 4.4rem); max-width: 11em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .floor-top p { color: var(--muted); }
-.floor-moves { position: absolute; left: 0; right: 0; bottom: calc(1rem + var(--safe-b)); display: flex; justify-content: center; gap: .5rem; padding: 0 .8rem; } .floor-moves .btn { background: var(--bg); padding: 0 1rem; }
+.floor-top { position: absolute; z-index: 3; inset: 0 0 auto; display: flex; align-items: flex-start; gap: 1rem; padding: calc(.9rem + var(--safe-t)) 1.1rem 0; text-shadow: 0 1px 12px #000, 0 0 4px #000; } .floor-top h2 { font-size: clamp(1.35rem, 4.4vmin, 3rem); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .08em; } .floor-top p { color: #e9e9ee; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.floor-moves { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(1.1rem + var(--safe-b)); display: flex; justify-content: center; gap: .5rem; padding: 0 .8rem; } .floor-moves .btn { background: #26262c; min-height: 52px; }
 .floor-join { display: none; }
-@media (min-width: 900px) { .floor-join { position: absolute; left: 1.6rem; bottom: 1.4rem; display: flex; gap: .9rem; align-items: center; } .floor-join .qr { width: 104px; padding: 7px; } .floor-join > span { display: grid; } .floor-join .num { font-stretch: 75%; font-weight: 800; font-size: 1.9rem; line-height: 1.1; letter-spacing: .05em; } }
-@media (max-width: 899px) { .floor-scene { --horizon: 36%; } .floor-poster { top: calc(var(--horizon) - 24cqh); width: min(24cqh, 40cqw); } .dancer { --size: min(27cqh, 31cqw); } .stack { --w: 11cqw; } .floor-moves { gap: .35rem; padding: 0 .6rem; } .floor-moves .btn { flex: 1 1 auto; padding: 0 .3rem; min-width: 0; font-size: var(--fs-sm); } .dancer.dj { transform: translate(50cqw, -6.5cqh) scale(.8); } }
-/* A full floor: people move as a whole. Hundreds of arms and legs would keep a phone too busy. */
-.crowded .dancer:not(.jump, .arms, .wave, .clap) .cutout * { animation: none; }
-/* The music is paused, or someone asked for less motion: people stand, and moves become a small hop of the name. */
-.still .fig, .still .cutout *, .still .head, .still .disc .cover, .still .stack i, .still .floor-plane i { animation-play-state: paused; }
-.calm .floor :is(.fig, .cutout *, .head, .disc .cover, .stack i, .floor-plane i) { animation: none !important; } .calm .dancer { transition: none; }
-@media (prefers-reduced-motion: reduce) { .floor :is(.fig, .cutout *, .head, .disc .cover, .stack i, .floor-plane i) { animation: none !important; } .dancer { transition: none; } }
+@media (min-width: 900px) { .floor-join { position: absolute; z-index: 3; right: 1.8rem; bottom: 1.5rem; display: flex; flex-direction: row-reverse; gap: 1rem; align-items: center; text-align: right; } .floor-join .qr { width: 118px; padding: 8px; } .floor-join > span { display: grid; } .floor-join .led { font-size: 2.1rem; line-height: 1.1; } }
+@media (max-width: 899px) { .floor-top h2 { -webkit-line-clamp: 2; } .floor-moves { gap: .35rem; padding: 0 .7rem; } .floor-moves .btn { flex: 1 1 auto; padding: 0 .2rem; min-width: 0; font-size: var(--fs-sm); } }
+/* The music is paused, or someone asked for less motion: people stand. */
+.floor.still .fig { animation-play-state: paused; }
+.calm .floor .fig { animation: none !important; } .calm .dancer { transition: none; }
+@media (prefers-reduced-motion: reduce) { .floor .fig { animation: none !important; } .dancer { transition: none; } }

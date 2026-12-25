@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   }
   // Fingerprinted assets, fonts and icons: from the cache first.
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
-    if (res.ok && /^\/(assets|fonts|icons)\//.test(url.pathname)) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+    if (res.ok && /^\/(assets|fonts|icons|stage)\//.test(url.pathname)) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;
   })));
 });

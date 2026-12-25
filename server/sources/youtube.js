@@ -38,7 +38,7 @@ async function details(ids) {
 }
 
 // YouTube allows a whole site only about 100 searches a day, starting at midnight in California. So answers are kept for a
-// day, nobody gets more than a quarter of them, and `share` says how far into the day's searches a question may go.
+// week, nobody gets more than a quarter of them, and `share` says how far into the day's searches a question may go.
 const inCalifornia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' });
 const today = { name: '', all: 0, by: new Map() };
 function spend(share) {
@@ -48,7 +48,7 @@ function spend(share) {
   if (today.all >= most * share || mine >= most / 4) throw tooMany();
   today.all++; today.by.set(who, mine + 1);
 }
-export const search = (q, limit = 14, share = 1) => (enabled() ? cached(`yt:s:${q.toLowerCase()}`, 24 * 3600000, async () => {
+export const search = (q, limit = 14, share = 1) => (enabled() ? cached(`yt:s:${q.toLowerCase().replace(/\s+/g, ' ').trim()}`, 7 * 24 * 3600000, async () => {
   spend(share);
   const s = await api('/search', { part: 'id', type: 'video', videoEmbeddable: 'true', maxResults: '20', q });
   return remember(await details((s.items || []).map(i => i.id?.videoId).filter(Boolean)));

@@ -1,37 +1,57 @@
-.home { display: grid; gap: 2.2rem; grid-template-columns: minmax(0, 1fr); align-content: start; }
-.home-top { display: flex; align-items: center; justify-content: space-between; }
-.home-top .mark { padding: 0; font-size: 1.75rem; display: block; }
-.home-me { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
-@media (min-width: 900px) { .home-top { display: none; } }
+.home { display: grid; gap: 1.7rem; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.home-top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+.home-top h1 { font-size: clamp(2rem, 5vw, 2.7rem); }
+.home-me { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; } .home-me .face { box-shadow: 0 0 0 2px rgb(255 255 255 / .75); }
+@media (min-width: 900px) { .home-me { display: none; } .home { gap: 2.2rem; } }
 
-.hero { display: grid; gap: 1rem; }
-.hero h2 { font-size: clamp(3.1rem, 11.5vw, 7.2rem); max-width: 11ch; letter-spacing: -.02em; line-height: .9; }
-.hero p { max-width: 46ch; font-size: 1.12rem; color: var(--muted); }
-/* The hero's own line: four friends on one playhead. Now and then one drops out, then slides back.
-   Only transforms move, so the phone's graphics chip does the work and the battery barely notices. */
-.hero-line { container-type: inline-size; position: relative; height: 92px; margin: .6rem calc(var(--gutter) * -1) 0; }
-.hero-line::before { content: ''; position: absolute; left: 0; right: 0; top: 34px; height: 5px; background: color-mix(in oklab, var(--text) 16%, transparent); }
-.hero-line .done { position: absolute; left: 0; top: 34px; height: 5px; width: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--x)); transition: transform 1.1s var(--ease); }
-.hero-line .rider { position: absolute; top: 14px; left: 0; transform: translateX(calc(100cqw * var(--x) + var(--i) * 34px - 62px + var(--lag, 0px))); transition: transform 1.1s var(--ease), opacity .4s, filter .4s; }
-.hero-line .rider .face { width: 44px; height: 44px; font-size: 1.5rem; box-shadow: 0 0 0 4px var(--bg); }
-.hero-line .rider.lost { opacity: .5; filter: grayscale(1); }
-.hero-line .say { position: absolute; top: 68px; left: 0; transform: translateX(max(var(--gutter), min(calc(100cqw * var(--x) - 62px), calc(100cqw - 290px)))); transition: transform 1.1s var(--ease); width: 280px; font-size: var(--fs-sm); color: var(--muted); }
+/* The bill: a window on the hall that matters tonight. */
+.bill { position: relative; display: flex; align-items: flex-end; min-height: clamp(270px, 48dvh, 430px); border-radius: 34px; overflow: hidden; overflow: clip; background: #000; box-shadow: var(--rim); isolation: isolate; }
+.bill::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: var(--rim); background: linear-gradient(transparent 34%, rgb(0 0 0 / .84) 70%, #000 96%); pointer-events: none; }
+.bill-text { position: relative; z-index: 2; width: 100%; display: grid; gap: .55rem; padding: 1.2rem; }
+.bill h2 { font-size: clamp(1.9rem, 8.2vw, 3.6rem); max-width: 13ch; text-shadow: 0 2px 24px rgb(0 0 0 / .6); } #tonight h2 { max-width: none; font-size: clamp(1.8rem, 7.6vw, 3.2rem); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-bottom: .06em; }
+.bill p { max-width: 46ch; color: #dedee4; line-height: 1.38; }
+.bill .btn { justify-self: stretch; margin-top: .35rem; pointer-events: none; }
+.bill .who { display: flex; align-items: center; gap: .7rem; min-width: 0; color: #ededf2; } .bill .who .pack { display: flex; flex: none; } .bill .who .face { box-shadow: 0 0 0 2px #000; } .bill .who .face + .face { margin-left: -9px; }
+.bill .on-now { position: absolute; z-index: 2; left: 1rem; top: 1rem; }
+.bill .hit { position: absolute; inset: 0; z-index: 3; border-radius: inherit; }
+.on-now { display: inline-flex; align-items: center; gap: .5rem; min-height: 32px; padding: 0 .85rem; border-radius: 16px; background: rgb(0 0 0 / .72); font-size: 1.12rem; line-height: 1; } .on-now::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--live); box-shadow: 0 0 10px var(--live); }
+.bill .hall-pic { transition: transform .8s var(--ease); } @media (hover: hover) { #tonight:hover .hall-pic { transform: scale(1.02); } }
+@media (min-width: 900px) { .bill { min-height: clamp(320px, 46dvh, 440px); } .bill-text { padding: 1.8rem; } .bill .btn { justify-self: start; padding: 0 2rem; } }
 
 #shelves { min-height: 100dvh; } /* the footer waits below until the shelves have loaded */
 .in-room #start, .in-room #hero { display: none; }
 .start { display: grid; grid-template-columns: auto auto minmax(0, 320px); gap: .7rem; align-items: center; justify-content: start; }
 .start .link { grid-column: 1 / -1; justify-self: start; min-height: 40px; }
-.start .error { grid-column: 1 / -1; min-height: 0; } .start .error:empty { display: none; }
-.code { display: flex; gap: .4rem; position: relative; }
-.code input { min-height: 54px !important; padding-right: 5rem !important; } .code input:not(:placeholder-shown) { letter-spacing: .08em; font-weight: 650; }
+.start .error { grid-column: 1 / -1; min-height: 0; } .error:empty { display: none; }
+.code { display: flex; flex-wrap: wrap; gap: .4rem; position: relative; }
+.code input { min-height: 56px !important; border-radius: 28px !important; padding: 0 5.6rem 0 1.4rem !important; } .code input:not(:placeholder-shown) { letter-spacing: .06em; font-weight: 700; }
 .code .btn { position: absolute; right: 5px; top: 5px; }
-@media (max-width: 899px) { .start { grid-template-columns: minmax(0, 1fr); } .home { gap: 1.8rem; } .hero { gap: .8rem; } .hero p { font-size: 1.05rem; } }
+@media (max-width: 899px) { .start { grid-template-columns: 1fr 1fr; } .start > :is([data-for="visitor"], .code) { grid-column: 1 / -1; } .start .btn.big { padding: 0 .6rem; font-size: 1.03rem; } }
+@media (max-width: 339px) { .start { grid-template-columns: minmax(0, 1fr); } }
 
-.shelves { display: grid; gap: 2.2rem; grid-template-columns: minmax(0, 1fr); }
-.room-cards { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
-.room-card { position: relative; display: flex; align-items: center; gap: .8rem; padding: .55rem; border-radius: var(--r-m); background: var(--surface); }
-.room-card .cover { width: 58px; } .room-card .grow { display: grid; } .room-card b { font-weight: 650; } .room-card .grow span { font-size: var(--fs-sm); color: var(--muted); }
+.shelves { display: grid; gap: 1.9rem; grid-template-columns: minmax(0, 1fr); }
+/* Rooms as posters: a small hall each, in the colours of what plays there. */
+.posters { --card: 158px; }
+.poster-card { position: relative; height: 196px; border-radius: 24px; overflow: hidden; overflow: clip; scroll-snap-align: start; background: #000; isolation: isolate; transition: transform .3s var(--ease); } .poster-card:active { transform: scale(.97); }
+.poster-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(transparent 34%, rgb(0 0 0 / .8) 72%, #000); box-shadow: var(--rim); }
+.poster-card .hall-pic { --span: 372; --wt: 22; }
+.poster-card .what { position: absolute; z-index: 1; left: .85rem; right: .7rem; bottom: .8rem; display: grid; gap: .1rem; } .poster-card b { font-weight: 700; font-size: 1.06rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } .poster-card .what span { font-size: var(--fs-sm); color: #dadae0; line-height: 1.25; }
+.poster-card .on-now { position: absolute; z-index: 1; left: .6rem; top: .6rem; min-height: 26px; padding: 0 .65rem; font-size: .95rem; }
+.poster-card .hit { position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
+@media (min-width: 900px) { .posters { --card: 196px; } .poster-card { height: 232px; } }
+
+/* Friends and parties: rows. A party is a ticket with its corner to tear off. */
+.room-cards { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.room-card { position: relative; display: flex; align-items: center; gap: .9rem; min-height: 84px; padding: .6rem .7rem; border-radius: 26px; background: var(--surface-2); }
+.room-card .cover { width: 62px; border-radius: 17px; } .room-card .grow { display: grid; gap: .05rem; } .room-card b { font-weight: 680; font-size: 1.06rem; } .room-card .grow span { font-size: var(--fs-sm); color: var(--muted); }
 .room-card .hit { position: absolute; inset: 0; border-radius: inherit; }
-@media (hover: hover) { .room-card:hover { background: var(--surface-2); } }
-.stations { --card: 128px; }
-.home-foot { display: grid; gap: .5rem; justify-items: start; font-size: var(--fs-sm); padding-top: .6rem; } .home-foot a { color: var(--muted); } .home-foot p a + a { margin-left: .8rem; }
+@media (hover: hover) { .room-card:hover { background: var(--surface-3); } }
+.stations { --card: 132px; }
+
+.ways { display: grid; gap: .5rem; }
+.way { position: relative; display: flex; align-items: center; gap: 1rem; min-height: 72px; padding: .5rem .9rem .5rem .6rem; border-radius: 24px; background: rgb(255 255 255 / .08); transition: background .2s, transform .3s var(--ease); } .way:active { transform: scale(.98); }
+.way .badge { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 17px; background: rgb(255 255 255 / .12); } .way:first-child .badge { background: #fff; color: #000; }
+.way .grow { display: grid; } .way b { font-weight: 680; font-size: 1.08rem; } .way .grow span { color: var(--muted); font-size: var(--fs-sm); line-height: 1.3; }
+.way .hit { position: absolute; inset: 0; border-radius: inherit; }
+@media (hover: hover) { .way:hover { background: rgb(255 255 255 / .14); } }
+.home-foot { display: grid; gap: .5rem; justify-items: start; font-size: var(--fs-sm); padding-top: .6rem; } .home-foot a { color: var(--muted); } .home-foot a.btn { color: var(--text); } .home-foot p a + a { margin-left: .8rem; }

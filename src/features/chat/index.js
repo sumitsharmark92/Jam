@@ -23,7 +23,7 @@ const waiting = new Map(); // cid -> bubble waiting for the server
 const outbox = [];         // messages to send, in order
 
 const visible = () => panelVisible('chat');
-function drawUnread() { const c = $('#chatCount'); c.textContent = unread ? String(Math.min(unread, 99)) : ''; c.classList.toggle('new', unread > 0); }
+function drawUnread() { const c = $('#chatCount'); c.textContent = unread ? String(Math.min(unread, 99)) : ''; c.classList.toggle('new', unread > 0); $('#chatKey').textContent = c.textContent; $('#chatBtn').setAttribute('aria-label', unread ? `Chat, ${unread} new` : 'Chat'); }
 const bottom = (force = false) => { if (force || box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight; };
 const seen = () => { if (visible()) { unread = 0; drawUnread(); bottom(true); } };
 on('tab:change', seen);
@@ -49,12 +49,12 @@ const onlyEmoji = t => t.length <= 14 && /^(?:\p{Extended_Pictographic}|\p{Emoji
 
 function build(m, { sending = false } = {}) {
   if (m.system) { const d = el('div', `msg note kind-${m.kind || 'info'}`, m.text); d.dataset.ts = m.ts; return d; }
-  const mine = m.pid === S.myPid, d = el('div', `msg${sending ? ' sending' : ''}${!mine && mentionsMe(m.text) ? ' tome' : ''}`);
+  const mine = m.pid === S.myPid, d = el('div', `msg${mine ? ' mine' : ''}${sending ? ' sending' : ''}${!mine && mentionsMe(m.text) ? ' tome' : ''}`);
   if (m.id) d.dataset.id = m.id;
   d.dataset.pid = m.pid; d.dataset.ts = m.ts;
   if (m.user) d.dataset.user = m.user;
   const name = el('b', null, mine ? 'You' : m.name);
-  name.style.color = mine ? 'var(--accent)' : nameColor(m);
+  name.style.color = nameColor(mine ? { ...m, name: myName() } : m);
   const time = el('time', null, new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
   time.dateTime = new Date(m.ts).toISOString();
   d.append(face(m, 32), el('div', 'm-head', name, time));
@@ -189,6 +189,7 @@ function submit() {
   needName('Friends will see this name in the chat.', () => { sendChat(text); input.value = ''; grow(); $('#emojiPop').hidden = true; input.focus(); });
 }
 $('#chatForm').addEventListener('submit', e => { e.preventDefault(); submit(); });
+on('chat:say', text => needName('Friends will see this name in the chat.', () => sendChat(text))); // from the bar under the stage
 // Enter sends, Shift+Enter adds a line (and nothing happens while an input method is composing).
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
 let typed = 0;
@@ -250,13 +251,14 @@ document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.tar
 pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); openPop(false); $('#emojiBtn').focus(); } });
 
 // ---------- the room ----------
-on('room:entering', () => { box.replaceChildren(); waiting.clear(); outbox.length = 0; unread = 0; typers.clear(); drawUnread(); stopReply(); stopPin(); $('#peek').textContent = ''; });
+on('room:entering', () => { box.replaceChildren(); waiting.clear(); outbox.length = 0; unread = 0; typers.clear(); drawUnread(); stopReply(); stopPin(); });
 on('room:entered', r => { r.messages.forEach(m => add(m, true)); for (const m of early.splice(0)) if (m.id && !find(m.id)) add(m); drawEmpty(); bottom(true); });
 const catchUp = r => { for (const m of r.messages) if (m.id && !find(m.id) && !(m.cid && waiting.has(m.cid)) && !m.system) add(m, true); flush(); bottom(); };
 on('room:rejoined', catchUp);
 on('room:synced', r => { catchUp(r); for (const id of r.unsaid || []) takeOut({ id }); });
 on('render', () => {
   const ok = S.isCtl || S.room.settings.perms?.chat !== 'hosts' || (S.room.game?.status === 'round' && S.room.game.mode === 'type');
-  input.disabled = !ok;
+  input.disabled = $('#sayInput').disabled = !ok;
+  $('#sayInput').placeholder = ok ? 'Say something' : 'Only hosts can chat';
   input.placeholder = ok ? (S.room.game?.status === 'round' && S.room.game.mode === 'type' ? 'Type your guess' : 'Message') : 'Only hosts can chat here';
 });

@@ -18,7 +18,8 @@ const RANK = { owner: 0, host: 1, cohost: 2, member: 3 };
 on('status:send', p => socket.emit('presence:status', p));
 
 const say = (event, payload) => ask(event, payload).then(reply);
-function menu(u) {
+/** What you can do with somebody: be friends, give them a job, report them. */
+export function personMenu(u) {
   const boss = S.role === 'owner' || S.role === 'host';
   if (!S.isCtl || u.role === 'owner') return [friendItem(u), ...safetyItems(u)];
   return [
@@ -45,7 +46,7 @@ function draw() {
     li.dataset.id = u.id;
     const role = u.id === r.hostId ? 'Host' : { owner: 'Owner', cohost: 'Co-host' }[u.role];
     if (role) li.append(el('span', 'role', role));
-    if (!me) { const b = btn('icon', '', () => openMenu(b, menu(u), { label: `Options for ${u.name}` }), { icon: 'dots', aria: `Options for ${u.name}` }); b.setAttribute('aria-haspopup', 'menu'); li.append(b); }
+    if (!me) { const b = btn('icon', '', () => openMenu(b, personMenu(u), { label: `Options for ${u.name}` }), { icon: 'dots', aria: `Options for ${u.name}` }); b.setAttribute('aria-haspopup', 'menu'); li.append(b); }
     if (me) li.append(btn('icon', '', () => emit('me:open'), { icon: 'edit', aria: 'Change your name or face' }));
     return li;
   }));

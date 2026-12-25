@@ -2,6 +2,7 @@
 import { el } from './dom.js';
 import { hueOf } from './faces.js';
 import { loadPicture } from '../utils/pictures.js';
+import { fromHue, lamps, lightOf } from './light.js';
 
 /** A square cover. Without a picture (or if it fails to load) it shows initials on a colour of its own. */
 export function cover(item, { big = false, small = false, lazy = true } = {}) {
@@ -28,33 +29,50 @@ export function paintCover(c, item, { big = false, small = false, lazy = true } 
 }
 
 // ---------- colour ----------
-const known = new Map(); // picture address -> [hue, chroma]
-const THEMES = { marigold: [78, 0.14], rose: [5, 0.15], ocean: [228, 0.12], forest: [155, 0.13] };
+const known = new Map(); // picture address -> { h, c, a, b }: its hue and strength, and the two lights it throws
+const byHue = (h, c, next = 45) => ({ h, c, a: fromHue(0.72, 0.17, h), b: fromHue(0.7, 0.17, h + next) });
+const THEMES = { marigold: byHue(78, 0.14, -32), rose: byHue(5, 0.15, -40), ocean: byHue(228, 0.12, -40), forest: byHue(155, 0.13, 40) };
+const HOUSE = { h: 78, c: 0.14, a: '#ff9a3d', b: '#6d7bff' }; // when nothing plays
+/** The light of something without a picture: always the same for the same name. */
+export const ownLight = item => byHue(hueOf(item?.author || item?.title || ''), 0.12);
 let asked = '';
-function apply([h, c]) {
-  const b = document.documentElement.style; // the colours in base.css are worked out there
-  const now = Number(b.getPropertyValue('--h')) || 78;
+function apply({ h, c, a, b }) {
+  const css = document.documentElement.style; // the colours in base.css are worked out there
+  const now = Number(css.getPropertyValue('--h')) || 78;
   // Turn the short way round the colour wheel.
   let to = h;
   while (to - now > 180) to -= 360;
   while (to - now < -180) to += 360;
-  b.setProperty('--h', String(Math.round(to)));
-  b.setProperty('--c', String(c.toFixed(3)));
+  css.setProperty('--h', String(Math.round(to)));
+  css.setProperty('--c', String(c.toFixed(3)));
+  css.setProperty('--a', a);
+  css.setProperty('--b', b);
+}
+/** The colours of a picture, worked out once. Null when its host doesn't share pixels, or it doesn't load. */
+export function coloursOf(src) {
+  if (known.has(src)) return Promise.resolve(known.get(src));
+  return new Promise(done => {
+    const img = new Image(), end = v => { known.set(src, v); done(v); };
+    img.crossOrigin = 'anonymous';
+    img.onload = () => { try { const [h, c] = dominant(img) || [78, 0.02], [a, b] = lamps(lightOf(img)); end({ h, c, a, b }); } catch { end(null); } };
+    loadPicture(img, src, () => end(null));
+  });
 }
 /** Colours the app after a song's cover, or after the room's chosen colour. */
 export function tint(item, theme = 'auto') {
-  if (THEMES[theme]) { asked = ''; return apply(THEMES[theme]); }
-  if (!item || item.hidden) { asked = ''; return apply(THEMES.marigold); }
-  const src = item.art;
-  const fallback = [hueOf(item.author || item.title), 0.11];
-  if (!src) { asked = ''; return apply(fallback); }
-  if (known.has(src)) { asked = src; return apply(known.get(src)); }
+  const look = THEMES[theme] || (!item || item.hidden ? HOUSE : !item.art ? ownLight(item) : null);
+  if (look) { asked = ''; return apply(look); }
+  const src = item.art, now = known.get(src);
+  if (now) { asked = src; return apply(now); }
   if (asked === src) return;
   asked = src;
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => { let v = fallback; try { v = dominant(img) || [78, 0.02]; } catch { /* picture host doesn't share pixels */ } known.set(src, v); if (asked === src) apply(v); };
-  loadPicture(img, src, () => { known.set(src, fallback); if (asked === src) apply(fallback); });
+  coloursOf(src).then(v => { if (asked === src) apply(v || ownLight(item)); });
+}
+/** Lights a card with what's playing there: the same two lamps as in the room (see .hall in ui/hall.css). */
+export function lightUp(node, item) {
+  const set = v => { node.style.setProperty('--a', v.a); node.style.setProperty('--b', v.b); };
+  set(known.get(item?.art) || ownLight(item));
+  if (item?.art && !known.has(item.art)) coloursOf(item.art).then(v => v && set(v));
 }
 /** The most present strong colour, as OKLCH hue and chroma. Null for black-and-white covers. */
 function dominant(img) {

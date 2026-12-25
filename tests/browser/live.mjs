@@ -137,7 +137,7 @@ try {
   for (let i = 0; i < 5; i++) { const [a, b] = await Promise.all([phone.run(startedAt), friend.run(startedAt)]); apart.push(Math.abs(a - b)); await wait(700); }
   const middle = Math.round(apart.sort((a, b) => a - b)[2]);
   check(middle < 120, 'both hear the same moment', `${middle} ms apart`);
-  await friend.tap('#tab-chat'); await friend.type('#chatInput', 'can you hear this too?'); await friend.key('Enter');
+  await friend.tab('chat'); await friend.type('#chatInput', 'can you hear this too?'); await friend.key('Enter');
   await phone.until(() => /can you hear this too/.test(document.querySelector('#messages').textContent), 'the message', 8000);
   check(true, 'chat arrives');
   await wait(500);

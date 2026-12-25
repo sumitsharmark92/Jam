@@ -116,10 +116,10 @@ $('#partyMore').onclick = e => openMenu(e.currentTarget, [
 ], { label: 'Party options' });
 
 // ---------- Home ----------
-/** A page from a tear-off calendar. */
-export function datePage(at) {
-  const d = new Date(at);
-  return el('span', 'date-page', el('span', null, d.toLocaleDateString([], { month: 'short' })), el('b', 'poster', String(d.getDate())), el('span', null, d.toLocaleDateString([], { weekday: 'short' })));
+/** The day on an LED sign: weekday, date, month. */
+export function dateSign(at) {
+  const d = new Date(at), part = o => d.toLocaleDateString([], o).toUpperCase();
+  return [el('span', 'led', part({ weekday: 'short' })), el('b', 'led', String(d.getDate())), el('span', 'led', part({ month: 'short' }))];
 }
 function shelf() {
   if (currentView() !== 'home') return;
@@ -128,11 +128,11 @@ function shelf() {
   if (!list.length) return;
   const line = (p, count) => { const left = p.at - Date.now(); return [left > 0 ? `${when(p.at)}, ${until(left)}` : 'On now', count > 1 ? `${count} coming` : ''].filter(Boolean).join('. '); };
   $('#partyCards').replaceChildren(...list.map(p => {
-    const text = el('span', 'cut', line(p)), li = el('li', 'room-card', datePage(p.at), el('span', 'grow', el('b', 'cut', p.name), text), btn('hit', '', () => emit(p.mine ? 'room:join' : 'join:open', p.code), { aria: `Open ${p.name}` }));
+    const text = el('span', 'cut', line(p)), li = el('li', 'room-card', el('span', 'date-sign', ...dateSign(p.at)), el('span', 'grow', el('b', 'cut', p.name), text), btn('hit', '', () => emit(p.mine ? 'room:join' : 'join:open', p.code), { aria: `Open ${p.name}` }));
     socket.timeout(5000).emit('room:peek', { code: p.code, party: partyParams(p.code) }, (err, r) => {
       if (err || !r?.ok) return;
       if (!r.exists || !r.plan) { text.textContent = 'This party was called off'; forgetParty(p.code); return; }
-      if (r.plan.at !== p.at) { rememberParty({ code: p.code, at: r.plan.at }); p.at = r.plan.at; li.firstChild.replaceWith(datePage(p.at)); }
+      if (r.plan.at !== p.at) { rememberParty({ code: p.code, at: r.plan.at }); p.at = r.plan.at; li.firstChild.replaceWith(el('span', 'date-sign', ...dateSign(p.at))); }
       setText(text, line(p, r.plan.count));
     });
     return li;

@@ -3,15 +3,12 @@
 .pin { position: absolute; left: 0; bottom: 0; transform: translateX(calc((100cqw - 100%) * var(--at))); font-size: calc(.82rem * var(--size, 1)); line-height: 18px; opacity: .62; transition: opacity .3s; }
 .pin.past { opacity: 1; }
 .pin b { display: block; font-weight: 400; transform-origin: 50% 100%; }
-.pin .face { width: 18px !important; height: 18px !important; font-size: .62rem !important; box-shadow: none !important; }
-.remark { position: absolute; inset: 0 3.2rem; display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--text); background: var(--sleeve); animation: remark .25s var(--ease); }
+.pin .face { width: 18px !important; height: 18px !important; box-shadow: none !important; }
+.remark { position: absolute; inset: 0 3.2rem; display: flex; align-items: center; justify-content: center; font-weight: 650; color: var(--text); background: #000; animation: remark .25s var(--ease); }
 .remark[hidden] { display: none; }
 .line-foot:has(.remark:not([hidden])) .sync { visibility: hidden; }
 @keyframes remark { from { opacity: 0; transform: translateY(6px); } }
 
 /* Chat: the pin button, what's pinned, and the time in front of a remark. */
 #pinBtn[hidden] { display: none; }
-#pinBtn[aria-pressed="true"] { color: var(--accent); }
-.m-at { display: inline-grid; place-items: center; min-height: 28px; font-size: var(--fs-xs); font-weight: 700; padding: 0 .55rem; margin-right: .4rem; border-radius: 14px; background: var(--accent-soft); color: var(--accent); vertical-align: middle; }
-@media (max-width: 899px) { .room.video .line-bar { height: 46px; --y: 28px; } }
-@media (max-width: 899px) and (max-height: 640px) { .line-bar { height: 46px; --y: 28px; } }
+.m-at { display: inline-grid; place-items: center; min-height: 28px; font-size: var(--fs-xs); font-weight: 700; padding: 0 .6rem; margin-right: .4rem; border-radius: 14px; background: var(--light-soft); color: var(--light); vertical-align: middle; }

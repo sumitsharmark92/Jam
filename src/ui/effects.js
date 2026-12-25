@@ -1,6 +1,6 @@
 import { $, el } from './dom.js';
 
-const calm = () => document.body.classList.contains('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => document.body.classList.contains('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A reaction that rises over the player, with the name of who sent it. */
 export function floatReaction(layer, emoji, name) {

@@ -1,5 +1,5 @@
-.knocks { position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(88px + var(--safe-b)); pointer-events: none; padding: 0 .8rem; }
-.knock { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; width: min(100%, 440px); margin: 0 auto; padding: .7rem .7rem .7rem .9rem; border-radius: var(--r-l); background: var(--surface-3); box-shadow: var(--pop); animation: knock .28s var(--ease); }
+.knocks { position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(96px + var(--safe-b)); pointer-events: none; padding: 0 .8rem; }
+.knock { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; width: min(100%, 460px); margin: 0 auto; padding: .8rem .8rem .8rem 1rem; border-radius: 28px; background: #1c1c22; box-shadow: var(--pop); animation: knock .28s var(--ease); }
 .knock p { min-width: 9rem; } .knock .row { margin-left: auto; }
 dialog .knock { position: absolute; left: .8rem; right: .8rem; bottom: .8rem; width: auto; z-index: 5; }
 @keyframes knock { from { transform: translateY(24px); opacity: 0; } }

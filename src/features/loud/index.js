@@ -100,7 +100,7 @@ function glow() {
   if (loud.on && !document.hidden) {
     const at = serverNow(), n = loud.count, turn = tuning && Math.floor((at - tuning.at) / tuning.slot);
     const level = i => (tuning ? (turn >= 0 && turn < tuning.passes * n && turn % n === i ? 1 : 0) : loud.effect === 'circle' ? circleLevel(at, i, n) : 0);
-    $('#loudCone').style.setProperty('--level', level(loud.place).toFixed(2));
+    view.style.setProperty('--level', level(loud.place).toFixed(2));
     [...$('#loudRing').children].forEach((li, i) => li.style.setProperty('--level', level(i).toFixed(2)));
   }
   if (loud.on) requestAnimationFrame(glow); else glowing = false;

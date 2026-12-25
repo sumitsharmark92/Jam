@@ -1,2 +1,2 @@
-.voice { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: .7rem .8rem; border-radius: var(--r-m); background: var(--surface-2); margin-bottom: .8rem; } .voice p { font-size: var(--fs-sm); }
-.voice.live #voiceState { color: var(--good); } .voice select { min-height: 36px; font-size: var(--fs-sm) !important; }
+.voice { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: .8rem .9rem .8rem 1.1rem; border-radius: 24px; background: rgb(255 255 255 / .08); margin-bottom: .9rem; } .voice p { font-size: var(--fs-sm); line-height: 1.32; } .voice b { font-weight: 680; font-size: 1.05rem; }
+.voice.live #voiceState { color: var(--good); } .voice select { min-height: 40px; font-size: var(--fs-sm) !important; border-radius: 20px; }

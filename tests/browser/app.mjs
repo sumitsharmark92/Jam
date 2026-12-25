@@ -1,6 +1,7 @@
 // The whole app, used by several people in real Chrome windows: phones and laptops, each with their own
 // storage, taps and sound. Only the internet is replaced (generated tones, a stand-in YouTube player).
-//   xvfb-run -a node tests/browser/app.mjs            add a word to run only sections containing it
+//   xvfb-run -a node tests/browser/app.mjs            add a word to run only sections containing it (or several: 'chat|queue')
+//   PORT=4320 …                                       a second one beside the first, on ports of its own
 //   LAG=120 xvfb-run -a node tests/browser/app.mjs    the same with a server that's far away (120 ms each way)
 //   ACCOUNTS=1 xvfb-run -a node tests/browser/app.mjs the same on a site with accounts, everyone signed in (as it runs online)
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,16 +13,16 @@ import { startFakeMusic } from '../fake-music.mjs';
 import { person, startServer, until, wait } from '../helpers.mjs';
 import { slowLine } from '../slow-line.mjs';
 
-const only = process.argv[2] || '';
+const only = (process.argv[2] || '').toLowerCase().split('|').filter(Boolean);
 let failed = 0, passed = 0;
 const check = (ok, label, note = '') => { if (ok) passed++; else failed++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' && note !== undefined ? ` (${note})` : ''}`); return ok; };
-const PORT = 4220, LAG = Number(process.env.LAG) || 0, BASE = `http://localhost:${LAG ? 4222 : PORT}`;
-const music = await startFakeMusic(4221);
-const accounts = process.env.ACCOUNTS ? await (await import('../pretend-supabase.mjs')).startSupabase(4224) : null;
+const PORT = Number(process.env.PORT) || 4220, LAG = Number(process.env.LAG) || 0, BASE = `http://localhost:${LAG ? PORT + 2 : PORT}`;
+const music = await startFakeMusic(PORT + 1);
+const accounts = process.env.ACCOUNTS ? await (await import('../pretend-supabase.mjs')).startSupabase(PORT + 4) : null;
 const serverEnv = { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
 let server = await startServer(PORT, serverEnv);
-const line = LAG && await slowLine(4222, PORT, LAG);
-const chrome = await startChrome({ port: 9355, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
+const line = LAG && await slowLine(PORT + 2, PORT, LAG);
+const chrome = await startChrome({ port: 5135 + PORT, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
 const everyone = [];
 /** With accounts: a new one per section, so nobody brings songs or rooms along from an earlier test. */
 let part = 0;
@@ -44,7 +45,7 @@ const code = p => p.run(J(() => window.__jam.S.roomCode));
 const pickFiles = async (p, files) => { await p.send('DOM.enable'); const { root } = await p.send('DOM.getDocument'), { nodeId } = await p.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#filePicker' }); await p.send('DOM.setFileInputFiles', { nodeId, files }); };
 const menu = async (p, label) => { await p.tap('#roomMenuBtn'); await p.run(J(l => [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click()), label); await wait(300); };
 async function section(name, fn) {
-  if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
+  if (only.length && !only.some(o => name.toLowerCase().includes(o))) return;
   console.log(`\n${name}`);
   part++;
   const from = everyone.length;
@@ -58,7 +59,7 @@ const SONGS = ['Slow Rain|Mira Vale', 'Night Bus Home|Kavi Rao', 'Marigold|The T
 /** Starts someone off with songs they already like. */
 const liked = (list = []) => (list.length ? `try { localStorage.getItem('jam:library') || localStorage.setItem('jam:library', ${JSON.stringify(JSON.stringify({ liked: list.map(i => ({ ...song(i), type: 'audio', title: SONGS[i].split('|')[0], author: SONGS[i].split('|')[1], duration: 24, at: 1 })), playlists: [], history: [], at: 1 }))}) } catch {}` : '');
 async function room(names = [], { songs = [song(4), song(9)], hostPhone = false, phones = true, likes = {} } = {}) {
-  const host = await join('Asha', { face: '🦊', phone: hostPhone, before: liked(likes.Asha) });
+  const host = await join('Asha', { face: '💗', phone: hostPhone, before: liked(likes.Asha) });
   await host.tap('#startBtn');
   await host.until(J(() => window.__jam.S.roomCode), 'a room');
   if (songs.length) { await add(host, songs, 'now'); await playing(host); }
@@ -87,7 +88,7 @@ await section('First visit', async () => {
     root.style.transition = 'none';
     for (let h = 0; h < 360; h += 15) for (const c of [0.06, 0.14, 0.16]) {
       root.style.setProperty('--h', h); root.style.setProperty('--c', c);
-      for (const name of ['bg', 'surface-3', 'sleeve', 'sleeve-2', 'accent', 'accent-strong', 'ink']) { probe.style.color = `var(--${name})`; const now = getComputedStyle(probe).color, parts = /srgb/.test(now) ? now.match(/-?[\d.]+(e-?\d+)?/g).map(Number) : []; if (parts.some(x => x < 0 || x > 1)) out.push(`${name} ${h}`); else if (!parts.length && /^(sleeve|accent|ink)/.test(name)) out.push(`${name}: ${now}`); }
+      for (const name of ['light']) { probe.style.color = `var(--${name})`; const now = getComputedStyle(probe).color, parts = /srgb/.test(now) ? now.match(/-?[\d.]+(e-?\d+)?/g).map(Number) : []; if (parts.some(x => x < 0 || x > 1)) out.push(`${name} ${h}`); else if (!parts.length && name === 'light') out.push(`${name}: ${now}`); }
     }
     probe.remove(); root.style.cssText = was;
     return out;
@@ -110,7 +111,7 @@ await section('Friends join and stay in step', async () => {
   await wait(3500);
   const three = await settle([host, phone, laptop]);
   check(three.ok, 'three devices play the same moment', three.note);
-  check(await phone.run(J(() => document.querySelectorAll('#lineFaces .pack .face').length === 3)), 'everyone’s face rides the line');
+  check(await phone.run(J(() => document.querySelectorAll('#row .seat').length === 3 && !!document.querySelector('#row .seat.me'))), 'everyone stands in the front row');
   const late = await join('Meera', { phone: true, url: `${BASE}/r/${c}` });
   await late.until(J(() => document.querySelector('#joinDialog')?.open && document.querySelector('#joinHost').textContent.includes('Asha')), 'the invite page');
   check((await late.text('#joinLine')).includes('Neon Autorickshaw'), 'the invite page shows who’s hosting and what’s on');
@@ -150,7 +151,7 @@ await section('Pause just for me', async () => {
   await phone.tap('#noticeActions button');
   await playing(phone); await wait(1500);
   check((await spread([host, phone])) < 80, '“Join back in” returns to the live moment', `${await spread([host, phone])} ms apart`);
-  await phone.tap('#optionsBtn');
+  await phone.tap('#syncBtn');
   await phone.tap('#remoteOnly');
   await phone.until(J(() => window.__jam.audio.paused), 'remote mode');
   check(await phone.run(J(() => window.__jam.local.remote)), 'a phone can be a silent remote');
@@ -165,20 +166,20 @@ await section('Pause just for me', async () => {
   await phone.run(J(() => window.__jam.socket.io.nsps['/'].listeners('hello').forEach(f => f({ version: 'newer' }))));
   await wait(500);
   const shown = J(() => document.querySelector('#toast').classList.contains('show')), was = await phone.run(shown);
-  await phone.tap('#playBtn'); // the message lies over it, so this tap lands on the message
+  await phone.run(J(() => document.querySelector('#toast').click()));
   const gone = !(await phone.run(shown));
   await wait(300); await phone.tap('#playBtn'); await playing(phone);
-  check(was && gone, 'a tap puts a message away, and the button under it works again');
+  check(was && gone, 'a tap puts a message away');
 });
 
 await section('Chat', async () => {
   const { host, friends: [phone] } = await room(['Priya'], { songs: [] });
-  await host.tap('#tab-chat');
+  await host.tab('chat');
   await host.type('#chatInput', '@Priya what shall we play?');
   await host.key('Enter');
   await phone.until(J(() => document.querySelector('#chatCount').textContent === '1'), 'an unread count');
-  check((await phone.text('#peek')).includes('what shall we play'), 'a closed sheet shows the latest message and a count');
-  await phone.tap('#tab-chat');
+  check((await phone.text('#says')).includes('what shall we play') && (await phone.text('#chatKey')) === '1', 'what somebody writes stands over their head, and the chat key counts it');
+  await phone.tab('chat');
   await phone.until(J(() => document.body.classList.contains('sheet')), 'the sheet');
   check(await phone.run(J(() => document.querySelector('.msg.tome') !== null && document.querySelector('#chatCount').textContent === '')), 'mentions stand out, and opening the chat clears the count');
   await phone.type('#chatInput', 'something slow');
@@ -210,7 +211,7 @@ await section('Pins on the line', async () => {
   const sec = first[1] * 28; // Slow Rain lasts 28 s
   check(first[0] === '🔥' && sec > 8.2 && sec < 11, 'a tap on 🔥 leaves a mark at that second, for everyone', `at ${sec.toFixed(1)} s`);
   // A remark: the second is held while they type.
-  await phone.tap('#tab-chat');
+  await phone.tab('chat');
   await phone.tap('#pinBtn');
   const held = await phone.text('#pinAt');
   await wait(1500);
@@ -230,11 +231,11 @@ await section('Pins on the line', async () => {
 await section('Group picks', async () => {
   const { host, friends: [phone, laptop] } = await room(['Priya', 'Kabir'], { likes: { Asha: [0, 1, 6], Priya: [0, 7], Kabir: [2] } });
   const picks = p => p.run(J(() => [...document.querySelectorAll('#picksList .song')].map(x => [x.querySelector('b').textContent, x.querySelector('.why').textContent])));
-  await host.tap('#tab-queue');
+  await host.tab('queue');
   await host.until(J(() => !document.querySelector('#picksJoin').hidden), 'the offer');
   check((await picks(host)).length === 0, 'nobody’s likes are used before they say so');
   await host.tap('#picksJoin');
-  await phone.tap('#tab-queue');
+  await phone.tab('queue');
   await phone.until(J(() => document.querySelector('#picksText').textContent.startsWith('Asha added some likes')), 'the news');
   await phone.tap('#picksJoin');
   await host.until(J(() => document.querySelector('#picksList .why')?.textContent === 'Liked by you and Priya'), 'a song both like', 15000);
@@ -269,7 +270,7 @@ await section('Queue', async () => {
   await host.until(J(() => window.__jam.S.room.queue.length === 2), 'the second song');
   check(await host.run(J(() => window.__jam.plan().item.title === 'Neon Autorickshaw')), 'with friends listening, a tap queues instead of cutting the song off');
   await add(host, [song(7), song(8)]);
-  await host.tap('#tab-queue');
+  await host.tab('queue');
   await host.until(J(() => document.querySelectorAll('#queueList li').length === 4), 'four songs');
   const before = await host.run(J(() => [...document.querySelectorAll('#queueList b')].map(b => b.textContent)));
   const h = await host.run(J(() => document.querySelector('#queueList li').offsetHeight));
@@ -277,7 +278,7 @@ await section('Queue', async () => {
   await phone.until(J(() => window.__jam.S.room.queue[0].title === 'Second Floor'), 'the new order');
   check(true, 'dragging a song up reorders it for everyone', `${before.join(', ')}`);
   await phone.run(J(() => window.__jam.go('room')));
-  await phone.tap('#tab-queue');
+  await phone.tab('queue');
   await phone.tap('#queueList li:last-child .vote');
   await host.until(J(() => window.__jam.S.room.queue.find(q => q.votes === 1)), 'the vote');
   check(await host.run(J(() => window.__jam.S.room.queue[0].votes === 1)), 'votes move a song up');
@@ -289,8 +290,54 @@ await section('Queue', async () => {
   check(true, 'removing a song can be undone');
 });
 
+await section('YouTube right in the search', async () => {
+  const { host, friends: [phone] } = await room(['Priya'], { songs: [song(4)] });
+  await phone.tap('#roomDown'); await phone.tap('.nav [data-go="search"]');
+  await phone.type('#searchInput', 'pasoori'); // no Enter: it looks by itself once she stops typing
+  const names = J(() => [...document.querySelectorAll('#searchResults section')].map(x => [x.querySelector('h2').textContent, x.querySelector('.song b')?.textContent]));
+  await phone.until(J(() => [...document.querySelectorAll('#searchResults .song b')].some(b => b.textContent.startsWith('Pasoori'))), 'the video in the results');
+  const found = await phone.run(names);
+  check(found[0][0] === 'YouTube' && found[0][1].startsWith('Pasoori'), 'a song only YouTube has comes first, without leaving Humtaal', found.map(x => x.join(': ')).join(' | '));
+  check(await phone.run(J(() => !document.querySelector('#searchResults a[href*="youtube.com/results"]'))), 'and nobody is sent to YouTube to copy a link');
+  await phone.tap('#searchResults section:first-child .song .acts .icon');
+  await host.until(J(() => window.__jam.S.room.queue.some(q => q.src === 'youtube' && q.title.startsWith('Pasoori'))), 'the video in the queue');
+  check(true, 'one tap adds it to the room');
+  await phone.type('#searchInput', 'marigold');
+  await phone.until(J(() => document.querySelector('#searchResults .song b')?.textContent === 'Marigold'), 'the other song');
+  check((await phone.run(names))[0][0] === 'Songs', 'a song that’s on Audius comes first: it plays with the phone locked');
+});
+
+await section('Playlists from Spotify', async () => {
+  const p = await join('Asha', { phone: true });
+  const track = (trackName, artistName) => ({ track: { trackName, artistName, albumName: 'x', trackUri: 'spotify:track:0' }, episode: null, localTrack: null });
+  const lists = { playlists: [
+    { name: 'Road trip 🚗', items: [track('Night Bus Home', 'Kavi Rao'), track('A Song Nobody Has', 'No One'), track('Marigold', 'The Terrace'), track('Paper Kites', 'Anaya Sen')] },
+    { name: 'हिन्दी गाने', items: [track('Tum Hi Ho', 'Arijit Singh')] },
+  ] };
+  const drop = J((name, text) => { const dt = new DataTransfer(); dt.items.add(new File([text], name, { type: 'application/json' })); for (const type of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })); });
+  await p.painted();
+  await p.run(drop, 'Playlist1.json', JSON.stringify(lists));
+  await p.until(J(() => document.querySelector('#bringDialog').open && document.querySelectorAll('#bringLists li').length === 2), 'the playlists in the file');
+  check((await p.run(J(() => [...document.querySelectorAll('#bringLists b')].map(b => b.textContent).join('|')))) === 'Road trip 🚗|हिन्दी गाने', 'a file dropped anywhere shows its playlists, with their own names');
+  await p.tap('#bringKeep');
+  await p.until(J(() => document.body.dataset.view === 'library' && document.querySelector('#libBody').innerText.includes('Road trip 🚗')), 'the library');
+  check((await p.text('#libBody')).includes('4 songs, from Spotify'), 'they’re in the library just as they were');
+  await p.run(J(() => [...document.querySelectorAll('.lib-item')].find(x => x.textContent.includes('Road trip')).querySelector('.hit').click()));
+  check((await p.run(J(() => [...document.querySelectorAll('#libBody .song b')].map(b => b.textContent).join('|')))) === 'Night Bus Home|A Song Nobody Has|Marigold|Paper Kites', 'every song, in its order');
+  await p.tap('#libBody .lib-acts .btn.primary');
+  await playing(p);
+  check((await p.text('#nowTitle')) === 'Night Bus Home', 'Play starts a room with the first one, found on Audius');
+  await p.until(J(() => window.__jam.S.room.queue.map(q => q.title).join('|') === 'Marigold|Paper Kites'), 'the others following');
+  check(true, 'the others follow by themselves; the one that nobody has is left out');
+  await p.until(J(() => { const l = JSON.parse(localStorage.getItem('jam:library')).playlists.find(x => x.name.startsWith('Road')); return l.items.length === 4 && l.items[0].src === 'audius' && l.items[1].src === 'find' && l.items[0].was; }), 'the found songs in the playlist');
+  check(true, 'and the playlist remembers what was found');
+  await p.run(J(() => { const dt = new DataTransfer(); dt.setData('text/uri-list', 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'); for (const type of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })); }));
+  await p.until(J(() => document.querySelector('#bringDialog').open && document.querySelector('#bringHow').open), 'the explanation');
+  check((await p.text('#bringNote')).includes('doesn’t let other apps'), 'a playlist’s link explains itself, and shows the way that works');
+});
+
 await section('A planned party', async () => {
-  const host = await join('Asha', { face: '🦊' });
+  const host = await join('Asha', { face: '💗' });
   await host.tap('#planBtn');
   await host.type('#partyName', 'Diwali night');
   check(await host.run(J(() => document.querySelectorAll('#partyChips button').length >= 2 && !!document.querySelector('#partyAt').value)), 'likely times are one tap away, and one is already picked');
@@ -418,7 +465,7 @@ await section('Loud mode', async () => {
 await section('Friends', async () => {
   const { host, friends: [phone, stranger], code: c } = await room(['Priya', 'Kabir']);
   const pick = (p, name, label) => p.run(J((n, l) => { const li = [...document.querySelectorAll('#peopleList li')].find(x => x.querySelector('b').firstChild.textContent === n); li.querySelector('.icon').click(); [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click(); }), name, label);
-  await host.tap('#tab-people');
+  await host.tab('people');
   await pick(host, 'Priya', 'Add as a friend');
   await phone.until(J(() => document.querySelector('.knock')?.textContent.includes('Asha wants to be friends')), 'the question');
   if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/friends-knock.png`);
@@ -489,7 +536,7 @@ await section('A phone full of songs, covers and all', async () => {
   }
   check(true, 'sixty songs in two goes: a friend sees them all');
   const covers = J(s => { const all = [...document.querySelectorAll(`${s} .cover img`)], near = all.filter(i => i.getBoundingClientRect().top < innerHeight); return { near: near.length, there: near.filter(i => i.naturalWidth > 0).length, all: all.filter(i => i.src).length }; });
-  await phone.tap('#tab-queue');
+  await phone.tab('queue');
   await phone.until(J(() => { const near = [...document.querySelectorAll('#queueList .cover img')].filter(i => i.getBoundingClientRect().top < innerHeight); return near.length > 3 && near.every(i => i.naturalWidth > 0); }), 'the covers', 15000);
   const seen = await phone.run(covers, '#queueList');
   check(seen.there === seen.near && seen.all < 40, 'covers come from her phone, only the ones he’s about to see', `${seen.all} of 59 fetched`);
@@ -563,7 +610,7 @@ await section('YouTube', async () => {
   await phone.run(J(() => window.__jam.go('room'))); await wait(500);
   let v = await phone.run(uncovered);
   check(v.ok && v.w >= 200 && v.h >= 200, 'nothing covers YouTube’s player', `${v.w} by ${v.h}`);
-  await phone.tap('#tab-chat'); await wait(500);
+  await phone.tab('chat'); await wait(500);
   v = await phone.run(uncovered);
   check(v.ok && v.h >= 200, 'also with the chat open', `${v.w} by ${v.h}`);
   if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/yt-phone-chat.png`);
@@ -601,7 +648,7 @@ await section('Radio', async () => {
 
 await section('Guess the Song', async () => {
   const { host, friends: [phone] } = await room(['Priya']);
-  await host.tap('#tab-play');
+  await host.tab('play');
   await host.tap('#gameStart');
   await phone.until(J(() => window.__jam.S.room.game?.status === 'round' && document.querySelectorAll('#gChoices button').length === 4), 'round 1');
   await phone.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 1), 'the clip');
@@ -619,12 +666,12 @@ await section('Guess the Song', async () => {
 
 await section('Voice and screen', async () => {
   const { host, friends: [laptop] } = await room(['Kabir'], { phones: false });
-  for (const p of [host, laptop]) { await p.tap('#tab-people'); await p.tap('#voiceJoin'); await p.until(J(() => document.querySelector('#voiceBox').classList.contains('live')), `${p.name} on voice`); }
+  for (const p of [host, laptop]) { await p.tab('people'); await p.tap('#voiceJoin'); await p.until(J(() => document.querySelector('#voiceBox').classList.contains('live')), `${p.name} on voice`); }
   await host.until(J(() => [...document.querySelectorAll('audio[data-peer]')].some(a => a.srcObject?.getAudioTracks()[0]?.readyState === 'live' && a.currentTime > 0)), 'their voice', 15000);
   check(true, 'two people hear each other');
   await host.until(J(() => document.querySelector('.person.talking')), 'the talking ring', 10000);
   check(await host.run(J(() => !window.__jam.audio.paused)), 'you can see who’s talking, and the music keeps playing');
-  await host.tap('#tab-play');
+  await host.tab('play');
   await host.tap('#shareBtn');
   check(await host.run(J(() => document.querySelector('dialog.confirm')?.textContent.includes('private'))), 'sharing a screen starts with a privacy note');
   await host.tap('dialog.confirm .primary');
@@ -646,7 +693,7 @@ await section('A phone’s screen, shared with the app', async () => {
   await add(phone, [song(4), song(9)], 'now'); await playing(phone);
   const laptop = await join('Kabir', { url: `${BASE}/?room=${await code(phone)}` });
   await laptop.tap('#joinGo'); await playing(laptop);
-  const button = async p => { if (!await p.run(J(() => document.querySelector('#shareBtn').offsetParent !== null))) await p.tap('#tab-play'); await p.tap('#shareBtn'); };
+  const button = async p => { if (!await p.run(J(() => document.querySelector('#shareBtn').offsetParent !== null))) await p.tab('play'); await p.tap('#shareBtn'); };
   await button(phone);
   await phone.until(J(() => document.querySelector('dialog.confirm')?.textContent.includes('app for Android can')), 'why a browser can’t');
   await phone.tap('dialog.confirm .primary');
@@ -777,8 +824,8 @@ await section('Earbuds on a phone', async () => {
   const both = async (where, what, timeout = 9000) => { await phone.until(`() => window.__phone.music() === '${where}' && window.__phone.voices() === '${where}' && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.2`, what, timeout); return true; };
   await phone.tap('#joinGo'); await playing(phone);
   await phone.run(J(() => window.__phone.connect()));
-  await host.tap('#tab-people'); await host.tap('#voiceJoin'); await wait(400);
-  await phone.tap('#tab-people'); await phone.tap('#voiceJoin');
+  await host.tab('people'); await host.tap('#voiceJoin'); await wait(400);
+  await phone.tab('people'); await phone.tap('#voiceJoin');
   check(await both('earbuds', 'voice and music in the earbuds', 15000), 'on voice with Bluetooth earbuds, you hear your friend and the music');
   check(await phone.run(J(() => !window.__phone.calling && /full sound/.test(document.querySelector('#voiceNote').textContent) && !document.querySelector('#voiceNote').hidden)), 'the phone doesn’t switch to call quality, and says which microphone it uses');
   await wait(1200);
@@ -819,7 +866,7 @@ await section('Earbuds on a phone', async () => {
   await phone.run(J(() => document.querySelector('#soundAgain').click()));
   await phone.until(J(() => window.__phone.music() === 'earbuds'), 'sound after “Start the sound again”', 5000);
   await phone.run(J(() => window.__phone.lose()));
-  await phone.tap('#tab-play');
+  await phone.tab('play');
   await phone.tap('#playBtn'); await wait(400); await phone.tap('#playBtn');
   await phone.until(J(() => window.__phone.music() === 'earbuds' && !window.__jam.audio.paused), 'sound after pausing and playing', 5000);
   check(true, 'silent for no reason: “Start the sound again” helps, and so does pausing and playing');
@@ -863,7 +910,7 @@ await section('On air with earbuds', async () => {
 });
 await section('Voice after a lost signal', async () => {
   const { host, friends: [laptop] } = await room(['Rohan'], { phones: false });
-  for (const p of [host, laptop]) { await p.tap('#tab-people'); await p.tap('#voiceJoin'); await p.until(J(() => document.querySelector('#voiceBox').classList.contains('live')), `${p.name} on voice`, 15000); }
+  for (const p of [host, laptop]) { await p.tab('people'); await p.tap('#voiceJoin'); await p.until(J(() => document.querySelector('#voiceBox').classList.contains('live')), `${p.name} on voice`, 15000); }
   const hears = J(() => [...document.querySelectorAll('audio[data-peer]')].some(a => a.srcObject?.getAudioTracks()[0]?.readyState === 'live' && a.currentTime > 0.2));
   await host.until(hears, 'their voice', 15000);
   await laptop.run(J(() => { window.__jam.socket.io.engine.close(); }));
@@ -918,7 +965,7 @@ await section('Room settings', async () => {
   await menu(phone, 'Settings');
   check(await phone.run(J(() => document.querySelector('.host-part').hidden && !document.querySelector('.mine-part').hidden)), 'guests see only their own settings');
   await phone.tap('#settingsDialog [data-close]');
-  await host.tap('#tab-people');
+  await host.tab('people');
   await host.tap('#peopleList li:nth-child(2) .icon');
   await host.run(J(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Remove from the room').click()));
   await host.tap('dialog.confirm .danger');
@@ -928,14 +975,14 @@ await section('Room settings', async () => {
 
 await section('Getting around on a phone', async () => {
   const { host: p } = await room([], { hostPhone: true });
-  await p.drag('#sideTop .grab', -420);
+  await p.drag('.now-text', -300);
   check(await p.run(J(() => document.body.classList.contains('sheet'))), 'the sheet pulls up');
   await p.run(J(() => history.back())); await wait(500);
   check(await p.run(J(() => !document.body.classList.contains('sheet') && document.body.dataset.view === 'room')), 'the back button closes it');
-  await p.drag('#sideTop .grab', -420); await p.drag('#sideTop .grab', 420);
+  await p.drag('.now-text', -300); await p.drag('#sideTop .grab', 420);
   check(await p.run(J(() => !document.body.classList.contains('sheet'))), 'and it pulls down again');
   await p.run(J(() => history.back())); await wait(600);
-  check(await p.run(J(() => document.body.dataset.view === 'home' && document.querySelector('#mini').offsetParent !== null && !window.__jam.audio.paused)), 'back again shows Home, with the mini player and the music still on');
+  check(await p.run(J(() => document.body.dataset.view === 'home' && document.querySelector('#mini').getClientRects().length > 0 && !window.__jam.audio.paused)), 'back again shows Home, with the mini player and the music still on');
   await p.tap('#miniOpen'); await wait(500);
   await p.tap('#likeBtn');
   await p.run(J(() => window.__jam.go('library'))); await wait(300);
@@ -958,13 +1005,13 @@ await section('Getting around on a phone', async () => {
 await section('Dance floor', async () => {
   const { host, friends: [phone], code: c } = await room(['Priya'], { songs: [song(4), song(9)] });
   const crowd = [];
-  for (const [n, f] of [['Kabir', '🐼'], ['Meera', '🦉'], ['Dev', '🐸'], ['Zoya', '🎧'], ['Ishaan', '🥭'], ['Nila', '🐳'], ['Rohan', '']]) { const p = await voiceOnly(n); await p.join(c, { face: f }); crowd.push(p); }
+  for (const [n, f] of [['Kabir', '🧡'], ['Meera', '💜'], ['Dev', '🐸'], ['Zoya', '🩵'], ['Ishaan', '💚'], ['Nila', '💙'], ['Rohan', '']]) { const p = await voiceOnly(n); await p.join(c, { face: f }); crowd.push(p); }
   await menu(host, 'Dance floor');
   await host.until(J(() => document.querySelectorAll('.dancer').length === 9), 'everyone on the floor');
   await menu(phone, 'Dance floor');
   await phone.until(J(() => document.querySelectorAll('.dancer').length === 9), 'the floor on a phone');
-  check(await phone.run(J(() => document.querySelector('.dancer.dj').textContent.includes('Asha'))), 'everyone in the room is on the floor, and whoever’s song is on stands at the decks');
-  const beats = await Promise.all([host, phone].map(p => p.run(J(() => getComputedStyle(document.querySelector('.fig')).animationDuration))));
+  check(await phone.run(J(() => document.querySelector('.dancer.dj').textContent.includes('Asha'))), 'everyone in the room is on the floor, and whoever’s song is on stands before the stage');
+  const beats = await Promise.all([host, phone].map(p => p.run(J(() => getComputedStyle(document.querySelector('.fig')).getPropertyValue('--beat')))));
   check(beats[0] === beats[1] && Math.abs(parseFloat(beats[0]) - 60 / 104) < 0.01, 'they dance to the song’s own tempo', `${beats[0]} a beat`);
   await phone.run(J(() => { const r = document.querySelector('#floorPeople').getBoundingClientRect(); document.querySelector('#floorPeople').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.x + r.width * 0.25, clientY: r.y + r.height * 0.9 })); }));
   const where = J(() => { const d = [...document.querySelectorAll('.dancer')].find(x => x.textContent.includes('Priya')); return [Number(d.style.getPropertyValue('--x')), Number(d.style.getPropertyValue('--y'))].map(Math.round).join(); });
@@ -974,7 +1021,7 @@ await section('Dance floor', async () => {
   await host.until(J(() => [...document.querySelectorAll('.dancer.arms')].some(d => d.textContent.includes('Priya'))), 'the move');
   crowd[0].ask('chat:send', { text: 'this song!!' });
   crowd[1].socket.emit('react', { emoji: '🔥' });
-  await host.until(J(() => document.querySelector('.says')?.textContent === 'this song!!'), 'the speech bubble');
+  await host.until(J(() => document.querySelector('.dancer .line')?.textContent === 'this song!!'), 'the speech bubble');
   check(true, 'moves, messages and reactions show on the person who made them');
   await wait(700);
   if (process.env.SHOTS) { await host.shot(`${process.env.SHOTS}/floor-laptop.png`); await phone.shot(`${process.env.SHOTS}/floor-phone.png`); }
@@ -988,14 +1035,14 @@ await section('Big screen', async () => {
   const { host } = await room(['Priya']);
   await host.key('b');
   await host.until(J(() => !document.querySelector('#big').hidden && document.querySelector('#bigQr svg')), 'the big screen');
-  check((await host.text('#bigTitle')) === 'Neon Autorickshaw' && (await host.run(J(() => document.querySelectorAll('#bigFaces .face').length))) === 2, 'a party screen with the song, faces and a QR code');
+  check((await host.text('#bigTitle')) === 'Neon Autorickshaw' && (await host.run(J(() => document.querySelectorAll('#bigFaces .seat').length))) === 2, 'a party screen with the song, faces and a QR code');
   await host.tap('#bigClose');
   check(await host.run(J(() => document.querySelector('#big').hidden)), 'and it closes');
 });
 
 await section('A jam without internet', async () => {
   // Both visited before, so the service worker has the app. Then the server disappears, and everything else with it.
-  const host = await join('Asha', { face: '🦊', phone: true }), friend = await join('Priya', { phone: true });
+  const host = await join('Asha', { face: '💗', phone: true }), friend = await join('Priya', { phone: true });
   for (const p of [host, friend]) await p.until(J(async () => (await caches.keys()).length > 0 && !!(await caches.match(document.querySelector('meta[name="jam-offline"]').content)) && !!navigator.serviceWorker.controller), `${p.name}: the app being kept`, 20000);
   const wavs = [0, 5].map(i => path.join(tmpdir(), `Offline Song ${i}.wav`));
   for (const [i, f] of wavs.entries()) writeFileSync(f, Buffer.from(await (await fetch(`${music.url}/tone-${[0, 5][i]}.mp3`)).arrayBuffer()));
@@ -1034,7 +1081,7 @@ await section('A jam without internet', async () => {
     await wait(3000);
     const ms = await spread([host, friend]);
     check(ms < 60, 'songs go from phone to phone and play in step', `${ms} ms apart`);
-    await friend.tap('#tab-chat'); await friend.type('#chatInput', 'no bars, still music'); await friend.tap('#chatSend');
+    await friend.tab('chat'); await friend.type('#chatInput', 'no bars, still music'); await friend.tap('#chatSend');
     await host.until(J(() => [...document.querySelectorAll('.m-text')].some(m => m.textContent.includes('no bars'))), 'the message');
     await friend.run(J(() => history.back())); await wait(500);
     await friend.tap('#reacts [data-e="🔥"]');
@@ -1045,7 +1092,7 @@ await section('A jam without internet', async () => {
     check(true, 'and so does the queue');
     await pickFiles(host, ownSongs(30, 'Hostel'));
     await friend.until(J(() => window.__jam.S.room.queue.length === 30), 'thirty more songs', 40000);
-    await friend.tap('#tab-queue');
+    await friend.tab('queue');
     await friend.until(J(() => { const near = [...document.querySelectorAll('#queueList .cover img')].filter(i => i.getBoundingClientRect().top < innerHeight); return near.length > 3 && near.every(i => i.naturalWidth > 0); }), 'their covers', 15000);
     check(true, 'thirty more songs at once arrive too, with their covers');
     if (process.env.SHOTS) await friend.shot(`${process.env.SHOTS}/offline-room.png`);

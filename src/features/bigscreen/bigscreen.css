@@ -1,15 +1,16 @@
-/* For a TV or a laptop at a party: readable from the sofa, with a code friends can scan to add songs. */
-.tv { position: fixed; inset: 0; z-index: 200; background: var(--sleeve); display: grid; grid-template-rows: minmax(0, 1fr) auto auto; padding: 4.5vmin 5vmin 4vmin; gap: 3vmin; }
-.big-main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5vmin; align-items: center; min-height: 0; } .big-main .cover { width: min(58dvh, 40vw); box-shadow: 0 3vmin 8vmin rgb(0 0 0 / .35); }
-.big-text h2 { font-size: clamp(2.6rem, 9.5vmin, 9rem); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .06em; } .big-text p { font-size: clamp(1.2rem, 3.6vmin, 3rem); color: var(--muted); margin-top: 2vmin; }
-.big-line { position: relative; height: 7vmin; margin: 0 -5vmin; } .big-line::before, .big-line i { content: ''; position: absolute; left: 0; top: calc(50% - .5vmin); height: 1vmin; } .big-line::before { right: 0; background: color-mix(in oklab, var(--text) 16%, transparent); } .big-line i { width: calc(var(--p) * 100%); background: var(--accent); transition: width .26s linear; }
-#bigFaces { position: absolute; top: 50%; left: clamp(8vmin, calc(var(--p) * 100%), calc(100% - 8vmin)); transform: translate(-50%, -50%); display: flex; transition: left .26s linear; } #bigFaces .face { width: 6.4vmin !important; height: 6.4vmin !important; font-size: 3.5vmin !important; box-shadow: 0 0 0 .7vmin var(--sleeve); } #bigFaces .face + .face { margin-left: -1.6vmin; }
-.big-foot { display: flex; align-items: center; gap: 3vmin; min-width: 0; } .big-qr { width: 17vmin; background: #fff; border-radius: 1.2vmin; padding: 1.1vmin; flex: none; } .big-qr svg { display: block; width: 100%; height: auto; }
-.big-join { display: grid; flex: none; font-size: clamp(1rem, 2.4vmin, 2rem); } .big-join span { font-stretch: 75%; font-weight: 800; font-size: 6vmin; line-height: 1.05; letter-spacing: .05em; }
-.big-next { flex: 1; min-width: 0; display: grid; gap: 1vmin; font-size: clamp(1rem, 2.4vmin, 2rem); } .big-next div { display: flex; gap: 1.4vmin; align-items: center; min-width: 0; } .big-next .cover { width: 5.6vmin; } .big-next small { color: var(--muted); font-size: .8em; }
-.big-chat { width: 30%; display: grid; gap: .8vmin; font-size: clamp(1rem, 2.3vmin, 1.9rem); align-content: end; } .big-chat p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.big-x { position: absolute; right: 1.5vmin; top: 1.5vmin; opacity: .5; } .big-x:hover, .big-x:focus-visible { opacity: 1; }
-@media (max-aspect-ratio: 1/1) { .big-main { grid-template-columns: minmax(0, 1fr); align-content: center; } .big-main .cover { width: min(70vw, 44dvh); } .big-chat, .big-next { display: none; } }
+/* For a TV or a laptop at a party: the hall fills it, readable from the sofa, with a code friends can scan to add songs. */
+.tv { position: fixed; inset: 0; z-index: 200; background: #000; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.tv[hidden] { display: none; }
+.big-hall { position: relative; min-height: 0; display: flex; padding-top: 2vmin; }
+.tv .says p { font-size: clamp(1.1rem, 2.6vmin, 2.2rem); max-width: min(80cqw, 34em); padding: .5em .9em .55em; border-radius: 1.2em; }
+.big-foot { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; gap: 4vmin; padding: 1.5vmin 5vmin 5vmin; min-width: 0; }
+.big-text { flex: 1; min-width: 0; } .big-text h2 { font-size: clamp(1.8rem, 6.6vmin, 6.5rem); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .08em; } .big-text p { font-size: clamp(1.1rem, 3vmin, 2.6rem); color: var(--muted); margin-top: .5vmin; }
+.big-next { display: flex; gap: 3vmin; margin-top: 2vmin; font-size: clamp(.95rem, 2.2vmin, 1.8rem); font-weight: 600; } .big-next div { display: flex; gap: 1.4vmin; align-items: center; min-width: 0; } .big-next .cover { width: 6vmin; border-radius: 1.4vmin; } .big-next small { color: var(--muted); font-size: .84em; }
+.big-join { display: flex; align-items: center; gap: 2.4vmin; flex: none; text-align: right; } .big-join > span { display: grid; } .big-join b { font-size: clamp(1rem, 2.3vmin, 1.9rem); font-weight: 650; } .big-join .led { font-size: clamp(1.8rem, 6vmin, 5.4rem); line-height: 1.05; }
+.big-qr { width: 19vmin; background: #fff; border-radius: 2.4vmin; padding: 1.3vmin; flex: none; } .big-qr svg { display: block; width: 100%; height: auto; }
+.big-line { position: absolute; left: 5vmin; right: 5vmin; bottom: 2.4vmin; height: .8vmin; border-radius: 1vmin; background: rgb(255 255 255 / .2); overflow: hidden; } .big-line i { display: block; height: 100%; width: 100%; border-radius: inherit; background: #fff; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform .26s linear; }
+.big-x { position: absolute; z-index: 5; right: 2vmin; top: 2vmin; opacity: .5; background: rgb(0 0 0 / .5); } .big-x:hover, .big-x:focus-visible { opacity: 1; }
+@media (max-aspect-ratio: 1/1) { .big-next { display: none; } .big-foot { flex-direction: column; align-items: stretch; gap: 2vmin; } .big-join { justify-content: space-between; text-align: left; } .big-qr { width: 24vmin; } }
 /* With a YouTube video the player itself fills the space; nothing is drawn over it. */
-body.big-on.watching .tv { display: none; } body.big-on.watching .room { display: flex !important; } body.big-on.watching .view > section.room { position: fixed !important; inset: 0 !important; width: auto !important; z-index: 200; padding: 2vmin 3vmin !important; }
-body.big-on.watching .room .now { max-width: none; } body.big-on.watching .yt { height: min(82dvh, 53vw); width: auto; margin: auto; max-width: 100%; } body.big-on.watching :is(.next-strip, .now-foot, .controls, .now-tag) { display: none; }
+body.big-on.watching .tv { display: none; } body.big-on.watching :is(.nav, .side, .mini, .controls, .now-foot, .room-bar .btn) { display: none !important; }
+body.big-on.watching .app { display: block; } body.big-on.watching .view { height: 100dvh; }

@@ -1,0 +1,26 @@
+<dialog id="bringDialog" aria-labelledby="bringTitle">
+  <div class="dlg-head"><h2 id="bringTitle">Bring your playlists</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <p class="bring-note" id="bringNote" role="status" hidden></p>
+    <div class="bring-start" id="bringStart">
+      <button type="button" class="bring-drop" id="bringPick"><svg class="i"><use href="#i-drop"/></svg><b>Choose the file</b><span>Spotify’s zip, or any playlist file. On a computer you can drop it anywhere on Humtaal.</span></button>
+      <details class="fold" id="bringHow"><summary>Get your playlists out of Spotify<svg class="i s"><use href="#i-down"/></svg></summary>
+        <ol class="steps">
+          <li>Open <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">your privacy page on Spotify</a> and sign in.</li>
+          <li>Go to “Download your data”, leave only “Account data” ticked and ask for it.</li>
+          <li>Within a few days Spotify sends you an email with a zip file. Choose it here: all your playlists come along, with their names and their order.</li>
+        </ol></details>
+      <details class="fold" id="bringPaste"><summary>Paste a list of songs<svg class="i s"><use href="#i-down"/></svg></summary>
+        <div class="bring-paste"><label class="sr" for="bringText">Songs, one on each line</label><textarea id="bringText" rows="5" placeholder="Tum Hi Ho - Arijit Singh&#10;Kesariya - Pritam"></textarea><button type="button" class="btn" id="bringRead">Use this list</button></div></details>
+    </div>
+    <div class="bring-found" id="bringFound" hidden>
+      <p id="bringSum"></p>
+      <ul class="bring-lists" id="bringLists"></ul>
+      <p class="muted" id="bringWhere"></p>
+      <button type="button" class="btn primary big" id="bringKeep">Keep them</button>
+      <button type="button" class="btn big" id="bringPlay">Keep it and play</button>
+    </div>
+  </div>
+  <input type="file" id="bringFile" accept=".zip,.json,.csv,.tsv,.txt,.m3u,.m3u8,application/zip,application/json,text/csv,text/plain" multiple hidden aria-hidden="true" tabindex="-1">
+</dialog>
+<div class="drop-here" id="dropHere" aria-hidden="true" hidden><p><svg class="i"><use href="#i-drop"/></svg><b class="poster">Drop it on the big screen</b><span>A playlist, a link, or songs from this computer</span></p></div>

@@ -1,14 +1,15 @@
 // Home: start or join a room, rooms you know, open rooms, and shelves of music that starts with one tap.
-// Listens: app:ready, view:change, room:entered, room:left, room:error, me:change
+// Listens: app:ready, view:change, room:entered, room:left, room:error, me:change, start:open, render, engine:change
 import './home.css';
-import { $, btn, el } from '../../ui/dom.js';
+import { $, btn, dialogSetup, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S } from '../../core/state.js';
+import { S, people } from '../../core/state.js';
 import { configReady } from '../../core/config.js';
 import { mayJoin } from '../../core/account.js';
 import { socket } from '../../core/socket.js';
-import { currentView } from '../../core/views.js';
-import { cover } from '../../ui/art.js';
+import { currentView, go } from '../../core/views.js';
+import { hallPic } from '../../ui/hall-pic.js';
+import { nowPlaying } from '../../engine/index.js';
 import { face } from '../../ui/faces.js';
 import { recentRooms } from '../../utils/storage.js';
 import { isAndroid, roomCodeIn } from '../../utils/links.js';
@@ -21,16 +22,31 @@ import { partyFor } from '../party/store.js';
 const say = text => { $('#homeError').textContent = text; };
 
 // ---------- start and join ----------
-$('#startBtn').onclick = () => { say(''); $('#startBtn').disabled = true; emit('room:create', {}); };
-$('#codeForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const v = $('#codeInput').value;
-  const code = roomCodeIn(v) || v.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 6) { say('Room codes have 6 letters and numbers.'); return $('#codeInput').focus(); }
-  say('');
-  emit('join:open', code);
-});
-$('#codeInput').addEventListener('input', () => { const c = roomCodeIn($('#codeInput').value); if (c) $('#codeInput').value = c; });
+const startRoom = () => { say(''); $('#startBtn').disabled = true; emit('room:create', {}); };
+$('#startBtn').onclick = startRoom;
+/** Both places for a code: on Home and behind the plus. */
+function codeField(form, input, wrong) {
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = input.value, code = roomCodeIn(v) || v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 6) { wrong('Room codes have 6 letters and numbers.'); return input.focus(); }
+    wrong('');
+    start.close();
+    emit('join:open', code);
+  });
+  input.addEventListener('input', () => { const c = roomCodeIn(input.value); if (c) input.value = c; });
+}
+const start = dialogSetup($('#startDialog'));
+codeField($('#codeForm'), $('#codeInput'), say);
+codeField($('#startCode'), $('#startCodeInput'), text => { $('#startError').textContent = text; });
+const WAYS = [
+  ['room', 'Start a room', 'Friends walk in with your link', startRoom],
+  ['calendar', 'Plan a party', 'Everybody gets a pass and a countdown', () => emit('party:plan')],
+  ['drop', 'Bring your playlists', 'From Spotify or any list of songs', () => emit('bring:open')],
+  ['radio', 'No internet', 'Jam over a phone’s hotspot', () => $('#offlineBtn').click()],
+];
+$('#ways').append(...WAYS.map(([ic, name, line, run]) => el('li', 'way', el('span', 'badge', icon(ic)), el('span', 'grow', el('b', null, name), el('span', null, line)), btn('hit', '', () => { start.close(); run(); }, { aria: name }))));
+on('start:open', () => { $('#startError').textContent = ''; $('#startCodeInput').value = ''; start.showModal(); });
 const ready = () => { $('#startBtn').disabled = false; };
 on('room:entered', ready);
 on('room:error', ({ message, code }) => { ready(); if (!code) say(message); });
@@ -89,60 +105,71 @@ function drawYours() {
 }
 
 // ---------- rooms ----------
-function roomCard({ code, name, line, art, title }) {
-  return el('li', 'room-card', cover({ title: title || name, author: name, art }), el('span', 'grow', el('b', 'cut', name), el('span', 'cut', line)), btn('hit', '', () => emit('join:open', code), { aria: `Go to ${name}` }));
+const inside = new Map(); // code -> what we last heard about that room
+/** A room as a small hall in the colours of what plays there. */
+function posterCard({ code, name, line, now, live }) {
+  const li = el('li', 'poster-card');
+  li.append(hallPic(now || { title: name, author: name }), live ? el('span', 'led on-now', 'LIVE') : '', el('span', 'what', el('b', null, name), el('span', 'cut', line)), btn('hit', '', () => emit('join:open', code), { aria: `Go to ${name}` }));
+  return li;
 }
 function drawRecent() {
-  const list = recentRooms().filter(r => r.code !== S.roomCode && !partyFor(r.code)).slice(0, 4);
+  const list = recentRooms().filter(r => r.code !== S.roomCode && !partyFor(r.code)).slice(0, 6);
   $('#roomsShelf').hidden = !list.length;
-  $('#roomCards').replaceChildren(...list.map(r => roomCard({ ...r, name: r.name || r.code, line: `Code ${r.code}` })));
+  $('#roomCards').replaceChildren(...list.map(r => { const p = inside.get(r.code); return posterCard({ code: r.code, name: r.name || r.code, line: p ? lineOf(p) : `Code ${r.code}`, now: p?.now, live: p?.people > 0 && !!p.now }); }));
   // Ask who's there now, so the card says something useful.
   for (const r of list) socket.timeout(5000).emit('room:peek', { code: r.code }, (err, p) => {
     if (err || !p?.ok) return;
     const i = list.indexOf(r), old = $('#roomCards').children[i];
     if (!old) return;
-    if (!p.exists) { old.querySelector('.grow span').textContent = 'This room has ended'; return; }
-    old.replaceWith(roomCard({ code: r.code, name: p.name, art: p.now?.art, title: p.now?.title, line: p.people ? `${p.people} listening${p.now ? `, ${p.now.title}` : ''}` : p.now ? `Last played ${p.now.title}` : 'Nobody here yet' }));
+    if (!p.exists) { inside.delete(r.code); old.querySelector('.what span').textContent = 'This room has ended'; return drawBill(); }
+    inside.set(r.code, { ...p, code: r.code, mine: true });
+    old.replaceWith(posterCard({ code: r.code, name: p.name, now: p.now, line: lineOf(p), live: p.people > 0 && !!p.now }));
+    drawBill();
   });
 }
-let liveTimer;
+const lineOf = p => (p.people ? `${p.people} listening${p.now ? `, ${p.now.title}` : ''}` : p.now ? `Last played ${p.now.title}` : 'Nobody here yet');
+let liveTimer, open = [];
 function drawLive() {
   clearTimeout(liveTimer);
   if (currentView() !== 'home' || document.hidden) return;
   liveTimer = setTimeout(drawLive, 30000);
   if (!socket.connected) return;
   socket.timeout(6000).emit('rooms:live', {}, (err, r) => {
-    const list = (!err && r?.rooms || []).filter(x => x.code !== S.roomCode);
+    const list = open = (!err && r?.rooms || []).filter(x => x.code !== S.roomCode);
     $('#liveShelf').hidden = !list.length;
-    if (changed('live', list.map(x => [x.code, x.onAir, x.people, x.now?.title, x.name]))) $('#liveCards').replaceChildren(...list.map(x => roomCard({ code: x.code, name: x.name, art: x.now?.art, title: x.now?.title, line: `${x.onAir ? 'On air, ' : ''}${x.people} listening${x.now ? `, ${x.now.title}` : ''}` })));
+    if (changed('live', list.map(x => [x.code, x.onAir, x.people, x.now?.title, x.name]))) $('#liveCards').replaceChildren(...list.map(x => posterCard({ code: x.code, name: x.name, now: x.now, live: true, line: `${x.onAir ? 'On air, ' : ''}${x.people} listening${x.now ? `, ${x.now.title}` : ''}` })));
+    drawBill();
   });
 }
 
-// ---------- the hero: friends on one line ----------
-const RIDERS = [['🦊', 'Asha', 'Asha’s phone is locked. Still playing.'], ['🐼', 'Kabir', 'Kabir is on the train.'], ['🦉', 'Meera', 'Meera lost signal for a moment.'], ['🎧', 'Dev', 'Dev is on his laptop.']];
-let heroTimer;
-function hero() {
-  clearInterval(heroTimer);
+// ---------- tonight's bill: your room, or the fullest one you could walk into, or what Humtaal is ----------
+function drawBill() {
+  if (currentView() !== 'home') return;
+  const box = $('#tonight'), wide = matchMedia('(min-width: 900px)').matches, m = S.room && nowPlaying();
+  const best = S.room ? { code: S.roomCode, name: S.room.name, now: m && !m.hidden ? m : null, people: people().length, faces: people() } : [...inside.values(), ...open].filter(p => p.people > 0 && p.now).sort((a, b) => !!b.mine - !!a.mine || b.people - a.people)[0];
+  box.hidden = !best;
+  $('#hero').hidden = !!best;
+  if (!best) return hero(wide);
+  if (!changed('bill', [best.code, best.name, best.now?.title, best.now?.art, best.people, !!S.room, wide, best.faces?.map(f => [f.pid, f.face])])) return;
+  const text = best.now ? `${best.now.title}${best.now.author ? `, ${best.now.author}` : ''}` : 'Pick the first song', n = best.people;
+  const who = S.room ? (n === 1 ? 'Just you so far' : `You and ${n - 1} ${n === 2 ? 'friend' : 'friends'}`) : `${n} listening`;
+  box.replaceChildren(hallPic(best.now || { title: best.name, author: best.name }, { wide, big: true }), el('span', 'led on-now', 'LIVE'),
+    el('div', 'bill-text', el('h2', 'poster', best.name), el('div', 'who', best.faces ? el('span', 'pack', ...best.faces.slice(0, 5).map(u => face(u, 34))) : '', el('span', 'cut', `${who}. ${text}`)), el('span', 'btn primary big', S.room ? 'Back to the show' : 'Walk in')),
+    btn('hit', '', () => (S.room ? go('room', { focus: true }) : emit('join:open', best.code)), { aria: S.room ? `Back to ${best.name}` : `Walk into ${best.name}` }));
+}
+on('render', drawBill);
+on('engine:change', drawBill);
+matchMedia('(min-width: 900px)').addEventListener('change', drawBill);
+function hero(wide) {
   const known = recentRooms().length > 0 && mayJoin();
-  $('#hero').hidden = known;
-  if (known || currentView() !== 'home') return;
-  const box = $('#heroLine');
-  if (!box.childElementCount) {
-    box.append(el('i', 'done'), ...RIDERS.map(([f, name], i) => { const r = el('span', 'rider', face({ face: f, name, pid: name + i })); r.style.setProperty('--i', i); return r; }), el('span', 'say', RIDERS[0][2]));
-  }
-  let t = 0;
-  const riders = [...box.querySelectorAll('.rider')], line = box.querySelector('.say');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('calm');
-  const step = () => {
-    box.style.setProperty('--x', (26 + ((t * 0.55) % 62)) / 100);
-    const act = Math.floor(t / 14) % RIDERS.length, lost = act === 2 && t % 14 < 7;
-    line.textContent = act === 2 ? (lost ? RIDERS[2][2] : 'Meera is back, in the right spot.') : RIDERS[act][2];
-    riders[2].classList.toggle('lost', lost);
-    riders[2].style.setProperty('--lag', lost ? '-120px' : '0px');
-    t++;
-  };
-  step();
-  if (!calm) heroTimer = setInterval(step, 260);
+  setText($('#heroTitle'), known ? 'The stage is yours' : 'Same song, same second, every phone');
+  setText($('#heroText'), known ? 'Start a room, send the link, and everyone hears it at the same second.' : 'Start a room and send the link. Everyone hears the same beat, and it keeps playing with the phone locked.');
+  if (!changed('hero', wide)) return;
+  $('#hero .hall-pic')?.remove();
+  const pic = hallPic({ title: 'Humtaal', author: 'humtaal' }, { wide });
+  pic.style.setProperty('--a', '#1cc7d6'); pic.style.setProperty('--b', '#ffb14d');
+  pic.querySelector('.cover').remove();
+  $('#hero').prepend(pic);
 }
 
 $('#signUpBtn').onclick = () => emit('account:open', { step: 'up' });
@@ -151,7 +178,9 @@ on('account:change', () => { ready(); if (currentView() === 'home') refresh(); }
 const drawMe = () => $('#homeMe').replaceChildren(face({ name: S.profile?.name || S.myName || '?', face: S.myFace, photo: S.profile?.photo, pid: S.myPid }, 38));
 $('#homeMe').onclick = () => emit('me:open');
 on('me:change', drawMe);
-function refresh() { if (currentView() !== 'home') return clearInterval(heroTimer); drawRecent(); drawLive(); drawYours(); hero(); }
+/** What to call it: people look in the morning, too. */
+const greeting = () => { const h = new Date().getHours(); setText($('#homeTitle'), h < 5 || h >= 17 ? 'Tonight' : h < 12 ? 'This morning' : 'This afternoon'); };
+function refresh() { if (currentView() !== 'home') return; greeting(); drawBill(); drawRecent(); drawLive(); drawYours(); }
 on('view:change', refresh);
 on('room:left', refresh);
 on('rooms:known', refresh);

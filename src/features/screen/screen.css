@@ -1,0 +1,6 @@
+.on-screen { display: grid; gap: .6rem; margin-bottom: 1.6rem; grid-template-columns: minmax(0, 1fr); } .on-screen[hidden] { display: none; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.screen-tile { position: relative; width: 100%; height: 104px; border-radius: 24px; overflow: hidden; background: #18181d center / cover; transition: transform .3s var(--ease); } .screen-tile:active { transform: scale(.97); }
+.screen-tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(rgb(0 0 0 / .35), rgb(0 0 0 / .84)); box-shadow: var(--rim); }
+.screen-tile .i { position: absolute; z-index: 1; left: .9rem; top: .8rem; } .screen-tile b { position: absolute; z-index: 1; left: .9rem; right: .6rem; bottom: .7rem; font-weight: 700; line-height: 1.15; }
+@media (hover: hover) { .screen-tile:hover::after { background: linear-gradient(rgb(0 0 0 / .2), rgb(0 0 0 / .76)); } }

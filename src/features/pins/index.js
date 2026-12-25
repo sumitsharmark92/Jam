@@ -1,12 +1,11 @@
 // Pins on the line: reactions and remarks sit at the second they were sent, and come back when the song gets there again.
-// Sends: nothing. Listens: render, engine:change, tick, chat:message, room:left
+// Sends: react:again ({ emoji, by }). Listens: render, engine:change, tick, chat:message, room:left
 import './pins.css';
 import { $, el, setText } from '../../ui/dom.js';
-import { on } from '../../core/bus.js';
+import { on, emit } from '../../core/bus.js';
 import { S, gameRunning } from '../../core/state.js';
 import { socket } from '../../core/socket.js';
 import { face } from '../../ui/faces.js';
-import { floatReaction } from '../../ui/effects.js';
 import { keyOf } from '../../utils/media.js';
 import { isPlaying, local, nowPlaying, position } from '../../engine/index.js';
 
@@ -66,7 +65,7 @@ function pass() {
   let floats = 0;
   for (const p of here) {
     if (p.id) { say(p); continue; }
-    for (let i = 0; i < Math.min(3, p.n) && floats < 6; i++, floats++) for (const layer of [$('#floats'), $('#bigFloats')]) if (layer?.offsetParent) setTimeout(() => floatReaction(layer, p.e, p.by || ''), i * 140);
+    if (floats++ < 4) emit('react:again', { emoji: p.e, by: p.by || '' }); // what people threw here before happens again
   }
 }
 

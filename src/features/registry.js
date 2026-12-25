@@ -5,6 +5,7 @@
 // and shell comes second (tabs and the mini player exist before features use them).
 import './room/index.js';
 import './shell/index.js';
+import './scene/index.js';
 import './stage/index.js';
 import './line/index.js';
 import './reactions/index.js';
@@ -16,6 +17,7 @@ import './home/index.js';
 import './party/index.js';
 import './search/index.js';
 import './library/index.js';
+import './bring/index.js';
 import './history/index.js';
 import './admin/index.js';
 import './me/index.js';
@@ -27,10 +29,12 @@ import './picks/index.js';
 import './chat/index.js';
 import './friends/index.js';
 import './people/index.js';
+import './row/index.js';
 import './voice/index.js';
 import './show/index.js';
 import './game/index.js';
 import './share/index.js';
+import './screen/index.js';
 import './loud/index.js';
 import './film/index.js';
 import './offline/index.js';

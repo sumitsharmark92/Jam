@@ -1,6 +1,6 @@
 // Every main screen at nine sizes: nothing may spill sideways, nothing important may be cut off, touch
 // targets must be big enough, and axe (an accessibility checker) must find nothing to fix.
-//   node tests/browser/screens.mjs [folder for pictures]      (WIDTHS=320,1024 checks only those)
+//   node tests/browser/screens.mjs [folder for pictures]      (WIDTHS=320,1024 checks only those; PORT=4340 … runs a second one beside it)
 import { mkdirSync, readFileSync } from 'node:fs';
 import { startChrome } from './chrome.mjs';
 import { startFakeMusic } from '../fake-music.mjs';
@@ -9,19 +9,19 @@ import { person, startServer, wait } from '../helpers.mjs';
 const out = process.argv[2] || '';
 if (out) mkdirSync(out, { recursive: true });
 const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
-const music = await startFakeMusic(4241);
-const server = await startServer(4240, { JAM_FAKE_MUSIC: music.url });
-const chrome = await startChrome({ port: 9377, headless: true });
-const BASE = 'http://localhost:4240';
+const PORT = Number(process.env.PORT) || 4240, BASE = `http://localhost:${PORT}`;
+const music = await startFakeMusic(PORT + 1);
+const server = await startServer(PORT, { JAM_FAKE_MUSIC: music.url });
+const chrome = await startChrome({ port: 5137 + PORT, headless: true });
 let failed = 0, passed = 0;
 const problems = [];
 const check = (ok, label, note) => { if (ok) passed++; else { failed++; problems.push(`${label}: ${note}`); console.log(`  FAIL ${label}: ${note}`); } };
 
 // A lively room for the pictures and layouts: long names, votes, chat, someone stopped, someone in their pocket.
 const host = person(BASE, 'Asha');
-const { state } = await host.create({ face: '🦊', roomName: 'Rooftop Sundays with everyone' });
+const { state } = await host.create({ face: '💗', roomName: 'Rooftop Sundays with everyone' });
 const guests = [];
-for (const [n, f] of [['Kabir', '🐼'], ['Meera Krishnamurthy', '🦉'], ['Dev', ''], ['Zoya', '🎧'], ['Ishaan', '🥭'], ['Nila', '🐳']]) { const g = person(BASE, n); await g.join(state.code, { face: f }); guests.push(g); }
+for (const [n, f] of [['Kabir', '🧡'], ['Meera Krishnamurthy', '💜'], ['Dev', ''], ['Zoya', '🩵'], ['Ishaan', '💚'], ['Nila', '💙']]) { const g = person(BASE, n); await g.join(state.code, { face: f }); guests.push(g); }
 const song = i => ({ src: 'audius', ref: `fake${i}` });
 await host.ask('room:settings', { repeat: 'one', approval: false });
 await host.ask('song:add', { track: song(4), mode: 'now' });
@@ -39,8 +39,8 @@ for (const [g, e] of [[0, '🔥'], [1, '🔥'], [2, '💃'], [3, '😭']]) { gue
 await guests[1].ask('chat:send', { text: 'this part, every single time, makes me want to move to the mountains and never come back', pin: { id: host.room.media.id, at: 6 } });
 // A planned party with a long name.
 const planner = person(BASE, 'Meera Krishnamurthy');
-const { state: party } = await planner.create({ face: '🦉', roomName: 'Priyanka’s thirtieth, on the rooftop', plan: { at: Date.now() + 3 * 86400000 + 4000000, tz: 'Asia/Kolkata' } });
-for (const [n, f] of [['Kabir', '🐼'], ['Zoya', '🎧'], ['Venkataraghavan', '🥭']]) { const g = person(BASE, n); await g.ask('room:rsvp', { code: party.code, name: n, face: f, clientId: g.clientId }); g.close(); }
+const { state: party } = await planner.create({ face: '💜', roomName: 'Priyanka’s thirtieth, on the rooftop', plan: { at: Date.now() + 3 * 86400000 + 4000000, tz: 'Asia/Kolkata' } });
+for (const [n, f] of [['Kabir', '🧡'], ['Zoya', '🩵'], ['Venkataraghavan', '💚']]) { const g = person(BASE, n); await g.ask('room:rsvp', { code: party.code, name: n, face: f, clientId: g.clientId }); g.close(); }
 await planner.ask('song:add', { tracks: [song(1), song(2)] });
 const partyLink = `${BASE}/?room=${party.code}&${planner.room.plan.link}`;
 
@@ -111,7 +111,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await audit(p, `${size} room`, { phone });
   if (w === 390 || w === 1440) await checkAxe(p, `${size} room`);
   for (const tab of ['chat', 'queue', 'people', 'play']) {
-    await p.tap(`#tab-${tab}`); await wait(500);
+    await p.tab(tab); await wait(500);
     await audit(p, `${size} ${tab}`, { phone });
     if (w === 390 || w === 1440) await checkAxe(p, `${size} ${tab}`);
   }
@@ -156,7 +156,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await audit(p, `${size} dance floor`, { phone });
   if (w === 390 || w === 1440) await checkAxe(p, `${size} dance floor`);
   await p.tap('#floorClose'); await wait(200);
-  await p.tap('#optionsBtn'); await wait(400);
+  await p.tap('#syncBtn'); await wait(400);
   await audit(p, `${size} listening options`, { phone });
   if (w === 390) await checkAxe(p, `${size} listening options`);
   await p.run(() => document.querySelector('#listenDialog').close());
@@ -171,11 +171,11 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await audit(g, `${size} party yes`, { phone });
   await g.tap('#joinDialog [data-close]'); await wait(400);
   // Friends on Home: one listening, one with a long name, one away.
-  await g.run(() => localStorage.setItem('jam:friends', JSON.stringify([['a', 'Kabir', '🐼'], ['b', 'Venkataraghavan', '🥭'], ['c', 'Zoya', '🎧']].map(([k, name, face]) => ({ key: k.repeat(32), pid: `friend-${k}-00000`.slice(0, 12), name, face, at: 1 })))));
+  await g.run(() => localStorage.setItem('jam:friends', JSON.stringify([['a', 'Kabir', '🧡'], ['b', 'Venkataraghavan', '💚'], ['c', 'Zoya', '🩵']].map(([k, name, face]) => ({ key: k.repeat(32), pid: `friend-${k}-00000`.slice(0, 12), name, face, at: 1 })))));
   await g.open(partyLink.replace('/?', '/?x=1&').replace('room=', 'none=')); await wait(900);
   const pals = [person(BASE, 'Kabir'), person(BASE, 'Venkataraghavan')];
-  await pals[0].ask('friends:hello', { keys: ['a'.repeat(32)], name: 'Kabir', face: '🐼', state: { room: 'Terrace', people: 3, playing: true, open: 'ask', song: { title: 'Neon Autorickshaw, the very long rooftop version', author: 'Delhi Static' } } });
-  await pals[1].ask('friends:hello', { keys: ['b'.repeat(32)], name: 'Venkataraghavan', face: '🥭', state: { open: 'ask' } });
+  await pals[0].ask('friends:hello', { keys: ['a'.repeat(32)], name: 'Kabir', face: '🧡', state: { room: 'Terrace', people: 3, playing: true, open: 'ask', song: { title: 'Neon Autorickshaw, the very long rooftop version', author: 'Delhi Static' } } });
+  await pals[1].ask('friends:hello', { keys: ['b'.repeat(32)], name: 'Venkataraghavan', face: '💚', state: { open: 'ask' } });
   await g.until(() => document.querySelectorAll('.friend-face.on').length === 2, 'friends online'); await wait(300);
   await audit(g, `${size} home with a party`, { phone });
   pals.forEach(x => x.close());
@@ -189,7 +189,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
 // Host-only screens, twice small and once large.
 for (const [w, h] of [[320, 568], [360, 740], [1440, 900]].filter(([w]) => wanted(w))) {
   const phone = w < 900;
-  const p = await chrome.person(BASE, { name: 'Sumit', face: '🦊', phone, width: w, height: h });
+  const p = await chrome.person(BASE, { name: 'Sumit', face: '💗', phone, width: w, height: h });
   await p.tap('#startBtn'); await p.until(() => window.__jam.S.roomCode, 'a room'); await wait(500);
   await audit(p, `${w} empty room`, { phone });
   await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')][0].click()); await wait(500);

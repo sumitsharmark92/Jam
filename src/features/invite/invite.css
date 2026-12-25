@@ -1,4 +1,5 @@
-.invite { grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 1.5rem; }
-.qr { background: #fff; border-radius: var(--r-m); padding: 10px; } .qr svg { display: block; width: 100%; height: auto; }
-.invite-side { display: grid; gap: .7rem; } .invite-code { font-stretch: 75%; font-weight: 800; font-size: 2.6rem; line-height: 1; letter-spacing: .06em; user-select: all; }
-@media (max-width: 480px) { .invite { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .qr { width: 210px; } .invite-side { width: 100%; } }
+.invite { grid-template-columns: 210px minmax(0, 1fr); align-items: center; gap: 1.5rem; }
+.qr { background: #fff; border-radius: 18px; padding: 12px; } .qr svg { display: block; width: 100%; height: auto; }
+.invite-pass { --pt: .8px; display: grid; gap: .8rem; padding-top: 14px; border-radius: 26px; background: #050507; box-shadow: 0 0 0 5px rgb(255 255 255 / .1), var(--rim); overflow: hidden; } .invite-pass .qr { margin: 0 14px; } .invite-pass .foil { height: 50px; } .invite-pass .foil b { font-size: 1.15rem; white-space: nowrap; }
+.invite-side { display: grid; gap: .7rem; } .invite-code { font-size: 2.35rem; line-height: 1; letter-spacing: .04em; text-align: center; user-select: all; -webkit-user-select: all; }
+@media (max-width: 480px) { .invite { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .invite-pass { width: min(232px, 66vw); } .invite-side { width: 100%; } }

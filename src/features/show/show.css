@@ -1,7 +1,6 @@
-.on-air { display: flex; align-items: center; gap: .55rem; min-height: 44px; font-size: var(--fs-sm); } .on-air[hidden] { display: none; }
+.on-air { display: flex; align-items: center; gap: .55rem; min-height: 50px; padding: .25rem .4rem .25rem .5rem; border-radius: 26px; background: #1c1c22; box-shadow: var(--rim); font-size: var(--fs-sm); font-weight: 600; } .on-air[hidden] { display: none; }
 /* The lamp over a studio door: dim while the music plays, lit while someone talks. */
-.lamp { flex: none; padding: .22rem .6rem; border-radius: 5px; font-weight: 700; color: #fff; background: oklch(38% .13 25); transition: background .15s; }
-.on-air.talk .lamp { background: oklch(56% .21 25); }
-.on-air .pack { display: flex; flex: none; } .on-air .face { box-shadow: 0 0 0 3px var(--sleeve); transition: box-shadow .12s; } .on-air .face + .face { margin-left: -8px; }
-.on-air .face.speaking { box-shadow: 0 0 0 3px var(--accent); position: relative; z-index: 1; }
-.sheet .on-air { display: none; }
+.lamp { flex: none; padding: .28rem .7rem .24rem; border-radius: 14px; font-family: var(--led); font-weight: 900; font-size: 1.05rem; line-height: 1.2; text-transform: uppercase; color: #ff9a90; background: #3a0c0a; transition: background .15s, color .15s, box-shadow .15s; }
+.on-air.talk .lamp { color: #fff; background: #d5190f; box-shadow: 0 0 18px #ff3b30; }
+.on-air .pack { display: flex; flex: none; } .on-air .face { box-shadow: 0 0 0 2px #1c1c22; transition: box-shadow .12s; } .on-air .face + .face { margin-left: -8px; }
+.on-air .face.speaking { box-shadow: 0 0 0 3px var(--fc); position: relative; z-index: 1; }

@@ -1,0 +1,12 @@
+<dialog id="startDialog" aria-labelledby="startTitle">
+  <div class="dlg-head"><h2 id="startTitle">Open the doors</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <ul class="ways" id="ways"></ul>
+    <form id="startCode" class="code" autocomplete="off">
+      <label class="sr" for="startCodeInput">Room code or invite link</label>
+      <input id="startCodeInput" placeholder="Have a code?" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="200">
+      <button class="btn">Join</button>
+      <p class="error" id="startError" role="alert"></p>
+    </form>
+  </div>
+</dialog>

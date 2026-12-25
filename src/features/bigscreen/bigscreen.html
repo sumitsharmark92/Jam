@@ -1,15 +1,16 @@
 <section class="tv" id="big" aria-label="Big screen" hidden>
-  <div class="big-main">
-    <span class="cover" id="bigCover"></span>
-    <div class="big-text"><h2 class="poster" id="bigTitle"></h2><p id="bigBy"></p></div>
+  <div class="big-hall">
+    <div class="hall" id="bigHall">
+      <i class="hall-unit" aria-hidden="true"></i>
+      <div class="wall big-wall"><span class="cover stage-cover" id="bigCover"></span></div>
+      <div class="says" id="bigSays" aria-live="polite"></div>
+      <div class="row-of" id="bigFaces" aria-hidden="true"></div>
+    </div>
   </div>
-  <div class="big-line" id="bigLine" aria-hidden="true"><i></i><div id="bigFaces"></div></div>
   <div class="big-foot">
-    <div class="big-qr" id="bigQr" role="img" aria-label="QR code to join this room"></div>
-    <div class="big-join"><b>Scan to add songs</b><span class="num" id="bigCode"></span></div>
-    <div class="big-next" id="bigNext"></div>
-    <div class="big-chat" id="bigChat" aria-live="polite"></div>
+    <div class="big-text"><h2 class="poster" id="bigTitle"></h2><p id="bigBy"></p><div class="big-next" id="bigNext"></div></div>
+    <div class="big-join"><span><b>Scan to add songs</b><span class="led" id="bigCode"></span></span><div class="big-qr" id="bigQr" role="img" aria-label="QR code to join this room"></div></div>
+    <div class="big-line" id="bigLine" aria-hidden="true"><i></i></div>
   </div>
-  <div class="floats" id="bigFloats" aria-hidden="true"></div>
   <button type="button" class="icon big-x" id="bigClose" aria-label="Close the big screen"><svg class="i"><use href="#i-x"/></svg></button>
 </section>

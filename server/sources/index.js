@@ -20,17 +20,19 @@ const quiet = (p, what) => p.catch(e => { log.warn('source_failed', { what, mess
 
 export const status = () => ({ songs: true, radio: true, youtube: youtube.enabled() || !!config.fakeMusic, jamendo: jamendo.enabled() });
 
-/** Search everything at once. `kind`: all, songs, radio or videos. A source that's down never hides the others. */
-export async function search(q, kind = 'all') {
+/** Search everything at once. `kind`: all, songs, radio or videos. A source that's down never hides the others.
+ *  `videos: false` leaves YouTube out, so that the app can ask for it apart: songs shouldn't wait for it, and its searches are few.
+ *  `typed` means somebody is still typing: the last of the day's searches are for people who pressed Enter. */
+export async function search(q, kind = 'all', { videos = true, typed = false } = {}) {
   q = clean(q, 100);
   if (!q) return { songs: [], radio: [], videos: [], down: [] };
-  if (config.fakeMusic) return { ...(await fake.search(q)), down: [] };
-  const want = k => kind === 'all' || kind === k;
+  const want = k => (kind === 'all' && (k !== 'videos' || videos)) || kind === k;
+  if (config.fakeMusic) { const r = await fake.search(q); return { songs: want('songs') ? r.songs : [], radio: want('radio') ? r.radio : [], videos: want('videos') ? r.videos : [], down: [] }; }
   const [a, j, r, v] = await Promise.all([
     want('songs') ? quiet(audius.search(q, kind === 'songs' ? 28 : 14), 'audius') : [],
     want('songs') ? quiet(jamendo.search(q), 'jamendo') : [],
     want('radio') ? quiet(radio.search(q, kind === 'radio' ? 24 : 6), 'radio') : [],
-    want('videos') ? quiet(youtube.search(q, 14, kind === 'videos' ? 1 : 0.7), 'youtube') : [], // the last ones are for people who want a video
+    want('videos') ? quiet(youtube.search(q, 20, kind === 'all' ? 0.7 : typed ? 0.85 : 1), 'youtube') : [], // the last ones are for people who want a video
   ]);
   return { songs: [...(a || []), ...(j || [])], radio: r || [], videos: v || [], down: [a === null && 'songs', r === null && 'radio', v === null && 'videos'].filter(Boolean) };
 }
@@ -174,3 +176,4 @@ export async function nameFromLink(url) {
   return clean(j.title, 100);
 }
 export { httpsUrl };
+export { match } from './match.js';

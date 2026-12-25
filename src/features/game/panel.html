@@ -1,4 +1,8 @@
 <div class="panel" id="panel-play" role="tabpanel" aria-labelledby="tab-play" tabindex="-1" hidden>
+  <div class="on-screen" id="onScreen">
+    <!-- @include features/share/panel.html -->
+    <ul class="tiles" id="screenTiles" aria-label="More for the big screen"></ul>
+  </div>
   <div id="gameSetup" class="g-setup">
     <div><h2 class="poster">Guess the Song</h2><p class="muted">Everyone hears the same mystery clip. Faster answers and streaks score more.</p></div>
     <div id="gameHostSetup" class="g-setup">
@@ -27,5 +31,4 @@
     <ol class="scores" id="scores"></ol>
     <div id="gameOver" class="g-setup" hidden><p id="gameSummary" class="muted"></p><div class="row"><button type="button" class="btn primary" id="gameAgain">Play again</button><button type="button" class="btn quiet" id="gameClose">Done</button></div></div>
   </div>
-  <!-- @include features/share/panel.html -->
 </div>

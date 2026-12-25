@@ -3,7 +3,7 @@
 // Listens: render, show:menu, room:left, room:rejoined, room:joining, people:drawn
 import './show.css';
 import { $, confirmDialog, setText } from '../../ui/dom.js';
-import { on } from '../../core/bus.js';
+import { on, emit } from '../../core/bus.js';
 import { S, nameOf, userById } from '../../core/state.js';
 import { ask, reply, socket } from '../../core/socket.js';
 import { face } from '../../ui/faces.js';
@@ -160,7 +160,8 @@ every(120, () => {
   duckTo(talking ? 0.2 : 1);
   if (document.hidden) return;
   $('#onAir').classList.toggle('talk', talking);
-  [...$('#airFaces').children].forEach(f => f.classList.toggle('speaking', loud(f.dataset.id)));
+  const ids = [...$('#airFaces').children].filter(f => { const on_ = loud(f.dataset.id); f.classList.toggle('speaking', on_); return on_; }).map(f => f.dataset.id);
+  if (changed('air-talking', ids)) emit('talking', { from: 'show', ids });
 });
 
 // ---------- who's on, and who wants to be ----------

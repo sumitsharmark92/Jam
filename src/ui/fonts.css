@@ -1,0 +1,13 @@
+/* Archivo carries everything; its wide cut is for names and titles. Doto is the dot lettering of LED signs (LIVE, countdowns).
+   Anek holds only the letters of ten language names, for the signs in Search. */
+@font-face { font-family: Archivo; font-style: normal; font-display: swap; font-weight: 100 900; font-stretch: 62% 125%; src: url(/fonts/archivo-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Archivo; font-style: normal; font-display: swap; font-weight: 100 900; font-stretch: 62% 125%; src: url(/fonts/archivo-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: Doto; font-style: normal; font-display: swap; font-weight: 400 900; src: url(/fonts/doto-latin.woff2) format('woff2'); unicode-range: U+0020-007E; }
+@font-face { font-family: Anek; font-weight: 800; font-display: swap; src: url(/fonts/anek-devanagari.woff2) format('woff2'); unicode-range: U+200C-200D, U+0920, U+0926, U+0928, U+092E, U+0930, U+0939, U+093E, U+093F, U+0940, U+094D; }
+@font-face { font-family: Anek; font-weight: 800; font-display: swap; src: url(/fonts/anek-gurmukhi.woff2) format('woff2'); unicode-range: U+0A1C, U+0A2A, U+0A2C, U+0A3E, U+0A40, U+0A70; }
+@font-face { font-family: Anek; font-weight: 800; font-display: swap; src: url(/fonts/anek-tamil.woff2) format('woff2'); unicode-range: U+0BA4, U+0BAE, U+0BB4, U+0BBF, U+0BCD; }
+@font-face { font-family: Anek; font-weight: 800; font-display: swap; src: url(/fonts/anek-telugu.woff2) format('woff2'); unicode-range: U+0C17, U+0C24, U+0C32, U+0C41, U+0C46; }
+@font-face { font-family: Anek; font-weight: 800; font-display: swap; src: url(/fonts/anek-bangla.woff2) format('woff2'); unicode-range: U+0982, U+09AC, U+09B2, U+09BE; }
+@font-face { font-family: Anek; font-weight: 800; font-display: swap; src: url(/fonts/anek-gujarati.woff2) format('woff2'); unicode-range: U+0A97, U+0A9C, U+0AA4, U+0AB0, U+0ABE, U+0AC0, U+0AC1; }
+@font-face { font-family: Anek; font-weight: 800; font-display: swap; src: url(/fonts/anek-kannada.woff2) format('woff2'); unicode-range: U+0C95, U+0CA1, U+0CA8, U+0CCD; }
+@font-face { font-family: Anek; font-weight: 800; font-display: swap; src: url(/fonts/anek-malayalam.woff2) format('woff2'); unicode-range: U+0D02, U+0D2E, U+0D2F, U+0D32, U+0D33, U+0D3E; }

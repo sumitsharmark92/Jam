@@ -6,18 +6,33 @@ import { $, btn, dialogSetup, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { ask, canSleep, introduce, socket } from '../../core/socket.js';
-import { paintCover, tint } from '../../ui/art.js';
+import { lightUp, paintCover, tint } from '../../ui/art.js';
+import { FACES, figureOf, lookOf } from '../../ui/faces.js';
+import { openDoors, tiltPass } from '../../ui/pass.js';
+import { effect } from '../scene/index.js';
 import { clientId, session as tabSession } from '../../utils/storage.js';
 import { setMe } from '../me/index.js';
 import { accountsOn, mayJoin } from '../../core/account.js';
 import { serverNow, syncClock } from '../../core/clock.js';
-import { calendarMenu, comingLine, datePage } from '../party/index.js';
+import { calendarMenu, comingLine, dateSign } from '../party/index.js';
 import { linkFor, partyFor, partyParams, rememberParty } from '../party/store.js';
 import { until, when } from '../party/when.js';
 import { setRemote } from '../../engine/index.js';
 import { go } from '../../core/views.js';
 
 const dialog = dialogSetup($('#joinDialog'));
+// ---------- your pass ----------
+tiltPass(dialog, $('.pass', dialog));
+const looks = () => ({ face: S.myFace, pid: S.myPid || clientId, name: S.profile?.name || S.myName });
+function drawPass() {
+  const src = figureOf(looks());
+  if ($('#passFigure').getAttribute('src') !== src) $('#passFigure').src = src;
+  setText($('#passName'), $('#joinNameField').hidden ? S.profile?.name || S.myName || '' : $('#joinNameInput').value.trim() || 'Your name');
+}
+$('#passFace').onclick = () => { setMe({ face: FACES[(lookOf(looks()) + 1) % FACES.length] }); drawPass(); };
+$('#joinNameInput').addEventListener('input', drawPass);
+/** What hangs on the screen of the hall on the pass. */
+function hang(what) { paintCover($('#joinCover'), what, { lazy: false }); lightUp($('#joinHall'), what); }
 let code = '', party = null; // party: { at, coming, count } while it hasn't started
 /** Scanned from a TV at a party: this phone only adds songs and votes, and stays silent. */
 let guest = new URLSearchParams(location.search).get('guest') === '1';
@@ -55,14 +70,15 @@ async function openInvite(c) {
   setText($('#joinHost'), `Room ${c}`);
   setText($('#joinName'), 'You’re invited');
   setText($('#joinLine'), ' ');
-  paintCover($('#joinCover'), { title: c }, { lazy: false });
+  hang({ title: c });
+  drawPass();
   if (!dialog.open) dialog.showModal();
   if (!S.myName && !S.profile && !accountsOn()) $('#joinNameInput').focus({ preventScroll: true }); else $('#joinGo').focus({ preventScroll: true });
   const peek = () => socket.timeout(7000).emit('room:peek', { code: c, party: partyParams(c) }, (err, r) => {
     if (code !== c || !dialog.open) return;
     if (err || !r?.ok) return; // the button still works; this was only a preview
     if (!r.exists) return problem('not_found');
-    paintCover($('#joinCover'), r.now ? { ...r.now, artBig: '' } : { title: r.name }, { lazy: false });
+    hang(r.now ? { ...r.now, artBig: '' } : { title: r.name, author: r.name });
     tint(r.now || { title: r.name }, r.theme);
     setText($('#joinName'), r.name);
     partyHost = r.host;
@@ -83,12 +99,12 @@ function drawParty(plan, r = null) {
   $('#joinCover').hidden = !!plan;
   $('#joinDate').hidden = !plan;
   $('#joinComing').hidden = !plan;
-  $('#joinGo').textContent = party ? 'I’m coming' : guest ? 'Add songs' : 'Join and listen';
+  $('#joinGo').textContent = party ? 'I’m coming' : guest ? 'Add songs' : 'Walk in';
   $('#joinIn').hidden = !party;
   $('#joinYes').hidden = !yes;
   if (!plan) return;
   $('#joinForm').hidden = yes;
-  $('#joinDate').replaceChildren(datePage(plan.at));
+  $('#joinDate').replaceChildren(...dateSign(plan.at));
   $('#joinComing').replaceChildren(...comingLine(plan));
   setText($('#joinHost'), yes ? 'You’re on the list for' : r?.host ? `${r.host} invited you to` : $('#joinHost').textContent);
   setText($('#joinLine'), `${when(plan.at)}. It starts by itself ${until(plan.at - serverNow())}.`);
@@ -111,7 +127,7 @@ $('#joinIn').onclick = goIn;
 $('#joinWait').onclick = goIn;
 
 on('join:open', openInvite);
-on('account:change', () => { $('#joinNameField').hidden = !!S.profile || accountsOn(); });
+on('account:change', () => { $('#joinNameField').hidden = !!S.profile || accountsOn(); drawPass(); });
 dialog.addEventListener('close', () => { if (!S.roomCode) { tint(null); if (location.search.includes('room=') && !S.roomCode) history.replaceState(history.state, '', '/'); } });
 
 function nameOk() {
@@ -138,7 +154,7 @@ on('room:error', ({ message, reason, code: c }) => {
   problem(reason, message);
 });
 on('room:entered', () => {
-  if (dialog.open) dialog.close();
+  if (dialog.open) { dialog.close(); openDoors(); setTimeout(() => effect('doors'), 350); }
   if (!guest) return;
   guest = false; // only for the room it was scanned for
   setRemote(true, { keep: false });

@@ -1,0 +1,24 @@
+/* The hall behind the room: light, haze and a crowd. It lies under the page and never over a video. Three layers: the photo
+   in the song's two colours (for every phone), the same drawn live by the graphics chip when there is one, and what
+   flies through the air. scene/index.js measures where the page wants the big screen and moves everything there. */
+.scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; overflow: clip; pointer-events: none; background: #000; }
+.scene-light, .scene-fx { position: absolute; left: 0; top: 0; }
+.scene-light { display: none; } .lit .scene-light { display: block; }
+.scene-photo { position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; background: url(/stage/stage.webp) 0 0 / 100% 100% no-repeat; opacity: calc(.3 + .7 * var(--power, 1)); transition: opacity .5s; }
+.scene[data-hall="wide"] .scene-photo { background-image: url(/stage/wide.webp); }
+.scene-photo::before { content: ''; position: absolute; inset: 0; mix-blend-mode: multiply; background: linear-gradient(100deg, var(--a) 28%, color-mix(in srgb, var(--a), var(--b)) 50%, var(--b) 72%); }
+.scene-photo::after { content: ''; position: absolute; inset: -3px; background: linear-gradient(transparent 60%, #000 73%), linear-gradient(90deg, #000, transparent 10% 90%, #000); }
+.scene[data-hall="wide"] .scene-photo::after { background: linear-gradient(transparent 70%, #000 85%), linear-gradient(90deg, #000, transparent 10% 90%, #000); }
+body:not(.lit) .hall[data-hall="wide"] .wall:has(> .stage-cover:not(.party-clock, [hidden])) { background: linear-gradient(90deg, color-mix(in srgb, var(--a) 42%, #000), color-mix(in srgb, var(--b) 42%, #000)); box-shadow: 0 0 60px color-mix(in srgb, var(--a), transparent 60%); }
+.lit .scene-photo { display: none; }
+.scene::after { content: ''; position: absolute; inset: 0; background: radial-gradient(90% 60% at 50% 24%, var(--wash, transparent), transparent); mix-blend-mode: screen; opacity: var(--flash, 0); }
+.lit .scene::after { display: none; }
+
+/* Where the big screen and the front row stand, in hall units (--u is one of them): used by the room, the television and the
+   dance floor. .hall-unit is a ruler: it starts at the middle of the screen's upper edge and is 100 units long. */
+.hall { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; container: hall / size; }
+.hall > * { --u: min(100cqw / 373, 100cqh / 514); --top: calc(100cqh - 514 * var(--u)); --side: calc(276 * var(--u)); }
+.hall[data-hall="wide"] > * { --u: min(100cqw / 480, 100cqh / 496); --top: calc(100cqh - 492 * var(--u)); }
+.hall-unit { position: absolute; left: 50%; top: var(--top); width: calc(100 * var(--u)); height: 0; visibility: hidden; }
+.wall { position: absolute; left: 50%; top: var(--top); width: var(--side); aspect-ratio: 276 / 272; transform: translateX(-50%); }
+.hall[data-hall="wide"] .wall { width: calc(424 * var(--u)); aspect-ratio: 16 / 9; }

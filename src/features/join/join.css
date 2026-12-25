@@ -1,11 +1,18 @@
-/* The invite: a full page in the colour of what's playing. */
-dialog.join { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; background: var(--sleeve); }
+/* The invitation: closed doors with light behind them, and a pass with your name on it. */
+dialog.join { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; background: #000; box-shadow: none; }
+dialog.join[open] { animation: fade .3s; }
 /* Built up from the bottom: the button stays under your thumb while the preview above it loads. */
-.join-body { flex: 1; display: grid; align-content: end; justify-content: center; grid-template-columns: minmax(0, 420px); gap: 1.4rem; padding: calc(1.2rem + var(--safe-t)) 1.4rem calc(1.6rem + var(--safe-b)); overflow-y: auto; }
-.join-x { position: absolute; right: .8rem; top: calc(.8rem + var(--safe-t)); }
-.join .cover { width: min(210px, 30dvh); box-shadow: 0 16px 44px rgb(0 0 0 / .35); }
-.join-text { display: grid; gap: .5rem; } .join h2 { font-size: clamp(2.6rem, 11vw, 4rem); }
-.join-form { display: grid; gap: .8rem; } .join-form input { background: var(--sleeve-2) !important; }
-.join-help { display: flex; gap: .6rem; flex-wrap: wrap; }
-.join.closed .cover { filter: grayscale(1); opacity: .6; }
-@media (min-width: 900px) { .join-body { padding-bottom: 16dvh; } }
+.join-body { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.1rem; padding: 0 1.4rem calc(1.3rem + var(--safe-b)); overflow: hidden auto; }
+.join-body > * { flex: none; } .join-body > :nth-child(2):not(.pass-hang) { margin-top: auto; }
+.join-x { position: absolute; z-index: 4; right: .8rem; top: calc(.8rem + var(--safe-t)); background: rgb(0 0 0 / .6); }
+.join .pass-hang { flex: 1 1 0; min-height: 168px; margin-inline: -1rem; animation: swing 5.2s infinite ease-in-out alternate; transform-origin: 50% -300px; } @keyframes swing { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+.join-text, .join-form, .join-help { position: relative; z-index: 1; }
+.join-text { display: grid; gap: .35rem; text-align: center; } .join h2 { font-size: clamp(1.9rem, 8.4vw, 2.9rem); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; padding-bottom: .06em; } .join-text p { line-height: 1.35; } #joinHost { color: #e2e2e8; font-weight: 600; } #joinHost:empty { display: none; }
+.join .party-coming { justify-content: center; }
+.join-form { display: grid; gap: .7rem; } .join-form[hidden] { display: none; } .join-form .field > span { padding-left: .3rem; }
+.join-form input { background: #1d1d22 !important; } #joinNameField input { min-height: 56px; font-size: 1.15rem; font-weight: 700; text-align: center; border-radius: 28px; } #joinNameField > span { text-align: center; }
+.join-form .link { justify-self: center; }
+.join-help { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; } .join-help:empty { display: none; } .join-help .btn { flex: 1; }
+.join.closed .pass-hang { filter: grayscale(1) brightness(.6); } .join.closed .doors b { opacity: 0; animation: none; }
+@media (max-height: 620px) { .join-body { gap: .8rem; } .join .pass-hang { min-height: 150px; } }
+@media (min-width: 900px) { .join-body { max-width: 480px; padding-bottom: 6dvh; } .join .pass-hang { max-height: 520px; margin-top: auto; } .join-body > .pass-hang { flex: 0 1 470px; } }

@@ -1,6 +1,6 @@
 .history .library-head h1:focus { outline: none; }
-.hist-search { position: relative; } .hist-search .i { position: absolute; left: 1rem; top: 15px; color: var(--quiet); } .hist-search input { padding-left: 2.8rem !important; }
-.hist-room { min-height: 84px; } .hist-room .cover { width: 64px; height: 64px; }
+.hist-search { position: relative; } .hist-search .i { position: absolute; left: 1.2rem; top: 18px; } .hist-search input { padding-left: 3.1rem !important; min-height: 56px; border-radius: 28px; }
+.hist-room { min-height: 88px; } .hist-room .cover { width: 68px; height: 68px; border-radius: 18px; }
 .mosaic { display: grid; grid-template-columns: 1fr 1fr; gap: 0; } .mosaic .cover { width: 100%; height: 100%; border-radius: 0; }
 .hist-head { display: grid; gap: 1.1rem; }
 .hist-people { display: flex; flex-wrap: wrap; gap: .5rem 1rem; } .hist-people li { display: flex; align-items: center; gap: .5rem; font-size: var(--fs-sm); max-width: 100%; }
@@ -8,8 +8,8 @@
 .hist-msg { position: relative; display: flex; gap: .7rem; padding: .45rem .2rem .45rem .4rem; border-radius: var(--r-m); overflow-wrap: anywhere; }
 .hist-msg .icon { position: relative; z-index: 1; opacity: .7; margin-top: -.3rem; } .hist-msg .hit { position: absolute; inset: 0; border-radius: inherit; }
 .hist-msg .tag { padding: .1rem .5rem; border-radius: 12px; background: var(--surface-2); margin-top: .25rem; }
-.hist-msg.found { background: var(--accent-soft); }
+.hist-msg.found { background: rgb(255 255 255 / .14); }
 .hist-day { padding: 1rem .4rem .3rem; font-size: var(--fs-sm); font-weight: 650; color: var(--muted); }
-.hist-found { display: grid; gap: .6rem; grid-template-columns: minmax(0, 1fr); } .hist-found h2 { font-size: 1.35rem; font-weight: 750; }
+.hist-found { display: grid; gap: .6rem; grid-template-columns: minmax(0, 1fr); } .hist-found h2 { font-size: 1.3rem; }
 .history .m-at { margin-right: .4rem; }
 @media (hover: hover) { .hist-msg:hover { background: var(--surface); } }

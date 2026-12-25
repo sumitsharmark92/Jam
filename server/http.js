@@ -78,15 +78,25 @@ export function configHandler(req, res) {
 }
 
 const allowSearch = windowLimit(90, 60 * 1000);
-/** /api/search?q=…&kind=all|songs|radio|videos */
+// What YouTube found stays with the website's own network for a day, and up to a month while it asks again: its searches are few.
+const LONG = 'public, s-maxage=86400, stale-while-revalidate=2592000';
+/** /api/search?q=…&kind=all|songs|radio|videos. With videos=0, everything but YouTube; typed=1 while somebody is still typing. */
 export async function searchHandler(req, res) {
   if (!allowSearch(visitor(req))) return json(res, 429, { ok: false, error: 'You’re searching very fast. Wait a few seconds and try again.' });
   const q = clean(query(req).get('q'), 100);
   const kind = ['songs', 'radio', 'videos'].includes(query(req).get('kind')) ? query(req).get('kind') : 'all';
   if (!q) return json(res, 400, { ok: false, error: 'Type something to search for.' });
-  const r = await asking.run(visitor(req), () => sources.search(q, kind));
+  const r = await asking.run(visitor(req), () => sources.search(q, kind, { videos: query(req).get('videos') !== '0', typed: query(req).get('typed') === '1' }));
   if (r.down.length === 3) return json(res, 502, { ok: false, error: 'Search isn’t available right now. Try again in a minute, or paste a link.' });
-  json(res, 200, { ok: true, ...r, youtube: sources.status().youtube }, r.down.length ? 'no-store' : 'public, s-maxage=600, stale-while-revalidate=3600');
+  json(res, 200, { ok: true, ...r, youtube: sources.status().youtube }, r.down.length ? 'no-store' : kind === 'videos' && r.videos.length ? LONG : 'public, s-maxage=600, stale-while-revalidate=3600');
+}
+/** /api/match?title=…&artist=…: one particular song, for a list somebody brought along. { track } or { track: null, why } */
+export async function matchHandler(req, res) {
+  if (!allowSearch(visitor(req))) return json(res, 429, { ok: false, error: 'Too many requests. Wait a few seconds.' });
+  const title = clean(query(req).get('title'), 160), artist = clean(query(req).get('artist'), 100);
+  if (!title) return json(res, 400, { ok: false, error: 'Which song?' });
+  const r = await asking.run(visitor(req), () => sources.match({ title, artist }));
+  json(res, 200, { ok: true, ...r }, r.track ? LONG : 'no-store');
 }
 /** /api/browse?shelf=trending | desi | genre:lofi | mood:party | radio:hindi */
 export async function browseHandler(req, res) {
@@ -103,15 +113,15 @@ export async function browseHandler(req, res) {
 }
 
 // ---------- library sync for signed-in people ----------
-const slim = t => (t && typeof t === 'object' && typeof t.ref === 'string' && ['audius', 'radio', 'youtube', 'jamendo', 'link'].includes(t.src) ? {
+const slim = t => (t && typeof t === 'object' && typeof t.ref === 'string' && ['audius', 'radio', 'youtube', 'jamendo', 'link', 'find'].includes(t.src) ? {
   src: t.src, ref: clean(t.ref, 1000), title: clean(t.title, 200), author: clean(t.author, 100), duration: Math.max(0, Number(t.duration) || 0),
-  art: /^https:\/\//.test(t.art || '') ? String(t.art).slice(0, 600) : '', live: !!t.live, at: Number(t.at) || 0,
+  art: /^https:\/\//.test(t.art || '') ? String(t.art).slice(0, 600) : '', live: !!t.live, at: Number(t.at) || 0, ...(t.was ? { was: clean(t.was, 260) } : {}),
 } : null);
 const songs = (list, max) => (Array.isArray(list) ? list : []).slice(0, max).map(slim).filter(Boolean);
 export function cleanLibrary(b) {
   return {
     liked: songs(b.liked, 1000), history: songs(b.history, 200), at: Number(b.at) || Date.now(),
-    playlists: (Array.isArray(b.playlists) ? b.playlists : []).slice(0, 100).map(p => ({ id: clean(p?.id, 24), name: clean(p?.name, 60) || 'Playlist', at: Number(p?.at) || 0, items: songs(p?.items, 500) })).filter(p => p.id),
+    playlists: (Array.isArray(b.playlists) ? b.playlists : []).slice(0, 200).map(p => ({ id: clean(p?.id, 24), name: clean(p?.name, 60) || 'Playlist', at: Number(p?.at) || 0, ...(p?.from ? { from: clean(p.from, 20) } : {}), items: songs(p?.items, 2000) })).filter(p => p.id),
   };
 }
 const allowLibrary = windowLimit(60, 60 * 1000);

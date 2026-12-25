@@ -48,7 +48,7 @@ function older(fill) { const b = btn('btn wide', 'Show older', async () => { b.d
 
 function message(m, { withRoom = false } = {}) {
   const name = el('b', null, m.mine ? 'You' : m.name);
-  name.style.color = m.mine ? 'var(--accent)' : nameColor({ pid: m.user, name: m.name });
+  name.style.color = m.mine ? 'var(--text)' : nameColor({ pid: m.user, name: m.name });
   const time = el('time', null, withRoom ? `${dayName(m.at)}, ${clock(m.at)}` : clock(m.at));
   time.dateTime = new Date(m.at).toISOString();
   const reacts = Object.entries(m.reactions || {}).map(([e, n]) => el('span', 'tag', `${e} ${n}`));

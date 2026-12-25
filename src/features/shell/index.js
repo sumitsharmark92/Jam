@@ -1,5 +1,5 @@
 // The frame around everything: navigation, tabs, the phone's bottom sheet and the mini player.
-// Listens: render, engine:change, tick, room:entered, room:left, chat:message, me:change
+// Sends: tab:change, start:open. Listens: render, engine:change, tick, room:entered, room:left, me:change
 import './shell.css';
 import { $, $$, btn, el, setIcon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -41,39 +41,38 @@ $('#tabs').addEventListener('keydown', e => {
 });
 on('sheet:change', () => emit('tab:change', tab));
 
-// ---------- pulling the sheet up and down ----------
-const side = $('#side'), top_ = $('#sideTop');
-let drag = null;
-top_.addEventListener('pointerdown', e => { if (phone.matches && e.isPrimary) drag = { y: e.clientY, at: e.timeStamp, moved: 0, target: e.target }; });
+// ---------- the sheet: pull it down to close it, pull the deck up to open it ----------
+const side = $('#side');
+let drag = null, pulled = 0;
+const hold = (up, where) => where.addEventListener('pointerdown', e => { if (phone.matches && e.isPrimary && !(up && e.target.closest('input, .quick'))) drag = { y: e.clientY, x: e.clientX, at: e.timeStamp, moved: 0, up, target: e.target }; });
+hold(false, $('#sideTop'));
+hold(true, $('.now-info'));
 window.addEventListener('pointermove', e => {
   if (!drag || !e.isPrimary) return;
   drag.moved = e.clientY - drag.y;
-  if (Math.abs(drag.moved) < 6 && !side.classList.contains('dragging')) return;
+  if (!side.classList.contains('dragging')) { if (Math.abs(drag.moved) < 8 || Math.abs(e.clientX - drag.x) > Math.abs(drag.moved) || (drag.up ? drag.moved > 0 : drag.moved < 0)) return; }
   side.classList.add('dragging');
-  const room_ = side.offsetHeight - 92;
-  const by = sheetOpen() ? Math.max(0, Math.min(room_, drag.moved)) : Math.min(0, Math.max(-room_, drag.moved));
-  side.style.setProperty('--drag', `${by}px`);
+  const h = side.offsetHeight;
+  side.style.setProperty('--drag', `${drag.up ? Math.max(-h, Math.min(0, drag.moved * 1.4)) : Math.max(0, Math.min(h, drag.moved))}px`);
 });
 function endDrag(e) {
   if (!drag) return;
-  const { moved, at, target } = drag, fast = Math.abs(moved) / Math.max(1, e.timeStamp - at) > 0.45;
+  const { moved, at, up } = drag, on_ = side.classList.contains('dragging'), fast = Math.abs(moved) / Math.max(1, e.timeStamp - at) > 0.45;
   drag = null;
   side.classList.remove('dragging');
   side.style.removeProperty('--drag');
-  if (Math.abs(moved) < 6) { if (!target.closest('[data-tab]') && !sheetOpen()) openSheet(); return; }
-  if (moved < 0 && (fast || moved < -90)) openSheet();
-  if (moved > 0 && (fast || moved > 110)) closeSheet();
+  if (!on_ || e.type === 'pointercancel') return;
+  pulled = e.timeStamp;
+  if (up && (fast || moved < -90)) openSheet();
+  if (!up && moved > 0 && (fast || moved > 110)) closeSheet();
 }
 window.addEventListener('pointerup', endDrag);
 window.addEventListener('pointercancel', endDrag);
+$('#sideGrab').onclick = e => { if (e.timeStamp - pulled > 400) closeSheet(); }; // letting go after a pull is no tap
 // iPhones don't shrink the page for the keyboard, so measure what's really visible.
 const vv = window.visualViewport;
 const fit = () => document.documentElement.style.setProperty('--vvh', `${Math.round(vv.height + (vv.offsetTop || 0))}px`);
 if (vv) { vv.addEventListener('resize', fit); fit(); }
-
-// ---------- one line of the latest news on the closed sheet ----------
-on('chat:message', ({ m }) => { $('#peek').textContent = m.system ? m.text : `${m.name}: ${m.text.replace(/\s+/g, ' ')}`; });
-on('room:entered', () => { const last = S.room && $('#peek'); if (last && !last.textContent) last.textContent = 'Say hi, or pull up to see what’s next'; });
 
 // ---------- navigation ----------
 function drawNav() {
@@ -85,15 +84,17 @@ function drawNav() {
   $('#navRooms').hidden = !rooms.length;
   $('#navRoomList').replaceChildren(...rooms.map(r => el('li', null, btn('cut', r.name || r.code, () => emit('join:open', r.code), { aria: `Go to ${r.name || r.code}` }))));
   $('#navFace').replaceChildren(face({ name: S.profile?.name || S.myName || '?', face: S.myFace, photo: S.profile?.photo, pid: S.myPid }));
-  setText($('#navName'), S.profile?.name || S.myName || (mayJoin() ? 'Set your name' : 'Sign in'));
+  setText($('#navName'), phone.matches ? 'You' : S.profile?.name || S.myName || (mayJoin() ? 'Set your name' : 'Sign in'));
 }
 on('app:ready', drawNav);
+phone.addEventListener('change', drawNav);
 on('room:entered', drawNav);
 on('room:left', drawNav);
 on('me:change', drawNav);
 on('account:change', drawNav);
 on('rooms:known', drawNav);
 $('#navMe').onclick = () => emit('me:open');
+$('#navStart').onclick = () => emit('start:open');
 
 // ---------- mini player ----------
 function drawMini() {

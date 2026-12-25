@@ -7,16 +7,16 @@ import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { ask } from '../../core/socket.js';
 import { configReady } from '../../core/config.js';
-import { FACES, face } from '../../ui/faces.js';
+import { FACES, face, faceName, lookOf, portraitOf } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
-import { store } from '../../utils/storage.js';
+import { clientId, store } from '../../utils/storage.js';
 import { clearSongs } from '../library/files-db.js';
 import { deleteRemoteLibrary, saveLibraryNow, wipeLibrary } from '../library/store.js';
 import { accountsOn, api, mayJoin, saveMe, signOut, signedIn } from '../../core/account.js';
 import { deleteAccount } from '../account/index.js';
 
 const dialog = dialogSetup($('#meDialog'));
-let picked = S.myFace, then = null;
+let picked = '', then = null;
 
 /** Changes your name or face here and, when you're in one, in the room. */
 export function setMe({ name, face: f }) {
@@ -30,17 +30,21 @@ export function setMe({ name, face: f }) {
   });
   emit('me:change');
 }
+const portrait = u => { const i = el('img'); i.src = portraitOf(u); i.alt = ''; return i; };
 function preview() {
-  $('#mePreview').replaceChildren(face({ name: S.profile?.name || $('#meName').value || '?', face: picked, photo: picked ? '' : S.profile?.photo, pid: S.myPid }, 64));
-  document.querySelectorAll('#faceGrid button').forEach(b => { const on_ = (b.dataset.face || '') === picked; b.setAttribute('aria-checked', String(on_)); b.tabIndex = on_ ? 0 : -1; });
+  const { photo } = S.profile || {};
+  $('#mePreview').replaceChildren(photo && !picked ? face({ name: S.profile.name, photo, pid: S.myPid }, 96) : portrait({ face: picked, pid: S.myPid }));
+  document.querySelectorAll('#faceGrid button').forEach(b => { const on_ = b.dataset.face === picked; b.setAttribute('aria-checked', String(on_)); b.tabIndex = on_ || (!FACES.includes(picked) && b.dataset.face === FACES[0]) ? 0 : -1; });
 }
-$('#faceGrid').append(...['', ...FACES].map(f => {
-  const b = btn('', f || 'Aa', () => { picked = f; preview(); }, { aria: f ? `Face ${f}` : 'My first letter' });
+$('#faceGrid').append(...FACES.map(f => {
+  const b = btn('', '', () => { picked = f; preview(); }, { aria: faceName(f) });
   b.dataset.face = f;
   b.setAttribute('role', 'radio');
-  if (!f) b.style.fontSize = '1rem';
+  b.append(portrait({ face: f }));
   return b;
 }));
+/** Everybody has a figure from the start, the same one everywhere, until they pick another. */
+if (!FACES.includes(S.myFace) && !S.profile?.photo) { S.myFace = FACES[lookOf(S.myFace ? { face: S.myFace } : { pid: clientId })]; store.set('jam:face', S.myFace); }
 $('#faceGrid').addEventListener('keydown', e => {
   const all = [...$('#faceGrid').children], i = all.indexOf(document.activeElement);
   const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key];
@@ -67,7 +71,7 @@ function drawAccount() {
   setText($('#wipeBtn'), a ? 'Delete my account' : 'Delete my data');
   if (!a) return;
   setText($('#meUser'), `Your user ID is ${a.user}`);
-  setText($('#meDataText'), 'Your account keeps your name, face and library, and one year of the rooms you’ve been in, with their chats and songs. Then it’s deleted. Songs from this phone stay on this phone.');
+  setText($('#meDataText'), 'Your account keeps your name, figure and library, and one year of the rooms you’ve been in, with their chats and songs. Then it’s deleted. Songs from this phone stay on this phone.');
   const then_ = event => () => { dialog.close(); emit(event); };
   $('#meRows').replaceChildren(...[
     a.admin && row('shield', 'Admin', a.reports ? (a.reports === 1 ? '1 report is waiting' : `${a.reports} reports are waiting`) : 'People, rooms and reports', then_('admin:open'), a.reports ? 'new' : ''),
@@ -98,7 +102,7 @@ function forgetMe() {
 }
 function open({ why = '', then: next = null } = {}) {
   then = next;
-  picked = S.myFace;
+  picked = S.profile?.photo && !S.myFace ? '' : FACES[lookOf({ face: S.myFace, pid: S.myPid || clientId })];
   $('#meName').value = S.myName;
   $('#meWhy').hidden = !why;
   setText($('#meWhy'), why);
@@ -172,7 +176,7 @@ $('#wipeBtn').onclick = async () => {
     forgetMe();
     return toast('Your account is deleted.', { ms: 6000 });
   }
-  if (!(await confirmDialog({ title: 'Delete your data?', text: 'This clears your name, face, library, saved files and recent rooms from this browser, and your synced library if you’re signed in. It can’t be undone.', yes: 'Delete everything', danger: true }))) return;
+  if (!(await confirmDialog({ title: 'Delete your data?', text: 'This clears your name, figure, library, saved files and recent rooms from this browser, and your synced library if you’re signed in. It can’t be undone.', yes: 'Delete everything', danger: true }))) return;
   await deleteRemoteLibrary();
   wipeLibrary();
   await clearSongs();

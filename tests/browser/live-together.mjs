@@ -40,7 +40,7 @@ export async function together({ chrome, site, check, shot, songs, find = 'love'
   await phone.until(playing, 'music on the phone', 30000);
 
   // ---------- friends ---------- (with accounts, a person's user ID stands behind the name)
-  await host.tap('#tab-people');
+  await host.tab('people');
   await host.run(J(() => { [...document.querySelectorAll('#peopleList li')].find(x => x.querySelector('b').firstChild.textContent === 'Priya').querySelector('.icon').click(); [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Add as a friend').click(); }));
   await phone.until(J(() => document.querySelector('.knock')?.textContent.includes('Asha wants to be friends')), 'the question', 12000);
   await phone.tap('.knock .primary');
@@ -93,7 +93,7 @@ export async function together({ chrome, site, check, shot, songs, find = 'love'
   await buds.run(J(() => window.__phone.connect()));
   await buds.tap('#joinGo');
   await buds.until(playing, 'music in the earbuds', 30000);
-  for (const p of [host, buds]) { await p.tap('#tab-people'); await p.tap('#voiceJoin'); await wait(500); }
+  for (const p of [host, buds]) { await p.tab('people'); await p.tap('#voiceJoin'); await wait(500); }
   const heard = J(() => window.__phone.music() === 'earbuds' && window.__phone.voices() === 'earbuds' && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.3);
   await buds.until(heard, 'voice and music in the earbuds', 30000).catch(() => {});
   check(await buds.run(heard), 'with Bluetooth earbuds and voice on, the friend and the music are both heard', await buds.run(J(() => `on a pretend phone; music: ${window.__phone.music()}, voice: ${window.__phone.voices() || 'none'}`)));

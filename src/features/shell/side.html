@@ -1,13 +1,12 @@
 <aside class="side" id="side" aria-label="Room" hidden>
   <div class="side-top" id="sideTop">
-    <span class="grab" aria-hidden="true"></span>
+    <button type="button" class="grab" id="sideGrab" aria-label="Close this and go back to the stage"><i></i></button>
     <div class="tabs" role="tablist" aria-label="Room sections" id="tabs">
       <button type="button" role="tab" id="tab-chat" aria-controls="panel-chat" data-tab="chat" aria-selected="true">Chat<span class="count" id="chatCount"></span></button>
       <button type="button" role="tab" id="tab-queue" aria-controls="panel-queue" data-tab="queue" aria-selected="false" tabindex="-1">Up next<span class="count" id="queueCount"></span></button>
       <button type="button" role="tab" id="tab-people" aria-controls="panel-people" data-tab="people" aria-selected="false" tabindex="-1">People<span class="count" id="peopleCount"></span></button>
-      <button type="button" role="tab" id="tab-play" aria-controls="panel-play" data-tab="play" aria-selected="false" tabindex="-1">Games<span class="dot" id="playDot" hidden></span></button>
+      <button type="button" role="tab" id="tab-play" aria-controls="panel-play" data-tab="play" aria-selected="false" tabindex="-1">Screen<span class="dot" id="playDot" hidden></span></button>
     </div>
-    <p class="peek cut" id="peek" aria-hidden="true"></p>
   </div>
   <div class="side-body">
     <!-- @include features/chat/panel.html -->

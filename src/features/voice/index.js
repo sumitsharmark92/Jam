@@ -4,7 +4,7 @@
 // Listens: render, people:drawn, room:left, room:rejoined
 import './voice.css';
 import { $, $$, el, setText } from '../../ui/dom.js';
-import { on } from '../../core/bus.js';
+import { on, emit } from '../../core/bus.js';
 import { S, userById } from '../../core/state.js';
 import { socket, ask } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
@@ -35,6 +35,7 @@ function renderBox() {
   else setState(S.room?.voice?.length ? `${S.room.voice.length} in voice. Join them.` : 'Talk over the music. Up to 8 people.');
   $('#voiceMute').textContent = muted ? 'Unmute' : 'Mute';
   $('#voiceMute').setAttribute('aria-pressed', String(muted));
+  drawTalk();
   $('#voiceNote').hidden = !live || !how.earbuds;
   setText($('#voiceNote'), how.call ? 'Your earbuds’ microphone is on. Until you leave voice, music sounds like a phone call.' : 'You’re talking into the phone, so your earbuds keep the music’s full sound. On a speaker, mute yourself to avoid an echo.');
 }
@@ -67,6 +68,7 @@ function startMeters() {
   }, 150);
 }
 function markSpeaking() {
+  emit('talking', { from: 'voice', ids: [...speaking] });
   $$('#peopleList li').forEach(li => li.classList.toggle('talking', speaking.has(li.dataset.id)));
 }
 on('people:drawn', markSpeaking);
@@ -214,6 +216,13 @@ function changeMic() {
   });
 }
 
+// The microphone in the deck: joins voice, then turns your microphone on and off. On air it's the show's microphone.
+function drawTalk() {
+  const b = $('#talkBtn'), air = !$('#airMute').hidden, on_ = air ? $('#airMute').getAttribute('aria-pressed') !== 'true' : inVoice() && !muted;
+  b.setAttribute('aria-pressed', String(on_));
+  b.setAttribute('aria-label', on_ ? 'Mute yourself' : air || inVoice() ? 'Turn your microphone on' : 'Talk to everybody here');
+}
+$('#talkBtn').onclick = () => { if (!$('#airMute').hidden) { $('#airMute').click(); return drawTalk(); } if (inVoice()) toggleMute(); else join(); };
 $('#voiceJoin').onclick = join;
 $('#voiceLeave').onclick = () => leave();
 $('#voiceMute').onclick = toggleMute;

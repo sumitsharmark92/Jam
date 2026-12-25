@@ -110,6 +110,16 @@ export async function connect(wsUrl) {
       for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
       await wait(120);
     },
+    /** Opens a section of the room the way people do: from the keys in the deck on a phone, from the tabs on a laptop. */
+    async tab(name) {
+      const closed = await page.run(() => innerWidth < 900 && document.body.dataset.view === 'room' && !document.body.classList.contains('sheet'));
+      if (closed) {
+        const way = { chat: '#chatBtn', queue: '#queueBtn', people: '#roomId', play: '#wallBtn' }[name];
+        await page.tap(await page.run(s => !!document.querySelector(s)?.offsetParent, way) ? way : '#roomId');
+        await page.until(() => document.body.classList.contains('sheet'), 'the sheet');
+      }
+      if (!closed || await page.run(n => document.querySelector(`#tab-${n}`).getAttribute('aria-selected') !== 'true', name)) await page.tap(`#tab-${name}`);
+    },
     async type(selector, text) {
       await page.painted();
       await page.run(s => { const e = document.querySelector(s); e.focus(); e.select?.(); }, selector);

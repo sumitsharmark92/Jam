@@ -13,6 +13,7 @@ import { fmt } from '../../utils/format.js';
 import { forServer, keyOf, ownFile, playsLocked } from '../../utils/media.js';
 import { isPlaying, nowPlaying } from '../../engine/index.js';
 import { isLiked, library, toggleLike, addToPlaylist } from '../library/store.js';
+import { lookUp, unknown, whyNot } from './lookup.js';
 
 const short = t => (t.length > 42 ? `${t.slice(0, 40)}…` : t);
 /** Sends up to 50 songs to the room. Covers of songs from this phone follow by themselves: all in one message would be too much. */
@@ -26,6 +27,7 @@ async function send(list, mode) {
 export async function addSongs(songs, mode = 'queue') {
   const list = Array.isArray(songs) ? songs : [songs];
   if (!list.length) return false;
+  if (list.length > 50 || list.some(unknown)) return bringIn(list, mode);
   if (!S.roomCode) { startRoomWith(list); return true; }
   const r = await send(list, mode);
   if (!r?.ok) { toast(r?.error || 'Couldn’t add that song.'); return false; }
@@ -39,6 +41,52 @@ export async function addSongs(songs, mode = 'queue') {
   }
   return true;
 }
+
+// ---------- long lists, and songs known only by name ----------
+// The first song that can be found starts. The others follow a few at a time, while the queue has room: a long playlist
+// doesn't bury what friends add, and only songs somebody gets to hear are looked up.
+const AHEAD = 6;
+let feed = null; // { songs, code, missing }
+async function bringIn(list, mode) {
+  const rest = [...list], first = unknown(list[0]) || list.length === 1 ? list[0] : null;
+  if (first && unknown(first)) toast(`Looking for “${short(first.title)}”…`, { ms: 12000 });
+  let track = null, why = '';
+  for (let tries = 0; rest.length && !track && tries < 6; tries++) { const r = await lookUp(rest.shift()); track = r.track; why ||= r.why; if (r.why && r.why !== 'none') break; }
+  if (!track) { toast(`“${short(list[0].title)}” ${whyNot[why] || whyNot.none}.`, { ms: 7000 }); return false; }
+  const start = async () => {
+    const r = await send([track], mode);
+    if (!r?.ok && !r?.duplicate) { toast(r?.error || 'Couldn’t add that song.'); return false; }
+    if (rest.length) { feed = { songs: rest, code: S.roomCode, missing: 0 }; toast(`${r.started ? 'Playing' : 'Added'} “${short(r.title || track.title)}”. ${rest.length === 1 ? 'One more follows' : `${rest.length} more follow`}.`); fill(); } else toast(r.started ? `Playing “${short(r.title)}”` : r.ok ? `Added “${short(r.title)}” to the queue` : r.error);
+    return true;
+  };
+  if (S.roomCode) return start();
+  emit('room:create', { then: start });
+  return true;
+}
+let filling = false;
+async function fill() {
+  if (filling) return;
+  filling = true;
+  try {
+    while (feed && feed.code === S.roomCode && feed.songs.length && (S.room?.queue?.length || 0) < AHEAD) {
+      const f = feed, t = f.songs[0], { track, why } = await lookUp(t);
+      if (feed !== f || f.code !== S.roomCode) break;
+      if (!track && why !== 'none' && why !== 'off') { toast(`${why === 'later' ? 'YouTube’s free searches are used up for today' : 'No connection'}, so ${f.songs.length === 1 ? 'one song waits' : `${f.songs.length} songs wait`} in your playlist.`, { ms: 7000 }); feed = null; break; }
+      f.songs.shift();
+      if (!track) { f.missing++; continue; }
+      const r = await send([track], 'queue');
+      if (!r?.ok && !r?.duplicate) { if (!/up to|full/.test(r?.error || '')) feed = null; else f.songs.unshift(t); break; } // no room in the queue: later
+      await new Promise(done => setTimeout(done, 250));
+    }
+    if (feed && !feed.songs.length) { if (feed.missing) toast(feed.missing === 1 ? 'One song of that list couldn’t be found.' : `${feed.missing} songs of that list couldn’t be found.`, { ms: 6000 }); feed = null; }
+  } finally { filling = false; }
+}
+on('render', () => { if (feed) { if (feed.code !== S.roomCode) feed = null; else if ((S.room?.queue?.length || 0) < AHEAD / 2) fill(); } });
+on('room:left', () => { feed = null; });
+/** How many songs of a list still follow by themselves. */
+export const following = () => (feed && feed.code === S.roomCode ? feed.songs.length : 0);
+export const stopFollowing = () => { feed = null; emit('render'); };
+
 function startRoomWith(list) {
   emit('room:create', { then: () => send(list, 'now').then(reply) });
 }
@@ -62,6 +110,7 @@ export function songMenu(anchor, t, extra = []) {
     ...(ownFile(t) ? [] : lists.map(p => ({ label: `Add to ${p.name}`, icon: 'library', run: () => toast(addToPlaylist(p.id, t) ? `Added to ${p.name}` : `Already in ${p.name}`) }))),
     !ownFile(t) && { label: 'Add to a new playlist', icon: 'plus', run: () => emit('playlist:new', t) },
     ...(extra.length ? ['-', ...extra] : []),
+    unknown(t) && { label: 'Search for it', icon: 'search', run: () => emit('search:for', `${t.title} ${t.author || ''}`.trim()) },
     t.page && { label: 'Open the original', icon: 'link', run: () => window.open(t.page, '_blank', 'noopener') },
   ], { label: `Options for ${t.title}` });
 }
@@ -86,7 +135,7 @@ export function songRow(t, { rest = [], add = true, extra = [], number = null, n
   if (number != null) li.dataset.n = number;
   return li;
 }
-export const songList = (items, opts = {}) => { const ul = el('ul', 'songs', ...items.map((t, i) => songRow(t, { ...opts, rest: opts.playAll ? items.slice(i + 1, i + 40) : [] }))); mark(ul); return ul; };
+export const songList = (items, opts = {}) => { const ul = el('ul', 'songs', ...items.map((t, i) => songRow(t, { ...opts, rest: opts.playAll ? items.slice(i + 1, i + (items.some(unknown) ? 500 : 40)) : [] }))); mark(ul); return ul; };
 /** A cover in a shelf. */
 export function songCard(t) {
   const li = el('li', 'card', cover(t), el('b', null, t.title), el('span', 'by cut', t.author));

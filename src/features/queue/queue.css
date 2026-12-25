@@ -1,10 +1,12 @@
 #panel-queue { padding-top: .8rem; }
-.queue-part { margin-top: 1rem; } .queue-part h2 { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); padding: 0 .35rem .2rem; }
-#queueEmpty { padding: .3rem .35rem; font-size: .95rem; }
-.q { grid-template-columns: 46px minmax(0, 1fr) auto; } .q .cover { width: 46px; } .q .acts .icon { width: 40px; }
-.vote { min-width: 44px; height: 40px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center; gap: .15rem; font-weight: 700; font-size: var(--fs-sm); color: var(--muted); }
-.vote .i { width: 18px; height: 18px; } .vote[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
-@media (hover: hover) { .vote:hover { color: var(--text); } }
-.q .handle { cursor: grab; touch-action: none; }
-.q.lift { background: var(--surface-3); box-shadow: var(--pop); z-index: 3; }
-#autoList .song, #historyList .song { opacity: .78; } #autoList .song:hover, #historyList .song:hover, #autoList .song:focus-within, #historyList .song:focus-within { opacity: 1; }
+.queue-tools .btn.small { min-height: 44px; }
+.queue-part { margin-top: 1.1rem; } .queue-part h2 { font-size: 1.05rem; padding: 0 .4rem .35rem; }
+#queueEmpty { padding: .2rem .4rem; }
+.q { grid-template-columns: 52px minmax(0, 1fr) auto; } .q .cover { width: 52px; } .q .acts .icon { width: 40px; color: var(--muted); }
+.vote { min-width: 54px; height: 42px; border-radius: 21px; padding: 0 .5rem; display: inline-flex; align-items: center; justify-content: center; gap: .15rem; font-weight: 720; font-size: var(--fs-sm); background: rgb(255 255 255 / .12); transition: background .25s, color .25s; }
+.vote .i { width: 19px; height: 19px; stroke-width: 2.3; } .vote[aria-pressed="true"] { color: #000; background: #fff; }
+@media (hover: hover) { .vote:hover:not([aria-pressed="true"]) { background: rgb(255 255 255 / .2); } }
+.q .handle { cursor: grab; touch-action: none; width: 34px !important; }
+.q.lift { background: #2a2a31; box-shadow: var(--pop); z-index: 3; }
+#autoList .song .cover, #historyList .song .cover { opacity: .75; }
+.follow { display: flex; align-items: center; gap: .7rem; min-height: 56px; margin-top: .3rem; padding: .3rem .4rem .3rem 1rem; border-radius: 22px; background: rgb(255 255 255 / .08); font-size: var(--fs-sm); font-weight: 600; } .follow[hidden] { display: none; }

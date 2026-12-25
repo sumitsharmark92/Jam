@@ -131,7 +131,7 @@ export async function loadMe() {
 }
 function apply(me) {
   S.account = { ...S.account, ...me, ready: true };
-  S.myName = me.name; S.myFace = me.face;
+  S.myName = me.name; S.myFace = me.face || S.myFace;
   store.set('jam:name', me.name); store.set('jam:face', me.face);
   store.set('jam:blocked', JSON.stringify(me.blocked));
   show();

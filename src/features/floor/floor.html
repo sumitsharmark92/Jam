@@ -1,15 +1,13 @@
 <section class="floor" id="floorView" aria-label="Dance floor" hidden>
-  <div class="floor-scene" id="floorScene">
-    <span class="floor-poster cover" id="floorCover"></span>
-    <div class="floor-plane" id="floorPlane" aria-hidden="true"></div>
-    <span class="stack l" aria-hidden="true"><i></i><i></i></span><span class="stack r" aria-hidden="true"><i></i><i></i></span>
+  <div class="hall" id="floorScene">
+    <i class="hall-unit" aria-hidden="true"></i>
+    <div class="wall"><span class="cover stage-cover" id="floorCover"></span></div>
     <div class="floor-people" id="floorPeople"></div>
-    <div class="booth" id="booth" aria-hidden="true"><i class="disc"><span class="cover" id="discA"></span></i><i class="mixer"></i><i class="disc"><span class="cover" id="discB"></span></i></div>
   </div>
   <header class="floor-top">
     <div class="grow"><h2 class="poster" id="floorTitle"></h2><p id="floorBy"></p></div>
-    <button type="button" class="icon" id="floorClose" aria-label="Leave the dance floor"><svg class="i"><use href="#i-x"/></svg></button>
+    <button type="button" class="icon glass" id="floorClose" aria-label="Leave the dance floor"><svg class="i"><use href="#i-x"/></svg></button>
   </header>
-  <div class="floor-join" id="floorJoin"><div class="qr" id="floorQr" role="img" aria-label="QR code to join"></div><span><b>Scan to dance</b><span class="num" id="floorCode"></span></span></div>
+  <div class="floor-join" id="floorJoin"><div class="qr" id="floorQr" role="img" aria-label="QR code to join"></div><span><b>Scan to dance</b><span class="led" id="floorCode"></span></span></div>
   <div class="floor-moves" id="floorMoves" role="group" aria-label="Your moves"></div>
 </section>

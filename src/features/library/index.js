@@ -1,5 +1,5 @@
 // Library: liked songs, playlists, songs from this device, and what you've listened to.
-// Listens: view:change, library:change, playlist:new (song), engine:change, files:pick
+// Listens: view:change, library:change, playlist:new (song), engine:change, files:pick, files:add
 import './library.css';
 import { $, btn, confirmDialog, dialogSetup, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -10,6 +10,7 @@ import { cover } from '../../ui/art.js';
 import { openMenu } from '../../ui/menu.js';
 import { toast } from '../../ui/toast.js';
 import { nowPlaying } from '../../engine/index.js';
+import { unknown } from '../songs/lookup.js';
 import { adoptFile, getFile, readFile } from '../../engine/files.js';
 import { addSongs, songList } from '../songs/index.js';
 import { saveSong, savedSongs, removeSong } from './files-db.js';
@@ -20,8 +21,13 @@ let mine = [];   // songs saved from this device
 const count = n => (n === 1 ? '1 song' : `${n} songs`);
 const shuffled = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
-function item({ name, line, art, badge, run, more }) {
-  const li = el('li', 'lib-item', badge ? el('span', 'badge', icon(badge)) : cover(art || { title: name }), el('span', 'grow', el('b', 'cut', name), el('span', 'cut', line)), btn('hit', '', run, { aria: `Open ${name}` }));
+/** A playlist's picture: its first four covers, or its name. */
+function quad(p) {
+  const arts = [...new Map(p.items.filter(t => t.art).map(t => [t.art, t])).values()].slice(0, 4);
+  return arts.length === 4 ? el('span', 'cover quad', ...arts.map(t => cover(t, { small: true }))) : cover(arts[0] || { title: p.name, author: p.name });
+}
+function item({ name, line, pic, badge, run, more }) {
+  const li = el('li', 'lib-item', badge ? el('span', `badge${badge === 'heart' ? ' liked' : ''}`, icon(badge)) : pic, el('span', 'grow', el('b', 'cut', name), el('span', 'cut', line)), btn('hit', '', run, { aria: `Open ${name}` }));
   if (more) { const b = btn('icon', '', () => openMenu(b, more), { icon: 'dots', aria: `Options for ${name}` }); li.append(b); }
   return li;
 }
@@ -39,16 +45,18 @@ function draw() {
   $('#libBack').hidden = !open;
   setText($('#libTitle'), !open ? 'Library' : p ? p.name : { liked: 'Liked songs', history: 'Listened lately', files: 'From this device' }[open]);
   if (!open) {
+    const own = [
+      item({ name: 'Liked songs', line: lib.liked.length ? count(lib.liked.length) : 'Tap the heart on any song', badge: 'heart', run: () => show('liked') }),
+      item({ name: 'From this device', line: mine.length ? count(mine.length) : 'Play your own files with friends', badge: 'file', run: () => show('files') }),
+      ...(signedIn() ? [item({ name: 'Your rooms', line: 'Chats and songs from the last year', badge: 'room', run: () => emit('history:open') })] : []),
+      item({ name: 'Listened lately', line: lib.history.length ? count(lib.history.length) : 'Nothing yet', badge: 'clock', run: () => show('history') }),
+    ], bring = el('div', 'bring-card', el('span', 'badge', icon('drop')), el('span', 'grow', el('b', null, 'Bring your playlists'), el('span', 'muted', 'From Spotify, just as they are, or from any list of songs')), btn('hit', '', () => emit('bring:open'), { aria: 'Bring your playlists' }));
     body.replaceChildren(
-      el('ul', 'lib-list',
-        item({ name: 'Liked songs', line: lib.liked.length ? count(lib.liked.length) : 'Tap the heart on any song', badge: 'heart', run: () => show('liked') }),
-        item({ name: 'From this device', line: mine.length ? count(mine.length) : 'Play your own files with friends', badge: 'file', run: () => show('files') }),
-        ...(signedIn() ? [item({ name: 'Your rooms', line: 'Chats and songs from the last year', badge: 'room', run: () => emit('history:open') })] : []),
-        item({ name: 'Listened lately', line: lib.history.length ? count(lib.history.length) : 'Nothing yet', badge: 'hourglass', run: () => show('history') }),
-        ...lib.playlists.map(x => item({
-          name: x.name, line: count(x.items.length), art: x.items[0] || { title: x.name }, run: () => show(x.id),
-          more: [{ label: 'Rename', icon: 'edit', run: () => ask_(x) }, { label: 'Delete playlist', icon: 'trash', danger: true, run: async () => { if (await confirmDialog({ title: `Delete “${x.name}”?`, text: 'The songs stay in Humtaal; only the playlist goes.', yes: 'Delete playlist', danger: true })) deletePlaylist(x.id); } }],
-        }))),
+      el('ul', 'lib-list', ...own),
+      el('section', null, el('h2', null, 'Playlists'), bring, lib.playlists.length ? el('ul', 'lib-list', ...lib.playlists.map(x => item({
+        name: x.name, line: `${count(x.items.length)}${x.from === 'Spotify' ? ', from Spotify' : ''}`, pic: quad(x), run: () => show(x.id),
+        more: [{ label: 'Rename', icon: 'edit', run: () => ask_(x) }, { label: 'Delete playlist', icon: 'trash', danger: true, run: async () => { if (await confirmDialog({ title: `Delete “${x.name}”?`, text: 'The songs stay in Humtaal; only the playlist goes.', yes: 'Delete playlist', danger: true })) deletePlaylist(x.id); } }],
+      }))) : null),
       el('div', 'lib-acts', btn('btn', 'New playlist', () => ask_(), { icon: 'plus' })),
       signedIn() || (S.session && S.config.sync) ? el('p', 'muted', 'Kept in your account, on every device you sign in on.')
         : el('p', 'muted', 'Your library is kept on this device. ', accountsOn() || S.config.sync ? btn('link', 'Sign in to have it everywhere', () => emit('me:open')) : null));
@@ -64,8 +72,8 @@ function draw() {
     body.querySelectorAll('.song').forEach((li, i) => li.querySelector('.acts').append(btn('icon', '', async () => { await removeSong(list[i].ref); await loadMine(); }, { icon: 'trash', aria: `Remove ${list[i].title} from this device’s list` })));
     return;
   }
-  const list = p ? p.items : lib[open];
-  body.replaceChildren(...[playButtons(list), list.length ? songList(list, { playAll: true }) : empty('Nothing here yet', p ? 'Use the three dots on any song to add it to this playlist.' : open === 'liked' ? 'Tap the heart on a song to keep it here.' : 'Songs you hear show up here.'),
+  const list = p ? p.items : lib[open], byName = p ? list.filter(unknown).length : 0;
+  body.replaceChildren(...[playButtons(list), byName ? el('p', 'muted', `${byName === list.length ? 'These songs are' : `${count(byName)} of these ${byName === 1 ? 'is' : 'are'}`} known by name only. Humtaal finds each one on Audius or YouTube when it’s about to play.`) : null, list.length ? songList(list, { playAll: true }) : empty('Nothing here yet', p ? 'Use the three dots on any song to add it to this playlist.' : open === 'liked' ? 'Tap the heart on a song to keep it here.' : 'Songs you hear show up here.'),
     open === 'history' && list.length ? btn('btn quiet small', 'Clear this list', clearHistory) : null].filter(Boolean));
   if (p) body.querySelectorAll('.song').forEach((li, i) => {
     const b = btn('icon', '', () => openMenu(b, [
@@ -109,9 +117,10 @@ async function loadMine() {
   draw();
 }
 on('files:pick', () => $('#filePicker').click());
-$('#filePicker').addEventListener('change', async e => {
-  const picked = [...e.target.files].slice(0, 30);
-  e.target.value = '';
+$('#filePicker').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; addFiles(files); });
+on('files:add', files => addFiles(files));
+async function addFiles(files) {
+  const picked = files.slice(0, 30);
   if (!picked.length) return;
   toast(picked.length === 1 ? 'Reading your song…' : `Reading ${picked.length} songs…`, { ms: 20000 });
   const good = [];
@@ -124,7 +133,7 @@ $('#filePicker').addEventListener('change', async e => {
   if (S.offline && S.roomCode) return addSongs(good); // without internet these are the only songs there are
   const what = good.length === 1 ? `“${good[0].title}”` : `${good.length} songs`;
   toast(problem || `Added ${what}`, S.roomCode ? { action: { label: 'Play in the room', run: () => addSongs(good) } } : { action: { label: 'Play', run: () => addSongs(good, 'now') } });
-});
+}
 on('app:ready', () => setTimeout(loadMine, 1200));
 
 let heard = null;

@@ -12,12 +12,14 @@ import { keyOf, ownFile, slim } from '../../utils/media.js';
 
 const KEY = 'jam:library';
 let lib = { liked: [], playlists: [], history: [], at: 0, ...store.json(KEY, {}) };
-let likes = new Set(lib.liked.map(keyOf));
+let likes = new Set(lib.liked.map(keyOf)), size = 1;
 
 function save({ quiet = false } = {}) {
   lib.at = Date.now();
   likes = new Set(lib.liked.map(keyOf));
-  store.set(KEY, JSON.stringify(lib));
+  const text = JSON.stringify(lib);
+  size = text.length;
+  store.set(KEY, text);
   emit('library:change');
   if (!quiet) push();
 }
@@ -36,24 +38,47 @@ export function addHistory(t) {
   if (lib.history[0] && keyOf(lib.history[0]) === k) return;
   lib.history = [{ ...slim(t), at: Date.now() }, ...lib.history.filter(x => keyOf(x) !== k)].slice(0, 200);
   save({ quiet: true });
-  changedHere(60000); // no hurry
+  changedHere(60000 * Math.min(15, Math.ceil(size / 200000))); // no hurry, and even less with many playlists: it all travels each time
 }
 export const clearHistory = () => { lib.history = []; save(); };
 
 // ---------- playlists ----------
+const MOST_SONGS = 2000;
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 export const playlist = id => lib.playlists.find(p => p.id === id);
 export function createPlaylist(name, items = []) {
   const p = { id: newId(), name: name.trim().slice(0, 60) || 'New playlist', at: Date.now(), items: items.map(slim) };
-  lib.playlists = [p, ...lib.playlists].slice(0, 100);
+  lib.playlists = [p, ...lib.playlists].slice(0, 200);
   save();
   return p;
+}
+/** Playlists from elsewhere, just as they were: names, songs, order. One that was brought before is brought up to date,
+ *  and the songs that have been found since stay found. Liked songs join the liked songs. */
+export function bringPlaylists(lists, from) {
+  const made = [];
+  for (const { name, liked, items } of [...lists].reverse()) {
+    if (liked) { const have = new Set(lib.liked.map(t => keyOf(t)).concat(lib.liked.map(t => t.was || ''))); lib.liked = [...lib.liked, ...items.filter(t => !have.has(keyOf(t))).map(t => ({ ...slim(t), at: 1 }))].slice(0, 1000); continue; }
+    const old = lib.playlists.find(p => p.from === from && p.name === name), found = new Map((old?.items || []).filter(t => t.was).map(t => [t.was, t]));
+    const p = { id: old?.id || newId(), name: name.slice(0, 60), at: Date.now(), from, items: items.slice(0, MOST_SONGS).map(t => found.get(keyOf(t)) || slim(t)) };
+    lib.playlists = [p, ...lib.playlists.filter(x => x !== old)].slice(0, 200);
+    made.unshift(p);
+  }
+  save();
+  return made;
+}
+/** A song known only by name was found. Everywhere it stands, it keeps its name and gets its music. */
+export function foundSong(key, track) {
+  let n = 0;
+  const swap = t => { if (keyOf(t) !== key) return t; n++; return { ...slim(track), title: t.title, author: t.author || track.author || '', at: t.at, was: key }; };
+  lib.liked = lib.liked.map(swap);
+  for (const p of lib.playlists) if (p.items.some(t => keyOf(t) === key)) p.items = p.items.map(swap);
+  if (n) save();
 }
 /** Returns false when the song was already there. */
 export function addToPlaylist(id, t) {
   const p = playlist(id);
   if (!p || p.items.some(x => keyOf(x) === keyOf(t))) return false;
-  p.items = [...p.items, slim(t)].slice(0, 500);
+  p.items = [...p.items, slim(t)].slice(0, MOST_SONGS);
   p.at = Date.now();
   save();
   return true;
@@ -102,7 +127,7 @@ function take(far, { join }) {
   applying = true;
   try {
     const list = k => (Array.isArray(far[k]) ? far[k] : []), both = (a, b, key, most) => (join ? newestFirst(a, b, key, most) : b.slice(0, most));
-    lib = { liked: both(lib.liked, list('liked'), keyOf, 1000), history: both(lib.history, list('history'), keyOf, 200), playlists: both(lib.playlists, list('playlists'), p => p.id, 100), at: Date.now() };
+    lib = { liked: both(lib.liked, list('liked'), keyOf, 1000), history: both(lib.history, list('history'), keyOf, 200), playlists: both(lib.playlists, list('playlists'), p => p.id, 200), at: Date.now() };
     save({ quiet: true });
     if (mineAlone()) return;
     setFriends(both(friends(), list('friends'), f => f.key, 200));

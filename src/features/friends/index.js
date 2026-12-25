@@ -180,7 +180,7 @@ function draw() {
   if (sig === drawn) return;
   drawn = sig;
   $('#friendCards').replaceChildren(...list.slice(0, 12).map(f => {
-    const pic = el('span', `friend-face${f.now ? ' on' : ''}`, face(f, 46)), more = btn('icon', '', () => openMenu(more, [
+    const pic = el('span', `friend-face${f.now ? ' on' : ''}`, face(f, 58)), more = btn('icon', '', () => openMenu(more, [
       f.now && S.roomCode && !S.room.users.some(u => u.pid === f.pid) && { label: 'Invite to this room', icon: 'invite', run: () => invite(f) },
       { label: 'Remove friend', icon: 'x', danger: true, run: () => drop(f) },
     ], { label: `Options for ${f.name}` }), { icon: 'dots', aria: `Options for ${f.name}` });

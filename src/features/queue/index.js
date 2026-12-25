@@ -13,7 +13,7 @@ import { changed } from '../../utils/changed.js';
 import { fmt } from '../../utils/format.js';
 import { playsLocked } from '../../utils/media.js';
 import { nowPlaying } from '../../engine/index.js';
-import { addSongs, songMenu } from '../songs/index.js';
+import { addSongs, following, songMenu, stopFollowing } from '../songs/index.js';
 
 const say = (event, payload, done) => ask(event, payload).then(r => { reply(r); if (r?.ok && done) done(r); });
 
@@ -49,12 +49,16 @@ function draw() {
   if (!r) return;
   const cur = nowPlaying()?.id;
   const queue = r.queue.filter(q => q.id !== cur), auto = r.auto.filter(q => q.id !== cur);
-  $('#queueCount').textContent = queue.length || '';
+  $('#queueCount').textContent = $('#queueKey').textContent = queue.length || '';
+  $('#queueBtn').setAttribute('aria-label', queue.length ? `Up next, ${queue.length}` : 'Up next');
+  const rest = following();
+  $('#follow').hidden = !rest;
+  if (rest) $('#followText').textContent = rest === 1 ? 'One more song of your list follows' : `${rest} more songs of your list follow`;
   if (dragging) return;
   if (!changed('queue', [queue, auto, r.pending, r.history?.map(h => h.id), S.isCtl, S.myPid, gameRunning(), r.settings.perms, r.settings.turns, r.settings.repeat])) return;
   $('#queueTitle').textContent = r.settings.turns ? 'Next, taking turns' : r.settings.repeat === 'all' ? 'Next, on repeat' : 'Next';
   $('#queueList').replaceChildren(...queue.map((q, i) => queueRow(q, i, queue.length)));
-  $('#queueEmpty').hidden = queue.length > 0;
+  $('#queueEmpty').hidden = queue.length > 0 || following() > 0;
   $('#queueEmpty').textContent = r.settings.repeat === 'one' ? 'This song is on repeat.' : auto.length ? 'Nothing queued by people yet. Autoplay carries on below.' : 'Nothing queued. Add a song to keep the music going.';
   $('#pendingBox').hidden = !r.pending.length;
   $('#pendingList').replaceChildren(...r.pending.map(q => row(q, S.isCtl
@@ -104,6 +108,7 @@ $('#queueList').addEventListener('pointerdown', e => {
   li.addEventListener('pointercancel', end, { once: true });
 });
 
+$('#followStop').onclick = () => { stopFollowing(); toast('Only the songs in the queue are left'); };
 $('#queueAdd').onclick = () => (S.offline ? emit('files:pick') : go('search'));
 $('#queueFiles').onclick = () => { if (S.room.settings.public) return toast('Your own files can be played only in private rooms.'); emit('files:pick'); };
 $('#queueMore').onclick = e => openMenu(e.currentTarget, [

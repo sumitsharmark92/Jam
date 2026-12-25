@@ -1,0 +1,11 @@
+/* A small picture of a hall for cards: the same photo as in the room, in the two colours of what plays there, with the cover
+   on its screen. Nothing in it moves, so a page can hold many. Filled by ui/hall-pic.js. */
+.hall-pic { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; overflow: clip; container-type: size; background: #000; isolation: isolate; --span: 400; --wt: 34; }
+.hall-pic > * { --u: calc(100cqw / var(--span)); }
+.hall-pic .photo { position: absolute; left: calc(50cqw - 327.5 * var(--u)); top: calc((var(--wt) - 244.6) * var(--u)); width: calc(656 * var(--u)); height: calc(984 * var(--u)); background: url(/stage/stage.webp) 0 0 / 100% 100%; }
+.hall-pic .tint { position: absolute; inset: 0; mix-blend-mode: multiply; background: linear-gradient(100deg, var(--a) 24%, color-mix(in srgb, var(--a), var(--b)) 50%, var(--b) 76%); }
+.hall-pic .cover { position: absolute; left: calc(50cqw - 138 * var(--u)); top: calc(var(--wt) * var(--u)); width: calc(276 * var(--u)); border-radius: 3px; box-shadow: 0 0 calc(60 * var(--u)) color-mix(in srgb, var(--a), transparent 40%); }
+/* The wide photo, for a bill that's much wider than tall. */
+.hall-pic.wide { --span: 760; --wt: 30; }
+.hall-pic.wide .photo { left: calc(50cqw - 510 * var(--u)); top: calc((var(--wt) - 131) * var(--u)); width: calc(1020 * var(--u)); height: calc(680 * var(--u)); background-image: url(/stage/wide.webp); }
+.hall-pic.wide .cover { width: calc(238 * var(--u)); left: calc(50cqw - 119 * var(--u)); }

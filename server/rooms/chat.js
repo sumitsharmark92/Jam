@@ -10,7 +10,7 @@ import { handleGuess } from './game.js';
 import { momentIn, pinReaction, pinRemark, remarkAt, unpin } from './pins.js';
 import * as saving from '../saving.js';
 
-export const REACTIONS = ['❤️', '🔥', '😂', '😮', '😢', '💃'];
+export const REACTIONS = ['❤️', '🔥', '🎉', '🔦', '😂', '😮', '😢', '💃'];
 const CHAT_REACTIONS = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
 
 /** Takes a message out of the room for everyone. */
