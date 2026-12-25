@@ -58,7 +58,8 @@ async function awayAndBack() {
   await other.show();
   await until(async () => (await phone.run(() => document.hidden && !window.__jam.audio.paused && !window.__jam.syncInfo().hush && window.__jam.audio.currentTime > 0.2)), { what: 'other music', timeout: 8000 });
   check(await phone.run(() => window.__yt.getPlayerState() !== 1), 'switching to another app during a video: the video stops, and other music starts', `${((Date.now() - left) / 1000).toFixed(1)} s`);
-  await wait(3000);
+  await wait(6000); // (YouTube gives up trying after 4 seconds: that must not stop the other music)
+  check(await phone.run(() => !!window.__jam.syncInfo().away && !/^Video/.test(navigator.mediaSession.metadata.title) && !window.__jam.audio.paused), 'it goes on, and the lock screen names the song');
   await phone.show();
   await phone.until(() => !document.hidden && window.__jam.deck() === 'youtube' && window.__yt.getPlayerState() === 1 && window.__jam.audio.paused, 'the video again', 10000);
   await wait(2500);

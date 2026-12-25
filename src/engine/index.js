@@ -158,7 +158,7 @@ function playAway(video) {
   }
   const song = takeAway(S.room.queue);
   if (!song) return false;
-  if (deck && deck !== audioDeck && deck.playing()) deck.pause();
+  if (deck && deck !== audioDeck) deck.pause(); // also when it has stopped by itself: it shouldn't try to start again
   deck = audioDeck; loadedKey = `away:${song.id}`; loadedAt = 0; lastSeek = t; drift = 0; hushSince = 0;
   audioDeck.load(song, 0, true);
   applyVolume(audioDeck);
@@ -433,7 +433,7 @@ onVideo('duration', report);
 onAudio('progress', () => { const p = plan(); if (p && loadedKey && !loadedKey.startsWith(`${p.item?.id}:`)) tick(); });
 const onBlocked = () => { if (blocked) return; blocked = true; emit('engine:blocked'); emit('engine:change'); };
 onAudio('blocked', () => { if (!playingAway()) return onBlocked(); giveUpAway(); unload(); });
-onVideo('blocked', onBlocked);
+onVideo('blocked', () => { if (!document.hidden) onBlocked(); }); // (hidden, a video can't start anyway: no tap is missing)
 onAudio('error', item => (playingAway() ? (++stumbles > 3 && giveUpAway(), unload(), tick()) : fail(item, item.src === 'link' ? 'That link isn’t an audio file this browser can play.' : 'This song didn’t load.')));
 onVideo('error', fail);
 // Paused by the phone (a call, headphones unplugged): wait for the person, don't blast the speaker.
