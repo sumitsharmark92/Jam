@@ -22,12 +22,15 @@ const accounts = process.env.ACCOUNTS ? await (await import('../pretend-supabase
 const serverEnv = { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
 let server = await startServer(PORT, serverEnv);
 const line = LAG && await slowLine(PORT + 2, PORT, LAG);
-const chrome = await startChrome({ port: 5135 + PORT, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const chrome = await startChrome({ port: 5135 + PORT, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
+/** Another Chrome that pretends to have a graphics chip. Only the hall needs it: the processor does that work, and then everything else is late. */
+let drawing = null;
+const withChip = async () => (drawing ||= await startChrome({ port: 5136 + PORT, headless: process.env.HEADLESS === '1', args: ['--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));
 const everyone = [];
 /** With accounts: a new one per section, so nobody brings songs or rooms along from an earlier test. */
 let part = 0;
 const idOf = name => `${(name || 'Guest').replace(/[^A-Za-z0-9]/g, '').slice(0, 14)}${part}`;
-const join = async (name, opts = {}) => { const p = await chrome.person(opts.url || BASE, { name, ...opts, before: `${opts.before || ''};${accounts ? await accounts.signedIn(name || 'Guest', { face: opts.face, id: idOf(name) }) : ''}` }); p.name = name; everyone.push(p); return p; };
+const join = async (name, opts = {}) => { const p = await (opts.chip ? await withChip() : chrome).person(opts.url || BASE, { name, ...opts, before: `${opts.before || ''};${accounts ? await accounts.signedIn(name || 'Guest', { face: opts.face, id: idOf(name) }) : ''}` }); p.name = name; everyone.push(p); return p; };
 /** Someone without a browser window: a connection that joins and talks. */
 const voiceOnly = async name => person(BASE, name, undefined, accounts ? { auth: { token: (await accounts.sessionOf(name, { id: idOf(name) })).access } } : {});
 const song = i => ({ src: 'audius', ref: `fake${i}` });
@@ -175,10 +178,10 @@ await section('Pause just for me', async () => {
 await section('The hall', async () => {
   // A graphics chip, pretended by the processor: slow, but it draws the real thing. (Without one the page shows a plain picture.)
   const chip = "localStorage.setItem('jam:gl', 'on');";
-  const host = await join('Asha', { face: '💗', phone: true, before: chip });
+  const host = await join('Asha', { face: '💗', phone: true, chip: true, before: chip });
   await host.tap('#startBtn'); await host.until(J(() => window.__jam.S.roomCode), 'a room');
   await add(host, [song(4), song(9)], 'now'); await playing(host);
-  const phone = await join('Priya', { phone: true, url: `${BASE}/?room=${await code(host)}`, before: chip }), plain = await join('Kabir', { phone: true, url: `${BASE}/?room=${await code(host)}` });
+  const phone = await join('Priya', { phone: true, url: `${BASE}/?room=${await code(host)}`, chip: true, before: chip }), plain = await join('Kabir', { phone: true, url: `${BASE}/?room=${await code(host)}` });
   for (const p of [phone, plain]) { await p.tap('#joinGo'); await playing(p); }
   for (const p of [host, phone]) await p.until(J(() => window.__jam.hall().lit && window.__jam.hall().hanging.includes('cover-4')), `${p.name}: the cover on the big screen`, 20000);
   check(await host.run(J(() => { const h = window.__jam.hall(), w = document.querySelector('#stage').getBoundingClientRect(); return Math.abs(h.cam[0] + h.wall[0] * h.cam[2] - w.x) < 1.5 && Math.abs(h.wall[2] * h.cam[2] - w.width) < 1.5; })), 'the light hangs the cover exactly where the page has room for it');
@@ -206,14 +209,14 @@ await section('A graphics chip that’s too slow', async () => {
   const chip = more => `{ const get = HTMLCanvasElement.prototype.getContext, gl = WebGL2RenderingContext.prototype, ask = gl.getParameter; window.__asked = 0;
     HTMLCanvasElement.prototype.getContext = function (kind, o) { if (kind === 'webgl2') window.__asked++; return get.call(this, kind, kind === 'webgl2' ? { ...o, failIfMajorPerformanceCaveat: false } : o); };
     gl.getParameter = function (n) { return n === 0x9246 ? 'Slow Chip 1' : ask.call(this, n); }; ${more} }`;
-  const stuck = await join('Asha', { phone: true, before: chip('gl.getSyncParameter = () => 0x9118;') });
+  const stuck = await join('Asha', { phone: true, chip: true, before: chip('gl.getSyncParameter = () => 0x9118;') });
   await stuck.tap('#startBtn'); await stuck.until(J(() => window.__jam.S.roomCode), 'a room');
   await add(stuck, [song(4), song(9)], 'now'); await playing(stuck);
   const plain = J(() => !document.body.classList.contains('lit') && getComputedStyle(document.querySelector('#scenePhoto')).display !== 'none' && getComputedStyle(document.querySelector('#stageCover')).opacity === '1');
   let always = true;
   for (let i = 0; i < 40 && !await stuck.run(J(() => (localStorage.getItem('jam:gl') || '').startsWith('slow'))); i++) { always &&= await stuck.run(plain); await wait(150); }
   check(always && await stuck.run(plain) && await stuck.run(J(() => window.__asked === 1 && localStorage.getItem('jam:gl').startsWith('slow'))), 'never a black hall: the plain picture stands there until the chip has drawn something, and stays if it doesn’t');
-  const lazy = await join('Priya', { phone: true, url: `${BASE}/?room=${await code(stuck)}`, before: chip('const draw = gl.drawArrays; gl.drawArrays = function (...a) { const t = performance.now(); while (performance.now() - t < 125); return draw.apply(this, a); };') });
+  const lazy = await join('Priya', { phone: true, chip: true, url: `${BASE}/?room=${await code(stuck)}`, before: chip('const draw = gl.drawArrays; gl.drawArrays = function (...a) { const t = performance.now(); while (performance.now() - t < 125); return draw.apply(this, a); };') });
   await lazy.tap('#joinGo'); await playing(lazy);
   await lazy.until(J(() => (localStorage.getItem('jam:gl') || '').startsWith('slow') && !document.body.classList.contains('lit')), 'giving up', 25000);
   check(await lazy.run(plain), 'a chip that can’t keep up gives way to the plain picture');
@@ -1169,6 +1172,7 @@ await section('Server restart', async () => {
 });
 
 await chrome.stop();
+if (drawing) await drawing.stop();
 await server.stop().catch(() => {});
 if (line) line.close();
 music.close();

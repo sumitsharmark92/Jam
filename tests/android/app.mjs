@@ -362,7 +362,11 @@ await part('The site inside the app', async () => {
   await page.until(J(() => window.__jam.S.roomCode), 'a room', 20000);
   await wait(2000); await shot('a-new-room');
   console.log(`  --   graphics: ${await page.run(J(() => { const h = window.__jam.hall(); return `${h.chip}; ${h.lit ? `drawing, ${h.sharp} pixels a point` : 'the plain picture'}; ${localStorage.getItem('jam:gl') || 'nothing noted'}`; }))}`);
-  const [red, green, blue] = await colourAt(0.03, 0.5);
+  // A virtual phone may show a new page some seconds after the page itself is ready.
+  let seen = [];
+  const amber = async () => { seen = await colourAt(0.03, 0.5); return seen[0] > seen[1] && seen[1] > seen[2] && seen[2] < 90; };
+  await until(amber, { what: 'the light', timeout: 20000 }).catch(() => {});
+  const [red, green, blue] = seen;
   check(red > green && green > blue && blue < 90, 'a new room stands in the amber light it should have', `${red}, ${green}, ${blue}`); // (blue came out at 255 once)
   await page.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake4' }, { src: 'audius', ref: 'fake9' }], mode: 'now' })));
   await page.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'music on the phone', 20000);

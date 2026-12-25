@@ -52,7 +52,7 @@ A room looks like a small concert. Three layers make it, and none of them knows 
 
 1. **The page** (`features/room`, `features/stage`) decides where the big screen and the front row stand, with ordinary CSS in "hall units" (`features/scene/scene.css`). It works without anything else.
 2. **The light** (`features/scene/index.js`) measures where the page put them and moves the hall behind it there. It knows the song's beat (`bpm` from Audius) and the shared clock, so everybody's lights move together. Without a known beat they drift slowly.
-3. **The drawing** (`features/scene/gl.js`) is one small shader on the graphics chip: haze, beams, crowd, flames, spotlight, all from one photo. Where there's no graphics chip, or somebody asked for less motion, the same photo stands there as a picture in the song's two colours.
+3. **The drawing** (`features/scene/gl.js`) is one small shader on the graphics chip: haze, beams, crowd, flames, spotlight, all from one photo. Where there's no graphics chip, or somebody asked for less motion, the same photo stands there as a picture in the song's two colours. The chip has to earn its place: it draws the first picture unseen, and only when that's finished does it replace the plain one. A chip that can't keep up, even with fewer pixels, gives way to the plain picture, and the device remembers that for a month.
 
 Whatever measures the page waits for the next picture (`utils/frame.js`), so a message from the server makes the browser work out the layout once, not five times. And when somebody comes in, the room is drawn first and the player starts right after: a phone that's busy drawing starts its sound late.
 

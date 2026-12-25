@@ -10,6 +10,7 @@ Version 6.0.0, 25 December 2026. Only things that were really run are listed. Wh
 |---|---|
 | The hall hangs the song's cover exactly where the page has room for the big screen, and a friend's flames burn on everybody's screen | yes |
 | A phone without a graphics chip, or with "Less motion", shows the same hall as a picture | yes |
+| A graphics chip that never finishes its first picture, or needs an eighth of a second for each | the plain picture stays or takes over, and the phone remembers it for a month |
 | A swipe over the big screen turns it to the next song, for everyone. A small nudge changes nothing | yes |
 | Friends and their words stand in front of a YouTube video, never over it: 15 points of the player, on a phone | nothing covers it |
 | A song that only YouTube has is found without pressing Enter, comes first, and one tap adds it. A song that's on Audius comes first, because it plays with the phone locked | yes |
@@ -25,6 +26,8 @@ Checking it on nine sizes and with the old tests found mistakes before anyone sa
 **The new look first made people late.** On a weak computer, somebody who came in mid-song started about 180 thousandths of a second behind, and one in five more than 600 for a moment; before the new look it was 110 to 160. The room was being drawn just when the sound should start. Now the picture comes first, then the sound, at the place where the room is by then. The gap is about half of what it was in 5.2.0.
 
 The drawing was seen here on a computer that only pretends to have a graphics chip. How smooth it is, and how warm it makes a phone, only a real one can say.
+
+The virtual phone with Android 16 is slow with this look: it can show a new page seconds late, and in several short runs right after its start it stopped answering; once the log showed that the whole virtual phone was gone. In full runs of this version it passes everything, like Android 8, 11, 14 and 15. A real phone with Android 16 is worth an early look.
 
 ## New in 5.2.0: the Android app
 
@@ -96,8 +99,8 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | All server tests together | 232 of 232 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
-| The whole app with everyone signed in | 225 of 225 |
-| The whole app without accounts | 226 of 226 |
+| The whole app with everyone signed in | 229 of 229 |
+| The whole app without accounts | 230 of 230 |
 | Music on a locked phone | 27 of 27 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1175 of 1175 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |

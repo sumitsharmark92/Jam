@@ -102,7 +102,7 @@ export class Light {
     const make = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; };
     const p = g.createProgram();
     g.attachShader(p, make(g.VERTEX_SHADER, VERT)); g.attachShader(p, make(g.FRAGMENT_SHADER, FRAG));
-    g.bindAttribLocation(p, 0, 'a'); g.linkProgram(p);
+    g.bindAttribLocation(p, 0, 'a'); g.linkProgram(p); g.flush();
     this.at = {}; this.program = p;
     Object.assign(this, { canvas, photos: {}, wall: [57, 84, 276, 272], cam: [0, 0, 1], asp: [1, 1], hung: [null, null], v: { power: 1, mix: 0, flash: 0, wash: [0, 0, 0], spot: [195, 520, 0], spotCol: [1, 1, 1], fire: 0, jump: 1, on: 1 } });
     this.prepared = this.prepare();
@@ -110,7 +110,7 @@ export class Light {
   /** The chip translates the shader by itself, which can take a slow one a second. The page goes on meanwhile. */
   async prepare() {
     const g = this.g, p = this.program, side = g.getExtension('KHR_parallel_shader_compile');
-    while (side && !g.isContextLost() && !g.getProgramParameter(p, side.COMPLETION_STATUS_KHR)) await new Promise(r => setTimeout(r, 30));
+    for (let i = 0; side && i < 200 && !g.isContextLost() && !g.getProgramParameter(p, side.COMPLETION_STATUS_KHR); i++) await new Promise(r => setTimeout(r, 30));
     if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p) || 'shader');
     g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
