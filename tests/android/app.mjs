@@ -410,6 +410,7 @@ await part('The site inside the app', async () => {
   await zoya.until(J(() => window.__jam.S.room.users.some(u => u.name === 'Priya')), 'Priya in Zoya’s room', 20000);
   check(!(await look()).some(n => /url_bar|location_bar/.test(n.id)), 'a friend’s invite link opens in the app and leads into their room');
   // The room watches a video, and she looks into another app: YouTube has to stop there, so other music takes over on her phone.
+  await zoya.run(J(() => window.__jam.socket.emitWithAck('room:settings', { repeat: 'one' }))); // (the video is only 25 seconds long)
   await zoya.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'youtube', ref: 'FAKEVIDEO00' }], mode: 'now' })));
   await page.until(J(() => window.__jam.plan()?.item?.type === 'youtube' && window.__jam.S.room.playing), 'the video in the room', 15000); await wait(6000);
   await shell('input keyevent HOME'); const gone = Date.now();
@@ -425,6 +426,7 @@ await part('The site inside the app', async () => {
   if (!second) console.log(`  --   ${await page.run(J(() => window.__ev.join(' ')))}`);
   if (!second) for (let i = 0; i < 4; i++) { console.log(`  --   ${await page.run(trace)}`); await wait(700); }
   check(second, 'and another one follows, still in the other app', `“${second}”`);
+  await zoya.run(J(() => window.__jam.socket.emitWithAck('room:settings', { repeat: 'off' })));
   await zoya.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake6' }], mode: 'now' }))); await wait(500);
   await shell('input keyevent HOME'); await wait(1000);
   await shell(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Slow Rain' -n ${APP}/.HomeActivity`);
