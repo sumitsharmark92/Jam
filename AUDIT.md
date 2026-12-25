@@ -16,7 +16,7 @@ Version 6.0.0, 25 December 2026. Only things that were really run are listed. Wh
 | Spotify's own file (made up here, in the shape Spotify uses) dropped on the window, zipped or not: the same playlists, names, songs and order, other files in the zip aren't opened | yes |
 | *Play* on such a playlist: the first song starts, the others follow a few at a time, the one that nobody has is left out | yes |
 | Tables from export tools, .m3u, and lists copied as text, in any script | 6 of 6 |
-| Work for the processor while the hall moves, on this computer slowed to a quarter | about 120 of every 1,000 thousandths of a second, 54 to 60 pictures a second |
+| Work for the processor while the hall moves, on this computer slowed to a quarter | busy about an eighth of the time, with 54 to 60 pictures a second |
 | Lighthouse on Home, phone / laptop | speed 93 / 100, accessibility, best practices and SEO 100 on both |
 
 Checking it on nine sizes and with the old tests found mistakes before anyone saw them: messages lay over the buttons under the stage, the play button above an open sheet took no taps, on a laptop friends' heads reached a little into a video, and a very large Spotify library would have been sent to the account again and again without ever fitting. All are fixed.

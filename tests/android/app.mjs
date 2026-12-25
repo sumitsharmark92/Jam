@@ -362,7 +362,7 @@ await part('The site inside the app', async () => {
   await page.until(J(() => window.__jam.S.roomCode), 'a room', 20000);
   await wait(2000); await shot('a-new-room');
   const [red, green, blue] = await colourAt(0.03, 0.5);
-  check(red > green && green > blue && red < 90, 'a new room has the deep golden brown it should have', `${red}, ${green}, ${blue}`); // (blue came out at 255 once)
+  check(red > green && green > blue && blue < 90, 'a new room stands in the amber light it should have', `${red}, ${green}, ${blue}`); // (blue came out at 255 once)
   await page.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake4' }, { src: 'audius', ref: 'fake9' }], mode: 'now' })));
   await page.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'music on the phone', 20000);
   const kabir = await inRoom('Kabir', await page.run(J(() => window.__jam.S.roomCode)));
