@@ -7,13 +7,14 @@ on:
     inputs: # for looking into something: one phone, and only the parts of the test with a certain word in their name
       api: { description: 'Only a phone with this API level (34 is Android 14)', default: '' }
       part: { description: 'Only the parts with this word', default: '' }
+      gpu: { description: 'What the virtual phone draws with', default: '' }
   push:
     paths: ['android/**', 'tests/android/**', 'server/rooms/screen.js', 'src/features/share/**', 'src/utils/android.js', '.github/workflows/android.yml']
 
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.api }}-${{ inputs.part }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.api }}-${{ inputs.part }}-${{ inputs.gpu }}
   cancel-in-progress: true
 
 jobs:
@@ -88,7 +89,7 @@ jobs:
           $TOOLS/sdkmanager emulator platform-tools "$IMAGE" > sdk.txt || { tail -c 2000 sdk.txt; exit 1; }
           echo no | $TOOLS/avdmanager create avd --force -n phone -k "$IMAGE" -d pixel_4 >/dev/null
           printf 'hw.ramSize=3072\nhw.keyboard=yes\n' >> $ANDROID_AVD_HOME/phone.avd/config.ini
-          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none > emulator.txt 2>&1 &
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu ${{ inputs.gpu || 'swiftshader_indirect' }} -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none > emulator.txt 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           $ANDROID_HOME/platform-tools/adb devices
@@ -98,7 +99,7 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures "${{ inputs.part }}"
         env: { PICTURES_IN_LOG: 1 }
       - if: always()
-        run: head -n 3 emulator.txt; grep -v SwiftShader emulator.txt | tail -n 12; (pgrep -a qemu | cut -c1-60) || echo 'the virtual phone is gone'; sudo dmesg | tail -n 6; uptime
+        run: head -n 3 emulator.txt; grep -iE 'gpu|render|vulkan|gles' emulator.txt | grep -v 'SwiftShader/src' | head -n 12; grep -v SwiftShader emulator.txt | tail -n 12; (pgrep -a qemu | cut -c1-60) || echo 'the virtual phone is gone'; sudo dmesg | tail -n 6; uptime
       - if: always()
         uses: actions/upload-artifact@v6
         with: { name: 'phone ${{ matrix.api }}', path: "pictures\nemulator.txt", retention-days: 14 }
