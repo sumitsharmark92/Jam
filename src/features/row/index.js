@@ -8,6 +8,7 @@ import { phone } from '../../core/views.js';
 import { seats } from '../../ui/seats.js';
 import { openMenu } from '../../ui/menu.js';
 import { changed } from '../../utils/changed.js';
+import { nextFrame } from '../../utils/frame.js';
 import { isPlaying, local } from '../../engine/index.js';
 import { pidBlocked } from '../safety/index.js';
 import { personMenu } from '../people/index.js';
@@ -28,9 +29,10 @@ function draw() {
   row.draw(list, S.myPid);
   light();
 }
-on('render', draw);
-on('engine:change', draw);
-on('view:change', draw);
+const soon = nextFrame(draw);
+on('render', soon);
+on('engine:change', soon);
+on('view:change', soon);
 new ResizeObserver(draw).observe(box);
 
 // ---------- names, for a moment, when you come in ----------

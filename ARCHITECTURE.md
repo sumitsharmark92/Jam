@@ -54,7 +54,9 @@ A room looks like a small concert. Three layers make it, and none of them knows 
 2. **The light** (`features/scene/index.js`) measures where the page put them and moves the hall behind it there. It knows the song's beat (`bpm` from Audius) and the shared clock, so everybody's lights move together. Without a known beat they drift slowly.
 3. **The drawing** (`features/scene/gl.js`) is one small shader on the graphics chip: haze, beams, crowd, flames, spotlight, all from one photo. Where there's no graphics chip, or somebody asked for less motion, the same photo stands there as a picture in the song's two colours.
 
-It draws only while somebody looks, half as often when the music is paused, and with fewer pixels on a phone that can't keep up. A YouTube video lies above all of it, and nothing may ever lie over the video.
+Whatever measures the page waits for the next picture (`utils/frame.js`), so a message from the server makes the browser work out the layout once, not five times. And when somebody comes in, the room is drawn first and the player starts right after: a phone that's busy drawing starts its sound late.
+
+The hall draws only while somebody looks, half as often when the music is paused, and with fewer pixels on a phone that can't keep up. A YouTube video lies above all of it, and nothing may ever lie over the video.
 
 Black, white, and otherwise only the colours of the music: `--a` and `--b` are the two lights the cover throws (`ui/light.js`), and text never takes them. People are one of eight figures. The choice travels as a coloured heart, which servers and databases from before already understood.
 

@@ -17,9 +17,12 @@ Version 6.0.0, 25 December 2026. Only things that were really run are listed. Wh
 | *Play* on such a playlist: the first song starts, the others follow a few at a time, the one that nobody has is left out | yes |
 | Tables from export tools, .m3u, and lists copied as text, in any script | 6 of 6 |
 | Work for the processor while the hall moves, on this computer slowed to a quarter | busy about an eighth of the time, with 54 to 60 pictures a second |
+| Somebody comes in mid-song on a weak computer (two processor cores for four browsers, no graphics chip): how far their sound is behind at first, middle of 9 people, measured twice | 5.2.0: 106 and 127 thousandths of a second. Now: 65 and 64 |
 | Lighthouse on Home, phone / laptop | speed 93 / 100, accessibility, best practices and SEO 100 on both |
 
 Checking it on nine sizes and with the old tests found mistakes before anyone saw them: messages lay over the buttons under the stage, the play button above an open sheet took no taps, on a laptop friends' heads reached a little into a video, and a very large Spotify library would have been sent to the account again and again without ever fitting. All are fixed.
+
+**The new look first made people late.** On a weak computer, somebody who came in mid-song started about 180 thousandths of a second behind, and one in five more than 600 for a moment; before the new look it was 110 to 160. The room was being drawn just when the sound should start. Now the picture comes first, then the sound, at the place where the room is by then. The gap is about half of what it was in 5.2.0.
 
 The drawing was seen here on a computer that only pretends to have a graphics chip. How smooth it is, and how warm it makes a phone, only a real one can say.
 
@@ -92,9 +95,9 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | A phone's screen as the live server sees it: tickets, lost signals, two copies of the server, everything that may end it | 11 of 11 |
 | All server tests together | 232 of 232 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
-| Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | ACC of ACC, on the genuine Supabase as well |
-| The whole app with everyone signed in | SIGNED of SIGNED |
-| The whole app without accounts | 217 of 217 |
+| Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
+| The whole app with everyone signed in | 225 of 225 |
+| The whole app without accounts | 226 of 226 |
 | Music on a locked phone | 27 of 27 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1175 of 1175 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |

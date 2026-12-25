@@ -567,6 +567,8 @@ await section('A phone full of songs, covers and all', async () => {
   const covers = J(s => { const all = [...document.querySelectorAll(`${s} .cover img`)], near = all.filter(i => i.getBoundingClientRect().top < innerHeight); return { near: near.length, there: near.filter(i => i.naturalWidth > 0).length, all: all.filter(i => i.src).length }; });
   await phone.tab('queue');
   await phone.until(J(() => { const near = [...document.querySelectorAll('#queueList .cover img')].filter(i => i.getBoundingClientRect().top < innerHeight); return near.length > 3 && near.every(i => i.naturalWidth > 0); }), 'the covers', 15000);
+  await wait(500); // (the sheet has come to rest: until then, more rows come into sight)
+  await phone.until(J(() => [...document.querySelectorAll('#queueList .cover img')].filter(i => i.getBoundingClientRect().top < innerHeight).every(i => i.naturalWidth > 0)), 'the covers of the rows that came into sight', 15000);
   const seen = await phone.run(covers, '#queueList');
   check(seen.there === seen.near && seen.all < 40, 'covers come from her phone, only the ones he’s about to see', `${seen.all} of 59 fetched`);
   if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/own-songs.png`);
@@ -824,9 +826,9 @@ await section('A radio show', async () => {
 });
 
 await section('Going on air from far away', async () => {
-  const slow = await slowLine(4223, PORT, 150);
+  const slow = await slowLine(PORT + 3, PORT, 150);
   try {
-    const host = await join('Asha', { url: 'http://localhost:4223' });
+    const host = await join('Asha', { url: `http://localhost:${PORT + 3}` });
     await host.tap('#startBtn');
     await host.until(J(() => window.__jam.S.roomCode), 'a room');
     await add(host, [song(4), song(9)], 'now'); await playing(host);
@@ -954,7 +956,7 @@ await section('Waking the live server', async () => {
   // The website is up (a CDN always is), but the free live server is asleep.
   const { createServer } = await import('node:http');
   const { readFileSync } = await import('node:fs');
-  const LIVE = 'http://localhost:4231', types = { js: 'text/javascript', css: 'text/css', html: 'text/html', woff2: 'font/woff2', json: 'application/json' };
+  const LIVE = `http://localhost:${PORT + 11}`, types = { js: 'text/javascript', css: 'text/css', html: 'text/html', woff2: 'font/woff2', json: 'application/json' };
   const site = createServer(async (req, res) => {
     const file = req.url.split('?')[0];
     if (file.startsWith('/api/')) { const r = await fetch(BASE + req.url); res.setHeader('content-type', 'application/json'); return res.end(await r.text()); }
@@ -963,8 +965,8 @@ await section('Waking the live server', async () => {
       res.setHeader('content-type', types[file.split('.').pop()] || (file === '/' ? 'text/html' : 'application/octet-stream'));
       res.end(file === '/' ? body.toString().replace('name="jam-live-url" content=""', `name="jam-live-url" content="${LIVE}"`) : body);
     } catch { res.statusCode = 404; res.end(); }
-  }).listen(4230);
-  const p = await join('Asha', { url: 'http://localhost:4230', phone: true });
+  }).listen(PORT + 10);
+  const p = await join('Asha', { url: `http://localhost:${PORT + 10}`, phone: true });
   await p.until(J(() => document.querySelectorAll('.strip .card .hit').length > 4), 'shelves, with the live server asleep');
   await p.tap('.card .hit');
   await p.until(J(() => document.querySelector('#wakeDialog').open), 'the waking message');
@@ -974,7 +976,7 @@ await section('Waking the live server', async () => {
   check(await p.run(J(() => !document.querySelector('#wakeDialog').open && !window.__jam.S.roomCode && !document.querySelector('#startBtn').disabled)), 'and can be cancelled');
   await p.tap('.card .hit');
   await p.until(J(() => document.querySelector('#wakeDialog').open), 'the waking message again');
-  const live = await startServer(4231, { ...serverEnv, SITE_URL: 'http://localhost:4230' });
+  const live = await startServer(PORT + 11, { ...serverEnv, SITE_URL: `http://localhost:${PORT + 10}` });
   await playing(p);
   check(await p.run(J(() => !document.querySelector('#wakeDialog').open && document.querySelector('#nowTitle').textContent.length > 0)), 'when it’s up, the room opens and the song starts by itself');
   p.errors = p.errors.filter(e => !/ERR_CONNECTION_REFUSED|WebSocket connection/.test(e)); // that was the sleeping server

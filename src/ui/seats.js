@@ -15,8 +15,9 @@ export function seats(box, { says = null, most = () => 8, tap = null, more = nul
     return { w, u, step };
   }
   function draw(people, me = '') {
-    if (!box.clientWidth) return;
-    const mine = people.filter(p => p.pid === me), others = people.filter(p => p.pid !== me), room = Math.max(1, Math.min(most(), Math.floor((box.clientWidth - 40) / 38)));
+    const wide = box.clientWidth;
+    if (!wide) return;
+    const mine = people.filter(p => p.pid === me), others = people.filter(p => p.pid !== me), room = Math.max(1, Math.min(most(), Math.floor((wide - 40) / 38)));
     const shown = [...mine, ...others].slice(0, room), mid = Math.floor((shown.length - 1) / 2), order = shown.filter(p => p.pid !== me);
     if (mine.length) order.splice(Math.min(mid, order.length), 0, mine[0]);
     const { u, step } = place(order.length), at = order.findIndex(p => p.pid === me), front = at < 0 ? 0 : at % 2;
@@ -39,7 +40,7 @@ export function seats(box, { says = null, most = () => 8, tap = null, more = nul
       const nth = twins.get(src) || 0; twins.set(src, nth + 1);
       img.style.filter = nth ? `hue-rotate(${nth * 40}deg)` : ''; // two people with the same figure: another light
       st.setProperty('--fc', colourOf(p)); st.setProperty('--x', s.x.toFixed(1)); st.setProperty('--y', back ? 24 : 0); st.setProperty('--s', back ? 0.88 : 0.98); st.setProperty('--z', back ? 1 : 2);
-      st.setProperty('--w', `${Math.floor(Math.max(44, Math.min(step || 96 * u, 100 * u, box.clientWidth - (order.length - 1) * step - 2)))}px`); st.setProperty('--n', i);
+      st.setProperty('--w', `${Math.floor(Math.max(44, Math.min(step || 96 * u, 100 * u, wide - (order.length - 1) * step - 2)))}px`); st.setProperty('--n', i);
       node.className = `seat ${p.status || ''}${p.pid === me ? ' me' : ''}${talking.includes(p.pid) ? ' talks' : ''}`;
       const name = p.pid === me ? 'You' : p.name, short = name.length < (roomy ? 11 : 9) ? name : name.split(/\s+/)[0];
       setText(node.lastChild.classList.contains('seat-sign') ? node.children[1] : node.lastChild, short);

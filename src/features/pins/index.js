@@ -26,8 +26,8 @@ function take() {
 
 /** Pins that would overlap share a place: the most common reaction, larger when there are more of them. */
 function draw() {
-  const m = song(), width = box.clientWidth;
-  if (!m || !list.length || !width) { box.replaceChildren(); spots = []; drawn = ''; return; }
+  const m = song(), width = m && list.length ? box.clientWidth : 0;
+  if (!width) { box.replaceChildren(); spots = []; drawn = ''; return; }
   const n = Math.max(6, Math.floor(width / 24)), places = new Map();
   for (const p of list) { const i = Math.min(n - 1, Math.floor((p.t / m.duration) * n)); if (!places.has(i)) places.set(i, []); places.get(i).push(p); }
   const sig = JSON.stringify([key, n, [...places].map(([i, ps]) => [i, ps.length, ps.reduce((s, p) => s + (p.n || 1), 0)])]);

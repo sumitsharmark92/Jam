@@ -9,6 +9,7 @@ import { currentView, phone, sheetOpen } from '../../core/views.js';
 import { calm } from '../../ui/effects.js';
 import { hueOf } from '../../ui/faces.js';
 import { fromHue } from '../../ui/light.js';
+import { nextFrame } from '../../utils/frame.js';
 import { loadPicture } from '../../utils/pictures.js';
 import { isPlaying, local, needsTap, nowPlaying, position } from '../../engine/index.js';
 import { HALLS, Light } from './gl.js';
@@ -214,9 +215,9 @@ const listen_ = () => { heard = position(); heardAt = performance.now(); };
 const pace = () => { const b = nowPlaying()?.bpm; return b >= 60 && b <= 200 ? (b > 150 ? b / 2 : b) : 0; };
 const running = () => isPlaying() && !local.stopped && !needsTap();
 function setBeat() {
-  const beat = 60 / (pace() || 84), css = document.documentElement.style;
-  css.setProperty('--beat', `${beat.toFixed(3)}s`);
-  css.setProperty('--sync', `${-(position() % (beat * 4)).toFixed(3)}s`); // everyone's crowd moves together
+  const beat = 60 / (pace() || 84), sync = -(position() % (beat * 4)); // everyone's crowd moves together
+  // Only on those who dance: on the page itself, every style there would be worked out again just as the song starts.
+  for (const { style } of document.querySelectorAll('.row-of, #floorScene')) { style.setProperty('--beat', `${beat.toFixed(3)}s`); style.setProperty('--sync', `${sync.toFixed(3)}s`); }
 }
 let raf = 0, last = 0, sum = 0, count = 0, power = 1, messy = false;
 const awake = () => !document.hidden && !!hall();
@@ -279,18 +280,21 @@ function flying(now, dt) {
 const measure = new ResizeObserver(() => fit());
 for (const id of ['#hall', '#bigHall', '#floorScene']) if ($(id)) measure.observe($(id));
 measure.observe($('#stage'));
-const news = () => { listen_(); if (!hall()) return; fit(); hangUp(); if (changedSong()) setBeat(); wake(); };
+const news = nextFrame(() => { listen_(); if (!hall()) return; fit(); hangUp(); if (changedSong()) setBeat(); wake(); });
 let beatOf = '';
 const changedSong = () => { const m = nowPlaying(), k = `${m?.id}|${isPlaying()}|${S.room?.at}`; if (k === beatOf) return false; beatOf = k; return true; };
 on('view:change', news);
 on('hall:move', news);
 on('render', news);
 on('engine:change', news);
-on('screen:placed', () => { news(); fit({ smooth: true }); });
+on('screen:placed', news);
 on('tick', listen_);
 on('sheet:change', () => requestAnimationFrame(() => fit({ smooth: true })));
 on('room:left', () => { hanging = ''; lit = null; fit(); });
 window.addEventListener('resize', () => fit());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { listen_(); setBeat(); wake(); } });
+// Getting the graphics chip ready takes a moment on a slow phone. It has time for that now, not when somebody walks in and the song starts.
+const idle = window.requestIdleCallback || (f => setTimeout(f, 1200));
+setTimeout(() => idle(start, { timeout: 5000 }), 800);
 /** For the tests: what the hall is doing. */
 window.__jam.hall = () => ({ lit: !!light, kind, hanging, sharp, power: Number(power.toFixed(2)), cam, wall, effects: Object.keys(act), bits: bits.length });

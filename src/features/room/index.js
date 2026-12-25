@@ -16,6 +16,7 @@ import { openMenu } from '../../ui/menu.js';
 import { tint } from '../../ui/art.js';
 import { clientId, session as tabSession, rememberRoom } from '../../utils/storage.js';
 import { resetChanged } from '../../utils/changed.js';
+import { afterPicture } from '../../utils/frame.js';
 import { positionAt } from '../../../shared/timeline.js';
 import { unpack } from '../../../shared/parcel.js';
 import { nowPlaying, whereAmI } from '../../engine/index.js';
@@ -28,6 +29,7 @@ const identity = () => ({ name: S.profile?.name || S.myName || 'Guest', face: S.
 let revs = {}, pass = '';
 const known = new Map(); // what the server has sent us once (see shared/parcel.js)
 let early = null;        // news that arrives while we're still on our way in
+let entering = false;    // the room is being drawn for the first time; the music waits for that
 let seen = '';           // the last message we got
 socket.on('pass', p => { if (p.code === S.roomCode) pass = p.pass; }); // my role changed
 socket.on('chat', m => { if (m.id) seen = m.id; });
@@ -48,7 +50,7 @@ function merge(msg, fresh = false) {
   S.myId = socket.id;
   draw();
   emit('render');
-  emit('state', S.room);
+  if (!entering) emit('state', S.room);
 }
 /** A list named something we never got (it was lost on the way): ask for the room as it is now. */
 let catching = false;
@@ -91,6 +93,7 @@ function enter(res, { then = null, code = '' } = {}) {
   seen = lastOf(res.messages) || '';
   document.body.classList.add('in-room');
   resetChanged();
+  entering = true;
   emit('room:entering', res);
   merge(res.state, true);
   mergeEarly();
@@ -100,6 +103,9 @@ function enter(res, { then = null, code = '' } = {}) {
   history.replaceState(history.state, '', S.offline ? '/' : `/?room=${S.roomCode}${party ? `&${party}` : ''}`);
   go('room', { focus: true });
   emit('room:entered', res);
+  // Drawing a whole room takes a slow phone a moment, and a song that's started before that comes out late. So the picture
+  // comes first, and then the player starts where the room is by then.
+  afterPicture(() => { entering = false; if (S.room) emit('state', S.room); });
   if (then) then();
 }
 const CANCELLED = { ok: false, reason: 'cancelled', error: '' };
@@ -120,6 +126,7 @@ on('room:create', (o = {}) => withAccount('to start a room', '', async () => ent
 on('room:join', code => withAccount('to join', code, async () => enter(await knock('room:join', { code, party: partyParams(code) }), { code })));
 
 function goOut(message = '') {
+  entering = false;
   S.room = null; S.roomCode = null; S.isCtl = false; S.role = 'member'; tinted = '';
   document.body.classList.remove('in-room', 'is-host', 'sheet');
   $$('dialog[open]').forEach(d => d.close());
