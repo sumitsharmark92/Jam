@@ -17,10 +17,6 @@
 /* The day of a party on a small LED sign: on its ticket, and on the pass. */
 .date-sign { flex: none; display: grid; justify-items: center; align-content: center; gap: 0; width: 66px; height: 66px; border-radius: 16px; background: radial-gradient(circle, #1c1c20 32%, transparent 44%) 0 0 / 3px 3px, #070708; color: #ffb33a; font-size: .95rem; line-height: .95; } .date-sign b { font-size: 1.75rem; line-height: .9; } .date-sign span { letter-spacing: .02em; } .date-sign span:last-child { color: #ff6a52; }
 .hall-pic .date-sign { display: grid; width: calc(276 * var(--u)); height: calc(276 * var(--u)); font-size: calc(46 * var(--u)); border-radius: 3px; background: radial-gradient(circle, #1c1c20 32%, transparent 44%) 0 0 / 4px 4px, #070708; } .hall-pic .date-sign[hidden] { display: none !important; } .hall-pic .date-sign b { font-size: calc(136 * var(--u)); }
-/* The ticket's corner, with holes to tear along. */
-#partyCards .room-card { padding-right: 58px; -webkit-mask: radial-gradient(circle 8px at calc(100% - 50px) 0, transparent 97%, #000) 0 0 / 100% 51% no-repeat, radial-gradient(circle 8px at calc(100% - 50px) 100%, transparent 97%, #000) 0 100% / 100% 51% no-repeat; mask: radial-gradient(circle 8px at calc(100% - 50px) 0, transparent 97%, #000) 0 0 / 100% 51% no-repeat, radial-gradient(circle 8px at calc(100% - 50px) 100%, transparent 97%, #000) 0 100% / 100% 51% no-repeat; }
-#partyCards .room-card::after { content: ''; position: absolute; right: 50px; top: 12px; bottom: 12px; border-left: 2px dashed rgb(255 255 255 / .24); } #partyCards .room-card::before { content: ''; position: absolute; right: 14px; top: 18px; bottom: 18px; width: 24px; background: repeating-linear-gradient(180deg, rgb(255 255 255 / .6) 0 2px, transparent 2px 5px, rgb(255 255 255 / .6) 5px 6px, transparent 6px 9px, rgb(255 255 255 / .6) 9px 12px, transparent 12px 14px); }
-
 #partyAt { color-scheme: dark; margin-top: .4rem; }
 @media (max-width: 899px) { .party-acts .btn { padding: 0 1rem; } }
 @media (max-width: 380px) { .party-acts .btn .i { display: none; } }

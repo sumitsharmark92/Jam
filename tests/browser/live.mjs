@@ -128,7 +128,7 @@ try {
   const code = await phone.run(() => window.__jam.S.roomCode);
 
   // ---------- a friend joins by link ----------
-  const friend = await chrome.person(`${SITE}/?room=${code}`, { name: 'Rohan', face: '🐼' });
+  const friend = await chrome.person(`${SITE}/?room=${code}`, { name: 'Rohan', face: '🧡' });
   await friend.tap('#joinGo');
   await friend.until(playing, 'the friend’s music', 30000);
   check(true, 'a friend joins by link and hears it', `${((Date.now() - friend.from) / 1000).toFixed(1)} s including opening the page`);

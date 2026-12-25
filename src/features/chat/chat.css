@@ -17,7 +17,8 @@
 .msg.sending { opacity: .6; } .m-fail { color: var(--danger); font-size: var(--fs-sm); padding: .1rem .5rem; }
 .m-reacts { display: flex; flex-wrap: wrap; gap: .25rem; margin: -.3rem .5rem .1rem; position: relative; z-index: 1; } .m-reacts:empty { display: none; }
 .m-reacts button { min-height: 28px; padding: 0 .55rem; border-radius: 14px; background: #3a3a42; box-shadow: 0 0 0 2px #0d0d11; font-size: .84rem; font-weight: 700; color: #fff; } .m-reacts button[aria-pressed="true"] { background: #fff; color: #000; }
-.m-tools { position: absolute; left: 36px; bottom: calc(100% - 1rem); z-index: 3; display: none; padding: 4px; border-radius: 26px; background: #1c1c22; box-shadow: var(--pop); max-width: min(420px, calc(100vw - 1.8rem)); } .msg.mine .m-tools { left: auto; right: 0; }
+.m-tools { position: absolute; left: 0; bottom: calc(100% - 1rem); z-index: 3; display: none; flex-wrap: wrap; width: max-content; max-width: 100% !important; padding: 4px; border-radius: 26px; background: #1c1c22; box-shadow: var(--pop); } .msg.mine .m-tools { left: auto; right: 0; }
+.msg > .m-tools { grid-column: 1 / -1; }
 .msg:hover .m-tools, .msg:focus-within .m-tools, .msg.open .m-tools { display: flex; }
 @media (hover: none) { .msg:hover:not(.open) .m-tools, .msg:focus-within:not(.open) .m-tools { display: none; } .m-tools button { min-width: 36px !important; height: 42px !important; } }
 .m-tools button { min-width: 34px; height: 36px; border-radius: 18px; display: grid; place-items: center; font-size: 1.12rem; } .m-tools button:hover { background: rgb(255 255 255 / .13); }

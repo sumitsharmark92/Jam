@@ -8,11 +8,11 @@
             <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:textColor="@color/text" android:textSize="24sp" android:fontFamily="sans-serif-medium" android:accessibilityHeading="true" tools:targetApi="28" />
             <TextView android:id="@+id/people" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                android:textColor="@color/marigold" android:textSize="16sp" />
+                android:textColor="@color/bright" android:textSize="16sp" />
             <TextView android:id="@+id/text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
                 android:textColor="@color/muted" android:textSize="16sp" android:lineSpacingMultiplier="1.12" />
             <TextView android:id="@+id/data" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
-                android:text="@string/mobile_data" android:textColor="@color/marigold" android:textSize="15sp" />
+                android:text="@string/mobile_data" android:textColor="@color/bright" android:textSize="15sp" />
             <Switch android:id="@+id/sound" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
                 android:minHeight="48dp" android:text="@string/sound" android:textColor="@color/text" android:textSize="17sp" android:checked="true"
                 tools:ignore="UseSwitchCompatOrMaterialXml" />

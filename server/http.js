@@ -194,7 +194,7 @@ export async function inviteHandler(req, res, codeParam) {
   const title = soon ? `${room ? `${room.name}: ` : 'You’re invited: '}${when}` : room ? `Join “${room.name}” on Humtaal` : 'You’re invited to Humtaal';
   const desc = soon ? `${room?.host ? `${room.host} is throwing a listening party.` : 'A listening party on Humtaal.'} Say you’re coming and add songs. It starts by itself, for everyone at once.`
     : room?.now ? `Playing now: ${room.now.title}${room.now.author ? ` by ${room.now.author}` : ''}. Tap to listen together, in sync.` : 'Listen together, in sync. Lock your phone and it keeps playing.';
-  const image = /^https:/.test(room?.now?.art || '') ? room.now.art.split('#')[0] : `${origin}/og.png`;
+  const image = /^https:/.test(room?.now?.art || '') ? room.now.art.split('#')[0] : `${origin}/og.jpg`;
   const extra = ['loud', 'guest'].filter(k => query(req).get(k) === '1').map(k => `&${k}=1`).join(''); // "Add a phone", "Scan to add songs"
   const rest = party ? `&${new URLSearchParams(party)}` : '';
   const target = code.length === 6 ? `/?room=${code}${rest}${extra}` : '/';
@@ -211,11 +211,11 @@ export async function inviteHandler(req, res, codeParam) {
 <meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(`${origin}/r/${code}${rest.replace('&', '?')}`)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(image)}">
-<meta name="theme-color" content="#16130e">
+<meta name="theme-color" content="#000000">
 <meta http-equiv="refresh" content="0;url=${esc(target)}">
 <link rel="icon" href="/icons/icon-192.png">
-</head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#16130e;color:#f6f2ea;font:18px system-ui,sans-serif">
-<p>Opening Humtaal… <a style="color:#f2b544" href="${esc(target)}">Continue</a></p>
+</head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font:18px system-ui,sans-serif">
+<p>Opening Humtaal… <a style="color:#fff" href="${esc(target)}">Continue</a></p>
 </body></html>`);
 }
 

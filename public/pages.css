@@ -1,16 +1,16 @@
 /* The small pages around the app: privacy, terms, not found, offline. Same type and colours, no scripts. */
-@font-face { font-family: Bricolage; src: url(/fonts/bricolage-latin-wdth.woff2) format('woff2-variations'); font-weight: 200 800; font-stretch: 75% 100%; font-display: swap; }
-body { margin: 0; background: #16130e; color: #f7f3ea; font: 400 1.05rem/1.6 Bricolage, system-ui, sans-serif; }
-main { max-width: 68ch; margin: 0 auto; padding: clamp(1.4rem, 6vw, 4rem) 1.3rem 5rem; }
-h1 { font-stretch: 75%; font-weight: 800; font-size: clamp(2.8rem, 10vw, 4.6rem); line-height: .94; letter-spacing: -.02em; margin: 2.2rem 0 1rem; }
-h2 { font-size: 1.35rem; margin: 2.2rem 0 .4rem; } p, li { color: #d3cbbd; } b { color: #f7f3ea; } li { margin: .35rem 0; }
-a { color: #ffbd4f; } a:focus-visible { outline: 2px solid #ffbd4f; outline-offset: 3px; }
-.home { font-stretch: 75%; font-weight: 800; font-size: 1.8rem; text-decoration: none; color: #f7f3ea; }
-.btn { display: inline-block; margin-top: 1rem; padding: .85rem 1.3rem; border-radius: 10px; background: #ffbd4f; color: #2b1d02; font-weight: 700; text-decoration: none; }
+@font-face { font-family: Archivo; src: url(/fonts/archivo-latin.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+body { margin: 0; min-height: 100vh; background: #000; background-image: radial-gradient(60% 420px at 12% 0, rgb(255 43 176 / .3), transparent), radial-gradient(60% 420px at 88% 0, rgb(47 180 255 / .26), transparent); background-repeat: no-repeat; color: #fff; font: 450 1.05rem/1.55 Archivo, system-ui, sans-serif; }
+main { max-width: 66ch; margin: 0 auto; padding: clamp(1.4rem, 6vw, 4rem) 1.3rem 5rem; }
+h1 { font-stretch: 116%; font-weight: 720; font-size: clamp(2.3rem, 8vw, 3.8rem); line-height: 1.04; letter-spacing: -.028em; margin: 2.4rem 0 1rem; }
+h2 { font-size: 1.35rem; font-stretch: 112%; font-weight: 700; letter-spacing: -.015em; margin: 2.2rem 0 .4rem; } p, li { color: #cfcfd6; } b { color: #fff; } li { margin: .35rem 0; }
+a { color: #fff; text-underline-offset: 3px; } a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.home { font-stretch: 122%; font-weight: 780; font-size: 1.6rem; letter-spacing: -.045em; text-decoration: none; color: #fff; }
+.btn { display: inline-block; margin-top: 1rem; padding: .95rem 1.6rem; border-radius: 99px; background: #fff; color: #000; font-weight: 680; text-decoration: none; }
 form { display: grid; gap: 1.1rem; margin: 2rem 0 1.4rem; max-width: 30rem; }
-label { display: grid; gap: .35rem; color: #d3cbbd; font-size: .95rem; }
-input:not([type=checkbox]), textarea { font: inherit; font-size: 1rem; color: #f7f3ea; background: #2a251c; border: 1px solid transparent; border-radius: 10px; min-height: 48px; padding: .6rem .95rem; box-sizing: border-box; width: 100%; }
-textarea { resize: vertical; } input:focus, textarea:focus { outline: none; border-color: #ffbd4f; } ::placeholder { color: #a49b8c; opacity: 1; }
-.tick { display: flex; align-items: center; gap: .7rem; min-height: 44px; } .tick input { width: 22px; height: 22px; accent-color: #ffbd4f; }
-form .btn { margin: 0; border: 0; font: inherit; font-weight: 700; cursor: pointer; justify-self: start; min-height: 48px; } .btn:disabled { opacity: .5; } .btn.danger { background: #ff8f86; color: #2c0a07; }
-.say { margin: 0; color: #ff9d95; } .say:empty { display: none; } .done { font-size: 1.2rem; color: #f7f3ea; }
+label { display: grid; gap: .35rem; color: #cfcfd6; font-size: .95rem; }
+input:not([type=checkbox]), textarea { font: inherit; font-size: 1rem; color: #fff; background: #1d1d22; border: 1.5px solid transparent; border-radius: 18px; min-height: 52px; padding: .7rem 1.1rem; box-sizing: border-box; width: 100%; }
+textarea { resize: vertical; } input:focus, textarea:focus { outline: none; border-color: #fff; } ::placeholder { color: #9a9aa4; opacity: 1; }
+.tick { display: flex; align-items: center; gap: .7rem; min-height: 46px; } .tick input { width: 24px; height: 24px; accent-color: #fff; }
+form .btn { margin: 0; border: 0; font: inherit; font-weight: 680; cursor: pointer; justify-self: start; min-height: 52px; } .btn:disabled { opacity: .5; } .btn.danger { background: #ff8078; color: #2c0502; }
+.say { margin: 0; color: #ff9d95; } .say:empty { display: none; } .done { font-size: 1.2rem; color: #fff; }

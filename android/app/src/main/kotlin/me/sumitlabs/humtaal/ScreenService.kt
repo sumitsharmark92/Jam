@@ -70,7 +70,7 @@ class ScreenService : Service(), Show.Listener {
     private fun notice(now: Show.State): Notification {
         val open = PendingIntent.getActivity(this, 0, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, ScreenService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_screen).setColor(getColor(R.color.marigold)).setOngoing(true).setShowWhen(false).setCategory(Notification.CATEGORY_SERVICE)
+        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_screen).setColor(getColor(R.color.spot)).setOngoing(true).setShowWhen(false).setCategory(Notification.CATEGORY_SERVICE)
             .setContentTitle(if (now.room.isEmpty()) getString(R.string.channel) else getString(R.string.on_title, now.room))
             .setContentText(if (now.room.isEmpty()) getString(R.string.on_starting) else if (!now.line) getString(R.string.on_away) else if (now.watching == 0) getString(R.string.on_nobody) else resources.getQuantityString(R.plurals.on_people, now.watching, now.watching))
             .setContentIntent(open).addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())

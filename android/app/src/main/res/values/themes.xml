@@ -2,8 +2,8 @@
 <resources>
     <style name="Humtaal" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
-        <item name="android:colorAccent">@color/marigold</item>
-        <item name="android:colorPrimary">@color/marigold</item>
+        <item name="android:colorAccent">@color/bright</item>
+        <item name="android:colorPrimary">@color/bright</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/muted</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

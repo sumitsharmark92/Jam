@@ -98,7 +98,7 @@ function people(n) {
 const isLive = r => !r.ended && Date.now() - r.last < 3 * 60000;
 const rooms = n => pages(n, 'admin.rooms', {}, 'rooms', r => el('li', 'row-item', el('span', 'grow', el('b', 'cut', r.name, el('span', 'uid', r.code)),
   el('span', null, `${when(r.last)}. ${r.owner ? `Started by ${r.owner}. ` : ''}${many(r.people, 'person', 'people')}, ${many(r.songs, 'song', 'songs')}, ${many(r.messages, 'message', 'messages')}.${r.public ? ' Open to everyone.' : ''}${r.ended ? ' Ended.' : ''}`)),
-  ...(isLive(r) ? [btn('btn small', 'Close', () => closeRoom(r.code, r.name, '', draw), { aria: `Close the room ${r.name}` })] : [])), 'last', empty('No rooms yet'));
+  ...(isLive(r) ? [btn('btn small', 'Close', () => closeRoom(r.code, r.name, '', draw), { aria: `Close the room ${r.name}, ${r.code}` })] : [])), 'last', empty('No rooms yet'));
 
 // ---------- numbers ----------
 async function numbers(n) {

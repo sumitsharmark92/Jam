@@ -1,7 +1,7 @@
 // A stand-in for the internet's music, for tests: 12 short generated tones, an endless "radio" stream and covers.
 //   node tests/fake-music.mjs 4010      then start Humtaal with JAM_FAKE_MUSIC=http://localhost:4010
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const DURATIONS = [24, 22, 26, 20, 28, 21, 25, 23, 24, 26.4, 22, 26]; // the catalogue says 27 for the tenth: real ones round, too
@@ -60,6 +60,8 @@ export function startFakeMusic(port = 4010) {
     }
     const cover = url.pathname.match(/^\/cover-(\d+)\.svg$/);
     if (cover) {
+      const own = process.env.JAM_COVERS && `${process.env.JAM_COVERS}/${cover[1]}.webp`; // real pictures, for screenshots
+      if (own && existsSync(own)) { res.setHeader('Content-Type', 'image/webp'); return res.end(readFileSync(own)); }
       const c = escape(url.searchParams.get('c') || '#888');
       const i = Number(cover[1]);
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=3600' });

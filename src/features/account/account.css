@@ -1,6 +1,6 @@
 /* The account page: two doors, two fields. */
 .account .join-body { justify-content: flex-end; padding-top: 4.5rem; } .account .join-text { text-align: left; } .account .join-text h2:focus { outline: none; }
-.account .doors b { opacity: .5; }
+.account .doors b { opacity: .7; -webkit-mask: linear-gradient(#000 12%, transparent 33%); mask: linear-gradient(#000 12%, transparent 33%); }
 .account .field small { min-height: 1.2em; color: var(--muted); padding-left: .3rem; }
 .account .field small.good { color: var(--good); } .account .field small.bad { color: var(--danger); }
 .account .field > label { font-size: var(--fs-sm); color: var(--muted); padding-left: .3rem; }

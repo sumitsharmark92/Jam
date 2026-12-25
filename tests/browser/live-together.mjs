@@ -29,7 +29,7 @@ const watchCalls = `{ const Real = window.RTCPeerConnection; window.__calls = []
 const calls = J(() => JSON.stringify({ calls: window.__calls, voices: [...document.querySelectorAll('audio[data-speaker]')].map(a => ({ paused: a.paused, t: a.currentTime, ready: a.readyState, track: a.srcObject?.getAudioTracks()[0]?.readyState, muted: a.srcObject?.getAudioTracks()[0]?.muted })), show: window.__jam.S.room?.show, me: window.__jam.socket.id, toast: document.querySelector('#toast')?.textContent }));
 
 export async function together({ chrome, site, check, shot, songs, find = 'love' }) {
-  const host = await chrome.person(site, { name: 'Asha', face: '🦊', before: watchCalls });
+  const host = await chrome.person(site, { name: 'Asha', face: '💗', before: watchCalls });
   await host.tap('#startBtn');
   await host.until(J(() => window.__jam.S.roomCode), 'a room', 90000);
   await host.run(J(t => window.__jam.socket.emitWithAck('song:add', { tracks: t, mode: 'now' })), songs);
@@ -134,7 +134,7 @@ async function browserWithADoor(port, bypass = '') {
 export async function withoutInternet({ site, check, shot, files, bypass, cut = async () => {} }) {
   const { chrome, shut, stop } = await browserWithADoor(4310, bypass);
   try {
-    const host = await chrome.person(site, { name: 'Asha', face: '🦊', phone: true }), friend = await chrome.person(site, { name: 'Priya', phone: true });
+    const host = await chrome.person(site, { name: 'Asha', face: '💗', phone: true }), friend = await chrome.person(site, { name: 'Priya', phone: true });
     for (const p of [host, friend]) await p.until(J(async () => !!(await caches.match(document.querySelector('meta[name="jam-offline"]').content)) && !!navigator.serviceWorker.controller), 'the app being kept on the phone', 40000);
     shut(); await cut();
     const gone = await host.run(J(() => fetch(`/readyz?${Date.now()}`).then(() => 'still there', () => 'gone')));

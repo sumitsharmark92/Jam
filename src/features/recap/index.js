@@ -1,14 +1,16 @@
-// Room recap: a shareable picture of the session. Also shown when you leave a room.
+// Room recap: the ticket of the night, a picture to share. Also shown when you leave a room.
 // Listens: recap:open, leave:request (answers it). Sends: room:leave
 import './recap.css';
 import { $, dialogSetup, el } from '../../ui/dom.js';
+import { figureOf } from '../../ui/faces.js';
+import { S } from '../../core/state.js';
 import { on, emit } from '../../core/bus.js';
 import { ask, reply } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
 import { fmt } from '../../utils/format.js';
 import { loadPicture } from '../../utils/pictures.js';
 
-const FONT = 'Bricolage, system-ui, sans-serif';
+const FONT = 'Archivo, Anek, system-ui, sans-serif';
 const dialog = dialogSetup($('#recapDialog'));
 let data = null;
 
@@ -33,66 +35,58 @@ function wrap(x, text, maxW, maxLines) {
 }
 
 /** One of the app's own colours, as the page shows it right now. */
-const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
-const color = v => { const d = document.createElement('canvas').getContext('2d'); d.fillStyle = v; return d.fillStyle; };
-const paint = l => { const h = css('--h'), c = Number(css('--c')); return color(`oklch(${l}% ${(c * (l < 40 ? 0.45 : 1)).toFixed(3)} ${h})`); };
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const picture = src => new Promise(done => { if (!src) return done(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); loadPicture(i, src, () => done(null)); setTimeout(() => done(null), 8000); });
 
+/** The ticket of the night: the hall in the colours of its song, who was there, and a stub with the numbers. */
 async function draw(r) {
-  const c = $('#recapCanvas'), x = c.getContext('2d');
-  const W = c.width, H = c.height, L = 80;
-  const set = (weight, size, stretch = 'condensed') => { x.font = `${weight} ${size}px ${FONT}`; x.fontStretch = stretch; };
-  try { await document.fonts.load(`800 120px ${FONT}`); } catch { /* system font */ }
-  const art = await picture(r.topSong?.art);
-  const accent = paint(84), text = '#f6f2ea', soft = 'rgba(246,242,234,.72)';
-  x.fillStyle = paint(27); x.fillRect(0, 0, W, H);
-  x.textBaseline = 'alphabetic';
-  // Room name, big and narrow, like the title on a sleeve
-  set(800, 132);
-  x.fillStyle = text;
-  const name = wrap(x, r.room, W - L * 2, 2);
-  name.forEach((l, i) => x.fillText(l, L, 190 + i * 122));
-  let y = 190 + name.length * 122 - 60;
-  set(500, 34, 'normal'); x.fillStyle = soft;
-  x.fillText(new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), L, y);
-  // The song of the night
-  y += 60;
-  if (r.topSong) {
-    const size = 360;
-    x.save(); x.beginPath(); x.roundRect(L, y, size, size, 14); x.clip();
-    if (art) x.drawImage(art, L, y, size, size); else { x.fillStyle = accent; x.fillRect(L, y, size, size); set(800, 180); x.fillStyle = paint(27); x.fillText((cleanTitle(r.topSong.title)[0] || 'J').toUpperCase(), L + 110, y + 240); }
-    x.restore();
-    const tx = L + size + 44;
-    set(600, 32, 'normal'); x.fillStyle = accent; x.fillText('Most played', tx, y + 40);
-    set(800, 68); x.fillStyle = text;
-    const t = wrap(x, cleanTitle(r.topSong.title), W - tx - L, 3);
-    t.forEach((l, i) => x.fillText(l, tx, y + 112 + i * 66));
-    set(500, 34, 'normal'); x.fillStyle = soft;
-    if (r.topSong.author) x.fillText(wrap(x, r.topSong.author, W - tx - L, 1)[0], tx, y + 112 + t.length * 66);
-    y += size + 80;
+  const c = $('#recapCanvas'), x = c.getContext('2d'), W = c.width, H = c.height, L = 72, CUT = 812;
+  const set = (weight, size, stretch = 'semi-expanded') => { x.font = `${weight} ${size}px ${FONT}`; x.fontStretch = stretch; x.letterSpacing = stretch === 'normal' ? '0px' : `${(-size * 0.028).toFixed(1)}px`; };
+  try { await document.fonts.load('740 120px Archivo'); } catch { /* system font */ }
+  const who = [...new Map((S.room?.users || []).map(u => [u.pid, u])).values()].slice(0, 7);
+  const [art, hall, ...figures] = await Promise.all([picture(r.topSong?.art), picture('/stage/stage.webp'), ...who.map(u => picture(figureOf(u)))]);
+  x.globalCompositeOperation = 'source-over'; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+  // The hall, lit from both sides
+  if (hall) {
+    const k = 1.1; // the photo's own screen lies behind the cover
+    x.drawImage(hall, W / 2 - 511.5 * k, 66 - 382 * k, 1024 * k, 1536 * k);
+    x.globalCompositeOperation = 'multiply';
+    const g = x.createLinearGradient(W * 0.2, 0, W * 0.8, 0); g.addColorStop(0, css('--a')); g.addColorStop(1, css('--b'));
+    x.fillStyle = g; x.fillRect(0, 0, W, CUT);
+    x.globalCompositeOperation = 'source-over';
   }
-  // The line everyone rode together
-  x.fillStyle = 'rgba(246,242,234,.2)'; x.fillRect(0, y, W, 8);
-  x.fillStyle = accent; x.fillRect(0, y, W * 0.72, 8);
-  const heads = Math.min(5, r.people);
-  for (let i = 0; i < heads; i++) { x.beginPath(); x.arc(W * 0.72 + (i - (heads - 1) / 2) * 46, y + 4, 36, 0, Math.PI * 2); x.fillStyle = paint(27); x.fill(); x.beginPath(); x.arc(W * 0.72 + (i - (heads - 1) / 2) * 46, y + 4, 29, 0, Math.PI * 2); x.fillStyle = color(`oklch(80% .13 ${(Number(css('--h')) + i * 67) % 360})`); x.fill(); }
-  y += 170;
-  const stats = [[r.minutes, r.minutes === 1 ? 'minute together' : 'minutes together'], [r.songs, r.songs === 1 ? 'song' : 'songs'], [r.people, r.people === 1 ? 'person' : 'people'], [r.messages, r.messages === 1 ? 'message' : 'messages']];
-  stats.forEach(([n, label], i) => {
-    const sx = L + (i % 2) * 470, sy = y + Math.floor(i / 2) * 170;
-    set(800, 130); x.fillStyle = text; x.fillText(String(n), sx, sy + 40);
-    const w = x.measureText(String(n)).width;
-    set(500, 36, 'normal'); x.fillStyle = soft; x.fillText(label, sx + w + 18, sy + 40);
-  });
-  y += 300;
-  const extras = [r.topDj && `Top DJ: ${r.topDj}`, r.champion && `Guess the Song: ${r.champion}`, r.reactionCount && `${r.topReaction || ''} ${r.reactionCount} reactions`].filter(Boolean);
-  set(600, 36, 'normal'); x.fillStyle = accent;
-  if (r.moment) { x.fillText(wrap(x, `Best moment: ${fmt(r.moment.at)} of ${cleanTitle(r.moment.title)} ${r.moment.emoji}`, W - L * 2, 1)[0], L, Math.min(y, H - 190)); y = Math.min(y, H - 190) + 56; }
-  x.fillStyle = text;
-  if (extras.length) x.fillText(wrap(x, extras.join(',  '), W - L * 2, 1)[0], L, Math.min(y, H - 130));
-  set(800, 46); x.fillStyle = accent; x.fillText('Humtaal', L, H - 62);
-  const jw = x.measureText('Humtaal').width;
-  set(500, 32, 'normal'); x.fillStyle = soft; x.fillText(location.host, L + jw + 22, H - 62);
+  const size = 470, left = (W - size) / 2;
+  if (art) x.drawImage(art, left, 66, size, size); else { const g = x.createLinearGradient(left, 66, left + size, 66 + size); g.addColorStop(0, css('--a')); g.addColorStop(1, css('--b')); x.fillStyle = g; x.fillRect(left, 66, size, size); set(760, 200); x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText((cleanTitle(r.topSong?.title || r.room)[0] || 'H').toUpperCase(), W / 2, 66 + size / 2 + 72); x.textAlign = 'left'; }
+  const dark = x.createLinearGradient(0, CUT - 170, 0, CUT); dark.addColorStop(0, 'rgba(0,0,0,0)'); dark.addColorStop(1, '#000');
+  x.fillStyle = dark; x.fillRect(0, CUT - 170, W, 170);
+  const gap = Math.min(150, (W - 260) / Math.max(1, figures.length));
+  figures.forEach((f, i) => { if (f) x.drawImage(f, W / 2 + (i - (figures.length - 1) / 2) * gap - 130, CUT - 262 - (i % 2 ? 34 : 0), 260, 260); });
+  const fade = x.createLinearGradient(0, CUT - 70, 0, CUT); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, '#17171b');
+  x.fillStyle = fade; x.fillRect(0, CUT - 70, W, 70);
+  // The stub
+  x.fillStyle = '#17171b'; x.fillRect(0, CUT, W, H - CUT);
+  x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 4; x.setLineDash([16, 14]); x.beginPath(); x.moveTo(44, CUT); x.lineTo(W - 44, CUT); x.stroke(); x.setLineDash([]);
+  x.fillStyle = '#000'; for (const hx of [0, W]) { x.beginPath(); x.arc(hx, CUT, 30, 0, 7); x.fill(); }
+  const soft = 'rgba(255,255,255,.72)';
+  set(740, 82); x.fillStyle = '#fff';
+  const [name] = wrap(x, r.room, W - L * 2, 1);
+  x.fillText(name, L, CUT + 116);
+  set(560, 33, 'normal'); x.fillStyle = soft;
+  x.fillText(wrap(x, [new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), r.topSong && `most played: ${cleanTitle(r.topSong.title)}`].filter(Boolean).join(', '), W - L * 2, 1)[0], L, CUT + 168);
+  const stats = [[r.minutes, r.minutes === 1 ? 'minute' : 'minutes'], [r.songs, r.songs === 1 ? 'song' : 'songs'], [r.people, r.people === 1 ? 'person' : 'people'], [r.messages, r.messages === 1 ? 'message' : 'messages']], col = (W - L * 2) / 4;
+  stats.forEach(([n, label], i) => { set(740, String(n).length > 3 ? 62 : 84); x.fillStyle = '#fff'; x.fillText(String(n), L + i * col, CUT + 290); set(560, 31, 'normal'); x.fillStyle = soft; x.fillText(label, L + i * col, CUT + 332); });
+  const extras = [r.moment && `Best moment: ${fmt(r.moment.at)} of ${cleanTitle(r.moment.title)} ${r.moment.emoji}`, [r.topDj && `Top DJ: ${r.topDj}`, r.champion && `Guess the Song: ${r.champion}`, r.reactionCount && `${r.topReaction || ''} ${r.reactionCount} reactions`].filter(Boolean).join(',  ')].filter(Boolean);
+  set(600, 31, 'normal'); x.fillStyle = '#fff';
+  extras.forEach((t, i) => x.fillText(wrap(x, t, W - L * 2, 1)[0], L, CUT + 382 + i * 40));
+  // Foil and barcode
+  const y = H - 96, foil = x.createLinearGradient(0, y, W, H);
+  ['#7ff5ff', '#a99bff', '#ff9ad5', '#ffe9a3', '#9dffcf', '#8fc7ff', '#d9a6ff'].forEach((v, i) => foil.addColorStop(i / 6, v));
+  x.fillStyle = foil; x.fillRect(0, y, W, 96);
+  set(800, 44, 'expanded'); x.fillStyle = '#000'; x.fillText('Humtaal', L, y + 63);
+  const w = x.measureText('Humtaal').width;
+  set(620, 29, 'normal'); x.fillText(location.host, L + w + 26, y + 60);
+  for (let i = 0, bx = W - L - 210; i < 44; i++) { const t = 2 + ((i * 7) % 5); if (i % 2 === 0) x.fillRect(bx, y + 22, t, 52); bx += t; if (bx > W - L) break; }
 }
 
 async function open({ leaving = false } = {}) {

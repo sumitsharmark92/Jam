@@ -188,9 +188,9 @@ await section('You: details, password, signing out', async () => {
   await shot(p, '10-you');
   await audit(p, 'the You page');
   await p.type('#meName', 'Meera K');
-  await p.run(J(() => document.querySelector('#faceGrid [data-face="🦉"]').click()));
+  await p.run(J(() => document.querySelector('#faceGrid [data-face="💜"]').click()));
   await p.tap('#meSave');
-  await until(async () => { const { me } = await s.api(p.token, 'me'); return me.name === 'Meera K' && me.face === '🦉'; }, { what: 'the account to have the new name' });
+  await until(async () => { const { me } = await s.api(p.token, 'me'); return me.name === 'Meera K' && me.face === '💜'; }, { what: 'the account to have the new name' });
   check(true, 'a new name and face are saved in the account');
   await p.run(J(() => window.__jam.like({ src: 'audius', ref: 'fake1', title: 'Night Bus Home', author: 'Kavi Rao', duration: 200, art: '' })));
   await until(async () => (await s.api(p.token, 'library')).data?.liked?.length === 1, { what: 'the like to be saved' });
@@ -370,13 +370,14 @@ await section('Reporting, blocking and the admin', async () => {
   await rude.until(J(() => document.body.dataset.account === 'out'), 'him being signed out');
   check(true, 'and his phone is signed out');
   await button(boss, 'Rooms', '#adminTabs');
-  await button(boss, 'Close the room Asha’s room', '#adminBody');
+  const hers = await asha.run(J(() => window.__jam.S.roomCode));
+  await button(boss, `Close the room Asha’s room, ${hers}`, '#adminBody');
   await boss.until(J(() => document.querySelector('#adminDialog').open), 'the question');
   await shot(boss, '25-admin-close-room');
   await audit(boss, 'the question before closing a room');
   await button(boss, 'Close the room', '#adminDialog');
   await asha.until(J(() => !window.__jam.S.roomCode && /admin ended the room/.test(document.body.textContent)), 'the room to close');
-  await boss.until(J(() => /Ended\./.test(document.querySelector('#adminBody .row-item')?.textContent || '')), 'the list to say so');
+  await until(() => boss.run(J(c => [...document.querySelectorAll('#adminBody .row-item')].some(r => r.textContent.includes(c) && /Ended\./.test(r.textContent))), hers), { what: 'the list to say so' });
   check(true, 'the admin closes a room, and everyone in it is told');
   const guest = await member('Chitra');
   check(!(await guest.run(J(() => { document.querySelector('#homeMe').click(); return /Admin/.test(document.querySelector('#meRows').textContent); }))), 'nobody else sees the admin’s page');

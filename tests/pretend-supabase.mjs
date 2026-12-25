@@ -173,7 +173,7 @@ function people({ url, key }) {
   /** Signs someone in by name, making the account the first time. Any name will do; the user ID is made from it. */
   async function sessionOf(name, { face = '', id: wanted = name } = {}) {
     const id = `${wanted}`.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 20).replace(/\.$/, '').padEnd(3, 'x') || `guest${made.size + 1}`;
-    if (!made.has(id.toLowerCase())) { const r = await post('/functions/v1/account', { action: 'signup', username: id, password: `${id.toLowerCase()}-pass-1`, agree: true, name, face }); if (!r.ok && r.reason !== 'taken') throw new Error(r.error); made.set(id.toLowerCase(), true); }
+    if (!made.has(id.toLowerCase())) { const r = await post('/functions/v1/account', { action: 'signup', username: id, password: `${id.toLowerCase()}-pass-1`, agree: true, name, face }, { 'x-test-address': `198.51.100.${(made.size % 250) + 1}` }); if (!r.ok && r.reason !== 'taken') throw new Error(r.error); made.set(id.toLowerCase(), true); }
     const t = await post('/auth/v1/token?grant_type=password', { email: `${id.toLowerCase()}@users.sumit-labs.me`, password: `${id.toLowerCase()}-pass-1` });
     return { url, id: t.user.id, user: t.user.app_metadata.username, admin: false, access: t.access_token, refresh: t.refresh_token, until: Date.now() + 3540_000 };
   }
