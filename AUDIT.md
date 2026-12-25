@@ -2,7 +2,7 @@
 
 Version 6.0.0, 25 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
-**Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. Version 6 isn't online yet.
+**Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
 
 ## New in 6.0.0: the new look, YouTube in the search, playlists from Spotify
 
@@ -196,7 +196,7 @@ Times leave out the internet between people. The free server is slower than this
 - **Films in MP4.** The test films are WebM. MP4 plays where the browser can play it, which is nearly everywhere; MKV mostly isn't.
 - **YouTube playing on the real site**, see above.
 - **Voice, radio shows and screen sharing between two different networks.** Without a TURN server some strict networks will block them.
-- **YouTube search on the real site.** It needs a free key that only the owner can make ([DEPLOY.md](DEPLOY.md)). The part that asks YouTube was tested against made-up answers. **Google sign-in and Jamendo** need keys, too.
+- **Google sign-in and Jamendo**, which need keys that aren't set.
 - **Somebody's real Spotify file.** The readers follow the shape that others have described.
 - **Many people at once on the real servers.** Supabase and Render were tried with a handful of visitors at a time. The free live server has a tenth of one processor. With two people in a room it used 0.3% of one, and 65 MB of memory.
 
