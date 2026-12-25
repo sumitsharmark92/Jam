@@ -96,7 +96,9 @@ jobs:
           $ANDROID_HOME/platform-tools/adb devices
       - if: matrix.real
         run: node tests/android/real.mjs as-people-get-it.apk pictures
-      - if: ${{ !matrix.real }}
+      - if: ${{ matrix.real || inputs.part == 'signed' }}
+        run: node tests/android/signed.mjs public/humtaal.apk pictures
+      - if: ${{ !matrix.real && inputs.part != 'signed' }}
         run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures "${{ inputs.part }}"
         env: { PICTURES_IN_LOG: 1 }
       - if: always()

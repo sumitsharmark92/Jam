@@ -97,6 +97,6 @@ keytool -list -v -keystore humtaal-upload.jks -alias upload | grep SHA256
 1. In the Play Console, make the app `me.sumitlabs.humtaal` and upload the signed `.aab`.
 2. Google signs what people install with a key of its own. Copy its SHA-256 from **Setup, App signing** into `assetlinks.json`, next to the first one, and put the site online again. (Or give Google this key during setup. Then the file you send around and the one from the store are the same app to a phone.)
 3. Under **App content**, describe sharing the screen (*foreground service, media projection*) and link a short video of it.
-4. Set `ANDROID_APP_URL` on Vercel to the app's page in the store. Before that, it can be the site's own page `/app`, whose button downloads `humtaal.apk` from this repository's newest release. Then the site offers the app to people on Android.
+4. Set `ANDROID_APP_URL` on Vercel to the app's page in the store. Before that, it can be the site's own page `/app`, whose button downloads `public/humtaal.apk`, the signed app. Put a new one there when `android/` has changed. Then the site offers the app to people on Android.
 
 A second upload of the same version needs a higher number: add `-Pagain=1` when building.
