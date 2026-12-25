@@ -2,7 +2,8 @@
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { wait } from '../helpers.mjs';
-import { adb, look, shell } from './phone.mjs';
+import { connect } from '../browser/chrome.mjs';
+import { adb, shell } from './phone.mjs';
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=24', '-f', 'lavfi', '-i', 'sine=440', '-t', '120', '-c:v', 'libvpx', '-b:v', '400k', '-c:a', 'libopus', '/tmp/v.webm'], { stdio: 'inherit' });
 const { readFileSync } = await import('node:fs'); const film = readFileSync('/tmp/v.webm'), said = [];
 const serve = (port, page) => createServer((q, r) => {
@@ -16,8 +17,10 @@ serve(4403, `<!doctype html><body style="margin:0;background:#000"><video id=v s
 for (const p of [4400, 4403]) await adb('reverse', `tcp:${p}`, `tcp:${p}`);
 await shell('svc power stayon true; input keyevent MENU; echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome');
 await shell('am start -a android.intent.action.VIEW -d http://localhost:4400/ com.android.chrome'); await wait(15000);
-const b = (await look()).find(n => /small window/i.test(n.text)); console.log('button', JSON.stringify(b?.box ?? b));
-const [w, h] = (await shell('wm size')).match(/(\d+)x(\d+)/).slice(1).map(Number); await shell(`input tap ${w / 2} ${Math.round(b?.box ? (b.box[1] + b.box[3]) / 2 : h * 0.55)}`); await wait(6000);
+await adb('forward', 'tcp:9377', 'localabstract:chrome_devtools_remote');
+const tab = (await (await fetch('http://127.0.0.1:9377/json')).json()).find(t => t.type === 'page' && t.url.includes(':4400'));
+const page = await connect(tab.webSocketDebuggerUrl);
+console.log('tap:', JSON.stringify((await page.send('Runtime.evaluate', { expression: 'b.click()', userGesture: true })).exceptionDetails || 'done')); await wait(7000);
 console.log('before Home:', said.slice(-4).map(x => x[1]).join(' | ')); await shell('input keyevent HOME'); const at = Date.now(); await wait(9000);
 console.log('after Home:', said.filter(x => x[0] > at).map(x => x[1]).join(' | ')); console.log('window:', (await shell('dumpsys activity activities')).split('\n').filter(l => /pinned|mLastPipActivity|isInPictureInPicture=true/i.test(l)).slice(0, 5).map(s => s.trim()).join(' ; ') || 'none');
 process.exit(0);
