@@ -98,7 +98,7 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1600x1000x24" node tests/android/app.mjs app-trial.apk pictures "${{ inputs.part }}"
         env: { PICTURES_IN_LOG: 1 }
       - if: always()
-        run: tail -n 25 emulator.txt; free -m; sudo dmesg | grep -iE 'oom|killed|segfault|qemu' | tail -n 8 || true
+        run: head -n 3 emulator.txt; grep -v SwiftShader emulator.txt | tail -n 12; (pgrep -a qemu | cut -c1-60) || echo 'the virtual phone is gone'; sudo dmesg | tail -n 6; uptime
       - if: always()
         uses: actions/upload-artifact@v6
         with: { name: 'phone ${{ matrix.api }}', path: "pictures\nemulator.txt", retention-days: 14 }
