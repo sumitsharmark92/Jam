@@ -1,8 +1,24 @@
 # What was tested
 
-Version 6.0.0, 25 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 6.1.0, 25 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 6.1.0: reels together, and the way to the Android app
+
+| What happens | Result |
+|---|---|
+| One tap on *Reels together*: three people see the same Short, with the music paused | yes, under 0.3 seconds from where they should be |
+| Two people swipe at the same moment | one reel further, not two |
+| A swipe that ends over the video | counts |
+| A link to an Instagram reel, pasted below the reel, in the search, or sent with *Share* from another app | comes next for everybody, in Instagram's own frame |
+| Nine points of the reel, on a phone and two laptops | nothing covers it |
+| Reels end | the music goes on |
+| YouTube's search asked with the real key, two topics | 50 Shorts each, 9 to 29 seconds long |
+
+Until 6.0.0 the site told people on a phone that the Android app can share the screen, but not where to get it. Now there's a page for it, `/app`.
+
+**Not tested:** real Shorts and real Instagram reels playing, because neither YouTube nor Instagram can be reached from the test computers.
 
 ## New in 6.0.0: the new look, YouTube in the search, playlists from Spotify
 
@@ -96,11 +112,11 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | Servers that die or stop: with one copy, with two, while the database is asleep, after a mistake | 5 of 5 |
 | The word filter: every word on the list, words dressed up, innocent words | 6 of 6 |
 | A phone's screen as the live server sees it: tickets, lost signals, two copies of the server, everything that may end it | 11 of 11 |
-| All server tests together | 232 of 232 |
+| All server tests together | 234 of 234 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
-| The whole app with everyone signed in | 229 of 229 |
-| The whole app without accounts | 230 of 230 |
+| The whole app with everyone signed in | 238 of 238 |
+| The whole app without accounts | 239 of 239 |
 | Music on a locked phone | 27 of 27 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1175 of 1175 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |

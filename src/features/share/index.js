@@ -89,7 +89,7 @@ async function withApp() {
   if (S.offline) return toast('Sharing your screen needs the internet.');
   if (!await hasApp()) {
     const from = S.config.androidApp;
-    if (await confirmDialog({ title: 'Your phone’s screen', text: `Browsers on phones can’t share it, but the Humtaal app for Android can: everything you do on your phone, live for this room.${from ? '' : ' You can still watch what others share.'}`, yes: from ? 'Get the app' : 'OK', no: 'Close' }) && from) window.open(from, '_blank', 'noopener');
+    if (await confirmDialog({ title: 'Your phone’s screen', text: `Browsers on phones can’t share it, but the Humtaal app for Android can: everything you do on your phone, live for this room. You get it once, then Share asks for permission and starts.${from ? '' : ' You can still watch what others share.'}`, yes: from ? 'Get the app' : 'OK', no: 'Close' }) && from) window.open(`${from}${from.startsWith(location.origin) && S.roomCode ? `?room=${S.roomCode}` : ''}`, '_blank', 'noopener');
     return;
   }
   const r = await ask('screen:ticket');

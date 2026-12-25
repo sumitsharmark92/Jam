@@ -54,6 +54,14 @@ export const search = (q, limit = 14, share = 1) => (enabled() ? cached(`yt:s:${
   return remember(await details((s.items || []).map(i => i.id?.videoId).filter(Boolean)));
 }).then(l => l.slice(0, limit)) : Promise.resolve([]));
 
+/** Short videos about something, for watching together. One question brings up to 50 of them, and is kept for half a day. */
+export const shorts = (q, page = '') => cached(`yt:r:${q.toLowerCase()}|${page}`, 12 * 3600000, async () => {
+  spend(0.9);
+  const s = await api('/search', { part: 'id', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', videoDuration: 'short', safeSearch: 'strict', regionCode: 'IN', maxResults: '50', q: `${q} #shorts`, ...(page ? { pageToken: page } : {}) });
+  const list = await details((s.items || []).map(i => i.id?.videoId).filter(Boolean));
+  return { list: remember(list.filter(t => t.duration >= 4 && t.duration <= 181)), more: s.nextPageToken || '' };
+});
+
 /** Title and channel for one video. Uses oEmbed, which needs no key. */
 export async function track(ref) {
   if (!/^[\w-]{11}$/.test(ref)) return null;

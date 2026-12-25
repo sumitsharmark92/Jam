@@ -1,4 +1,6 @@
-export const looksLikeLink = s => /^\s*(https?:\/\/\S+|(www\.|m\.|music\.)?(youtube\.com|youtu\.be|audius\.co|open\.spotify\.com)\/\S+)\s*$/i.test(s);
+export const looksLikeLink = s => /^\s*(https?:\/\/\S+|(www\.|m\.|music\.)?(youtube\.com|youtu\.be|audius\.co|open\.spotify\.com|instagram\.com)\/\S+)\s*$/i.test(s);
+/** A link that opens as a reel, somewhere in these words: from Instagram, or a Short. Null when there's none. */
+export const reelLink = s => String(s).match(/(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com\/(?:[\w.]+\/)?(?:share\/)?(?:reels?|p|tv)\/[\w-]+|youtube\.com\/shorts\/[\w-]{11})\S*/i)?.[0] || null;
 export const roomCodeIn = s => {
   const m = String(s).match(/(?:[?&]room=|\/r\/)([A-Za-z0-9]{6})\b/);
   return m ? m[1].toUpperCase() : null;

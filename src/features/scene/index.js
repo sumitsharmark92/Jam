@@ -20,7 +20,7 @@ let light = null, kind = '', W = 0, H = 0, cam = [0, 0, 1], wall = [57, 84, 276,
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** The place on the page this hall belongs to right now: the room, the television or the dance floor. */
-const hall = () => (body.classList.contains('floor-on') ? $('#floorScene') : body.classList.contains('big-on') && !body.classList.contains('watching') ? $('#bigHall') : currentView() === 'room' && S.roomCode ? $('#hall') : null);
+const hall = () => (body.classList.contains('reels-on') ? null : body.classList.contains('floor-on') ? $('#floorScene') : body.classList.contains('big-on') && !body.classList.contains('watching') ? $('#bigHall') : currentView() === 'room' && S.roomCode ? $('#hall') : null);
 
 // ---------- the graphics chip, or not ----------
 let tried = false, chip = '';

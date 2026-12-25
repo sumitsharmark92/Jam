@@ -140,6 +140,27 @@ export async function gamePool(category) {
   return (list || []).filter(t => t.duration >= 45 && t.duration <= 600);
 }
 
+// ---------- reels ----------
+export const TOPICS = { mix: 'trending india', funny: 'funny comedy', bollywood: 'bollywood', cricket: 'cricket', dance: 'dance', food: 'street food', animals: 'cute animals', magic: 'satisfying' };
+/** { list, more }: short videos by topic, and the name of the next page. */
+export async function reels(topic, page = '') {
+  if (config.fakeMusic) return { list: await fake.allShorts(topic, page), more: page ? '' : 'two' };
+  if (!youtube.enabled()) throw new Error('no key');
+  return youtube.shorts(Object.hasOwn(TOPICS, topic) ? TOPICS[topic] : topic, page);
+}
+/** A link to one reel: { src, ref } or { error }. Instagram has no way to look a reel up, but it lets any site show a public one. */
+export function readReel(raw) {
+  let url;
+  try { url = new URL(/^https?:\/\//i.test(String(raw).trim()) ? String(raw).trim() : `https://${String(raw).trim()}`); } catch { return { error: 'That doesn’t look like a link.' }; }
+  const host = url.hostname.replace(/^(www\.|m\.)/, '');
+  if (host === 'instagram.com' || host === 'instagr.am') {
+    const ref = url.pathname.match(/\/(?:reels?|p|tv)\/([\w-]{5,40})(?:\/|$)/)?.[1];
+    return ref && !/^\/share\//.test(url.pathname) ? { src: 'instagram', ref, title: 'A reel from Instagram', author: '', duration: 0 } : { error: 'Open the reel in Instagram, tap Share, then Copy link, and paste that one.' };
+  }
+  const vid = youtube.videoId(url);
+  return vid ? { src: 'youtube', ref: vid, title: '', author: '', duration: 0 } : { error: 'That isn’t a reel from Instagram or a Short from YouTube.' };
+}
+
 // ---------- pasted links ----------
 const FILE_VIDEO = /\.(mp4|m4v|webm|mov|ogv)$/i;
 function prettyFileName(name) {

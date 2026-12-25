@@ -139,7 +139,7 @@ export function register(on) {
         return reply({ ok: true, pending: true, added, title });
       }
       // Nothing on, or the last song has finished: start right away.
-      const idle = !gameOn(r) && !waiting(r) && (!r.media || (!r.playing && !r.parked && r.media.duration && r.position >= r.media.duration - 1));
+      const idle = !gameOn(r) && !r.reels && !waiting(r) && (!r.media || (!r.playing && !r.parked && r.media.duration && r.position >= r.media.duration - 1));
       const started = idle && (control || !r.media || r.settings.perms.skip === 'everyone');
       const first = started ? items.shift() : null;
       if (mode === 'next') { r.queue.forEach(q => { q.pinned = false; }); if (items[0]) items[0].pinned = true; r.queue.unshift(...items); }

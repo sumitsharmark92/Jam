@@ -833,6 +833,52 @@ describe('friends', () => {
   });
 });
 
+describe('reels together', () => {
+  test('one list for everybody, one step at a time, and the music comes back', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const { state } = await a.create();
+    await b.join(state.code);
+    await a.ask('song:add', { tracks: [{ src: 'audius', ref: 'fake1' }], mode: 'now' });
+    assert.equal((await b.ask('reels:start', { topic: 'nothing at all' })).reason, 'none');
+    assert.equal((await b.ask('reels:start', { topic: 'cricket' })).ok, true);
+    await a.sees(r => r.reels?.topic === 'cricket' && !r.playing, 'the reels, with the music paused');
+    const { now } = a.room.reels;
+    // Two people swipe at the same moment: that's one reel further, not two.
+    await Promise.all([a.ask('reels:go', { from: now.id, step: 1 }), b.ask('reels:go', { from: now.id, step: 1 })]);
+    await b.sees(r => r.reels.now.id !== now.id && r.reels.back, 'the next one');
+    assert.equal(b.room.reels.left, 10);
+    await b.ask('reels:go', { from: b.room.reels.now.id, step: -1 });
+    await a.sees(r => r.reels.now.id === now.id && !r.reels.back, 'and back again');
+    // Shared ones come next, in the order they came in. Only real links to a reel.
+    const add = url => b.ask('reels:add', { url });
+    assert.equal((await add('https://www.instagram.com/reel/DAbc_123-x/?igsh=abc')).ahead, 0);
+    assert.equal((await add('https://youtube.com/shorts/abcdefghijk')).ahead, 1);
+    assert.equal((await add('instagram.com/somebody/reel/DAbc_123-x/')).there, true);
+    for (const bad of ['https://www.instagram.com/somebody/', 'https://evil.example/reel/DAbc_123-x/', 'https://www.instagram.com/share/reel/BAxyz12345', 'javascript:alert(1)', null, { a: 1 }]) assert.ok((await add(bad)).error, String(bad));
+    await a.sees(r => r.reels.next?.src === 'instagram' && r.reels.next.ref === 'DAbc_123-x' && r.reels.next.by === 'Bilal', 'Bilal’s reel next');
+    // Near the end of the list, more of the same follow.
+    for (let i = 0; i < 9; i++) await a.ask('reels:go', { from: a.room.reels.now.id, step: 1 });
+    await a.sees(r => r.reels.left > 8, 'more of them');
+    await b.ask('reels:end');
+    await a.sees(r => !r.reels && r.playing, 'the music again');
+    // Somebody plays a song: the reels are over.
+    await a.ask('reels:start', { topic: 'dance' });
+    await a.sees(r => r.reels, 'reels');
+    await a.ask('player:play');
+    await b.sees(r => !r.reels && r.playing, 'music instead of reels');
+  });
+  test('the host decides who may', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const { state } = await a.create();
+    await b.join(state.code);
+    await a.ask('room:settings', { perms: { skip: 'hosts', add: 'hosts' } });
+    for (const [e, p] of [['reels:start', {}], ['reels:add', { url: 'https://www.instagram.com/reel/DAbc_123-x/' }], ['reels:end', {}]]) assert.equal((await b.ask(e, p)).ok, false, e);
+    await a.ask('reels:start', {});
+    await b.sees(r => r.reels, 'the reels');
+    assert.equal((await b.ask('reels:go', { from: b.room.reels.now.id, step: 1 })).ok, false);
+  });
+});
+
 describe('radio show', () => {
   test('hosts go on air, listeners ask, and nobody speaks without being let in', async () => {
     const a = who('Asha'), b = who('Bilal'), c = who('Chris'), told = [];

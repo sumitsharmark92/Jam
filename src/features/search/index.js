@@ -10,7 +10,7 @@ import { currentView, go, phone } from '../../core/views.js';
 import { configReady } from '../../core/config.js';
 import { toast } from '../../ui/toast.js';
 import { store } from '../../utils/storage.js';
-import { looksLikeLink, roomCodeIn } from '../../utils/links.js';
+import { looksLikeLink, reelLink, roomCodeIn } from '../../utils/links.js';
 import { skeletonRows, songList } from '../songs/index.js';
 import { explainSpotify, spotifyList } from '../bring/index.js';
 
@@ -146,6 +146,7 @@ function linkCard(q) {
   latest = q;
   $('#searchStart').hidden = true;
   if (code) return show(el('div', 'linkcard', el('b', null, `That’s an invite to room ${code}`), btn('btn primary', 'Open the invite', () => emit('join:open', code))));
+  if (reelLink(q)) return show(el('div', 'linkcard', el('b', null, 'That’s a reel'), el('p', 'muted', S.roomCode ? 'Everyone in the room will see it.' : 'Watch it together with friends in a room.'), el('div', 'row', btn('btn primary', S.roomCode ? 'Watch it together' : 'Start a room with it', () => { emit('reels:share', reelLink(q)); input.value = ''; reset(); }, { icon: 'reels' }), /shorts\//.test(q) ? btn('btn', 'Add to queue', () => sendLink(q, 'queue'), { icon: 'plus' }) : null)));
   if (spotifyList(q)) return show(el('div', 'linkcard', el('b', null, 'That’s a Spotify playlist'), el('p', 'muted', 'Spotify doesn’t let other apps read it from the link. Its own file brings all your playlists at once.'), btn('btn primary', 'Show me how', explainSpotify)));
   const play = S.isCtl || !S.roomCode;
   const box = el('div', 'linkcard', el('b', null, 'Add this link'), el('span', 'muted cut', q),

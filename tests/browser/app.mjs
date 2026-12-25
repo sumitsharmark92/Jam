@@ -652,6 +652,45 @@ await section('Guests at a party', async () => {
   check(await guest.run(J(() => localStorage.getItem('jam:remote') !== '1')), 'only for this party, not for good');
 });
 
+await section('Reels together', async () => {
+  const { host, friends: [phone, laptop] } = await room(['Priya', 'Kabir']);
+  const on = p => p.until(J(() => { const r = window.__jam.reels(); return r && (r.src === 'instagram' || (r.playing && r.at > 0.3)); }), `${p.name}: the reel`, 15000);
+  const same = async ps => { const l = await Promise.all(ps.map(p => p.run(J(() => window.__jam.reels()?.ref)))); return l.every(x => x && x === l[0]); };
+  await host.tab('play');
+  await host.run(J(() => [...document.querySelectorAll('.screen-tile')].find(b => b.textContent.includes('Reels')).click()));
+  for (const p of [host, phone, laptop]) await on(p);
+  check(await same([host, phone, laptop]) && await phone.run(J(() => window.__jam.audio.paused)), 'one tap, and everybody sees the same reel, with the music paused');
+  await wait(1500);
+  const off = await Promise.all([host, phone, laptop].map(p => p.run(J(() => { const r = window.__jam.reels(); return Math.abs(r.at - r.should); }))));
+  check(Math.max(...off) < 0.8, 'at the same moment of it', `${off.map(x => x.toFixed(2)).join(', ')} s off`);
+  const uncovered = J(() => { const r = document.querySelector('#reelFrame > *').getBoundingClientRect(); return r.width >= 200 && r.height > r.width * 1.5 && [0.03, 0.5, 0.97].every(x => [0.02, 0.5, 0.98].every(y => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)?.closest('#reelFrame'))); });
+  check((await Promise.all([host, phone, laptop].map(p => p.run(uncovered)))).every(Boolean), 'upright, and nothing lies over it');
+  const first = await phone.run(J(() => window.__jam.reels().ref));
+  const at = await phone.run(J(() => { const r = document.querySelector('.reels-what').getBoundingClientRect(); return { x: r.x + 40, y: r.y + 20 }; }));
+  const m = (type, y, buttons) => phone.send('Input.dispatchMouseEvent', { type, x: at.x, y, button: 'left', buttons, clickCount: 1 });
+  await m('mousePressed', at.y, 1); for (let i = 1; i <= 6; i++) { await m('mouseMoved', at.y - i * 15, 1); await wait(20); } await m('mouseReleased', at.y - 90, 0);
+  await laptop.until(`() => window.__jam.reels()?.ref !== '${first}'`, 'the next reel');
+  await wait(300);
+  check(await same([host, phone, laptop]), 'a friend swipes, and everybody moves on');
+  await phone.type('#reelsText', 'haha this one');
+  await phone.run(J(() => document.querySelector('#reelsSay').requestSubmit()));
+  await host.until(J(() => document.querySelector('#reelsLine').textContent.includes('haha this one')), 'the words below the reel');
+  await phone.type('#reelsText', 'https://www.instagram.com/reel/DAbc_123-x/?igsh=1');
+  await phone.run(J(() => document.querySelector('#reelsSay').requestSubmit()));
+  await host.until(J(() => document.querySelector('#reelNext').textContent.includes('from Priya')), 'Priya’s reel, next');
+  check(true, 'words appear below the reel, and a pasted Instagram link comes next');
+  await wait(400); await host.tap('#reelNext');
+  await laptop.until(J(() => document.querySelector('#reelFrame .insta')?.src === 'https://www.instagram.com/reel/DAbc_123-x/embed/'), 'Instagram’s frame');
+  check(await laptop.run(J(() => document.querySelector('.reel-box').offsetWidth === 0)), 'it stands in Instagram’s own frame');
+  await phone.tap('#reelsClose');
+  await phone.until(J(() => document.querySelector('#reelsView').hidden && !document.querySelector('#reelsBack').hidden), 'the way back');
+  check(await laptop.run(J(() => !document.querySelector('#reelsView').hidden)), 'closing somebody else’s reels closes them only for me');
+  await phone.tap('#reelsReturn'); await phone.until(J(() => !document.querySelector('#reelsView').hidden), 'the reels again');
+  await host.tap('#reelsClose');
+  for (const p of [host, phone, laptop]) await p.until(J(() => document.querySelector('#reelsView').hidden && !window.__jam.audio.paused), `${p.name}: the music again`, 12000);
+  check(true, 'the one who started them ends them, and the music goes on');
+});
+
 await section('YouTube', async () => {
   const { host, friends: [phone] } = await room(['Priya'], { songs: [] });
   await host.tap('.nav [data-go="search"]');

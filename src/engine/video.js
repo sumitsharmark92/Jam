@@ -13,7 +13,7 @@ let item = null, want = false, quietUntil = 0, startTimer = null, nudgeTimer = n
 const quiet = ms => { quietUntil = performance.now() + ms; }; // state changes we caused ourselves
 const state = () => yt?.getPlayerState?.() ?? -1;
 
-function loadApi() {
+export function loadApi() {
   apiReady = apiReady || new Promise((ok, no) => {
     if (window.YT?.Player) return ok();
     window.onYouTubeIframeAPIReady = ok;

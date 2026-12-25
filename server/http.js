@@ -17,7 +17,7 @@ export const securityHeaders = {
   'Content-Security-Policy': [
     "default-src 'self'",
     "script-src 'self' https://www.youtube.com https://s.ytimg.com https://accounts.google.com/gsi/client",
-    "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com",
+    "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com https://accounts.google.com",
     "img-src 'self' data: blob: https:",
     "media-src 'self' https: blob: data:",
     "connect-src 'self' wss: https:",

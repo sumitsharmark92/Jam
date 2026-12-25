@@ -60,6 +60,12 @@ The hall draws only while somebody looks, half as often when the music is paused
 
 Black, white, and otherwise only the colours of the music: `--a` and `--b` are the two lights the cover throws (`ui/light.js`), and text never takes them. People are one of eight figures. The choice travels as a coloured heart, which servers and databases from before already understood.
 
+## Reels together
+
+`server/rooms/reels.js` keeps one list per room and the moment the current reel began. Each reel loops, so where everybody is follows from the clock alone: `(now - at) % length`. A swipe names the reel it was made on, so two people who swipe at once move one step. People get only the current reel and the next one, not the list. The room's music pauses and comes back; starting music or a game ends the reels.
+
+Shorts come from YouTube's search (one of the day's 100 searches brings 50, kept for half a day). A reel from Instagram is shown in Instagram's own frame, which needs no key and can't be started or steered from outside, so there everyone presses play. Nothing lies over either, which is why swiping happens on the panel below.
+
 ## Songs known only by name
 
 Playlists from Spotify's data file, or from any list, are read in the browser (`features/bring/read.js`, `zip.js`); the file goes nowhere. Their songs have the source `find`. When one is about to play, `/api/match` looks for it: on Audius if title and artist are right, otherwise on YouTube. From then on the playlist holds the real song under the name it always had. A long playlist follows into the room's queue a few songs at a time, so it doesn't bury what friends add.

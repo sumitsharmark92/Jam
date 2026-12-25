@@ -204,6 +204,9 @@ for (const [w, h] of [[320, 568], [360, 740], [1440, 900]].filter(([w]) => wante
   await audit(p, `${w} game answer`, { phone });
   await p.run(() => new Promise(r => window.__jam.socket.timeout(4000).emit('game:stop', {}, r))); await wait(500);
   await p.run(() => { document.body.classList.remove('sheet'); window.__jam.go('room'); }); await wait(400);
+  await p.run(() => new Promise(r => window.__jam.socket.emit('reels:start', { topic: 'funny' }, r))); await p.until(() => window.__jam.reels()?.playing, 'a reel'); await wait(400);
+  await audit(p, `${w} reels`, { phone }); await checkAxe(p, `${w} reels`);
+  await p.tap('#reelsClose'); await wait(500);
   await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Loud mode').click());
   await p.until(() => !document.querySelector('#loudView').hidden, 'loud mode'); await wait(500);
   await audit(p, `${w} loud mode`, { phone }); await checkAxe(p, `${w} loud mode`);
@@ -227,6 +230,7 @@ for (const [w, h] of [[320, 568], [360, 740], [1440, 900]].filter(([w]) => wante
 }
 const page = await chrome.person(`${BASE}/privacy`, { phone: true });
 await audit(page, 'privacy page', { phone: true }); await checkAxe(page, 'privacy page');
+await page.open(`${BASE}/app`); await audit(page, 'app page', { phone: true }); await checkAxe(page, 'app page');
 await page.quit();
 await chrome.stop(); await server.stop(); music.close();
 console.log(failed ? `\n${failed} problem(s), ${passed} fine` : `\nAll ${passed} screen checks passed`);

@@ -29,6 +29,7 @@ const match = (list, q) => { const w = q.toLowerCase(); const hit = list.filter(
 export const search = async q => (/^nothing/.test(q) ? { songs: [], radio: [], videos: [] } : { songs: match(songs(), q), radio: match(stations(), q).slice(0, 3), videos: match(videos(), q) });
 export const allSongs = async () => songs();
 export const allRadio = async () => stations();
+export const allShorts = async (topic, page) => (/^nothing/.test(topic) ? [] : Array.from({ length: 12 }, (_, i) => `SHORT${page ? 'B' : 'A'}${String(i).padStart(5, '0')}`).map((ref, i) => ({ src: 'youtube', ref, title: `${topic} ${page ? 'more ' : ''}${i + 1}`, author: 'Test Channel', duration: 25.4 })));
 export const allVideos = async () => videos();
 export async function track(src, ref) { songs(); stations(); videos(); return recall(src, ref); }
 export const similar = async item => songs().filter(s => s.ref !== item.ref);

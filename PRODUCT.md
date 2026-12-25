@@ -45,6 +45,7 @@ The website has been live with accounts and saved history since 24 December 2026
 | Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked | Live |
 | Music | Independent songs from Audius, live radio, links, your own files, and YouTube videos with the screen on | Live |
 | The look | Every room is a small concert: the song on a big screen, light in its colours, friends in the front row, flames and confetti for everyone at once | Live |
+| Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | In version 6.1 |
 | Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | Live |
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |
@@ -126,7 +127,7 @@ These limits come from other companies’ rules, not from missing work.
 | One person’s Spotify for the whole room | [Spotify forbids](https://developer.spotify.com/policy) playing one source to several listeners | Your Spotify playlists come along as lists, and their songs play from Audius or YouTube |
 | Reading a Spotify playlist from its link | Spotify shares it only with registered apps, and those may have five users until a company applies | Spotify’s own “Download your data” file, which holds all of them |
 | Netflix or Prime through one account | Their picture turns black when a screen is shared | Films you own, and YouTube videos |
-| Scrolling one person’s Instagram feed together | [Instagram closed this to ordinary accounts](https://developers.facebook.com/blog/post/2024/09/04/update-on-instagram-basic-display-api/) in December 2024 | Sharing the phone’s screen from the app |
+| Scrolling Instagram’s own Reels feed inside Humtaal | [Instagram closed this to ordinary accounts](https://developers.facebook.com/blog/post/2024/09/04/update-on-instagram-basic-display-api/) in December 2024, and its API for businesses shows only a business’s own posts | Reels together: YouTube Shorts by topic, plus single Instagram reels by their link. For the real feed: sharing the phone’s screen from the app |
 | YouTube with the phone locked | [YouTube forbids](https://developers.google.com/youtube/terms/developer-policies-guide) playing its videos in the background | Audius and radio go on with the phone locked |
 | Every film song in the background | Big labels ask for licences and fees | Their songs play as YouTube videos, with the screen on |
 | A promise that the Play Store says yes | Google decides after its own review | Meeting its written rules before sending |

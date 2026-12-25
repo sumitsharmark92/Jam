@@ -1,0 +1,19 @@
+<section class="reels" id="reelsView" tabindex="-1" aria-label="Reels together" hidden>
+  <header class="reels-top">
+    <ul class="reels-topics" id="reelsTopics" aria-label="Topics"></ul>
+    <button type="button" class="icon glass" id="reelsClose" aria-label="Close reels"><svg class="i"><use href="#i-x"/></svg></button>
+  </header>
+  <div class="reel-frame" id="reelFrame"><div class="reel-box"><div id="reelPlayer"></div></div></div>
+  <div class="reels-deck" id="reelsDeck">
+    <div class="reels-floats" id="reelsFloats" aria-hidden="true"></div>
+    <div class="reels-what"><div class="grow"><h2 class="cut" id="reelTitle"></h2><p class="cut muted" id="reelBy"></p></div><button type="button" class="btn small" id="reelSound" hidden>Turn on sound</button></div>
+    <p class="reels-line" id="reelsLine" aria-live="polite"></p>
+    <div class="reels-keys">
+      <button type="button" class="key" id="reelBack" aria-label="The reel before"><svg class="i"><use href="#i-up"/></svg></button>
+      <button type="button" class="btn primary" id="reelNext"><svg class="i"><use href="#i-down"/></svg><span>Next reel</span></button>
+      <span class="reels-reacts" id="reelsReacts" role="group" aria-label="React"></span>
+    </div>
+    <form class="reels-say" id="reelsSay"><input id="reelsText" type="text" maxlength="500" placeholder="Say something, or paste a reel’s link" aria-label="Say something, or paste a reel’s link" autocomplete="off" enterkeyhint="send"><button class="icon" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button></form>
+  </div>
+</section>
+<div class="reels-back" id="reelsBack" hidden><button type="button" class="btn primary" id="reelsReturn"><svg class="i"><use href="#i-reels"/></svg>Back to the reels</button></div>

@@ -42,4 +42,5 @@ import './settings/index.js';
 import './recap/index.js';
 import './bigscreen/index.js';
 import './floor/index.js';
+import './reels/index.js';
 import './shortcuts/index.js';

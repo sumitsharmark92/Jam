@@ -4,11 +4,12 @@ import { config } from '../config.js';
 import { scramble } from '../text.js';
 import { positionAt } from '../../shared/timeline.js';
 import { pack } from '../../shared/parcel.js';
-import { net, allUsers, loud, peopleIn, roleOf, canControl, MESSAGES } from './model.js';
+import { net, allUsers, gameOn, loud, peopleIn, roleOf, canControl, MESSAGES } from './model.js';
 import { pinsNow } from './pins.js';
 import { linkOf, publicPlan } from './plan.js';
 import { publicLoud } from './loud.js';
 import { publicShow } from './show.js';
+import { publicReels } from './reels.js';
 import { openly } from './covers.js';
 
 export const HOST_GRACE_MS = config.hostGraceMs;
@@ -77,6 +78,7 @@ const SLICES = {
   game: room => ({ game: publicGame(room) }),
   loud: (room, users) => ({ loud: publicLoud(room, users) }),
   pins: room => ({ pins: pinsNow(room) }),
+  reels: room => ({ reels: publicReels(room) }),
   history: room => ({ history: room.history.filter(h => h.key !== room.media?.key).slice(0, 12).map(q => publicItem(q)) }),
 };
 const ALL = Object.keys(SLICES);
@@ -92,6 +94,7 @@ export async function wholeRoom(room, reason, { users = null, packed = true, kno
 /** Sends the named slices of a room to everyone in it (every slice when none are named). */
 export async function broadcast(room, reason, ...slices) {
   if (!slices.length || slices.includes('play') || slices.includes('game')) loud(room);
+  if (room.reels && (room.playing || gameOn(room))) { room.reels = null; if (slices.length) slices = [...new Set([...slices, 'reels'])]; } // music or a game has begun
   const users = await allUsers(room);
   let news = message(room, reason, slices.length ? slices : ALL, users);
   if (users.every(u => u.packed)) { // everyone here can unpack: leave out what they were sent last time
