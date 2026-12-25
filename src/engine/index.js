@@ -62,7 +62,7 @@ export const isPlaying = () => !!plan()?.play.playing;
 export const listening = () => !!deck && !loadedKey.startsWith('away:') && deck.playing() && !local.stopped && !local.remote;
 export const needsTap = () => blocked;
 export const failed = () => failedId !== null && failedId === nowPlaying()?.id;
-export const syncInfo = () => ({ drift: Math.round(drift * 1000), kind: deck?.kind || null, waiting: !!deck?.waiting?.(), hush: keepingAwake(), ready: S.room ? upcoming(S.room).slice(0, 1).map(isReady)[0] || false : false });
+export const syncInfo = () => ({ drift: Math.round(drift * 1000), kind: deck?.kind || null, waiting: !!deck?.waiting?.(), hush: keepingAwake(), away: playingAway() ? deck.item.title : '', ready: S.room ? upcoming(S.room).slice(0, 1).map(isReady)[0] || false : false });
 
 /** Starting a song takes a blink. One that's already on this phone begins that much early, so its first note is on time. */
 function headStart(now) {

@@ -414,7 +414,9 @@ await part('The site inside the app', async () => {
   await page.until(J(() => window.__jam.plan()?.item?.type === 'youtube' && window.__jam.S.room.playing), 'the video in the room', 15000); await wait(6000);
   await shell('input keyevent HOME'); const gone = Date.now();
   const took = await page.until(J(() => document.hidden && !window.__jam.audio.paused && !window.__jam.syncInfo().hush && window.__jam.audio.currentTime > 0.5), 'other music', 15000).then(() => Date.now() - gone, () => 0);
-  const at = await page.run(J(() => window.__jam.audio.currentTime)); await wait(12000);
+  const trace = J(() => { const j = window.__jam, a = j.audio, i = j.syncInfo(); return `${a.currentTime.toFixed(1)}${a.paused ? ' paused' : ''}${i.hush ? ' hush' : ''} ready${a.readyState} [${i.away}] <${navigator.mediaSession.metadata?.title}> ${j.local?.stopped || ''}`; });
+  const at = await page.run(J(() => window.__jam.audio.currentTime));
+  for (let i = 0; i < 12; i++) { await wait(1000); console.log(`  --   ${await page.run(trace)}`); }
   const now = await page.run(J(() => ({ t: window.__jam.audio.currentTime, hidden: document.hidden, on: !window.__jam.audio.paused, title: navigator.mediaSession.metadata?.title })));
   check(took && now.hidden && now.on && now.t - at > 9, 'the room watches YouTube and she’s in another app: other music plays there', took ? `after ${(took / 1000).toFixed(1)} s, “${now.title}”, ${(now.t - at).toFixed(1)} s of it in 12` : JSON.stringify(now));
   await shot('the-lock-screen-music');
