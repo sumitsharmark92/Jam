@@ -420,8 +420,10 @@ await part('The site inside the app', async () => {
   const now = await page.run(J(() => ({ t: window.__jam.audio.currentTime, hidden: document.hidden, on: !window.__jam.audio.paused, title: navigator.mediaSession.metadata?.title })));
   check(took && now.hidden && now.on && now.t - at > 9 && !/^Video/.test(now.title), 'the room watches YouTube and she’s in another app: other music plays there', took ? `after ${(took / 1000).toFixed(1)} s, “${now.title}”, ${(now.t - at).toFixed(1)} s of it in 12` : JSON.stringify(now));
   await shot('the-lock-screen-music');
-  await page.run(J(() => { window.__jam.audio.currentTime = window.__jam.audio.duration - 1.5; }));
+  await page.run(J(() => { const a = window.__jam.audio; window.__ev = []; for (const k of ['pause', 'play', 'playing', 'ended', 'error', 'stalled', 'waiting', 'emptied', 'seeked', 'abort']) a.addEventListener(k, () => window.__ev.push(`${k}@${a.currentTime.toFixed(1)}/${(a.duration || 0).toFixed(1)}${a.error ? ` ${a.error.message}` : ''}`)); a.currentTime = a.duration - 1.5; }));
   const second = await page.until(`() => { const j = window.__jam, i = j.syncInfo(); return i.away && i.away !== ${JSON.stringify(now.title)} && !j.audio.paused && j.audio.currentTime > 1 && i.away; }`, 'a second song', 15000).catch(() => '');
+  if (!second) console.log(`  --   ${await page.run(J(() => window.__ev.join(' ')))}`);
+  if (!second) for (let i = 0; i < 4; i++) { console.log(`  --   ${await page.run(trace)}`); await wait(700); }
   check(second, 'and another one follows, still in the other app', `“${second}”`);
   await zoya.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake6' }], mode: 'now' }))); await wait(500);
   await shell('input keyevent HOME'); await wait(1000);
