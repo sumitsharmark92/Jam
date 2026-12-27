@@ -1,4 +1,5 @@
 // HTTP routes shared by the Vercel Functions (api/*.js) and the always-on server (jamroom-server.js).
+import { readFile } from 'node:fs/promises';
 import { config, iceServers } from './config.js';
 import * as store from './store.js';
 import * as sources from './sources/index.js';
@@ -106,7 +107,7 @@ export async function browseHandler(req, res) {
   try {
     const items = await asking.run(visitor(req), () => sources.browse(shelf));
     if (!items) return json(res, 404, { ok: false, error: 'No such shelf.' });
-    json(res, 200, { ok: true, items }, items.length ? 'public, s-maxage=900, stale-while-revalidate=86400' : 'no-store');
+    json(res, 200, { ok: true, items }, items.length ? 'public, s-maxage=900, stale-while-revalidate=86400, stale-if-error=604800' : 'no-store');
   } catch (e) {
     log.warn('shelf_failed', { shelf, message: e.message });
     json(res, 502, { ok: false, error: 'Couldn’t load music right now. Try again in a minute.' });
@@ -204,6 +205,7 @@ export async function inviteHandler(req, res, codeParam) {
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
+  res.setHeader('X-Robots-Tag', 'noindex'); // an invite is for whoever gets it, not for search engines
   res.end(`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -273,4 +275,14 @@ export function metricsHandler(req, res) {
   res.setHeader('Content-Type', 'text/plain; version=0.0.4');
   res.setHeader('Cache-Control', 'no-store');
   res.end(metricsText());
+}
+
+/** An address that doesn't exist. Vercel would show Home there, and search engines would take every typing mistake for a page. */
+let nothing = null;
+export async function nothingHandler(req, res) {
+  nothing ||= await readFile(new URL('../public/404.html', import.meta.url), 'utf8');
+  res.statusCode = 404;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600');
+  res.end(nothing);
 }

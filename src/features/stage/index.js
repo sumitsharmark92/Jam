@@ -57,8 +57,9 @@ function notice(m) {
   const n = (text, ...actions) => ({ text, actions: actions.filter(Boolean) });
   if (document.body.classList.contains('offline')) return n(isPlaying() && m?.type !== 'youtube' ? 'No connection. The music keeps going; you’ll catch up when it’s back.' : 'No connection. Reconnecting…');
   if (!m) return null;
-  if (needsTap()) return n('Your browser needs a tap before it plays sound.', btn('btn primary small', 'Listen', goLive));
-  if (local.stopped) return n(local.stopped === 'system' ? 'Your phone paused the sound.' : 'Paused just for you.', btn('btn primary small', 'Join back in', goLive));
+  if (needsTap()) return { ...n('The music goes on without you.', btn('btn primary', 'Jump back in', goLive, { icon: 'repeat' })), jump: true };
+  if (local.stopped === 'system') return { ...n('Your phone paused the sound.', btn('btn primary', 'Jump back in', goLive, { icon: 'repeat' })), jump: true };
+  if (local.stopped) return n('Paused just for you.', btn('btn primary small', 'Join back in', goLive));
   if (local.remote) return n('This device is a remote. Sound comes from the others.', btn('btn small', 'Play here too', () => emit('listening:sound')));
   if (failed()) return n(failMessage || 'This song can’t play here.', S.isCtl ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
   if (m.src === 'file' && !getFile(m.ref)) return n(`Getting this song from ${m.by || 'a friend'}… ${Math.round(fileProgress(m.ref) * 100)}%`);
@@ -69,6 +70,7 @@ function notice(m) {
 function drawNotice(m) {
   const n = notice(m);
   $('#notice').hidden = !n;
+  $('#notice').classList.toggle('jump', !!n?.jump);
   if (!n || !changed('notice', n.text)) return;
   $('#noticeText').textContent = n.text;
   $('#noticeActions').replaceChildren(...n.actions);

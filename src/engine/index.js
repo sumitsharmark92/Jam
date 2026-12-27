@@ -10,7 +10,7 @@ import { socket, ask } from '../core/socket.js';
 import { serverNow, syncClock, synced } from '../core/clock.js';
 import { go } from '../core/views.js';
 import { store } from '../utils/storage.js';
-import { playable } from '../utils/media.js';
+import { playable, keyOf } from '../utils/media.js';
 import { isPhone } from '../utils/links.js';
 import { restartStreams } from '../utils/microphone.js';
 import { endsAt, positionAt, project, upcoming } from '../../shared/timeline.js';
@@ -108,11 +108,41 @@ function unload() {
   deck = null; loadedKey = '';
 }
 
+// ---------- before there's a room ----------
+let tapped = null; // { song, asked }: a tapped song that plays already, while its room is on the way
+/** Plays a song here and now. False when it isn't one that can (a video, a friend's file). */
+export function playEarly(song) {
+  if (S.roomCode || song?.type !== 'audio' || !song.url || local.remote) return false;
+  tapped = { song, asked: 0 };
+  deck = audioDeck; loadedKey = 'early';
+  audioDeck.load(song, 0, true);
+  applyVolume(audioDeck);
+  return true;
+}
+export function stopEarly() { if (!tapped) return; tapped = null; if (loadedKey === 'early') unload(); }
+/** The room is there. If it plays the same song, the room goes where the song is, not the other way round, and nothing is
+ *  heard of it. True: leave the sound alone for now. */
+function takeOver(p, now) {
+  const { item, play } = p || {}, t = performance.now();
+  tapped.since ||= t;
+  if (!item) { if (t - tapped.since < 6000) return true; stopEarly(); return false; } // the song is on its way into the room
+  if (keyOf(item) !== keyOf(tapped.song) || !S.isCtl) { stopEarly(); return false; }
+  if (!item.live) {
+    if (!tapped.asked) { tapped.asked = t; ask('player:seek', { position: audioDeck.time() + 0.1 }); }
+    if (Math.abs(positionAt(play, now) - audioDeck.time()) > 1.5 && t - tapped.asked < 3000) return true;
+  }
+  audioDeck.adopt(item); loadedKey = `${item.id}:audio`; loadedAt = play.at; switched = 0; lastSeek = t;
+  tapped = null;
+  emit('engine:change');
+  return false;
+}
+
 // ---------- the loop ----------
 const MAX_HUSH_MS = 20 * 60 * 1000;
 export function tick() {
   const now = serverNow(), early = headStart(now), p = plan(now + early);
   if (S.roomCode && !p?.item && waiting()) return beforeParty(now);
+  if (tapped && (!S.roomCode || takeOver(p, now))) return;
   if (!S.roomCode || !p?.item) { if (deck) unload(); keepAwake(false); if (S.roomCode) clearLockScreen(); return; }
   const { item, play } = p;
   sleepCheck(p);
@@ -432,9 +462,9 @@ onAudio('duration', report);
 onVideo('duration', report);
 onAudio('progress', () => { const p = plan(); if (p && loadedKey && !loadedKey.startsWith(`${p.item?.id}:`)) tick(); });
 const onBlocked = () => { if (blocked) return; blocked = true; emit('engine:blocked'); emit('engine:change'); };
-onAudio('blocked', () => { if (!playingAway()) return onBlocked(); giveUpAway(); unload(); });
+onAudio('blocked', () => { if (tapped) return stopEarly(); if (!playingAway()) return onBlocked(); giveUpAway(); unload(); });
 onVideo('blocked', () => { if (!document.hidden) onBlocked(); }); // (hidden, a video can't start anyway: no tap is missing)
-onAudio('error', item => (playingAway() ? (++stumbles > 3 && giveUpAway(), unload(), tick()) : fail(item, item.src === 'link' ? 'That link isn’t an audio file this browser can play.' : 'This song didn’t load.')));
+onAudio('error', item => (tapped ? stopEarly() : playingAway() ? (++stumbles > 3 && giveUpAway(), unload(), tick()) : fail(item, item.src === 'link' ? 'That link isn’t an audio file this browser can play.' : 'This song didn’t load.')));
 onVideo('error', fail);
 // Paused by the phone (a call, headphones unplugged): wait for the person, don't blast the speaker.
 onAudio('pause', () => { if (!local.stopped && S.room?.playing) stopForMe('system'); });

@@ -60,6 +60,8 @@ export const audioDeck = {
     if (play) start(); else el.load();
     return true;
   },
+  /** The same sound goes on under another name: it began before its room was there. */
+  adopt(next) { item = next; },
   play() { return start(); },
   pause() { want = false; el.pause(); },
   seek(t) { if (item?.live) return; startAt = t; try { el.currentTime = t; } catch { /* not seekable yet */ } },

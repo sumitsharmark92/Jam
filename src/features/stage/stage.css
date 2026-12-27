@@ -51,3 +51,5 @@
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) { .room.video .hall { flex: 1 1 58%; } .room.video .now-info { flex: 1 1 42%; } .room.video .stage { width: min(100cqw, 100cqh * 16 / 9); } .room.video :is(.row-of, .says) { display: none; } }
 /* A word under every key, so nobody has to guess. */
 [data-word]::after { content: attr(data-word) / ''; position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); font-size: .76rem; font-weight: 620; line-height: 1.2; color: #dcdce2; white-space: nowrap; }  .controls { padding-bottom: 1.25rem; } .sheet [data-word]::after { display: none; }
+/* The browser held the sound back: one large way to where everybody is. */
+.notice.jump { background: color-mix(in srgb, var(--a) 40%, #141418); animation: jump-in .5s var(--ease); } .notice.jump .btn { min-height: 48px; font-size: 1rem; } @keyframes jump-in { from { transform: translateY(24px); opacity: 0; } }

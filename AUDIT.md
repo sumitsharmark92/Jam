@@ -1,8 +1,19 @@
 # What was tested
 
-Version 7.1.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 7.2.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 7.2.0: nobody waits
+
+| What happens | Result |
+|---|---|
+| Somebody taps a song while the live server sleeps | the song plays, a small pill says that the room is opening, everything else stays usable |
+| The server wakes up | the room opens around the song at the same place, without a break |
+| They call it off | music and room are off |
+| A shelf on Home doesn't load | once more, then what stood there last time, then radio. No error box |
+| *Only music that plays in the background*, beside *Start a room* | the room leaves YouTube out from the start |
+| The browser holds the sound back | one large button, *Jump back in* |
 
 ## New in 7.1.0: Spotify playlists play in Spotify, YouTube only when asked
 
@@ -187,7 +198,7 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
 | The whole app with everyone signed in | 245 of 245 |
-| The whole app with just a name | 259 of 259 |
+| The whole app with just a name | 274 of 274 |
 | Music on a locked phone | 34 of 34 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1217 of 1217 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |

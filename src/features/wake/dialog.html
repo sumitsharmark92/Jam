@@ -1,8 +1,5 @@
-<dialog id="wakeDialog" class="wake" aria-labelledby="wakeTitle" aria-describedby="wakeText">
-  <div class="dlg-body">
-    <h2 class="poster" id="wakeTitle">Waking up</h2>
-    <p id="wakeText">The live server sleeps when nobody is listening. Starting it can take a minute, then your room opens by itself.</p>
-    <div class="wake-line" aria-hidden="true"><i></i></div>
-    <button type="button" class="btn" id="wakeCancel">Cancel</button>
-  </div>
-</dialog>
+<div class="wake" id="wakePill" role="status" hidden>
+  <i class="wake-dot" aria-hidden="true"></i>
+  <span class="grow"><b class="cut" id="wakeTitle"></b><span class="cut" id="wakeText"></span></span>
+  <button type="button" class="btn small" id="wakeCancel">Cancel</button>
+</div>

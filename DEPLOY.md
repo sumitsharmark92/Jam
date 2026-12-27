@@ -86,6 +86,7 @@ Set them on the host that needs them, then redeploy. Every setting is explained 
 | `SUPABASE_RECORD_KEY` | Render only | lets the live server save chats and songs. A secret: the database keeps only its hash |
 | `SITE_OWNER`, `SITE_CONTACT` | Vercel | who runs the site, on the privacy and terms pages |
 | `YOUTUBE_API_KEY` | both | YouTube in the search, and for songs of brought playlists that aren't on Audius (free, from Google Cloud). Pasted links work without it |
+| `SITE_ORIGIN` | the website, only elsewhere than Vercel | the site's address, for link previews, `robots.txt` and `sitemap.xml`. Vercel knows it by itself |
 | `SPOTIFY_CLIENT_ID` | Vercel only | “Connect Spotify” when bringing playlists. Public; the client secret isn't needed. Spotify lets only the app's owner and five people they add use it. The redirect URI at Spotify is the site's address with `/spotify` |
 | `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` | Render only | notifications that call people back into a room. Make the pair once with `node server/push-keys.js`; a new pair means everybody has to turn calls on again |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Vercel | voice and screen sharing on strict networks, the Android app included |

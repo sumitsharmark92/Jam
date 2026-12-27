@@ -514,6 +514,22 @@ await section('A pasted link', async () => {
   check(await p.run(J(() => window.__jam.S.room.media.type === 'youtube')), 'a page that plays only itself: the way is sharing the screen, and what plays goes on');
 });
 
+await section('When things fail', async () => {
+  // Trending doesn't come. No error box: radio stands there.
+  const p = await join('Asha', { phone: true, before: `(() => { const real = window.fetch; window.fetch = (u, o) => (String(u).includes('shelf=trending') ? Promise.reject(new Error('down')) : real(u, o)); })()` });
+  await p.until(J(() => document.querySelector('#shelves .shelf h2')?.textContent === 'Live on the radio' && document.querySelectorAll('#shelves .shelf')[0].querySelectorAll('.card .hit').length > 2), 'radio instead');
+  check(!(await p.run(J(() => /didn’t load|Try again/.test(document.body.innerText)))), 'a shelf that fails shows radio instead of an error');
+  await p.run(J(() => localStorage.setItem('jam:shelves', JSON.stringify({ trending: [{ src: 'audius', ref: 'fake1', type: 'audio', title: 'From last time', author: 'Somebody', url: '' }] }))));
+  await p.open(BASE);
+  await p.until(J(() => document.querySelector('#shelves .card b')?.textContent === 'From last time'), 'last time’s');
+  check(true, 'or what stood there last time');
+  // A room for locked phones, from the start.
+  await p.run(J(() => document.querySelector('#start .pocket input').click()));
+  await p.tap('#startBtn');
+  await p.until(J(() => window.__jam.S.room?.settings.source === 'audio'), 'a pocket room');
+  check(true, 'one switch beside “Start a room” leaves YouTube out');
+});
+
 await section('A planned party', async () => {
   const host = await join('Asha', { face: '💗' });
   await host.tap('#planBtn');
@@ -1198,17 +1214,28 @@ await section('Waking the live server', async () => {
   }).listen(PORT + 10);
   const p = await join('Asha', { url: `http://localhost:${PORT + 10}`, phone: true });
   await p.until(J(() => document.querySelectorAll('.strip .card .hit').length > 4), 'shelves, with the live server asleep');
+  const pill = J(() => !document.querySelector('#wakePill').hidden), hears = J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5);
   await p.tap('.card .hit');
-  await p.until(J(() => document.querySelector('#wakeDialog').open), 'the waking message');
-  check(true, 'tapping a song while the live server sleeps says it is waking up');
+  await p.until(pill, 'the waking pill');
+  await p.until(hears, 'the song');
+  check((await p.text('#wakeTitle')).startsWith('Playing “') && !(await p.run(J(() => !!window.__jam.S.roomCode || !!document.querySelector('dialog[open]')))), 'a tapped song plays although the live server sleeps, and nothing stands in the way', await p.text('#wakeTitle'));
+  await p.tap('[data-go="search"]');
+  check(await p.run(J(() => document.body.dataset.view === 'search' && !window.__jam.audio.paused)), 'people can look around meanwhile');
   await p.tap('#wakeCancel');
   await wait(300);
-  check(await p.run(J(() => !document.querySelector('#wakeDialog').open && !window.__jam.S.roomCode && !document.querySelector('#startBtn').disabled)), 'and can be cancelled');
+  check(await p.run(J(() => document.querySelector('#wakePill').hidden && window.__jam.audio.paused && !window.__jam.S.roomCode && !document.querySelector('#startBtn').disabled)), 'and can call it off');
+  await p.tap('[data-go="home"]');
   await p.tap('.card .hit');
-  await p.until(J(() => document.querySelector('#wakeDialog').open), 'the waking message again');
+  await p.until(pill, 'the pill again');
+  await p.until(hears, 'the song again');
+  await wait(2500);
+  const rough = await p.run(J(() => { const a = window.__jam.audio; window.__cuts = []; for (const k of ['pause', 'emptied', 'seeking']) a.addEventListener(k, () => window.__cuts.push(`${k} ${a.currentTime.toFixed(1)}`)); return a.currentTime; }));
   const live = await startServer(PORT + 11, { ...serverEnv, SITE_URL: `http://localhost:${PORT + 10}` });
-  await playing(p);
-  check(await p.run(J(() => !document.querySelector('#wakeDialog').open && document.querySelector('#nowTitle').textContent.length > 0)), 'when it’s up, the room opens and the song starts by itself');
+  await p.until(J(() => !!window.__jam.S.roomCode && window.__jam.S.room.media && !!window.__jam.position()), 'the room', 30000);
+  await wait(2500);
+  const after = await p.run(J(() => ({ cuts: window.__cuts, at: window.__jam.audio.currentTime, room: window.__jam.position(), pill: document.querySelector('#wakePill').hidden, title: document.querySelector('#nowTitle').textContent })));
+  check(after.pill && after.title.length > 0 && Math.abs(after.at - after.room) < 0.15 && after.at > rough, 'when it’s up, the room opens around the song, at the same place', `song ${after.at.toFixed(2)} s, room ${after.room.toFixed(2)} s`);
+  check(!after.cuts.some(c => /pause|emptied/.test(c)), 'and nobody hears a break', after.cuts.join(', '));
   p.errors = p.errors.filter(e => !/ERR_CONNECTION_REFUSED|WebSocket connection/.test(e)); // that was the sleeping server
   await live.stop(); site.close();
 });
@@ -1250,7 +1277,7 @@ await section('Getting around on a phone', async () => {
   check((await p.text('#libBody')).includes('1 song'), 'a liked song is in the library');
   await p.open(await p.run(J(() => location.href)));
   await p.until(J(() => window.__jam.S.roomCode && document.body.dataset.view === 'room'), 'coming back after a refresh');
-  await p.until(J(() => !document.querySelector('#notice').hidden && document.querySelector('#noticeActions button')?.textContent === 'Listen'), 'the tap to listen');
+  await p.until(J(() => !document.querySelector('#notice').hidden && document.querySelector('#noticeActions button')?.textContent === 'Jump back in' && document.querySelector('#notice').classList.contains('jump')), 'the tap to listen');
   check(true, 'a refresh returns to the room; the browser wants one tap for sound');
   await p.tap('#noticeActions button');
   await playing(p);

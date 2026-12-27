@@ -1,6 +1,6 @@
 <section id="homeView" class="home" data-panel-view="home" aria-label="Home">
   <header class="home-top">
-    <h1 class="home-mark"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>OneMeet</h1>
+    <h1 class="home-mark"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>OneMeet<span class="sr">: listen to the same song together, at the same second</span></h1>
     <button type="button" class="home-me" id="homeMe" aria-label="Your name and picture" aria-haspopup="dialog"></button>
   </header>
 
@@ -27,6 +27,7 @@
       <input id="codeInput" placeholder="Got a room code?" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="200">
       <button class="btn" id="codeBtn">Join</button>
     </form>
+    <label class="switch pocket"><b>Only music that plays in the background</b><small>Leaves out YouTube, so nothing stops when somebody locks their phone.</small><input type="checkbox"></label>
     <button type="button" class="link" id="offlineBtn">No internet? Jam over a hotspot</button>
     <p class="error" id="homeError" role="alert"></p>
   </div>

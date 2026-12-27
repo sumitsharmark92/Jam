@@ -68,7 +68,7 @@ async function bringIn(list, mode, exact = false) {
     return true;
   };
   if (S.roomCode) return start();
-  emit('room:create', { then: start });
+  emit('room:create', { then: start, song: track });
   return true;
 }
 /** Nothing of it plays in the background here. Spotify has the real thing, for one person; YouTube has it for all, with the screen on. */
@@ -117,7 +117,7 @@ export const following = () => (feed && feed.code === S.roomCode ? feed.songs.le
 export const stopFollowing = () => { feed = null; emit('render'); };
 
 function startRoomWith(list) {
-  emit('room:create', { then: () => send(list, 'now').then(reply) });
+  emit('room:create', { then: () => send(list, 'now').then(reply), song: list[0] });
 }
 /** A plain tap on a song. `rest` are the songs after it in the same list, queued behind it when it plays now. */
 export function tapSong(t, rest = []) {
@@ -145,7 +145,14 @@ export function songMenu(anchor, t, extra = []) {
   ], { label: `Options for ${t.title}` });
 }
 
-const screenOn = t => (playsLocked(t) ? null : el('span', 'tag', icon('eye'), 'Screen on'));
+/** Does it go on with the phone locked? A small lock says yes; YouTube needs the screen. Not known yet: nothing. */
+const screenOn = t => {
+  if (unknown(t)) return null;
+  if (!playsLocked(t)) return el('span', 'tag needs-screen', icon('eye'), 'Screen on');
+  const lock = el('span', 'tag lock', icon('lock'), el('span', 'sr', 'Plays with the phone locked'));
+  lock.title = 'Plays with the phone locked';
+  return lock;
+};
 /** One line in a list. Options: rest for "play from here", extra menu items, note for a line about why it's there. */
 export function songRow(t, { rest = [], add = true, extra = [], number = null, note = '' } = {}) {
   const li = el('li', 'song');

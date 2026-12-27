@@ -140,7 +140,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   if (w === 390 || w === 1440) await checkAxe(p, `${size} paused just for me`);
   await p.tap('#noticeActions button'); await p.until(() => !window.__jam.audio.paused, 'the music again');
   await p.open(await p.run(() => location.href));
-  await p.until(() => !document.querySelector('#notice').hidden && document.querySelector('#noticeText').textContent.includes('needs a tap'), 'the browser asking for a tap', 15000); await wait(300);
+  await p.until(() => !document.querySelector('#notice').hidden && document.querySelector('#noticeText').textContent.includes('goes on without you'), 'the browser asking for a tap', 15000); await wait(300);
   await audit(p, `${size} needs a tap`, { phone });
   if (w === 390 || w === 1440) await checkAxe(p, `${size} needs a tap`);
   await p.tap('#noticeActions button'); await p.until(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.3, 'the music after the tap');

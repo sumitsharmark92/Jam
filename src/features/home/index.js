@@ -11,7 +11,7 @@ import { currentView, go } from '../../core/views.js';
 import { hallPic } from '../../ui/hall-pic.js';
 import { nowPlaying } from '../../engine/index.js';
 import { colourOf, face, faceName, FACES, figureOf, lookOf } from '../../ui/faces.js';
-import { recentRooms, setRecentRooms } from '../../utils/storage.js';
+import { recentRooms, setRecentRooms, store } from '../../utils/storage.js';
 import { isAndroid, roomCodeIn } from '../../utils/links.js';
 import { inApp } from '../../utils/android.js';
 import { changed } from '../../utils/changed.js';
@@ -31,11 +31,16 @@ const takeName = () => { const v = $('#nameInput').value.trim(); if (v && v !== 
 const drawName = () => { $('#nameFirst').hidden = $('#lightPick').hidden = !nameless() && !(currentView() === 'home' && !S.room && !$('#nameFirst').hidden && $('#nameInput').value.trim() === S.myName); };
 $('#nameInput').addEventListener('change', takeName);
 $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') { takeName(); $('#startBtn').focus(); } });
+const POCKET = 'jam:pocket', pocket = () => store.get(POCKET) === '1';
+for (const box of document.querySelectorAll('.pocket input')) {
+  box.checked = pocket();
+  box.addEventListener('change', () => { store.set(POCKET, box.checked ? '1' : '0'); for (const other of document.querySelectorAll('.pocket input')) other.checked = box.checked; });
+}
 const startRoom = () => {
   say(''); takeName();
   if (nameless() && currentView() === 'home') { say('Type your name first, so friends know who you are.'); return $('#nameInput').focus(); }
   $('#startBtn').disabled = true;
-  emit('room:create', {});
+  emit('room:create', pocket() ? { source: 'audio' } : {});
 };
 $('#startBtn').onclick = startRoom;
 /** Both places for a code: on Home and behind the plus. */
@@ -81,22 +86,36 @@ const SHELVES = [
   ['radio:india', 'More stations from India', 'stations'],
   ['genre:hiphop', 'Hip-hop'],
 ];
-async function load(shelf) {
+const ask_ = async shelf => {
   try {
     const r = await (await fetch(`/api/browse?shelf=${encodeURIComponent(shelf)}`)).json();
     return r.ok ? r.items : null;
   } catch { return null; }
+};
+const KEPT = 'jam:shelves'; // what the first shelves held last time, so that Home is never empty
+/** A shelf's songs. If they don't come, once more a moment later, and then what was there last time. */
+async function load(shelf) {
+  const items = await ask_(shelf) || (await new Promise(done => setTimeout(done, 1200)), await ask_(shelf)), first = SHELVES.slice(0, 3).some(s => s[0] === shelf);
+  if (!items) return store.json(KEPT, {})[shelf] || null;
+  if (first && items.length) store.set(KEPT, JSON.stringify({ ...store.json(KEPT, {}), [shelf]: items.slice(0, 12) }));
+  return items;
 }
 function shelfBox([id, title, cls = '']) {
   const strip = el('ul', `strip ${cls}`, ...skeletonCards());
-  const box = el('section', 'shelf', el('div', 'shelf-head', el('h2', null, title)), strip);
+  const note = el('p', 'muted'), box = el('section', 'shelf', el('div', 'shelf-head', el('h2', null, title)), strip, note);
+  note.setAttribute('role', 'status');
   const fill = async () => {
     strip.classList.add('arriving');
     const items = await load(id);
     strip.classList.remove('arriving');
     if (items?.length) return strip.replaceChildren(...items.slice(0, 24).map(songCard));
     if (items) return box.remove(); // nothing on this shelf today
-    strip.replaceChildren(el('li', 'empty', el('span', null, 'This shelf didn’t load.'), btn('btn small', 'Try again', () => { strip.replaceChildren(...skeletonCards()); fill(); })));
+    // Nothing at all. The first shelf shows radio instead, which hardly ever fails; without even that it goes on trying by itself.
+    if (id !== SHELVES[0][0]) return box.remove();
+    const radio = await load('radio:bollywood');
+    if (radio?.length) { setText(box.querySelector('h2'), 'Live on the radio'); strip.classList.add('stations'); return strip.replaceChildren(...radio.slice(0, 24).map(songCard)); }
+    setText(note, navigator.onLine === false ? 'You’re offline. Music comes back with your connection.' : 'Music is taking a moment…');
+    setTimeout(() => { setText(note, ''); fill(); }, 15000);
   };
   // Shelves load as you get close to them.
   const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); fill(); } }, { root: $('#view'), rootMargin: '500px' });
@@ -218,7 +237,7 @@ on('view:change', refresh);
 on('room:left', refresh);
 on('rooms:known', refresh);
 socket.on('connect', () => { if (!S.roomCode) { drawLive(); drawRecent(); } });
-socket.on('connect_error', () => { if (!S.roomCode && currentView() === 'home') say(navigator.onLine ? 'Connecting to OneMeet…' : 'You’re offline. Connect to the internet to start a room.'); });
+socket.on('connect_error', () => { if (!S.roomCode && currentView() === 'home') if (!navigator.onLine) say('You’re offline. Connect to the internet to start a room.'); });
 socket.on('connect', () => { if (/^(Connecting|You’re offline)/.test($('#homeError').textContent)) say(''); });
 
 // ---------- install as an app ----------

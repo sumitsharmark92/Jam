@@ -86,3 +86,4 @@
   .home:has(#nameFirst[hidden]) .meet { padding-top: clamp(2.6rem, 17dvh, 10rem); }
 }
 .meet h2 { white-space: pre-line; }
+.pocket { padding: .5rem .2rem; } .start .pocket { grid-column: 1 / -1; max-width: 520px; } @media (max-width: 899px) { .start .pocket { order: 2; } }

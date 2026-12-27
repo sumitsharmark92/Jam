@@ -54,13 +54,15 @@ export const liveUrl = LIVE;
 export const canSleep = !!LIVE;
 if (LIVE) fetch(`${LIVE}/healthz`, { cache: 'no-store' }).catch(() => {});
 
-let giveUp = () => {};
+let giveUp = () => {}, turn = 0;
 on('live:cancel', () => giveUp('cancelled'));
-/** Waits until the live server answers: true, or why not ('offline', 'cancelled'). A sleeping one needs up to a minute. */
+/** Waits until the live server answers: true, or why not ('offline', 'cancelled'). A sleeping one needs up to a minute, and
+ *  people go on browsing meanwhile. Whoever taps something else in that time means that, so the earlier wish is dropped. */
 export async function live() {
+  giveUp('cancelled');
   if (socket.connected) return true;
   if (navigator.onLine === false) return 'offline';
-  const slow = setTimeout(() => emit('live:waiting'), 1500);
+  const mine = ++turn, slow = setTimeout(() => emit('live:waiting'), 1500);
   let end;
   const answer = await new Promise(done => {
     const yes = () => done(true);
@@ -69,8 +71,7 @@ export async function live() {
     end = setTimeout(() => giveUp('offline'), canSleep ? 120000 : 12000);
   });
   clearTimeout(slow); clearTimeout(end);
-  giveUp = () => {};
-  emit('live:over');
+  if (mine === turn) { giveUp = () => {}; emit('live:over', answer); }
   return answer;
 }
 

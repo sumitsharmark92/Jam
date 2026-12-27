@@ -11,6 +11,9 @@
   "functions": {
     "api/socket-io.js": {
       "maxDuration": 300
+    },
+    "api/nothing.js": {
+      "includeFiles": "public/404.html"
     }
   },
   "redirects": [
@@ -40,6 +43,10 @@
     {
       "source": "/readyz",
       "destination": "/api/health"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/api/nothing"
     }
   ],
   "headers": [

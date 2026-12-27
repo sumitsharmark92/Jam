@@ -197,6 +197,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 .song.on b { color: var(--light); }
 .tag { display: inline-flex; align-items: center; gap: .25rem; flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 .tag .i { width: 14px; height: 14px; }
+.tag.lock { color: var(--good); } .tag.needs-screen { color: var(--warn); }
 .tag.live { color: var(--danger); }
 .tag.live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
 @media (hover: hover) { .song:hover { background: rgb(255 255 255 / .06); } }

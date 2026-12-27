@@ -22,6 +22,8 @@ const SRC = 'src', PUBLIC = 'public', OUT = 'dist';
 const LIVE_URL = (process.env.LIVE_URL || '').replace(/\/+$/, ''), OWNER = process.env.SITE_OWNER || '', CONTACT = process.env.SITE_CONTACT || '';
 if (LIVE_URL && !/^https?:\/\/[\w.:-]+$/.test(LIVE_URL)) throw new Error('LIVE_URL should look like https://live.example.com');
 // Where accounts live (Supabase). Both values are public; see supabase/README.md.
+// The site's own address, for link previews and search engines. Vercel says it by itself.
+const SITE = (process.env.SITE_ORIGIN || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')).replace(/\/+$/, '');
 const ACCOUNTS = config.supabaseUrl && config.supabaseKey ? `${config.supabaseUrl} ${config.supabaseKey}` : '';
 const text = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -104,6 +106,11 @@ async function buildOnce() {
     if (!assets[name]) throw new Error(`index.html asks for @asset:${name}, which the build doesn't make`);
     return assets[name];
   });
+  html = html.replaceAll('@site/', `${SITE}/`);
+  if (SITE) {
+    writeFileSync(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['', 'app', 'privacy', 'terms', 'contact'].map(p => `  <url><loc>${SITE}/${p}</loc></url>\n`).join('')}</urlset>\n`);
+    writeFileSync(`${OUT}/robots.txt`, `${readFileSync(`${OUT}/robots.txt`, 'utf8').trim()}\nSitemap: ${SITE}/sitemap.xml\n`);
+  }
   html = html.replace('<meta name="jam-offline" content="">', `<meta name="jam-offline" content="${offlineFile}">`);
   html = html.replace('<meta name="jam-live-url" content="">', `<meta name="jam-live-url" content="${LIVE_URL}">`);
   html = html.replace('<meta name="jam-accounts" content="">', `<meta name="jam-accounts" content="${text(ACCOUNTS)}">`);

@@ -110,8 +110,9 @@ function enter(res, { then = null, code = '' } = {}) {
   if (then) then();
 }
 const CANCELLED = { ok: false, reason: 'cancelled', error: '' };
-async function knock(event, payload) {
+async function knock(event, payload, song = null) {
   emit('room:joining'); // inside the tap: this is what lets the browser play sound later
+  emit('live:song', song);
   const up = await live();
   if (up !== true) return up === 'cancelled' ? CANCELLED : OFFLINE;
   const me = await introduce();
@@ -125,7 +126,7 @@ async function knock(event, payload) {
 const withAccount = (why, code, then) => (mayJoin() ? then() : emit('account:open', { why, then, cancelled: () => emit('room:error', { ...CANCELLED, message: '', code }) }));
 /** Friends have to see who it is, so a room starts with a name. */
 const named = then => (S.myName || S.profile || S.offline ? then() : emit('me:open', { why: 'What should friends call you? Any name works.', then }));
-on('room:create', (o = {}) => withAccount('to start a room', '', () => named(async () => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan }), o))));
+on('room:create', (o = {}) => withAccount('to start a room', '', () => named(async () => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan }, o.song), o))));
 on('room:join', code => withAccount('to join', code, async () => enter(await knock('room:join', { code, party: partyParams(code) }), { code })));
 
 function goOut(message = '') {
