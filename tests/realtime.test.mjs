@@ -1145,3 +1145,27 @@ describe('nonsense', () => {
     assert.ok((await who('Later').join(state.code)).ok);
   });
 });
+
+describe('what the live server knows about somebody', () => {
+  test('only they can see it, and it can all be deleted', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris');
+    const { state } = await a.create();
+    await b.join(state.code); await c.join(state.code);
+    await b.ask('chat:send', { text: 'from Bilal' }); await c.ask('chat:send', { text: 'from Chris' });
+    await b.ask('song:add', { tracks: [{ src: 'audius', ref: 'fake3' }] });
+    const mine = await b.ask('me:data', { rooms: [state.code] });
+    assert.equal(mine.ok, true);
+    assert.deepEqual(mine.rooms.map(r => [r.code, r.role, r.messages.map(m => m.text)]), [[state.code, 'member', ['from Bilal']]]);
+    assert.ok(!JSON.stringify(mine).includes('from Chris') && !JSON.stringify(mine).includes(c.clientId), 'nothing of anybody else');
+    // Somebody who was never there learns nothing, not even that the room exists.
+    const d = who('Dev');
+    assert.deepEqual((await d.ask('me:data', { clientId: d.clientId, rooms: [state.code] })).rooms, []);
+    assert.equal((await b.ask('me:forget', { rooms: [state.code] })).ok, true);
+    await a.sees(() => true, 'the news');
+    assert.deepEqual((await b.ask('me:data', { rooms: [state.code] })).rooms.flatMap(r => r.messages), []);
+    const again = await a.ask('me:data', { rooms: [state.code] });
+    assert.equal(again.rooms[0].role, 'owner', 'the room goes on for the others');
+    for (const rooms of ['x', [null, {}, '../..'], 7]) assert.deepEqual((await d.ask('me:data', { clientId: d.clientId, rooms })).rooms, []);
+    for (const p of [{}, null, 7]) assert.equal((await d.ask('me:data', p)).ok, false, 'nobody in particular');
+  });
+});

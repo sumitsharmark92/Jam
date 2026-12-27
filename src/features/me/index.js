@@ -14,13 +14,14 @@ import { clearSongs } from '../library/files-db.js';
 import { deleteRemoteLibrary, saveLibraryNow, wipeLibrary } from '../library/store.js';
 import { accountsOn, api, mayJoin, saveMe, signOut, signedIn } from '../../core/account.js';
 import { deleteAccount } from '../account/index.js';
+import { deleteEverything } from '../mydata/index.js';
 
 const dialog = dialogSetup($('#meDialog'));
 let picked = '', then = null;
 
 /** Changes your name or face here and, when you're in one, in the room. */
 export function setMe({ name, face: f }) {
-  if (name !== undefined) { S.myName = name.trim().slice(0, 24); store.set('jam:name', S.myName); }
+  if (name !== undefined) { S.myName = name.trim().slice(0, 24); store.set('jam:name', S.myName); if (S.myName && window.chrome) navigator.storage?.persist?.().catch(() => {}); } // (asks Chrome not to clear it when space runs out. Firefox would put a question to people, so it isn't asked there)
   if (f !== undefined) { S.myFace = f; store.set('jam:face', f); }
   if (S.roomCode) ask('me:update', { name: S.myName || undefined, face: S.myFace });
   if (signedIn()) saveMe({ ...(S.myName ? { name: S.myName } : {}), face: S.myFace }).then(r => {
@@ -173,6 +174,7 @@ $('#exportBtn').onclick = async () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
+$('#dataBtn').onclick = () => { dialog.close(); emit('data:open'); };
 $('#wipeBtn').onclick = async () => {
   if (signedIn()) {
     dialog.close();
@@ -181,12 +183,7 @@ $('#wipeBtn').onclick = async () => {
     forgetMe();
     return toast('Your account is deleted.', { ms: 6000 });
   }
-  if (!(await confirmDialog({ title: 'Delete your data?', text: 'This clears your name, figure, library, saved files and recent rooms from this browser, and your synced library if you’re signed in. It can’t be undone.', yes: 'Delete everything', danger: true }))) return;
   await deleteRemoteLibrary();
-  wipeLibrary();
-  await clearSongs();
-  if (S.roomCode) emit('room:leave');
-  try { Object.keys(localStorage).filter(k => k.startsWith('jam:')).forEach(k => localStorage.removeItem(k)); } catch { /* private mode */ }
-  sessionStorage.clear();
+  if (!(await deleteEverything())) return;
   location.href = '/';
 };

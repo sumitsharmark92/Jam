@@ -1,8 +1,18 @@
 # What was tested
 
-Version 7.2.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 7.3.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 7.3.0: a name in lights, and everything that's saved
+
+| What happens | Result |
+|---|---|
+| Somebody types their name | it goes up in lights over the stage, as large as it fits |
+| They come back, or open an invite | nobody asks for the name again. Until now every invite did |
+| *You*, *See everything that's saved* | every single thing in the browser has a line, also one that nobody described; files, permissions, and what the live server knows |
+| *Delete everything* | this device, and on the live server the messages, likes and notification address, and the name in the lists of hosts. Until now only this device |
+| Somebody asks the live server about a room they were never in | it tells nothing, not even that the room exists |
 
 ## New in 7.2.0: nobody waits
 

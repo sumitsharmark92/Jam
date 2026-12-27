@@ -21,6 +21,7 @@ import './bring/index.js';
 import './history/index.js';
 import './admin/index.js';
 import './me/index.js';
+import './mydata/index.js';
 import './join/index.js';
 import './wake/index.js';
 import './invite/index.js';

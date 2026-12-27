@@ -16,3 +16,4 @@ dialog.join[open] { animation: fade .3s; }
 .join.closed .pass-hang { filter: grayscale(1) brightness(.6); } .join.closed .doors b { opacity: 0; animation: none; }
 @media (max-height: 620px) { .join-body { gap: .8rem; } .join .pass-hang { min-height: 150px; } }
 @media (min-width: 900px) { .join-body { max-width: 480px; padding-bottom: 6dvh; } .join .pass-hang { max-height: 520px; margin-top: auto; } .join-body > .pass-hang { flex: 0 1 470px; } }
+.join-as { display: flex; align-items: center; justify-content: center; gap: .7rem; min-width: 0; } .join-as[hidden] { display: none; } .join-as b { font-weight: 720; } .join-as .link { min-height: 44px; }

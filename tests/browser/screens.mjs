@@ -102,6 +102,12 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await wait(900);
   await audit(p, `${size} home first`, { phone });
   if (w === 390 || w === 1440) await checkAxe(p, `${size} home`);
+  await p.run(() => document.querySelector('#navMe').click()); await wait(500);
+  await audit(p, `${size} you`, { phone });
+  await p.run(() => document.querySelector('#dataBtn').click()); await p.until(() => document.querySelectorAll('.data-row').length > 8, 'what is saved'); await wait(900);
+  await p.run(() => { document.querySelector('.data-row').open = true; }); await wait(300);
+  await audit(p, `${size} everything that is saved`, { phone });
+  if (w === 390 || w === 1440) await checkAxe(p, `${size} everything that is saved`);
   await p.open(`${BASE}/?room=${state.code}`); await wait(700);
   await audit(p, `${size} invite`, { phone });
   if (w === 390) await checkAxe(p, `${size} invite`);

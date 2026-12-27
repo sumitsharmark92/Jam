@@ -319,6 +319,8 @@ export async function addMet(host, who, x) {
   if (await r.hlen(K.met(host)) > MET_MOST) { const old = Object.entries(await getMet(host)).sort((a, b) => a[1].at - b[1].at).slice(0, 40).map(e => e[0]); if (old.length) await r.hdel(K.met(host), ...old); }
 }
 export async function dropMet(host) { here.met.delete(host); await redis()?.del(K.met(host)); }
+/** Somebody wants to be forgotten: also by the hosts they've visited. */
+export async function unmeet(host, who) { delete here.met.get(host)?.[who]; await redis()?.hdel(K.met(host), who); }
 export async function getMet(host) {
   const r = redis();
   if (!r) return here.met.get(host) || {};

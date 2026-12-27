@@ -53,6 +53,7 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | Play in Spotify | A playlist or song opens in Spotify's own app, for yourself, also in the background | In version 7.1 |
 | YouTube only when asked | Playlists don't go to YouTube by themselves; a pasted link plays at once | In version 7.1 |
 | No waiting | A tapped song plays while the free server wakes up; the room opens around it | In version 7.2 |
+| Your data, all of it | A page with every single thing that's saved, here and on the live server, each with a button to delete it | In version 7.3 |
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |
 | Playing | Guess the Song, dance floor, planned parties, loud mode, jam without internet | Live |

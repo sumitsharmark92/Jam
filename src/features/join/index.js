@@ -31,6 +31,14 @@ function drawPass() {
 }
 $('#passFace').onclick = () => { setMe({ face: FACES[(lookOf(looks()) + 1) % FACES.length] }); drawPass(); };
 $('#joinNameInput').addEventListener('input', drawPass);
+/** Somebody whose name we know isn't asked for it again. One tap still changes it. */
+function askName(yes) {
+  const fixed = !!S.profile || accountsOn();
+  $('#joinNameField').hidden = fixed || !yes;
+  $('#joinAs').hidden = fixed || yes;
+  setText($('#joinAsName'), S.myName);
+}
+$('#joinRename').onclick = () => { askName(true); $('#joinNameInput').value = S.myName; $('#joinNameInput').focus(); $('#joinNameInput').select(); drawPass(); };
 /** What hangs on the screen of the hall on the pass. */
 function hang(what) { paintCover($('#joinCover'), what, { lazy: false }); lightUp($('#joinHall'), what); }
 let code = '', party = null; // party: { at, coming, count } while it hasn't started
@@ -65,7 +73,7 @@ async function openInvite(c) {
   $('#joinHelp').replaceChildren();
   $('#joinError').textContent = '';
   $('#joinGo').disabled = false;
-  $('#joinNameField').hidden = !!S.profile || accountsOn();
+  askName(!S.myName);
   $('#joinNameInput').value = S.myName;
   setText($('#joinHost'), `Room ${c}`);
   setText($('#joinName'), 'You’re invited');
@@ -127,11 +135,12 @@ $('#joinIn').onclick = goIn;
 $('#joinWait').onclick = goIn;
 
 on('join:open', openInvite);
-on('account:change', () => { $('#joinNameField').hidden = !!S.profile || accountsOn(); drawPass(); });
+on('account:change', () => { askName(!S.myName); drawPass(); });
 dialog.addEventListener('close', () => { if (!S.roomCode) { tint(null); if (location.search.includes('room=') && !S.roomCode) history.replaceState(history.state, '', '/'); } });
 
 function nameOk() {
   if (accountsOn()) return true; // the account has a name
+  if ($('#joinNameField').hidden) return true;
   const name = $('#joinNameInput').value.trim();
   if (!S.profile && !name) { $('#joinError').textContent = 'Type your name so friends know it’s you.'; $('#joinNameInput').focus(); return false; }
   if (!S.profile) setMe({ name });

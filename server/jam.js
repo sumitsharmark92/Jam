@@ -28,10 +28,11 @@ import * as call from './rooms/call.js';
 import * as reels from './rooms/reels.js';
 import * as floor from './rooms/floor.js';
 import * as safety from './rooms/safety.js';
+import * as mydata from './rooms/mydata.js';
 import * as friends from './friends.js';
 
 // Add a feature: give it a register(on, socket, ctx) function and list it here.
-const FEATURES = [lifecycle, playback, queue, covers, chat, people, game, share, screen, taste, plan, loudMode, show, call, reels, floor, safety, friends];
+const FEATURES = [lifecycle, playback, queue, covers, chat, people, game, share, screen, taste, plan, loudMode, show, call, reels, floor, safety, friends, mydata];
 
 hooks.changed = room => { if (room.users.size) { arm(room); ensureClock(room); plan.armPlan(room); } };
 hooks.saved = room => { if (store.enabled) net.io.serverSideEmit('room:changed', room.code); };

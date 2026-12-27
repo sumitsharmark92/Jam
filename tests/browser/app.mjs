@@ -530,6 +530,60 @@ await section('When things fail', async () => {
   check(true, 'one switch beside “Start a room” leaves YouTube out');
 });
 
+if (!accounts) await section('A name that stays, and everything that’s saved', async () => {
+  const p = await join('', { phone: true });
+  await p.type('#nameInput', 'Sumit');
+  await p.until(J(() => document.querySelector('.neon')?.textContent === 'Sumit'), 'the name in lights');
+  const sign = await p.run(J(() => { const r = document.querySelector('.neon').getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, wide: r.width }; }));
+  check(sign.left >= 0 && sign.right >= 0 && sign.wide > 250, 'the name goes up in lights while it’s typed, and fits', `${Math.round(sign.wide)} of 390 wide`);
+  await p.run(J(() => document.querySelector('#nameInput').blur()));
+  await p.open(BASE);
+  await wait(500);
+  check(await p.run(J(() => document.querySelector('#nameFirst').hidden && document.querySelector('#heroTitle').textContent.includes('Sumit'))), 'next time nobody asks for it again', await p.text('#heroTitle'));
+  // An invite: the name is known there, too.
+  const host = await join('Asha', { phone: true });
+  await host.tap('#startBtn');
+  await host.until(J(() => !!window.__jam.S.roomCode), 'the room');
+  await p.open(`${BASE}/?room=${await code(host)}`);
+  await p.until(J(() => document.querySelector('#joinDialog').open), 'the invite');
+  check(await p.run(J(() => document.querySelector('#joinNameField').hidden && document.querySelector('#joinAs').innerText.includes('Sumit'))), 'an invite doesn’t ask either, and says who goes in');
+  await p.tap('#joinRename');
+  await p.type('#joinNameInput', 'Sumit S');
+  await p.tap('#joinGo');
+  await host.until(J(() => window.__jam.S.room.users.some(u => u.name === 'Sumit S')), 'the other name');
+  check(true, 'but it can be changed there with one tap');
+  await p.run(J(() => window.__jam.socket.emitWithAck('chat:send', { text: 'words of mine' })));
+  // Everything that's saved. Also something nobody wrote a description for.
+  await p.run(J(() => { localStorage.setItem('jam:brandnew', 'xyz'); window.__jam.go('home'); }));
+  await p.tap('#navMe');
+  await p.type('#meName', 'Sumit Kumar');
+  await p.tap('#meSave');
+  await host.until(J(() => window.__jam.S.room.users.some(u => u.name === 'Sumit Kumar')), 'the third name');
+  check((await p.run(J(() => localStorage.getItem('jam:name')))) === 'Sumit Kumar', 'the name can be changed in the profile, also in the middle of a room');
+  await p.tap('#navMe');
+  await p.tap('#dataBtn');
+  await p.until(J(() => [...document.querySelectorAll('.data-row')].some(d => d.textContent.includes('words of mine'))), 'what the live server knows');
+  const seen = await p.run(J(async () => {
+    const { length } = document.querySelectorAll('#dataList section:not(:nth-last-child(-n+4)) .data-row'), all = document.querySelector('#dataList').textContent;
+    return { length, stored: localStorage.length + sessionStorage.length, unknown: all.includes('jam:brandnew') && all.includes('xyz'), name: all.includes('Sumit Kumar'), key: all.includes(localStorage.getItem('jam:cid')) };
+  }));
+  check(seen.length === seen.stored && seen.unknown && seen.name, 'every single thing in the browser has a line, even one without a description', `${seen.length} lines for ${seen.stored} things`);
+  check(!seen.key, 'the number that works like a key stays covered until somebody asks for it');
+  await p.run(J(() => { const d = [...document.querySelectorAll('.data-row')].find(x => x.textContent.includes('jam:brandnew')); d.open = true; [...d.querySelectorAll('button')].find(b => b.textContent === 'Delete this').click(); }));
+  await p.until(J(() => localStorage.getItem('jam:brandnew') === null), 'the one thing gone');
+  check((await p.run(J(() => localStorage.getItem('jam:name')))) === 'Sumit Kumar', 'one thing can be deleted, the others stay');
+  await p.tap('#dataWipe');
+  await p.run(J(() => [...document.querySelectorAll('dialog.confirm button')].find(b => b.textContent === 'Delete everything').click()));
+  await host.until(J(() => ![...document.querySelectorAll('.msg')].some(m => m.textContent.includes('words of mine'))), 'the words gone for the host');
+  await p.until(J(() => document.readyState === 'complete' && !document.querySelector('#nameFirst')?.hidden && !localStorage.getItem('jam:name')), 'a fresh start');
+  check(true, '“Delete everything” clears this device and what the live server had, also in rooms of others');
+  // The pictures on Home lead somewhere.
+  const d = await join('Kabir', { phone: true });
+  await d.run(J(() => [...document.querySelectorAll('.thing')].find(x => x.textContent.includes('Dance floor')).querySelector('.hit').click()));
+  await d.until(J(() => !!window.__jam.S.roomCode && !document.querySelector('#floorView, .floor')?.hidden), 'the dance floor', 15000);
+  check(true, '“Dance floor” on Home starts a room and opens it');
+});
+
 await section('A planned party', async () => {
   const host = await join('Asha', { face: '💗' });
   await host.tap('#planBtn');
