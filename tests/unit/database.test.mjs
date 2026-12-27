@@ -23,7 +23,7 @@ test('making an account', async () => {
   const say = async (id, pw, more) => (await s.signup(id, pw, more)).reason;
   assert.equal(await say('asha'), 'taken', 'upper and lower case are the same ID');
   for (const bad of ['ab', 'a'.repeat(21), 'has space', 'naïve', '.dot', 'dot.', 'a..b', 'semi;colon', '']) assert.equal(await say(bad, 'long-enough-1'), 'bad_id', bad);
-  for (const kept of ['admin', 'Ad.min', 'humtaal', 'OneMeetHelp', 'support1', 'google']) assert.equal(await say(kept, 'long-enough-1'), 'taken', kept);
+  for (const kept of ['admin', 'Ad.min', 'humtaal', 'HumtaalHelp', 'support1', 'google']) assert.equal(await say(kept, 'long-enough-1'), 'taken', kept);
   assert.equal(await say('esha', 'short'), 'password');
   assert.equal(await say('esha', 'password123'), 'password');
   assert.equal(await say('esha', 'esha123456'), 'password', 'the user ID with numbers after it');

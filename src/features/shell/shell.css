@@ -5,6 +5,7 @@
 }
 /* Outside the room the page is lit by two lamps, like the logo: yours from the left, a friend's from the right. */
 body:not([data-view="room"]) .app { background: radial-gradient(74% 62% at 0 -6%, color-mix(in oklab, var(--me) 42%, transparent), transparent), radial-gradient(66% 54% at 100% -8%, color-mix(in oklab, var(--with) 30%, transparent), transparent); }
+body:not(.in-room) dialog:not(#joinDialog) { --a: var(--me); --b: var(--with); }
 .nav { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 1.7rem 1rem 1.1rem; min-height: 0; }
 .view { grid-area: view; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; outline: none; position: relative; --gutter: clamp(1.1rem, 3vw, 2.5rem); }
 .view > section { padding: 1.8rem var(--gutter) 3rem; }
