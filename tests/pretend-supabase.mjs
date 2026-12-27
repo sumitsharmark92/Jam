@@ -184,7 +184,7 @@ function people({ url, key }) {
   }
   return {
     post, sessionOf, signedIn,
-    env: { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key, SUPABASE_RECORD_KEY: LIVE_KEY },
+    env: { SIGN_IN: 'on', SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key, SUPABASE_RECORD_KEY: LIVE_KEY },
     signup: (username, password = `${username.toLowerCase()}-pass-1`, more = {}) => post('/functions/v1/account', { action: 'signup', username, password, agree: true, ...more }),
     recover: (username, code, password) => post('/functions/v1/account', { action: 'recover', username, code, password }),
     signin: (username, password = `${username.toLowerCase()}-pass-1`) => post('/auth/v1/token?grant_type=password', { email: `${username.toLowerCase()}@users.sumit-labs.me`, password }),

@@ -20,9 +20,13 @@ export const config = {
   googleClientId: env.GOOGLE_CLIENT_ID || '',
   sessionSecret: env.SESSION_SECRET || '',
   secretFile: env.SECRET_FILE || '.jamroom-secret',
-  // Accounts and saved history (Supabase, see supabase/README.md). The first two are public; the third is a secret of the live server.
-  supabaseUrl: (env.SUPABASE_URL || '').replace(/\/+$/, ''),
-  supabaseKey: (env.SUPABASE_PUBLISHABLE_KEY || '').trim(),
+  // Everyone's a guest with a name: no accounts, no passwords. SIGN_IN=on brings accounts and saved history back (Supabase, see
+  // supabase/README.md). The database's address and key are public; the record key is a secret of the live server.
+  supabaseUrl: env.SIGN_IN === 'on' ? (env.SUPABASE_URL || '').replace(/\/+$/, '') : '',
+  supabaseKey: env.SIGN_IN === 'on' ? (env.SUPABASE_PUBLISHABLE_KEY || '').trim() : '',
+  // Without accounts it's still where letters and reports to the owner go, and where old accounts can be deleted.
+  deskUrl: (env.SUPABASE_URL || '').replace(/\/+$/, ''),
+  deskKey: (env.SUPABASE_PUBLISHABLE_KEY || '').trim(),
   recordKey: env.SUPABASE_RECORD_KEY || '',
   // Music
   youtubeKey: env.YOUTUBE_API_KEY || '',
@@ -34,6 +38,7 @@ export const config = {
   fakeMusic: env.JAM_FAKE_MUSIC || '', // tests only: base URL of generated test tones
   androidApp: /^https:\/\//.test(env.ANDROID_APP_URL || '') ? env.ANDROID_APP_URL : '', // where people get the Android app, once it can be had
   // Notifications (Web Push): a pair of keys, made with `node server/push-keys.js`. Only the live server needs them.
+  spotifyId: /^[0-9a-f]{32}$/.test(env.SPOTIFY_CLIENT_ID || '') ? env.SPOTIFY_CLIENT_ID : '', // public. Its secret isn't needed, and has no place here
   pushPublic: (env.PUSH_PUBLIC_KEY || '').trim(),
   pushPrivate: (env.PUSH_PRIVATE_KEY || '').trim(),
   pushTest: env.JAM_PUSH_TEST || '', // tests only: a pretend push service
@@ -62,7 +67,7 @@ export const config = {
 // The publishable key goes to every browser. A secret one opens the whole database, so with that one nothing is built or started.
 // Supabase's older keys all look alike: which kind it is stands in their middle part.
 const roleOf = key => { try { return JSON.parse(Buffer.from(key.split('.')[1], 'base64url')).role; } catch { return ''; } };
-if (config.supabaseKey.startsWith('sb_secret_') || !['', 'anon', undefined].includes(roleOf(config.supabaseKey))) {
+if (config.deskKey.startsWith('sb_secret_') || !['', 'anon', undefined].includes(roleOf(config.deskKey))) {
   throw new Error('SUPABASE_PUBLISHABLE_KEY holds a secret key. Use the publishable one, because this value goes to every browser. If the secret one was ever online, replace it in Supabase.');
 }
 

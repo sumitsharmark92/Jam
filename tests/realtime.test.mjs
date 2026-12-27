@@ -897,7 +897,7 @@ describe('reels together', () => {
     for (const bad of ['https://www.instagram.com/somebody/', 'https://evil.example/reel/DAbc_123-x/', 'https://www.instagram.com/share/reel/BAxyz12345', 'javascript:alert(1)', null, { a: 1 }]) assert.ok((await add(bad)).error, String(bad));
     await a.sees(r => r.reels.next?.src === 'instagram' && r.reels.next.ref === 'DAbc_123-x' && r.reels.next.by === 'Bilal', 'Bilal’s reel next');
     // Near the end of the list, more of the same follow.
-    for (let i = 0; i < 9; i++) await a.ask('reels:go', { from: a.room.reels.now.id, step: 1 });
+    for (let i = 0; i < 9; i++) { const from = a.room.reels.now.id; await a.ask('reels:go', { from, step: 1 }); await a.sees(r => r.reels.now.id !== from, 'one further'); } // the news comes a moment after the answer
     await a.sees(r => r.reels.left > 8, 'more of them');
     await b.ask('reels:end');
     await a.sees(r => !r.reels && r.playing, 'the music again');

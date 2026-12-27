@@ -5,6 +5,7 @@ import { windowLimit } from '../limits.js';
 import * as store from '../store.js';
 import * as push from '../push.js';
 import { allUsers, canControl } from './model.js';
+import { guestKey } from './lifecycle.js';
 
 const MOST = 60, BROWSERS = 4;
 /** Another name for the same person, that tells nobody their real one. */
@@ -22,7 +23,7 @@ export function register(on, socket, ctx) {
   const me = u => u.clientId;
   // This browser may show calls (or no longer). Sent again on every visit, because addresses change.
   socket.on('call:me', async (p, cb) => {
-    const reply = ctx.ack(cb), sub = push.readSubscription(p?.sub), who = socket.data.account ? `a:${socket.data.account.id}` : ctx.me()?.clientId;
+    const reply = ctx.ack(cb), sub = push.readSubscription(p?.sub), who = socket.data.account ? `a:${socket.data.account.id}` : ctx.me()?.clientId || guestKey({}, { clientId: p?.clientId || '' });
     if (!push.enabled() || !who) return reply({ ok: false });
     const had = await store.getPush(who).catch(() => null) || { subs: [] };
     if (p.on === false) {

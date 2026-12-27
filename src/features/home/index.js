@@ -18,11 +18,25 @@ import { changed } from '../../utils/changed.js';
 import { songCard, skeletonCards } from '../songs/index.js';
 import { library } from '../library/store.js';
 import { partyFor } from '../party/store.js';
+import { toast } from '../../ui/toast.js';
+import { setMe } from '../me/index.js';
 
 const say = text => { $('#homeError').textContent = text; };
 
 // ---------- start and join ----------
-const startRoom = () => { say(''); $('#startBtn').disabled = true; emit('room:create', {}); };
+/** Somebody new says who they are, right here. Any name will do, also one that somebody else has. */
+const nameless = () => !S.myName && !S.profile && mayJoin();
+const takeName = () => { const v = $('#nameInput').value.trim(); if (v && v !== S.myName && !$('#nameFirst').hidden) setMe({ name: v }); };
+// Once typed, the field stays until they go somewhere: a page that moves makes the finger miss the button.
+const drawName = () => { $('#nameFirst').hidden = !nameless() && !(currentView() === 'home' && !S.room && !$('#nameFirst').hidden && $('#nameInput').value.trim() === S.myName); };
+$('#nameInput').addEventListener('change', takeName);
+$('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') { takeName(); $('#startBtn').focus(); } });
+const startRoom = () => {
+  say(''); takeName();
+  if (nameless() && currentView() === 'home') { say('Type your name first, so friends know who you are.'); return $('#nameInput').focus(); }
+  $('#startBtn').disabled = true;
+  emit('room:create', {});
+};
 $('#startBtn').onclick = startRoom;
 /** Both places for a code: on Home and behind the plus. */
 function codeField(form, input, wrong) {
@@ -31,6 +45,7 @@ function codeField(form, input, wrong) {
     const v = input.value, code = roomCodeIn(v) || v.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 6) { wrong('Room codes have 6 letters and numbers.'); return input.focus(); }
     wrong('');
+    takeName();
     start.close();
     emit('join:open', code);
   });
@@ -176,13 +191,16 @@ function hero() {
 
 $('#signUpBtn').onclick = () => emit('account:open', { step: 'up' });
 $('#signInBtn').onclick = () => emit('account:open', { step: 'in' });
-on('account:change', () => { ready(); if (currentView() === 'home') refresh(); });
+on('account:change', () => { drawName(); ready(); if (currentView() === 'home') refresh(); });
 const drawMe = () => $('#homeMe').replaceChildren(face({ name: S.profile?.name || S.myName || '?', face: S.myFace, photo: S.profile?.photo, pid: S.myPid }, 38));
 $('#homeMe').onclick = () => emit('me:open');
 on('me:change', drawMe);
+on('me:change', drawName);
 /** What to call it: people look in the morning, too. */
 const greeting = () => { const h = new Date().getHours(); setText($('#homeTitle'), h < 5 || h >= 17 ? 'Tonight' : h < 12 ? 'This morning' : 'This afternoon'); };
 function refresh() { if (currentView() !== 'home') return; greeting(); drawBill(); drawRecent(); drawLive(); drawYours(); }
+on('view:change', () => { if (currentView() !== 'home') drawName(); });
+on('room:entered', () => { $('#nameFirst').hidden = !nameless(); });
 on('view:change', refresh);
 on('room:left', refresh);
 on('rooms:known', refresh);
@@ -198,3 +216,5 @@ window.addEventListener('appinstalled', () => { $('#installBtn').hidden = true; 
 if (isAndroid && !inApp()) configReady.then(({ androidApp }) => { if (androidApp) { $('#androidLink').href = androidApp; $('#androidLink').hidden = false; } });
 
 on('app:ready', () => { drawMe(); drawShelves(); refresh(); });
+drawName();
+on('account:gone', () => toast('No more passwords: your name is enough now. Your songs and playlists are still on this phone.', { ms: 9000 }));

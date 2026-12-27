@@ -19,6 +19,10 @@
       "destination": "/api/invite?code=:code"
     },
     {
+      "source": "/spotify",
+      "destination": "/index.html"
+    },
+    {
       "source": "/calendar",
       "destination": "/api/calendar"
     },

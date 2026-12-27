@@ -14,12 +14,22 @@ const mail = username => `${String(username).trim().toLowerCase()}@${MAIL}`;
 // Written into the page by the build. A server that runs from its own computer says it in /api/config instead.
 const [metaUrl, metaKey] = (document.querySelector('meta[name="jam-accounts"]')?.content || '').split(' ');
 let server = metaUrl && metaKey ? { url: metaUrl, key: metaKey } : store.json('jam:accounts', null);
+/** Writes to the person who runs Humtaal, also without an account. */
+export async function toOwner(words) {
+  const { desk } = await configReady;
+  if (!desk) return { ok: false, error: 'This can’t be sent from here.' };
+  try {
+    const r = await fetch(`${desk.url}/rest/v1/rpc/api`, { method: 'POST', headers: { apikey: desk.key, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'contact', args: { text: words.slice(0, 1900) } }) });
+    return await r.json();
+  } catch { return NO_ANSWER; }
+}
 /** Does this site have accounts at all? Without them everyone's a guest with a name. */
 export const accountsOn = () => !!server;
 export const accountsReady = metaUrl ? Promise.resolve() : configReady.then(c => {
   const was = server?.url;
   if ('accounts' in c) { server = c.accounts; store.set('jam:accounts', JSON.stringify(server)); }
-  if (server?.url !== was) { if (session && session.url !== server?.url) session = null; show(); }
+  if (server?.url !== was || !server) { if (session && session.url !== server?.url) { session = null; S.account = null; } show(); }
+  if (!server && store.get(KEY)) { store.del(KEY); store.del('jam:blocked'); emit('account:gone'); } // there are no accounts any more: name, library and settings stay
 });
 
 // ---------- the session ----------

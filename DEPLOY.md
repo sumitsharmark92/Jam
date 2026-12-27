@@ -81,10 +81,12 @@ Set them on the host that needs them, then redeploy. Every setting is explained 
 | `SITE_URL` | Render | which websites may use the live server. Add new addresses here, or their visitors can't connect |
 | `REDIS_URL` | Render | the room storage |
 | `SESSION_SECRET` | Render | signs people's passes and seals links to planned parties. Already set. If it changes, party links sent before stop working |
-| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | both | turn accounts on. Both are public by design |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | both | letters and reports to the owner, and deleting old accounts. Both are public by design |
+| `SIGN_IN` | both | `on` brings accounts and saved history back. Without it everyone's a guest with a name |
 | `SUPABASE_RECORD_KEY` | Render only | lets the live server save chats and songs. A secret: the database keeps only its hash |
 | `SITE_OWNER`, `SITE_CONTACT` | Vercel | who runs the site, on the privacy and terms pages |
 | `YOUTUBE_API_KEY` | both | YouTube in the search, and for songs of brought playlists that aren't on Audius (free, from Google Cloud). Pasted links work without it |
+| `SPOTIFY_CLIENT_ID` | Vercel only | “Connect Spotify” when bringing playlists. Public; the client secret isn't needed. Spotify lets only the app's owner and five people they add use it. The redirect URI at Spotify is the site's address with `/spotify` |
 | `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` | Render only | notifications that call people back into a room. Make the pair once with `node server/push-keys.js`; a new pair means everybody has to turn calls on again |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Vercel | voice and screen sharing on strict networks, the Android app included |
 | `ANDROID_APP_URL` | Vercel | where people get the Android app. Without it the site doesn't offer it (see [android/README.md](android/README.md)) |

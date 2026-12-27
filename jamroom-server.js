@@ -24,7 +24,7 @@ const headers = { ...h.securityHeaders };
 // Tests play their tones from another local address, and keep accounts at one; a real site never needs this.
 const allow = (where, url) => { headers['Content-Security-Policy'] = headers['Content-Security-Policy'].replace(where, `$1 ${url}`); };
 if (config.fakeMusic) allow(/(img-src|media-src|connect-src)/g, config.fakeMusic);
-if (/^http:\/\/localhost/.test(config.supabaseUrl)) allow(/(connect-src)/, config.supabaseUrl);
+if (/^http:\/\/localhost/.test(config.deskUrl)) allow(/(connect-src)/, config.deskUrl);
 app.use((req, res, next) => { for (const [k, v] of Object.entries(headers)) res.setHeader(k, v); next(); });
 app.use((req, res, next) => { if (!h.crossSite(req, res)) next(); });
 // Express doesn't notice when an async route fails. Then nobody would answer the browser.
@@ -52,6 +52,7 @@ app.use(express.static(path.join(dir, 'dist'), {
     else res.setHeader('Cache-Control', has('icons') || has('stage') ? 'public, max-age=604800' : 'public, max-age=3600');
   },
 }));
+app.get('/spotify', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dir, 'dist', 'index.html')); }); // back from Spotify's sign-in, see src/features/bring/spotify.js
 const notFound = path.join(dir, 'dist', '404.html');
 app.use((req, res) => res.status(404).sendFile(notFound));
 // Something broke, or an address made no sense. Say so without showing our file names.

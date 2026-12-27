@@ -21,3 +21,4 @@
 @media (max-width: 899px) { .party-acts .btn { padding: 0 1rem; } }
 @media (max-width: 380px) { .party-acts .btn .i { display: none; } }
 @media (max-width: 899px) and (max-height: 640px) { #partyNote { display: none; } }
+@media (max-width: 899px) and (max-height: 600px) { .party { gap: .35rem; } .party-when { max-width: 100%; font-size: 1rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .waiting .now-text h1 { -webkit-line-clamp: 1; } }

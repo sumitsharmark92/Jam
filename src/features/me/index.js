@@ -116,6 +116,7 @@ export function needName(why, next, { guest = false } = {}) {
   if (!guest && !mayJoin()) return emit('account:open', { then: next });
   if (S.myName || S.profile) next(); else open({ why, then: next });
 }
+dialog.addEventListener('close', () => { setTimeout(() => { if (then && !dialog.open) { then = null; emit('room:error', { message: '', reason: 'cancelled' }); } }); }); // they didn't say who they are
 $('#meForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#meName').value.trim();

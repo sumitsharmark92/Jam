@@ -24,7 +24,13 @@ const accounts = process.env.ACCOUNTS ? await (await import('../pretend-supabase
 // A pretend push service, and this site's keys for it.
 const calls = [], shop = createServer((q, r) => { q.resume(); q.on('end', () => { calls.push(q.url); r.writeHead(201); r.end(); }); }).listen(PORT + 12), pushPair = createECDH('prime256v1');
 pushPair.generateKeys();
-const serverEnv = { JAM_PUSH_TEST: `http://localhost:${PORT + 12}/`, PUSH_PUBLIC_KEY: pushPair.getPublicKey('base64url'), PUSH_PRIVATE_KEY: pushPair.getPrivateKey('base64url'), JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
+// Where letters and reports to the owner go when there are no accounts.
+const letters = [], desk = createServer((q, r) => {
+  let body = '';
+  q.on('data', d => { body += d; });
+  q.on('end', () => { if (q.method === 'POST') letters.push(JSON.parse(body)); r.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }); r.end('{"ok":true}'); });
+}).listen(PORT + 14);
+const serverEnv = { JAM_PUSH_TEST: `http://localhost:${PORT + 12}/`, PUSH_PUBLIC_KEY: pushPair.getPublicKey('base64url'), PUSH_PRIVATE_KEY: pushPair.getPrivateKey('base64url'), SPOTIFY_CLIENT_ID: '0123456789abcdef0123456789abcdef', ...(accounts ? {} : { SUPABASE_URL: `http://localhost:${PORT + 14}`, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' }), JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
 let server = await startServer(PORT, serverEnv);
 const line = LAG && await slowLine(PORT + 2, PORT, LAG);
 const chrome = await startChrome({ port: 5135 + PORT, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
@@ -85,6 +91,14 @@ await section('First visit', async () => {
   const moving = await a.run(J(() => document.getAnimations().length));
   check(moving < 12, 'a quiet page lets the phone rest', `${moving} things moving`);
   const hue = await a.run(J(() => document.documentElement.style.getPropertyValue('--h')));
+  if (!accounts) { // no accounts: a name is all it takes
+    check(await a.run(J(() => !document.querySelector('#nameFirst').hidden && !/sign in|create your account|password/i.test(document.querySelector('#start').innerText.replace(/no sign-up, no password/i, '')))), 'a name is the only thing Humtaal asks for', await a.run(J(() => document.querySelector('#start').innerText.replace(/\s+/g, ' '))));
+    await a.tap('#startBtn');
+    check((await a.text('#homeError')).includes('Type your name') && !(await code(a)), 'without a name no room starts, and it says why', await a.text('#homeError'));
+    await a.type('#nameInput', 'Asha');
+    await a.run(J(() => document.querySelector('#nameInput').blur()));
+    await a.until(J(() => window.__jam.S.myName === 'Asha'), 'the name');
+  }
   await a.tap('.card .hit');
   await playing(a);
   check(true, 'one tap on a song: a room, with music, no sign-up');
@@ -104,15 +118,90 @@ await section('First visit', async () => {
   }));
   check(!strange.length, 'every colour of the app is one that a screen can show', strange.slice(0, 5).join(', '));
   await a.tap('#inviteBtn');
-  if (!accounts) { // an account already has a name
-    check(await a.run(J(() => document.querySelector('#meDialog').open)), 'inviting asks for a name first');
-    await a.type('#meName', 'Asha');
-    await a.tap('#meSave');
-  }
   await a.until(J(() => document.querySelector('#inviteDialog').open && document.querySelector('#inviteQr svg path, #inviteQr svg rect')), 'the QR code');
   check((await a.text('#inviteCode')) === await code(a), 'then shows the QR code and room code');
   await a.until(J(() => document.querySelector('#roomName').textContent === 'Asha’s room'), 'the room being named');
   check(true, 'the room is named after them');
+});
+
+if (!accounts) await section('Just a name', async () => {
+  // Three people, two of them called Sumit. Nobody signs in anywhere.
+  const a = await join('', { phone: true });
+  await a.type('#nameInput', 'Sumit');
+  await a.tap('#startBtn');
+  await a.until(J(() => !!window.__jam.S.roomCode), 'the room');
+  check((await a.text('#roomName')) === 'Sumit’s room', 'type a name, tap Start: a room of your own', await a.text('#roomName'));
+  const b = await join('', { phone: true });
+  await b.type('#nameInput', 'Sumit');
+  await b.type('#codeInput', await code(a));
+  await b.tap('#codeBtn');
+  await b.until(J(() => !!window.__jam.S.roomCode || document.querySelector('#joinDialog').open), 'the way in');
+  if (!(await code(b))) { await b.tap('#joinGo'); await b.until(J(() => !!window.__jam.S.roomCode), 'the room'); }
+  await a.until(J(() => window.__jam.S.room.users.length === 2), 'both');
+  const both = await a.run(J(() => window.__jam.S.room.users.map(u => ({ name: u.name, pid: u.pid, role: u.role }))));
+  check(both.every(u => u.name === 'Sumit') && both[0].pid !== both[1].pid && both.filter(u => u.role === 'owner').length === 1, 'two people with the same name are still two people, and only one is the owner', JSON.stringify(both));
+  await b.run(J(() => window.__jam.socket.emitWithAck('chat:send', { text: 'hello from the other one' })));
+  await a.until(J(() => [...document.querySelectorAll('.msg')].some(m => m.textContent.includes('hello from the other one'))), 'the message');
+  await a.tab('people');
+  await a.run(J(() => [...document.querySelectorAll('.person')].find(li => !li.textContent.includes('(you)')).querySelector('button').click()));
+  await wait(400);
+  const offers = await a.run(J(() => [...document.querySelectorAll('.menu button')].map(x => x.textContent.trim())));
+  check(offers.some(t => t.startsWith('Block')), 'blocking works without an account', offers.join(', '));
+  await a.run(J(() => [...document.querySelectorAll('.menu button')].find(x => x.textContent.trim() === 'Report').click()));
+  await a.tap('#reportReasons label');
+  await a.type('#reportNote', 'please look');
+  await a.run(J(() => { document.querySelector('#reportBlock').checked = false; }));
+  await a.tap('#reportSend');
+  await until(() => letters.length, { what: 'the report' });
+  check(letters[0].action === 'contact' && /REPORT: Bullying/.test(letters[0].args.text) && letters[0].args.text.includes('please look'), 'a report reaches the owner without an account', letters[0].args.text.replace(/\n/g, ' | '));
+  await a.until(J(() => !document.querySelector('#reportDialog').open), 'the report being sent');
+  await a.run(J(() => [...document.querySelectorAll('.person')].find(li => !li.textContent.includes('(you)')).querySelector('button').click()));
+  await wait(400);
+  await a.run(J(() => [...document.querySelectorAll('.menu button')].find(x => x.textContent.trim().startsWith('Block')).click()));
+  await wait(400);
+  await a.run(J(() => [...document.querySelectorAll('dialog[open] button')].find(x => x.textContent.trim() === 'Block').click()));
+  await a.until(J(() => ![...document.querySelectorAll('.msg')].some(m => m.textContent.includes('hello from the other one'))), 'their words gone');
+  check(true, 'and what they wrote disappears for whoever blocked them');
+});
+
+if (!accounts) await section('Connect Spotify', async () => {
+  // Spotify itself is a stand-in here: its page, its pass and its answers.
+  const spotify = `(() => {
+    const real = window.fetch, song = (name, artist) => ({ type: 'track', name, artists: [{ name: artist }], duration_ms: 200000 }), say = (o, status = 200) => new Response(JSON.stringify(o), { status });
+    window.asked = [];
+    window.fetch = async (url, o) => {
+      const u = String(url);
+      if (u === 'https://accounts.spotify.com/api/token') { window.asked.push(Object.fromEntries(o.body)); return say({ access_token: 'pass' }); }
+      if (!u.startsWith('https://api.spotify.com/v1')) return real(url, o);
+      if (o.headers.authorization !== 'Bearer pass') return say({}, 401);
+      if (localStorage.getItem('test:guest')) return say({}, 403);
+      if (u.includes('/me/playlists')) return say({ items: [{ id: 'a', name: 'Road trip' }, { id: 'b', name: 'Closed one' }], next: null });
+      if (u.includes('/me/tracks')) return say({ items: [{ track: song('Tum Hi Ho', 'Arijit Singh') }], next: null });
+      if (u.includes('/playlists/a/items')) { const at = Number(new URL(u).searchParams.get('offset')); return say({ items: Array.from({ length: at ? 5 : 50 }, (_, i) => ({ item: song('Song ' + (at + i + 1), 'Somebody') })), next: at ? null : 'more' }); }
+      return say({}, 403);
+    };
+  })()`;
+  const a = await join('Asha', { phone: true, before: spotify });
+  await a.run(J(() => document.querySelector('#bringDialog').showModal()));
+  check(await a.run(J(() => !document.querySelector('#bringSpotify').hidden)), 'the way to Spotify is there once the owner has set it up');
+  const come = async (state = '') => {
+    const { state: right } = await a.run(J(() => { const s = { state: 'st', verifier: 'v'.repeat(64), room: '', at: Date.now() }; localStorage.setItem('jam:spotify', JSON.stringify(s)); return s; }));
+    await a.open(`${BASE}/spotify?code=abc&state=${state || right}`);
+  };
+  await come();
+  await a.until(J(() => document.querySelectorAll('#bringLists li').length === 2), 'the playlists');
+  const got = await a.run(J(() => ({ lists: [...document.querySelectorAll('#bringLists li')].map(x => x.textContent), note: document.querySelector('#bringNote').textContent, url: location.href, asked: window.asked[0], left: localStorage.getItem('jam:spotify') })));
+  check(/Liked songs1 song/.test(got.lists[0]) && /Road trip55 songs/.test(got.lists[1]) && /one playlist closed/.test(got.note), 'liked songs and playlists come along whole, and a closed one is mentioned', `${got.lists.join(' | ')} | ${got.note}`);
+  check(got.url === `${BASE}/` && !got.left && got.asked.code_verifier.length === 64 && !('client_secret' in got.asked) && got.asked.redirect_uri === `${BASE}/spotify`, 'no secret is sent, and nothing of the sign-in stays behind', got.url);
+  await a.tap('#bringKeep');
+  await a.until(J(() => document.body.textContent.includes('Road trip')), 'the library');
+  await come('somebody-elses');
+  await a.until(J(() => document.querySelector('#bringDialog').open), 'the answer');
+  check((await a.text('#bringNote')).includes('Connect to Spotify again') && !(await a.run(J(() => window.asked.length))), 'an answer that doesn’t belong to this browser is refused');
+  await a.run(J(() => localStorage.setItem('test:guest', '1')));
+  await come();
+  await a.until(J(() => document.querySelector('#bringNote').textContent.includes('Spotify list')), 'why not');
+  check(await a.run(J(() => document.querySelector('#bringHow').open)), 'somebody who isn’t on Spotify’s list is shown the way that works for everybody');
 });
 
 await section('Friends join and stay in step', async () => {
@@ -1264,5 +1353,6 @@ await server.stop().catch(() => {});
 if (line) line.close();
 music.close(); shop.close();
 if (accounts) await accounts.stop();
+desk.close();
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nAll ${passed} checks passed`);
 process.exit(failed ? 1 : 0);

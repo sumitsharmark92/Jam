@@ -151,7 +151,9 @@ A party's day, name and host are inside its link, sealed with `SESSION_SECRET`. 
 
 ## Accounts and saved history
 
-Accounts are on when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set. Without them everyone is a guest with a name, and everything else works the same. Tests run both ways.
+**The real site has no accounts since 6.4.** Everyone is a guest with a name. Who somebody is, to a room, isn't their name but a random number their browser made up once and tells only the server; others see a hash of it. So two people with one name stay two people, and nobody becomes the host by typing the host's name. Blocking is remembered in the browser. A report is a letter to the owner, through the database's `contact` door (table `app.reports`), and names a room's code only if the room is open to all. A room that was started with an account gets a new owner when its next host is chosen.
+
+`SIGN_IN=on` on both hosts brings accounts back, with `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. What follows is about that. Tests run both ways.
 
 ```
  browser ── user ID and password ──► Supabase Auth ── signed token ──► browser

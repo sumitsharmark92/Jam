@@ -25,8 +25,8 @@ import { checkScreen, screenAlone, screenOver, takeScreenAlong } from './screen.
 import { anyCover, find as findCovers, nameCovers } from './covers.js';
 
 // By account where there is one, otherwise by address. A whole class can share one address.
-const allowCreate = windowLimit(12, 10 * 60 * 1000), allowCreateHere = windowLimit(accountsOn ? 120 : 12, 10 * 60 * 1000);
-export const allowJoin = windowLimit(accountsOn ? 150 : 40, 60 * 1000); // joins and previews: stops people guessing codes
+const allowCreate = windowLimit(12, 10 * 60 * 1000), allowCreateHere = windowLimit(accountsOn ? 120 : 40, 10 * 60 * 1000); // (a whole hostel, or a mobile network, can share one address)
+export const allowJoin = windowLimit(accountsOn ? 150 : 90, 60 * 1000); // joins and previews: stops people guessing codes
 const CODE = /^[A-Z2-9]{6}$/;
 
 /** The rooms strangers may join. With storage they're looked up at most every three seconds, however many people ask. */
@@ -46,7 +46,7 @@ function liveRooms() {
 export const cleanFace = f => (typeof f === 'string' && f.length <= 11 && /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]*$/u.test(f) ? f : '');
 
 /** What a browser without an account is known by. Never something that looks like an account: nobody gets its place by naming it. */
-const guestKey = (socket, p) => clean(p.clientId, 64).replace(/^([ag]:)+/, '') || socket.id;
+export const guestKey = (socket, p) => clean(p.clientId, 64).replace(/^([ag]:)+/, '') || socket.id;
 export function identity(socket, p) {
   const { account } = socket.data, profile = account ? null : readSession(p.session), guest = guestKey(socket, p);
   const key = account ? `a:${account.id}` : profile ? `g:${profile.sub}` : guest; // signed-in people keep their roles on any device
@@ -79,6 +79,7 @@ export function scheduleHandOver(room) {
     const next = users.find(u => u.clientId === room.ownerClientId) || users.find(u => room.coHosts.includes(u.clientId)) || users.sort((a, b) => a.joined - b.joined)[0];
     room.hostClientId = next.clientId;
     room.hostName = next.name;
+    if (!accountsOn && /^a:/.test(room.ownerClientId || '')) room.ownerClientId = next.clientId; // started with an account, and there are none any more
     room.hostAwaySince = null;
     systemMsg(room, `${next.name} is now the host`);
     touch(room);

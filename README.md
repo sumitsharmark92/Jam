@@ -37,11 +37,11 @@ Listen together: the same song at the same second on every phone, even with the 
 - **Your screen, live:** share it from a laptop's browser, or your phone's whole screen with its sound from the Android app
 - Chat, voice, Guess the Song, a big-screen party view, and a recap at the end
 
-**Your account keeps your things:** the rooms you've been in with their chats and songs for one year, your liked songs, playlists and friends, on every device you sign in on. It needs a user ID and a password, no email and no phone number. A recovery code gets you back in if you forget the password.
+**No account.** Type any name, also one that somebody else has, then start a room or join one. Liked songs, playlists and friends are kept in your browser.
 
 **Friends:** add someone you met in a room, see what they're playing on Home, and ask to join. One switch makes you invisible.
 
-**A decent place:** abusive words are dotted out, anyone can report or block someone, and an admin page shows reports, people and rooms. You can take all your data with you or delete your account, in the app or on a web page.
+**A decent place:** abusive words are dotted out, and anyone can report or block someone.
 
 **A party code for guests:** they scan it, add songs and vote, and their phones stay silent.
 
@@ -58,7 +58,7 @@ npm ci
 npm run dev      # http://localhost:3000, rebuilds when you save a file
 ```
 
-Everything works without any settings, with guests instead of accounts. `.env.example` lists the optional ones: accounts and saved history, YouTube search, Redis, call relays.
+Everything works without any settings. `.env.example` lists the optional ones: YouTube search, “Connect Spotify”, accounts with saved history (`SIGN_IN=on`, off on the real site), Redis, call relays.
 
 To try it on your phone, open `http://<your computer's address>:3000` on the same Wi-Fi. Voice, screen sharing and installing need HTTPS, so those work only on the real site.
 

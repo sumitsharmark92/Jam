@@ -13,7 +13,7 @@ import { keyOf } from '../../utils/media.js';
 import { nowPlaying, position, seekTo } from '../../engine/index.js';
 import { panelVisible, showTab } from '../shell/index.js';
 import { needName } from '../me/index.js';
-import { isBlocked, pidBlocked } from '../safety/index.js';
+import { isBlocked, pidBlocked, canReport } from '../safety/index.js';
 
 const QUICK = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
 const EMOJI = ['😀', '😂', '🥹', '😍', '🥰', '😎', '🤩', '😭', '😮', '🤯', '🙌', '👏', '🔥', '❤️', '💜', '💯', '🎉', '🎶', '🎵', '🎧', '🎤', '🕺', '💃', '✨', '👀', '🤝', '🙏', '👍', '👎', '😴', '🤔', '🫶'];
@@ -74,7 +74,7 @@ function drawReacts(r, reactions = {}, id) {
 }
 function tools(m, mine) {
   const bar = el('div', 'm-tools', ...QUICK.map(e => btn('', e, () => { react(m.id, e); close_(); }, { aria: `React ${e}` })), btn('', '', () => startReply(m), { icon: 'reply', small: true, aria: `Reply to ${m.name}` }));
-  if (!mine && m.user && S.account && !S.offline) bar.append(btn('', '', () => { close_(); emit('report:open', { kind: 'message', id: m.id, user: m.user, name: m.name, text: m.text }); }, { icon: 'flag', small: true, aria: `Report ${m.name}’s message` }));
+  if (!mine && canReport()) bar.append(btn('', '', () => { close_(); emit('report:open', { kind: 'message', id: m.id, user: m.user, pid: m.pid, name: m.name, text: m.text }); }, { icon: 'flag', small: true, aria: `Report ${m.name}’s message` }));
   if (mine || S.isCtl) bar.append(btn('', '', async () => { if (await confirmDialog({ title: mine ? 'Delete your message?' : `Delete ${m.name}’s message?`, text: 'It disappears for everyone.', yes: 'Delete', danger: true })) ask('chat:delete', { id: m.id }).then(reply); }, { icon: 'trash', small: true, aria: 'Delete message' }));
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', `Message from ${m.name}`);
@@ -206,7 +206,7 @@ function drawTyping() {
   if (typers.size) setTimeout(drawTyping, 1000);
 }
 // Blocked just now: what they wrote disappears here.
-on('blocked:change', () => { for (const d of [...box.querySelectorAll('.msg[data-user]')]) if (isBlocked({ user: d.dataset.user })) d.remove(); drawEmpty(); });
+on('blocked:change', () => { for (const d of [...box.querySelectorAll('.msg[data-pid]')]) if (isBlocked({ user: d.dataset.user, pid: d.dataset.pid })) d.remove(); drawEmpty(); });
 socket.on('chat:typing', ({ pid, name }) => { if (pid !== S.myPid && !pidBlocked(pid)) { typers.set(pid, { name, at: Date.now() }); drawTyping(); } });
 on('chat:message', ({ m }) => { if (typers.delete(m.pid)) drawTyping(); });
 

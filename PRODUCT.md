@@ -6,7 +6,7 @@
 
 Humtaal is a listening room for friends. One person starts a room and shares a link. Everyone hears the same song at the same second, each on their own phone, and can chat, talk and pick the next song together.
 
-It comes in two forms with one account behind them: a **website** and an **Android app** for the Play Store. A friend without the app can still join from the link, on any phone.
+It comes in two forms: a **website** and an **Android app** for the Play Store. A friend without the app can still join from the link, on any phone.
 
 ```
         Music: Audius, live radio, your own files, YouTube videos
@@ -38,7 +38,7 @@ Humtaal is for moments when friends want to listen or watch together and aren’
 
 ## What’s in it
 
-The website has been live with accounts and saved history since 24 December 2026. Version 6 is online since 25 December 2026: the new look, YouTube in the search, and playlists from Spotify. The Android app is built and tested on virtual phones. A real phone comes next.
+The website has been live since 24 December 2026, until 6.4 with accounts. From 6.4 on a name is enough. Version 6 is online since 25 December 2026: the new look, YouTube in the search, and playlists from Spotify. The Android app is built and tested on virtual phones. A real phone comes next.
 
 | Part | What it does | Status |
 | --- | --- | --- |
@@ -52,9 +52,10 @@ The website has been live with accounts and saved history since 24 December 2026
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |
 | Playing | Guess the Song, dance floor, planned parties, loud mode, jam without internet | Live |
-| Accounts | User ID and password for everyone, with a recovery code | Live |
-| History | Chats and songs of your rooms, kept for one year, with search | Live |
-| Safety | Report, block, delete your account, and an admin page | Live |
+| Just a name | No sign-up and no password. Two people may have the same name | In version 6.4 |
+| Connect Spotify | Own playlists straight from Spotify, for the owner and five people they add (Spotify's limit) | In version 6.4 |
+| Accounts and history | User ID and password, a year of chats and songs, an admin page | Switched off in version 6.4, `SIGN_IN=on` brings them back |
+| Safety | Report and block | Live |
 | Android app | Shares the phone’s whole screen with its sound, opens invite links, and takes songs shared from other apps | Ready to try on a phone, not in the Play Store yet |
 
 ## What similar apps leave open
@@ -79,7 +80,7 @@ Two findings shape the plan most: chat must be moderated from the first day, and
 | --- | --- |
 | Spotify’s jam needs Premium and ends when the host leaves | Free to start and join. The room lives on our server, so the music goes on without the host. |
 | Google requires [terms, reporting and blocking](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en) wherever people post | All three are built, with a filter for abusive words on top. |
-| Rave was criticised for rooms full of strangers | Rooms are private unless their host opens them. Even then people need an account, everyone can report and block, and the admin can close the room. |
+| Rave was criticised for rooms full of strangers | Rooms are private unless their host opens them. Everyone can report and block, and hosts can remove people. |
 | Phone browsers can’t share a screen, but an Android app can | The app gets screen sharing, always started by the person |
 | Android runs on about 95% of phones in India | The app is made for Android. Everyone else uses the website. |
 | From 2027 Android asks for [a verified developer](https://developer.android.com/blog/posts/android-developer-verification-2027) behind every app, also outside the Play Store | One Google developer account, with its ID check, covers the store and the file you send around |
@@ -95,7 +96,7 @@ The APK is the file for trying the app directly on a phone. The Play Store takes
 | Before release | [12 testers for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en), then a review that usually takes a week or less |
 | The file | [An app bundle](https://developer.android.com/guide/app-bundle), not an APK |
 | Chat | [Terms to accept, reporting and blocking](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en) |
-| Accounts | [Deleting the account in the app and on a web page](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en) |
+| Accounts | None any more. For the ones from before there's [a web page to delete them](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en) |
 | Screen sharing | [A description and a demo video](https://support.google.com/googleplay/android-developer/answer/13392821?hl=en) |
 
 ## What it costs

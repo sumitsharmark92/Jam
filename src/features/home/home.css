@@ -21,12 +21,13 @@
 #shelves { min-height: 100dvh; } /* the footer waits below until the shelves have loaded */
 .in-room #start, .in-room #hero { display: none; }
 .start { display: grid; grid-template-columns: auto auto minmax(0, 320px); gap: .7rem; align-items: center; justify-content: start; }
+.name-first { grid-column: 1 / -1; display: grid; gap: .4rem; max-width: 520px; } .name-first[hidden] { display: none; } .name-first span { font-weight: 700; } .name-first input { min-height: 58px; border-radius: 29px; padding: 0 1.4rem; font-size: 1.15rem; font-weight: 650; } .name-first small { color: var(--muted); }
 .start .link { grid-column: 1 / -1; justify-self: start; min-height: 40px; }
 .start .error { grid-column: 1 / -1; min-height: 0; } .error:empty { display: none; }
 .code { display: flex; flex-wrap: wrap; gap: .4rem; position: relative; }
 .code input { min-height: 56px !important; border-radius: 28px !important; padding: 0 5.6rem 0 1.4rem !important; } .code input:not(:placeholder-shown) { letter-spacing: .06em; font-weight: 700; }
 .code .btn { position: absolute; right: 5px; top: 5px; }
-@media (max-width: 899px) { .start { grid-template-columns: 1fr 1fr; } .start > :is([data-for="visitor"], .code) { grid-column: 1 / -1; } .start .btn.big { padding: 0 .6rem; font-size: 1.03rem; } }
+@media (max-width: 899px) { .start { grid-template-columns: 1fr 1fr; } .start > :is([data-for="visitor"], .code, .name-first) { grid-column: 1 / -1; } .start .btn.big { padding: 0 .6rem; font-size: 1.03rem; } }
 @media (max-width: 339px) { .start { grid-template-columns: minmax(0, 1fr); } }
 
 .shelves { display: grid; gap: 1.9rem; grid-template-columns: minmax(0, 1fr); }
@@ -56,3 +57,5 @@
 @media (hover: hover) { .way:hover { background: rgb(255 255 255 / .14); } }
 .home-foot { display: grid; gap: .5rem; justify-items: start; font-size: var(--fs-sm); padding-top: .6rem; } .home-foot a { color: var(--muted); } .home-foot a.btn { color: var(--text); } .home-foot p a + a { margin-left: .8rem; }
 .poster-x { position: absolute; z-index: 3; top: .35rem; right: .35rem; width: 44px; height: 44px; } .poster-x .i { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: rgb(0 0 0 / .62); }
+/* Somebody new: name, start and join fit on the screen together. */
+@media (max-width: 899px) { .home:has(#nameFirst:not([hidden])) #hero { min-height: 0; height: clamp(190px, 32dvh, 300px); } .home:has(#nameFirst:not([hidden])) #heroText { display: none; } }

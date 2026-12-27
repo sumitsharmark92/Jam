@@ -8,7 +8,7 @@ import { S } from '../../core/state.js';
 import { ask, socket } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
 import { face } from '../../ui/faces.js';
-import { store } from '../../utils/storage.js';
+import { clientId, store } from '../../utils/storage.js';
 import { isIOS, isInstalled } from '../../utils/links.js';
 
 let key = '';
@@ -25,7 +25,7 @@ async function tell() {
   if (sub && store.get('jam:pushkey') !== key) { await sub.unsubscribe().catch(() => {}); sub = null; } // made for other keys
   sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) });
   store.set('jam:pushkey', key);
-  return (await ask('call:me', { sub: sub.toJSON() }))?.ok;
+  return (await ask('call:me', { sub: sub.toJSON(), clientId }))?.ok;
 }
 async function turnOn() {
   if (!able()) { toast(isIOS && !isInstalled() ? 'On an iPhone, first add Humtaal to your Home Screen: Share, then “Add to Home Screen”.' : 'This browser can’t receive calls.', { ms: 7000 }); return false; }
@@ -38,7 +38,7 @@ async function turnOn() {
 async function turnOff() {
   store.set('jam:calls', '0');
   const sub = await navigator.serviceWorker?.ready.then(r => r.pushManager?.getSubscription()).catch(() => null);
-  if (sub) { ask('call:me', { on: false, endpoint: sub.endpoint }); sub.unsubscribe().catch(() => {}); }
+  if (sub) { ask('call:me', { on: false, endpoint: sub.endpoint, clientId }); sub.unsubscribe().catch(() => {}); }
 }
 $('#prefCalls').onchange = async e => { const t = e.target; if (t.checked) t.checked = await turnOn(); else turnOff(); };
 on('settings:open', () => { $('#prefCalls').checked = wanted(); $('#callsRow').hidden = !key; });

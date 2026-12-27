@@ -11,7 +11,9 @@ import { looksLikeLink } from '../../utils/links.js';
 import { bringPlaylists } from '../library/store.js';
 import { addSongs } from '../songs/index.js';
 import { holdsLists, readList, readText, toFind } from './read.js';
+import { readSpotify, returned, spotifyLink } from './spotify.js';
 import { unzip } from './zip.js';
+import { configReady } from '../../core/config.js';
 
 const dialog = dialogSetup($('#bringDialog'));
 const count = n => (n === 1 ? '1 song' : `${n.toLocaleString()} songs`), lists_ = n => (n === 1 ? 'playlist' : 'playlists');
@@ -84,6 +86,28 @@ $('#bringPlay').onclick = () => { const [l] = keep(); addSongs(l.songs.map(toFin
 $('#bringPick').onclick = () => $('#bringFile').click();
 $('#bringFile').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) take(files); };
 $('#bringRead').onclick = () => { const [l] = readText($('#bringText').value); if (!l.songs.length) return say('Write one song on each line, like this: Tum Hi Ho - Arijit Singh'); $('#bringText').value = ''; show([l], 'paste'); };
+
+// ---------- straight from Spotify, for the few people it allows ----------
+const visit = returned(); // before anything else looks at the address
+configReady.then(c => {
+  $('#bringSpotify').hidden = !c.spotify;
+  if (visit) arrive(visit);
+});
+$('#bringConnect').onclick = async () => { $('#bringConnect').disabled = true; location.href = await spotifyLink(); };
+window.addEventListener('pageshow', () => { $('#bringConnect').disabled = false; });
+async function arrive({ error, ...pass }) {
+  if (error === '') return; // they said no at Spotify
+  open({ note: error || 'Reading your playlists from Spotify…' });
+  $('#bringHow').open = false;
+  if (error) return;
+  $('#bringStart').hidden = true;
+  try {
+    const { lists, closed } = await readSpotify(pass, say);
+    if (!lists.length) return open({ note: 'There are no songs in your Spotify playlists.' });
+    show(lists, 'Spotify');
+    if (closed) say(closed === 1 ? 'Spotify kept one playlist closed.' : `Spotify kept ${closed} playlists closed.`);
+  } catch (e) { open({ note: e.message || 'Can’t reach Spotify. Try again.' }); $('#bringHow').open = !!e.guest; }
+}
 
 // ---------- dropping anything on the window ----------
 let own = false, depth = 0;

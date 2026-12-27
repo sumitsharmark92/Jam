@@ -3,7 +3,7 @@
 // The page about the Android app: its second button opens the app itself, in the room they came from.
 const openApp = document.getElementById('openApp'), room = (new URLSearchParams(location.search).get('room') || '').replace(/[^A-Z0-9]/gi, '').slice(0, 6);
 if (openApp && /Android/i.test(navigator.userAgent)) openApp.href = `intent://${location.host}/${room ? `r/${room}` : ''}#Intent;scheme=https;package=me.sumitlabs.humtaal;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
-const { accounts } = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
+const { desk: accounts } = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
 const send = async (path, body, token) => {
   const r = await fetch(accounts.url + path, { method: 'POST', headers: { apikey: accounts.key, 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
   return { status: r.status, data: await r.json().catch(() => null) };

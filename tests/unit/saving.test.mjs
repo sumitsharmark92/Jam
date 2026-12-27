@@ -16,7 +16,7 @@ const db = http.createServer(async (req, res) => {
   res.writeHead(no?.[0] || 200, { 'content-type': 'application/json' }).end(JSON.stringify(no ? { code: no[1], message: 'no' } : { ok: true, out: [], heard: 1, removed: [], gone: [] }));
 });
 await new Promise(r => db.listen(0, r));
-Object.assign(process.env, { SUPABASE_URL: `http://localhost:${db.address().port}`, SUPABASE_PUBLISHABLE_KEY: 'k', SUPABASE_RECORD_KEY: 'k', JAM_SAVE_MS: '15', LOG_LEVEL: 'silent', REDIS_URL: '', KV_URL: '' });
+Object.assign(process.env, { SIGN_IN: 'on', SUPABASE_URL: `http://localhost:${db.address().port}`, SUPABASE_PUBLISHABLE_KEY: 'k', SUPABASE_RECORD_KEY: 'k', JAM_SAVE_MS: '15', LOG_LEVEL: 'silent', REDIS_URL: '', KV_URL: '' });
 const saving = await import('../../server/saving.js');
 after(() => db.close());
 

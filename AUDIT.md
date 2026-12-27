@@ -1,8 +1,23 @@
 # What was tested
 
-Version 6.3.0, 25 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 6.4.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 6.4.0: just a name, and Connect Spotify
+
+| What happens | Result |
+|---|---|
+| Somebody new opens the site | asked for a name, nothing else; without one no room starts, and it says why |
+| Two people called Sumit in one room | two people, one owner |
+| Reporting and blocking without an account | the report arrives, the blocked person's words disappear |
+| Back from Spotify with a yes | 55 songs of one playlist and the liked ones come along, a closed playlist is mentioned, no secret is sent, nothing stays behind |
+| An answer from Spotify that belongs to another browser | refused |
+| Somebody who isn't on Spotify's list | told so, and shown the way that works for everybody |
+
+One mistake was found this way: after typing a name, a tap on *Start a room* missed, because the page moved under the finger.
+
+**Not tested:** Spotify itself. Its page and answers were a stand-in here, built from its documentation.
 
 ## New in 6.3.0: other music while YouTube can't play
 

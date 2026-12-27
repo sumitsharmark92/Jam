@@ -22,6 +22,7 @@ import { unpack } from '../../../shared/parcel.js';
 import { nowPlaying, whereAmI } from '../../engine/index.js';
 import { linkFor, partyParams } from '../party/store.js';
 import { endShow, startShow } from '../show/index.js';
+import { canReport } from '../safety/index.js';
 
 const HOME_TITLE = document.title;
 const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach Humtaal. Check your connection and try again.' };
@@ -122,7 +123,9 @@ async function knock(event, payload) {
 }
 /** Everyone in a room has an account. Whoever doesn't makes one first, and then goes where they were going. */
 const withAccount = (why, code, then) => (mayJoin() ? then() : emit('account:open', { why, then, cancelled: () => emit('room:error', { ...CANCELLED, message: '', code }) }));
-on('room:create', (o = {}) => withAccount('to start a room', '', async () => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan }), o)));
+/** Friends have to see who it is, so a room starts with a name. */
+const named = then => (S.myName || S.profile || S.offline ? then() : emit('me:open', { why: 'What should friends call you? Any name works.', then }));
+on('room:create', (o = {}) => withAccount('to start a room', '', () => named(async () => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan }), o))));
 on('room:join', code => withAccount('to join', code, async () => enter(await knock('room:join', { code, party: partyParams(code) }), { code })));
 
 function goOut(message = '') {
@@ -223,7 +226,7 @@ $('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
   can('add') && { label: 'Watch a film together', icon: 'film', run: () => emit('film:open') },
   { label: myScreen() ? 'Stop sharing your screen' : 'Share your screen', icon: 'screen', run: () => emit('screen:press') },
   { label: 'Room recap', icon: 'recap', run: () => emit('recap:open') },
-  S.account && !S.offline && S.role !== 'owner' && { label: 'Report this room', icon: 'flag', run: () => emit('report:open', { kind: 'room', name: S.room.name }) },
+  canReport() && S.role !== 'owner' && { label: 'Report this room', icon: 'flag', run: () => emit('report:open', { kind: 'room', name: S.room.name }) },
   '-',
   { label: 'Leave room', icon: 'leave', run: askToLeave, danger: true },
 ], { label: 'Room options' });
