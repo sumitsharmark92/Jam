@@ -198,7 +198,7 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
 | The whole app with everyone signed in | 245 of 245 |
-| The whole app with just a name | 274 of 274 |
+| The whole app with just a name | 272 of 272 |
 | Music on a locked phone | 34 of 34 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1217 of 1217 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |

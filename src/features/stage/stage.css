@@ -53,3 +53,4 @@
 [data-word]::after { content: attr(data-word) / ''; position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); font-size: .76rem; font-weight: 620; line-height: 1.2; color: #dcdce2; white-space: nowrap; }  .controls { padding-bottom: 1.25rem; } .sheet [data-word]::after { display: none; }
 /* The browser held the sound back: one large way to where everybody is. */
 .notice.jump { background: color-mix(in srgb, var(--a) 40%, #141418); animation: jump-in .5s var(--ease); } .notice.jump .btn { min-height: 48px; font-size: 1rem; } @keyframes jump-in { from { transform: translateY(24px); opacity: 0; } }
+@media (max-width: 899px) and (max-height: 600px) { .notice.jump { min-height: 46px; padding-block: .2rem; } .notice.jump .btn { min-height: 42px; } .now-info:has(.notice.jump:not([hidden])) :is(.now-by, .now-tag) { display: none; } .now-info:has(.notice.jump:not([hidden])) h1 { -webkit-line-clamp: 1; } }
