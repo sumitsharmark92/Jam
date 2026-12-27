@@ -30,7 +30,7 @@
     },
     {
       "source": "/spotify",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/calendar",
