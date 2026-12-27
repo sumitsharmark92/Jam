@@ -38,7 +38,7 @@ export async function addSongs(songs, mode = 'queue', { this: exact = false } = 
   else if (r.pending) toast(`Sent ${what} to the host to approve`);
   else if (r.started) { if (r.added > 1) toast(`Playing ${what}`); } else if (mode === 'next') toast(`${what} plays next`);
   else {
-    const undo = list.length === 1 && S.isCtl && !gameRunning();
+    const undo = list.length === 1 && can('play') && !gameRunning();
     toast(`Added ${what} to the queue`, undo ? { action: { label: 'Play now', run: () => { const q = S.room?.queue.find(x => keyOf(x) === keyOf(list[0])); if (q) ask('queue:play', { id: q.id }).then(reply); } } } : {});
   }
   return true;
@@ -124,15 +124,15 @@ export function tapSong(t, rest = []) {
   if (!S.roomCode) return [t, ...rest].some(unsure) ? addSongs([t, ...rest], 'now', { this: true }) : startRoomWith([t, ...rest]);
   if (waiting()) return addSongs(t, 'queue');
   const quiet = !isPlaying() || !nowPlaying();
-  if (S.isCtl && !gameRunning() && (alone() || quiet)) return addSongs([t, ...rest], 'now', { this: true });
+  if (can('play') && !gameRunning() && (alone() || quiet)) return addSongs([t, ...rest], 'now', { this: true });
   return addSongs(t, 'queue');
 }
 
 export function songMenu(anchor, t, extra = []) {
   const lists = library().playlists.slice(0, 6), inRoom = !!S.roomCode;
   openMenu(anchor, [
-    (!inRoom || (S.isCtl && !waiting())) && { label: inRoom ? 'Play now' : 'Start a room with this', icon: 'play', run: () => addSongs(t, 'now') },
-    inRoom && S.isCtl && { label: 'Play next', icon: 'next', run: () => addSongs(t, 'next') },
+    (!inRoom || (can('play') && !waiting())) && { label: inRoom ? 'Play now' : 'Start a room with this', icon: 'play', run: () => addSongs(t, 'now') },
+    inRoom && can('play') && { label: 'Play next', icon: 'next', run: () => addSongs(t, 'next') },
     inRoom && can('add') && { label: 'Add to queue', icon: 'queue', run: () => addSongs(t) },
     '-',
     !ownFile(t) && { label: isLiked(t) ? 'Remove from liked' : 'Save to liked songs', icon: 'heart', run: () => toast(toggleLike(t) ? 'Saved to your liked songs' : 'Removed from liked songs') },
@@ -159,7 +159,7 @@ export function songRow(t, { rest = [], add = true, extra = [], number = null, n
   li.dataset.key = keyOf(t);
   const sub = el('span', 'sub', el('span', null, t.author || (t.live ? 'Live radio' : '')), t.live ? el('span', 'tag live', 'Live') : t.duration ? el('span', 'num', fmt(t.duration)) : null, screenOn(t));
   li.append(cover(t, { small: true }), el('span', 'what', el('b', null, t.title), sub, note ? el('span', 'why', note) : null),
-    btn('hit', '', () => tapSong(t, rest), { aria: `${S.roomCode && !S.isCtl ? 'Add' : 'Play'} ${t.title}${t.author ? ` by ${t.author}` : ''}` }));
+    btn('hit', '', () => tapSong(t, rest), { aria: `${S.roomCode && !can('play') ? 'Add' : 'Play'} ${t.title}${t.author ? ` by ${t.author}` : ''}` }));
   const acts = el('span', 'acts');
   if (add) {
     const b = btn('icon', '', async () => { if (await addSongs(t)) { b.replaceChildren(icon('check')); b.classList.add('on'); } }, { icon: 'plus', aria: `Add ${t.title} to the queue` });

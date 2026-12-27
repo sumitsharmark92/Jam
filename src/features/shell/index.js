@@ -3,7 +3,7 @@
 import './shell.css';
 import { $, $$, btn, el, setIcon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S, people, waiting } from '../../core/state.js';
+import { S, can, people, waiting } from '../../core/state.js';
 import { mayJoin } from '../../core/account.js';
 import { closeSheet, currentView, go, openSheet, phone, sheetOpen } from '../../core/views.js';
 import { recentRooms } from '../../utils/storage.js';
@@ -105,10 +105,10 @@ function drawMini() {
   setText($('#miniBy'), needsTap() ? 'Tap play to listen' : local.stopped ? 'Paused for you' : !m && waiting() ? `Starts ${until(S.room.plan.at - serverNow())}` : !m ? 'Pick a song to start' : !isPlaying() ? 'Paused' : m.author || S.room.name);
   const playing = isPlaying() && !local.stopped && !needsTap();
   setIcon($('#miniPlay'), playing ? 'pause' : 'play');
-  $('#miniPlay').setAttribute('aria-label', playing ? (S.isCtl ? 'Pause for everyone' : 'Pause just for me') : 'Play');
+  $('#miniPlay').setAttribute('aria-label', playing ? (can('play') ? 'Pause for everyone' : 'Pause just for me') : 'Play');
   $('#miniPlay').disabled = !m;
   $('#miniNext').disabled = !m;
-  $('#miniNext').setAttribute('aria-label', S.isCtl ? 'Next song' : 'Vote to skip');
+  $('#miniNext').setAttribute('aria-label', can('play') ? 'Next song' : 'Vote to skip');
   $('#miniFaces').replaceChildren(...people().slice(0, 4).map(u => face(u, 28)));
 }
 on('render', drawMini);
@@ -119,4 +119,4 @@ on('tick', () => {
 });
 $('#miniOpen').onclick = () => go('room', { focus: true });
 $('#miniPlay').onclick = pressPlay;
-$('#miniNext').onclick = async () => { const r = await pressNext(); if (!r?.ok) toast(r?.error || 'Couldn’t skip.'); else if (!S.isCtl) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); };
+$('#miniNext').onclick = async () => { const r = await pressNext(); if (!r?.ok) toast(r?.error || 'Couldn’t skip.'); else if (!can('play')) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); };

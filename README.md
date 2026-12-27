@@ -21,7 +21,9 @@ Listen together: the same song at the same second on every phone, even with the 
 - YouTube videos, found right in the search (with the screen on, which is YouTube's rule), and direct links to audio or video files
 - **Your playlists from Spotify,** just as they are. One tap plays them in Spotify itself, for you alone. With friends, OneMeet finds each song on Audius, and on YouTube if you want the videos
 
-**A room that runs itself:** votes move songs up, half the room can skip one, "take turns" mixes everyone's songs fairly, and autoplay carries on when the queue runs out. Hosts can add co-hosts, approve songs first, lock the room, mute or remove people.
+**Easy to invite, and everyone runs the music.** Send the link with WhatsApp, Instagram, Telegram or any other app. Friends type any name, and they can play, pause, change songs and share their screen too. The host can keep the music to themselves; in open rooms it starts that way.
+
+**A room that runs itself:** votes move songs up, where only hosts play half the room can skip a song, "take turns" mixes everyone's songs fairly, and autoplay carries on when the queue runs out. Hosts can add co-hosts, approve songs first, lock the room, mute or remove people.
 
 **Things to do together**
 - **Never silent.** YouTube has to stop when you switch apps. Then other songs play on your phone until you're back, and the video goes on where the room is

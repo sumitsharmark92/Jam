@@ -12,7 +12,7 @@ export const S = {
   profile: store.json('jam:profile', null),
   role: 'member',
   offline: false,      // in a jam without internet: the room lives on a friend's phone (or this one)
-  isCtl: false,        // owner, host or co-host: may control playback
+  isCtl: false,        // owner, host or co-host: may do everything in the room
   config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], googleClientId: '', analytics: false, turn: false, sources: { youtube: false }, sync: false },
 };
 
@@ -24,5 +24,6 @@ export const nameOf = id => userById(id)?.name || 'Someone';
 /** People, counted once even when they use two devices. */
 export const people = () => [...new Map((S.room?.users || []).map(u => [u.pid, u])).values()];
 export const alone = () => people().length <= 1;
-/** Room permissions as the server enforces them (this only decides what to show). */
+/** Room permissions as the server enforces them (this only decides what to show). can('play'): play, pause and change songs for
+ *  everyone. Among friends that's everybody; a host can keep it to the hosts (Room settings). */
 export const can = perm => S.isCtl || S.room?.settings?.perms?.[perm] === 'everyone';

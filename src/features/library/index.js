@@ -3,7 +3,7 @@
 import './library.css';
 import { $, btn, confirmDialog, dialogSetup, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S } from '../../core/state.js';
+import { S, can } from '../../core/state.js';
 import { accountsOn, signedIn } from '../../core/account.js';
 import { currentView } from '../../core/views.js';
 import { cover } from '../../ui/art.js';
@@ -35,7 +35,7 @@ function item({ name, line, pic, badge, run, more }) {
 }
 function playButtons(list) {
   if (!list.length) return null;
-  const inRoom = S.roomCode && !S.isCtl;
+  const inRoom = S.roomCode && !can('play');
   return el('div', 'lib-acts', btn('btn primary', inRoom ? 'Add all to queue' : 'Play', () => addSongs(list, inRoom ? 'queue' : 'now'), { icon: inRoom ? 'plus' : 'play' }), btn('btn', 'Shuffle', () => addSongs(shuffled(list), inRoom ? 'queue' : 'now'), { icon: 'shuffle' }));
 }
 /** A playlist from Spotify: the real one for yourself, or together with friends from what plays in the background here. */
@@ -43,7 +43,7 @@ function spotifyButtons(p) {
   const together = playButtons(p.items);
   if (!together) return null;
   together.firstChild.classList.remove('primary');
-  setText(together.firstChild.lastChild, S.roomCode && !S.isCtl ? 'Add all to queue' : 'Play together here');
+  setText(together.firstChild.lastChild, S.roomCode && !can('play') ? 'Add all to queue' : 'Play together here');
   const box = el('input'); box.type = 'checkbox'; box.id = 'listVideos'; box.checked = videosToo();
   box.addEventListener('change', () => setVideosToo(box.checked));
   return el('div', 'from-spotify',

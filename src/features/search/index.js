@@ -4,7 +4,7 @@
 import './search.css';
 import { $, $$, btn, confirmDialog, el, icon } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S, alone, gameRunning, waiting } from '../../core/state.js';
+import { S, alone, can, gameRunning, waiting } from '../../core/state.js';
 import { ask } from '../../core/socket.js';
 import { currentView, go, phone } from '../../core/views.js';
 import { configReady } from '../../core/config.js';
@@ -148,7 +148,7 @@ function linkCard(q) {
   if (code) return show(el('div', 'linkcard', el('b', null, `That’s an invite to room ${code}`), btn('btn primary', 'Open the invite', () => emit('join:open', code))));
   if (reelLink(q)) return show(el('div', 'linkcard', el('b', null, 'That’s a reel'), el('p', 'muted', S.roomCode ? 'Everyone in the room will see it.' : 'Watch it together with friends in a room.'), el('div', 'row', btn('btn primary', S.roomCode ? 'Watch it together' : 'Start a room with it', () => { emit('reels:share', reelLink(q)); input.value = ''; reset(); }, { icon: 'reels' }), /shorts\//.test(q) ? btn('btn', 'Add to queue', () => sendLink(q, 'queue'), { icon: 'plus' }) : null)));
   if (spotifyList(q)) return show(el('div', 'linkcard', el('b', null, 'That’s a Spotify playlist'), el('p', 'muted', 'Spotify doesn’t let other apps read it from the link. Its own file brings all your playlists at once.'), btn('btn primary', 'Show me how', explainSpotify)));
-  const play = S.isCtl || !S.roomCode;
+  const play = can('play') || !S.roomCode;
   const box = el('div', 'linkcard', el('b', null, 'Add this link'), el('span', 'muted cut', q),
     el('div', 'row', play ? btn('btn primary', S.roomCode ? 'Play now' : 'Start a room with it', () => sendLink(q, 'now'), { icon: 'play' }) : null, S.roomCode ? btn(`btn${play ? '' : ' primary'}`, 'Add to queue', () => sendLink(q, 'queue'), { icon: 'plus' }) : null));
   show(box);
@@ -182,7 +182,7 @@ input.addEventListener('input', () => {
 input.addEventListener('paste', () => setTimeout(() => {
   const q = input.value.trim();
   if (!looksLikeLink(q) || roomCodeIn(q) || reelLink(q) || spotifyList(q)) return;
-  if (!S.roomCode || (S.isCtl && !waiting() && !gameRunning() && (alone() || !S.room.media))) sendLink(q, 'now');
+  if (!S.roomCode || (can('play') && !waiting() && !gameRunning() && (alone() || !S.room.media))) sendLink(q, 'now');
 }));
 $('#searchForm').addEventListener('submit', e => { e.preventDefault(); run(input.value); if (phone.matches) input.blur(); });
 $('#searchClear').onclick = () => { input.value = ''; reset(); input.focus(); };

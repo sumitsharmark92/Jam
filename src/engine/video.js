@@ -4,7 +4,7 @@
 import { $ } from '../ui/dom.js';
 import { sourceFor } from './prefetch.js';
 
-const handlers = { pause: () => {}, play: () => {}, error: () => {}, duration: () => {}, blocked: () => {}, change: () => {} };
+const handlers = { pause: () => {}, play: () => {}, error: () => {}, duration: () => {}, blocked: () => {}, change: () => {}, starting: () => {} };
 export const onVideo = (name, fn) => { handlers[name] = fn; };
 
 // ---------- YouTube ----------
@@ -38,6 +38,7 @@ function ensurePlayer() {
           if (data === 1) { clearTimeout(startTimer); const d = yt.getDuration?.(); if (d > 1) handlers.duration(item, d); }
           if (performance.now() < quietUntil) return;
           if (data === 2 && want && !document.hidden) { want = false; handlers.pause(); }  // someone clicked the video
+          if (data === 3 && !want) handlers.starting();                                     // clicked again: it loads for a moment first
           if (data === 1 && !want) { want = true; handlers.play(); }
         },
         onError: ({ data }) => handlers.error(item, ERRORS[data] || 'YouTube couldn’t play this video.', `youtube ${data}`),

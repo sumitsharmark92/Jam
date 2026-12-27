@@ -238,8 +238,69 @@ await section('Friends join and stay in step', async () => {
   check(Math.abs(length - 26.4) < 0.1, 'its real length replaces the catalogue’s, so nothing is cut off at the end', `${length} s instead of 27`);
 });
 
+await section('A friend’s invite', async () => {
+  const { host, code: c } = await room([]);
+  await host.tap('#inviteBtn');
+  await host.until(J(() => document.querySelector('#inviteDialog').open), 'the invite');
+  const apps = await host.run(J(() => Object.fromEntries([...document.querySelectorAll('#inviteApps .invite-app')].map(a => [a.dataset.app, [a.innerText.trim(), decodeURIComponent(a.href || ''), a.target || '']]))));
+  check(['whatsapp', 'instagram', 'telegram', 'mail'].every(k => apps[k]) && !apps.sms, 'the invite has WhatsApp, Instagram and other apps', Object.values(apps).map(a => a[0]).join(', '));
+  check(apps.whatsapp[1].startsWith('https://wa.me/?text=') && apps.whatsapp[1].endsWith(`/r/${c}`) && apps.whatsapp[2] === '_blank', 'WhatsApp gets the words and the link, and the room stays open', apps.whatsapp[1]);
+  check(apps.telegram[1].includes(`/r/${c}&text=`) && apps.mail[1].includes(`/r/${c}`), 'so do Telegram and email');
+  await host.tap('#inviteKind [data-v="guest"]');
+  check(await host.run(J(() => decodeURIComponent(document.querySelector('[data-app="whatsapp"]').href).endsWith('?guest=1'))), 'the other sort of invite changes the links too');
+  await host.tap('#inviteDialog [data-close]');
+
+  // On an Android phone every one of them is there, and Instagram opens itself with the link copied.
+  const phone = await join('', { phone: true, url: `${BASE}/r/${c}` });
+  await phone.until(J(() => document.querySelector('#joinDialog').open && document.querySelector('#joinLine').textContent.includes('You can play, pause and change songs')), 'the invite page');
+  await phone.type('#joinNameInput', 'whoever 7');
+  await phone.tap('#joinGo');
+  await playing(phone);
+  check(await host.run(J(() => window.__jam.S.room.users.some(u => u.name === 'whoever 7'))), 'any name will do, and you’re in');
+  const there = await phone.run(J(async () => {
+    document.querySelector('#inviteBtn').click();
+    await new Promise(r => setTimeout(r, 300));
+    const a = document.querySelector('[data-app="instagram"]'); let copied = '';
+    navigator.clipboard.writeText = async t => { copied = t; };
+    a.addEventListener('click', e => e.preventDefault());
+    a.click();
+    await new Promise(r => setTimeout(r, 200));
+    const out = { href: a.href, copied, said: document.querySelector('#toast').textContent, sms: !!document.querySelector('[data-app="sms"]') };
+    document.querySelector('#inviteDialog').close();
+    return out;
+  }));
+  check(there.href.includes('com.instagram.android') && there.copied.endsWith(`/r/${c}`) && there.said.includes('paste') && there.sms, 'Instagram opens with the link copied', JSON.stringify(there));
+
+  // Whoever came in with the link may do everything with the music.
+  await phone.tap('#playBtn');
+  await host.until(J(() => window.__jam.audio.paused && !window.__jam.S.room.playing), 'the friend’s pause');
+  check((await host.text('#toast')).includes('whoever 7 paused the music'), 'a friend pauses for everyone, and the others see who it was');
+  await phone.tap('#playBtn');
+  await playing(host);
+  const before = await host.run(J(() => window.__jam.S.room.media.id));
+  await phone.tap('#nextBtn');
+  await host.until(J(id => window.__jam.S.room.media.id !== id, before), 'the next song');
+  check(true, 'a friend goes to the next song without a vote');
+  await phone.run(J(() => { const s = document.querySelector('#seek'); s.value = 500; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); }));
+  await host.until(J(() => window.__jam.audio.currentTime > 10), 'the friend’s jump');
+  check(true, 'and moves along the line');
+  await playing(phone);
+  await phone.tap('#syncBtn'); await phone.tap('#pauseMe');
+  await phone.until(J(() => window.__jam.audio.paused), 'my own pause');
+  check(await host.run(J(() => !window.__jam.audio.paused)), 'you can still pause just for yourself');
+  // The host can take it back.
+  await host.tap('#roomMenuBtn'); await host.run(J(() => document.querySelector('.menu button').click()));
+  await host.until(J(() => document.querySelector('#settingsDialog').open), 'the settings');
+  check(await host.run(J(() => { const on = document.querySelector('[data-perm="play"]').checked; document.querySelector('[name="privacy"][value="public"]').click(); const off = document.querySelector('[data-perm="play"]').checked; document.querySelector('[name="privacy"][value="private"]').click(); return on && !off && document.querySelector('[data-perm="play"]').checked; })), 'among friends it’s on, and an open room switches it off');
+  await host.run(J(() => { document.querySelector('[data-perm="play"]').click(); document.querySelector('#settingsSave').click(); }));
+  await phone.until(J(() => document.querySelector('#nextBtn').getAttribute('aria-label').startsWith('Next: vote')), 'the vote again');
+  check(true, 'the host can keep the music to themselves');
+});
+
 await section('Pause just for me', async () => {
   const { host, friends: [phone] } = await room(['Priya']);
+  await host.run(J(() => window.__jam.socket.emitWithAck('room:settings', { perms: { play: 'hosts' } })));
+  await phone.until(J(() => window.__jam.S.room.settings.perms.play === 'hosts'), 'the rule');
   await phone.tap('#playBtn');
   await phone.until(J(() => window.__jam.audio.paused && !document.querySelector('#notice').hidden), 'my own pause');
   check(await host.run(J(() => !window.__jam.audio.paused)), 'a guest’s pause stops only their own device');
@@ -949,8 +1010,24 @@ await section('YouTube', async () => {
   v = await phone.run(uncovered);
   check(v.ok && v.h >= 200, 'and it stays in view while you browse', `${v.w} by ${v.h}`);
   await phone.run(J(() => window.__jam.go('room'))); await wait(500);
+  await phone.tap('.fake-youtube');
+  await host.until(J(() => window.__yt.getPlayerState() === 2 && !window.__jam.S.room.playing), 'the friend’s click');
+  await wait(1500);
+  await phone.tap('.fake-youtube');
+  await host.until(J(() => window.__yt.getPlayerState() === 1 && window.__jam.S.room.playing), 'and again');
+  check(true, 'a friend’s click on the video pauses the room, and starts it again');
+  await wait(1500); // (what the page does to the player itself is no click)
+  // A phone that leaves the page stops its own video. That's nobody's wish for the room.
+  await phone.run(J(() => { Object.defineProperty(document, 'hidden', { get: () => window.away, configurable: true }); window.away = false; setTimeout(() => { window.away = true; }, 100); document.querySelector('.fake-youtube').click(); }));
+  await wait(900);
+  check(await host.run(J(() => window.__yt.getPlayerState() === 1 && window.__jam.S.room.playing)), 'a video that stops because its phone went elsewhere doesn’t stop the others');
+  await phone.run(J(() => { window.away = false; document.dispatchEvent(new Event('visibilitychange')); }));
+  await phone.until(J(() => window.__yt.getPlayerState() === 1), 'the video going on when the phone is back');
+  await wait(4000); // it catches up with the room first, and for a moment after a jump of its own a click counts as part of that
+  await host.run(J(() => window.__jam.socket.emitWithAck('room:settings', { perms: { play: 'hosts' } })));
+  await phone.until(J(() => window.__jam.S.room.settings.perms.play === 'hosts'), 'the rule');
   await phone.tap('.fake-youtube'); await wait(700);
-  check(await phone.run(J(() => window.__jam.local.stopped === 'me' && window.__yt.getPlayerState() === 2)) && await host.run(J(() => window.__yt.getPlayerState() === 1)), 'a guest’s click on the video pauses it only for them');
+  check(await phone.run(J(() => window.__jam.local.stopped === 'me' && window.__yt.getPlayerState() === 2)) && await host.run(J(() => window.__yt.getPlayerState() === 1)), 'where only hosts play, a guest’s click on the video pauses it only for them', JSON.stringify([await phone.run(J(() => [window.__jam.local.stopped, window.__yt.getPlayerState(), document.hidden, window.__jam.S.room.playing])), await host.run(J(() => [window.__yt.getPlayerState(), window.__jam.S.room.playing]))]));
   await phone.tap('#noticeActions button'); await wait(800);
   await host.run(J(() => window.__jam.go('room'))); await wait(500);
   await host.tap('.fake-youtube');

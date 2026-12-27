@@ -1,11 +1,12 @@
-// Inviting friends: a QR code, the link (through the phone's own share sheet) and the code.
+// Inviting friends: their app with one tap (WhatsApp, Instagram and others), the link, a QR code and the room's code.
 // Listens: invite:open
 import './invite.css';
 import { renderSVG } from 'uqr';
-import { $, btn, dialogSetup, setText } from '../../ui/dom.js';
+import { $, btn, dialogSetup, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, waiting } from '../../core/state.js';
 import { toast } from '../../ui/toast.js';
+import { isAndroid, isIOS, isPhone } from '../../utils/links.js';
 import { needName } from '../me/index.js';
 import { when } from '../party/when.js';
 import { face } from '../../ui/faces.js';
@@ -20,13 +21,45 @@ export function qr(text, ecc = 'M') {
   const doc = new DOMParser().parseFromString(renderSVG(text, { border: 0, ecc }), 'image/svg+xml');
   return document.importNode(doc.documentElement, true);
 }
-export async function copyLink() {
+export async function copyLink(said = 'Link copied') {
   const link = inviteLink({ guest: guests });
   try { await navigator.clipboard.writeText(link); } catch {
     const t = document.createElement('textarea');
     t.value = link; (dialog.open ? dialog : document.body).append(t); t.select(); document.execCommand('copy'); t.remove();
   }
-  toast('Link copied');
+  toast(said, { ms: said.length > 20 ? 7000 : undefined });
+}
+
+// ---------- straight into an app ----------
+const words = () => (waiting() ? `${S.room.name}: ${when(S.room.plan.at)}. Are you coming?`
+  : guests ? `Add songs to ${S.room.name} on OneMeet. Tap the link and type any name.` : 'Listen to music with me on OneMeet. Tap the link, type any name, and you’re in.');
+const enc = encodeURIComponent;
+/** Instagram takes no text from a website, on Android at least. So the link is copied, and its messages open. */
+const instagram = text => (isIOS ? `instagram://sharesheet?text=${enc(text)}`
+  : isAndroid ? 'intent://direct-inbox#Intent;scheme=instagram;package=com.instagram.android;end' : 'https://www.instagram.com/direct/inbox/');
+const APPS = [
+  { id: 'whatsapp', name: 'WhatsApp', to: (text, link) => `https://wa.me/?text=${enc(`${text}\n${link}`)}` },
+  { id: 'instagram', name: 'Instagram', to: (text, link) => instagram(`${text}\n${link}`), run: () => copyLink(isIOS ? 'Pick who gets it. The link is copied too, in case it’s missing.' : 'Link copied. Open a chat and paste it.') },
+  { id: 'telegram', name: 'Telegram', to: (text, link) => `https://t.me/share/url?url=${enc(link)}&text=${enc(text)}` },
+  { id: 'sms', name: 'Messages', icon: 'chat', on: isPhone, to: (text, link) => `sms:?&body=${enc(`${text}\n${link}`)}` },
+  { id: 'mail', name: 'Email', icon: 'mail', to: (text, link) => `mailto:?subject=${enc(S.room.name)}&body=${enc(`${text}\n${link}`)}` },
+];
+/** Real links, so a long press or a right click works on them as well. Each one opens its app, and there you pick who gets it. */
+function drawApps() {
+  const link = inviteLink({ guest: guests }), text = words();
+  const app = (tag, a) => { const x = el(tag, 'invite-app', el('span', `disc ${a.id}`, icon(a.icon || a.id)), el('span', null, a.name)); x.dataset.app = a.id; return x; };
+  $('#inviteApps').replaceChildren(...APPS.filter(a => a.on !== false).map(a => {
+    const x = app('a', a);
+    x.href = a.to(text, link);
+    if (x.href.startsWith('https:')) { x.target = '_blank'; x.rel = 'noopener'; }
+    if (a.run) x.addEventListener('click', a.run);
+    return x;
+  }));
+  if (!navigator.share) return;
+  const more = app('button', { id: 'more', name: 'More', icon: 'share' });
+  more.type = 'button';
+  more.onclick = async () => { try { await navigator.share({ title: S.room.name, text, url: link }); dialog.close(); } catch (e) { if (e.name !== 'AbortError') copyLink(); } };
+  $('#inviteApps').append(more);
 }
 /** Two sorts of invite: listen too, or (at a party with one speaker) only add songs and vote. */
 function kind(guest) {
@@ -34,7 +67,9 @@ function kind(guest) {
   document.querySelectorAll('#inviteKind button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'guest') === guest)));
   $('#inviteQr').replaceChildren(qr(inviteLink({ short: true, guest })));
   setText($('#inviteNote'), waiting() ? `${when(S.room.plan.at)}. Send the link, and friends can say they’re coming.`
-    : guest ? 'For people here with you: they add songs and vote, and their phones stay silent.' : 'Scan it, send the link, or read out the code.');
+    : guest ? 'For people here with you: they add songs and vote, and their phones stay silent.'
+      : S.room.settings.perms.play === 'everyone' ? 'Friends tap the link, type any name, and they’re in. They can play, pause and change songs too.' : 'Friends tap the link, type any name, and they’re in.');
+  drawApps();
 }
 $('#inviteKind').onclick = e => { const b = e.target.closest('button'); if (b) kind(b.dataset.v === 'guest'); };
 function open() {
@@ -49,13 +84,9 @@ function open() {
       return b;
     }));
     $('#inviteCode').textContent = S.roomCode;
-    $('#inviteShare').hidden = !navigator.share;
     dialog.showModal();
   });
 }
 on('invite:open', open);
 $('#inviteBtn').onclick = open;
-$('#inviteCopy').onclick = copyLink;
-$('#inviteShare').onclick = async () => {
-  try { await navigator.share({ title: S.room.name, text: waiting() ? `${S.room.name}: ${when(S.room.plan.at)}. Are you coming?` : `Listen with me on OneMeet. Room code ${S.roomCode}`, url: inviteLink({ guest: guests }) }); dialog.close(); } catch (e) { if (e.name !== 'AbortError') copyLink(); }
-};
+$('#inviteCopy').onclick = () => copyLink();

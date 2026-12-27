@@ -139,7 +139,9 @@ function takeOver(p, now) {
 
 // ---------- the loop ----------
 const MAX_HUSH_MS = 20 * 60 * 1000;
+let hold = 0; // someone clicked the video: leave it as it is until we know what it was
 export function tick() {
+  if (performance.now() < hold && !document.hidden) return;
   const now = serverNow(), early = headStart(now), p = plan(now + early);
   if (S.roomCode && !p?.item && waiting()) return beforeParty(now);
   if (tapped && (!S.roomCode || takeOver(p, now))) return;
@@ -436,22 +438,22 @@ export function pressPlay() {
   // Pausing and playing is what people do when they hear nothing. So the button also opens the sound anew.
   if (blocked || local.stopped) return goLive({ fresh: true });
   if (failed()) return;
-  if (S.isCtl && !gameRunning()) {
+  if (can('play') && !gameRunning()) {
     const playing = isPlaying();
-    // Offline, a host's button still works for themselves.
+    // Offline, the button still works for themselves.
     if (!socket.connected) return playing ? stopForMe() : goLive();
-    if (!playing && deck === audioDeck && isReady(deck.item)) freshSound();
+    if (!playing && deck === audioDeck && (isPhone || isReady(deck.item))) freshSound(); // (a phone's earbuds can go quiet without a word)
     ask(playing ? 'player:pause' : 'player:play');
   } else if (isPlaying()) stopForMe(); else goLive();
 }
-export const pressNext = () => (S.isCtl ? ask('media:next') : can('skip') ? ask('media:voteSkip') : Promise.resolve({ ok: false, error: 'Only the host can skip songs in this room.' }));
+export const pressNext = () => (can('play') ? ask('media:next') : can('skip') ? ask('media:voteSkip') : Promise.resolve({ ok: false, error: 'Only the host can skip songs in this room.' }));
 export const pressPrevious = () => ask('media:prev');
-export function jump(by) { const p = plan(); if (S.isCtl && p?.item && !p.item.live) ask('player:seek', { position: Math.max(0, position() + by) }); }
+export function jump(by) { const p = plan(); if (can('play') && p?.item && !p.item.live) ask('player:seek', { position: Math.max(0, position() + by) }); }
 export const seekTo = to => ask('player:seek', { position: to });
 
 const press = {
-  play: () => { if (local.stopped || blocked) goLive(); else if (!isPlaying() && S.isCtl) ask('player:play'); else goLive(); },
-  pause: () => { if (playingAway()) stopForMe(); else if (S.isCtl && socket.connected && !gameRunning()) ask('player:pause'); else stopForMe(); },
+  play: () => { if (local.stopped || blocked) goLive(); else if (!isPlaying() && can('play')) ask('player:play'); else goLive(); },
+  pause: () => { if (playingAway()) stopForMe(); else if (can('play') && socket.connected && !gameRunning()) ask('player:pause'); else stopForMe(); },
   next: () => { if (playingAway()) { loadedKey = ''; tick(); } else pressNext(); }, // only this phone's song: the others are watching previous: () => { pressPrevious(); }, seek: seekTo, jump,
 };
 onLockScreen(press);
@@ -469,9 +471,20 @@ onVideo('error', fail);
 // Paused by the phone (a call, headphones unplugged): wait for the person, don't blast the speaker.
 onAudio('pause', () => { if (!local.stopped && S.room?.playing) stopForMe('system'); });
 onAudio('play', () => { if (local.stopped) goLive(); });
-// Clicks on the video: hosts pause the room, everyone else pauses just for themselves.
-onVideo('pause', () => { if (S.isCtl && !gameRunning()) ask('player:pause'); else stopForMe(); });
-onVideo('play', () => { if (local.stopped) goLive(); else if (S.isCtl && S.room && !S.room.playing) ask('player:play'); });
+// Clicks on the video pause the room, or only yourself where the hosts keep the music. A phone that leaves the page stops its video
+// too, sometimes a moment before the page hears that it's hidden: that must never stop the others.
+onVideo('pause', () => {
+  hold = performance.now() + 500;
+  setTimeout(() => { if (document.hidden || !S.room?.playing) { hold = 0; return; } if (can('play') && !gameRunning()) ask('player:pause').then(() => { hold = 0; tick(); }); else { hold = 0; stopForMe(); } }, 300);
+});
+onVideo('starting', () => { hold = performance.now() + 1500; });
+onVideo('play', () => {
+  hold = 0;
+  if (local.stopped) return goLive();
+  if (!can('play') || !S.room || S.room.playing) return;
+  hold = performance.now() + 500;
+  ask('player:play').then(() => { hold = 0; tick(); });
+});
 onVideo('change', () => emit('engine:change'));
 
 // ---------- when to look again ----------

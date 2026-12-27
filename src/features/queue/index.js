@@ -31,12 +31,12 @@ function queueRow(q, i, n) {
   const vote = btn('vote', q.votes ? String(q.votes) : '', () => say('queue:vote', { id: q.id }), { icon: 'up', aria: `${voted ? 'Take back your vote for' : 'Vote for'} ${q.title}, ${q.votes} ${q.votes === 1 ? 'vote' : 'votes'}` });
   vote.setAttribute('aria-pressed', String(voted));
   const more = btn('icon', '', () => openMenu(more, [
-    S.isCtl && !gameRunning() && { label: 'Play now', icon: 'play', run: () => say('queue:play', { id: q.id }) },
-    S.isCtl && i > 0 && { label: 'Play next', icon: 'next', run: () => say('queue:pin', { id: q.id }) },
+    can('play') && !gameRunning() && { label: 'Play now', icon: 'play', run: () => say('queue:play', { id: q.id }) },
+    can('play') && i > 0 && { label: 'Play next', icon: 'next', run: () => say('queue:pin', { id: q.id }) },
     can('reorder') && i > 0 && { label: 'Move up', icon: 'up', run: () => say('queue:move', { id: q.id, to: i - 1 }) },
     can('reorder') && i < n - 1 && { label: 'Move down', icon: 'down', run: () => say('queue:move', { id: q.id, to: i + 1 }) },
     { label: 'More about this song', icon: 'dots', run: () => songMenu(more, q) },
-    (S.isCtl || mine) && { label: 'Remove', icon: 'trash', danger: true, run: () => say('queue:remove', { id: q.id }, () => toast(`Removed “${q.title}”`, { action: { label: 'Undo', run: () => addSongs(q) } })) },
+    (can('play') || mine) && { label: 'Remove', icon: 'trash', danger: true, run: () => say('queue:remove', { id: q.id }, () => toast(`Removed “${q.title}”`, { action: { label: 'Undo', run: () => addSongs(q) } })) },
   ], { label: `Options for ${q.title}` }), { icon: 'dots', aria: `Options for ${q.title}` });
   more.setAttribute('aria-haspopup', 'menu');
   const acts = [vote, more];
@@ -67,7 +67,7 @@ function draw() {
   $('#autoBox').hidden = !auto.length;
   $('#autoList').replaceChildren(...auto.map(q => row(q, [
     can('add') ? btn('icon', '', () => say('queue:keep', { id: q.id }, x => toast(`“${x.title}” is in the queue`)), { icon: 'plus', aria: `Keep ${q.title}` }) : null,
-    S.isCtl ? btn('icon', '', () => say('queue:remove', { id: q.id }), { icon: 'x', aria: `Not this one: ${q.title}` }) : null,
+    can('play') ? btn('icon', '', () => say('queue:remove', { id: q.id }), { icon: 'x', aria: `Not this one: ${q.title}` }) : null,
   ])));
   const past = r.history || [];
   $('#historyBox').hidden = !past.length;

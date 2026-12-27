@@ -61,10 +61,10 @@ function notice(m) {
   if (local.stopped === 'system') return { ...n('Your phone paused the sound.', btn('btn primary', 'Jump back in', goLive, { icon: 'repeat' })), jump: true };
   if (local.stopped) return n('Paused just for you.', btn('btn primary small', 'Join back in', goLive));
   if (local.remote) return n('This device is a remote. Sound comes from the others.', btn('btn small', 'Play here too', () => emit('listening:sound')));
-  if (failed()) return n(failMessage || 'This song can’t play here.', S.isCtl ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
+  if (failed()) return n(failMessage || 'This song can’t play here.', can('play') ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
   if (m.src === 'file' && !getFile(m.ref)) return n(`Getting this song from ${m.by || 'a friend'}… ${Math.round(fileProgress(m.ref) * 100)}%`);
-  if (!isPlaying() && !S.isCtl) return n('Paused by the host.');
-  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n(awayOn() ? 'YouTube stops when you switch apps. OneMeet plays other music until you’re back.' : 'YouTube stops when you switch apps or lock the phone. Songs and radio play on.', S.isCtl ? btn('btn small', 'Find one that plays on', () => emit('search:songs', m)) : null, btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
+  if (!isPlaying() && !can('play')) return n('The host paused the music.');
+  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n(awayOn() ? 'YouTube stops when you switch apps. Other music plays then.' : 'YouTube stops when you switch apps.', can('play') ? btn('btn small', 'Find one that plays on', () => emit('search:songs', m)) : null, btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
   return null;
 }
 function drawNotice(m) {
@@ -97,12 +97,12 @@ function draw() {
 
   const playing = isPlaying() && !local.stopped && !needsTap();
   setIcon($('#playBtn'), playing ? 'pause' : 'play');
-  $('#playBtn').setAttribute('aria-label', playing ? (S.isCtl ? 'Pause for everyone' : 'Pause just for me') : 'Play');
+  $('#playBtn').setAttribute('aria-label', playing ? (can('play') ? 'Pause for everyone' : 'Pause just for me') : 'Play');
   $('#playBtn').disabled = !m || (game && S.isCtl && !local.stopped);
   $('#prevBtn').disabled = !m || game;
-  $('#nextBtn').disabled = !m || game || (!S.isCtl && !can('skip'));
+  $('#nextBtn').disabled = !m || game || (!can('play') && !can('skip'));
   const votes = S.room.skip?.votes || 0;
-  $('#nextBtn').setAttribute('aria-label', S.isCtl ? 'Next song' : `Next: vote to skip${votes ? `, ${votes} of ${S.room.skip.needed}` : ''}`);
+  $('#nextBtn').setAttribute('aria-label', can('play') ? 'Next song' : `Next: vote to skip${votes ? `, ${votes} of ${S.room.skip.needed}` : ''}`);
   setText($('#skipVotes'), votes ? `${votes}/${S.room.skip.needed}` : '');
   const { repeat } = S.room.settings;
   $('#repeatBtn').setAttribute('aria-pressed', String(repeat !== 'off'));
@@ -146,7 +146,7 @@ document.addEventListener('visibilitychange', () => setTimeout(reportStatus, 400
 // ---------- buttons ----------
 $('#playBtn').onclick = pressPlay;
 $('#prevBtn').onclick = () => pressPrevious().then(reply);
-$('#nextBtn').onclick = async () => { const r = await pressNext(); if (!r?.ok) return reply(r); if (!S.isCtl) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); };
+$('#nextBtn').onclick = async () => { const r = await pressNext(); if (!r?.ok) return reply(r); if (!can('play')) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); };
 $('#repeatBtn').onclick = () => {
   const next = { off: 'all', all: 'one', one: 'off' }[S.room.settings.repeat];
   ask('room:settings', { repeat: next }).then(r => (r.ok ? toast({ off: 'Repeat is off', all: 'Repeating the whole queue', one: 'Repeating this song' }[next]) : reply(r)));
@@ -167,7 +167,7 @@ let grip = null;
 wall.addEventListener('pointerdown', e => {
   if (!e.isPrimary) return;
   grip = { x: e.clientX, by: 0, w: wall.clientWidth, peel: null };
-  const next = S.isCtl && [...S.room.queue, ...S.room.auto].find(q => q.id !== nowPlaying()?.id);
+  const next = can('play') && [...S.room.queue, ...S.room.auto].find(q => q.id !== nowPlaying()?.id);
   if (next) grip.peel = peel(next);
   wall.setPointerCapture(e.pointerId);
 });
@@ -178,9 +178,9 @@ const letGo = async e => {
   grip = null;
   if (e.type !== 'pointerup' || Math.abs(by) < 9) { p?.back(); if (e.type === 'pointerup') wall.dataset.swiped = ''; return; }
   wall.dataset.swiped = '1'; // the click that follows is no tap
-  if (by < -w * 0.22) { const r = await pressNext(); if (!r?.ok) { p?.back(); return reply(r); } if (!S.isCtl) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); return; }
+  if (by < -w * 0.22) { const r = await pressNext(); if (!r?.ok) { p?.back(); return reply(r); } if (!can('play')) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); return; }
   p?.back();
-  if (by > w * 0.22 && S.isCtl) pressPrevious().then(reply);
+  if (by > w * 0.22 && can('play')) pressPrevious().then(reply);
 };
 wall.addEventListener('pointerup', letGo);
 wall.addEventListener('pointercancel', letGo);
@@ -188,4 +188,4 @@ wall.addEventListener('click', () => { if (wall.dataset.swiped) { wall.dataset.s
 let tip;
 /** A line under the big screen that goes by itself. */
 function hint(text, ms = 4500) { setText($('#wallTip'), text); $('#wallTip').classList.add('on'); clearTimeout(tip); tip = setTimeout(() => $('#wallTip').classList.remove('on'), ms); }
-on('room:entered', () => { if (store.get('jam:swipehint') === '1') return; setTimeout(() => { if (S.isCtl && !wall.hidden && nowPlaying() && wall.offsetParent) { store.set('jam:swipehint', '1'); hint('Swipe the big screen for the next song'); } }, 6000); });
+on('room:entered', () => { if (store.get('jam:swipehint') === '1') return; setTimeout(() => { if (can('play') && !wall.hidden && nowPlaying() && wall.offsetParent) { store.set('jam:swipehint', '1'); hint('Swipe the big screen for the next song'); } }, 6000); });

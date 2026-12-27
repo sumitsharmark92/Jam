@@ -26,6 +26,8 @@
 #likeBtn { width: 50px; height: 50px; margin-right: -.4rem; } #likeBtn .i { width: 29px; height: 29px; transition: transform .45s var(--ease); }
 #likeBtn[aria-pressed="true"] { color: #ff3b57; } #likeBtn[aria-pressed="true"] .i { fill: currentColor; transform: scale(1.12); }
 .notice { display: flex; align-items: center; gap: .7rem; min-height: 52px; padding: .35rem .45rem .35rem 1.1rem; border-radius: 26px; background: #1c1c22; box-shadow: var(--rim); font-size: var(--fs-sm); line-height: 1.3; font-weight: 600; } .notice .btn.small { min-height: 42px; }
+@media (max-width: 520px) { .notice:has(.btn + .btn) { flex-wrap: wrap; gap: .35rem .7rem; padding: .6rem .5rem .5rem; } .notice:has(.btn + .btn) > :first-child { flex: 1 0 100%; padding: 0 .6rem; } .notice:has(.btn + .btn) .btn { padding-inline: .9rem; } }
+@media (max-width: 520px) and (max-height: 600px) { .notice:has(.btn + .btn) { gap: .1rem; padding: .4rem .3rem .15rem; line-height: 1.2; } .notice:has(.btn + .btn) .btn { min-height: 40px; } }
 
 .controls { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
 .key { position: relative; flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .11); box-shadow: var(--rim); transition: transform .3s var(--ease), background .25s, color .25s, opacity .2s; }

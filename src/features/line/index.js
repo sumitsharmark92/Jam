@@ -3,7 +3,7 @@
 import './line.css';
 import { $, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S, gameRunning, people } from '../../core/state.js';
+import { S, can, gameRunning, people } from '../../core/state.js';
 import { reply, socket } from '../../core/socket.js';
 import { face } from '../../ui/faces.js';
 import { changed } from '../../utils/changed.js';
@@ -38,7 +38,7 @@ function draw() {
     setText($('#timeNow'), live ? 'Live' : fmt(Math.min(pos, dur || pos)));
   }
   setText($('#timeEnd'), live ? '' : dur ? fmt(dur) : '');
-  seek.disabled = !S.isCtl || live || !dur || gameRunning();
+  seek.disabled = !can('play') || live || !dur || gameRunning();
   seek.setAttribute('aria-valuetext', `${fmt(pos)} of ${fmt(dur)}`);
   drawSync(m);
 }

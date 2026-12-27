@@ -8,7 +8,7 @@ import { saveNow, startSaving } from './saving.js';
 import { bucket, windowLimit } from './limits.js';
 import { asking, connected, connections, visitor } from './visitors.js';
 import { log, count, gauge, safely, timing } from './log.js';
-import { rooms, net, hooks, canControl, exclusive, forget, gameOn, refresh } from './rooms/model.js';
+import { rooms, net, hooks, can, canControl, PERM_ERRORS, exclusive, forget, gameOn, refresh } from './rooms/model.js';
 import { arm } from './rooms/playback.js';
 import { ensureClock } from './rooms/game.js';
 import * as lifecycle from './rooms/lifecycle.js';
@@ -73,8 +73,9 @@ export function attachJam(io) {
 
     const presses = bucket(80 * config.limitScale, 10 * config.limitScale); // every action is news for the whole room, and nobody presses buttons faster
     /** A room action: takes the room's turn with its newest state, checks who's asking, runs the handler, answers once.
+     *  `control`: only for hosts. `perm`: for whoever has this permission in the room (see PERMS in rooms/model.js).
      *  `own`: the handler looks something up first, and calls exclusive() itself when it's ready to change the room. */
-    const on = (event, handler, { control = false, noGame = false, own = false } = {}) => socket.on(event, async (payload, cb) => {
+    const on = (event, handler, { control = false, perm = '', noGame = false, own = false } = {}) => socket.on(event, async (payload, cb) => {
       if (typeof payload === 'function') { cb = payload; payload = {}; }
       const t0 = performance.now(), p = payload && typeof payload === 'object' ? payload : {};
       if (presses()) { count('actions_refused'); return ctx.ack(cb)({ ok: false, error: 'That was very fast. Wait a few seconds and try again.' }); }
@@ -88,6 +89,7 @@ export function attachJam(io) {
           const user = ctx.me();
           if (!user) return reply(gone); // removed a moment ago, maybe by a host on another copy
           if (control && !canControl(r, user.clientId)) return reply({ ok: false, error: 'Only the host or a co-host can do that.' });
+          if (perm && !can(r, user.clientId, perm)) return reply({ ok: false, error: PERM_ERRORS[perm] });
           if (noGame && gameOn(r)) return reply({ ok: false, error: 'A game is running. End it first.' });
           await handler(r, p, reply, user);
         };

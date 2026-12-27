@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { until, wait } from '../helpers.mjs';
 
+const LAPTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 export const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
 const PATHS = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 
@@ -38,7 +39,7 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
       });
       if (!internet) await page.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
       await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: phone });
-      await page.send('Emulation.setUserAgentOverride', { userAgent: phone ? ANDROID : (await browser.send('Browser.getVersion')).userAgent.replace('Headless', '') });
+      await page.send('Emulation.setUserAgentOverride', { userAgent: phone ? ANDROID : LAPTOP });
       if (phone) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
       const set = (k, v) => (v ? `localStorage.getItem('${k}') || localStorage.setItem('${k}', ${JSON.stringify(v)});` : '');
       await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${set('jam:name', name)} ${set('jam:face', face)} } catch {} ${before}` });

@@ -202,7 +202,7 @@ Two people who add each other share a random key, kept in their browsers (and, w
      touch(room);                       // new version, saved for you
      broadcast(room, 'poll', 'meta');   // tell everyone, naming the slice that changed
      reply({ ok: true });
-   }, { control: true });               // hosts and co-hosts only
+   }, { control: true });               // hosts and co-hosts only. { perm: 'play' }: whoever may play music in this room
    ```
 
    Anything to be saved with the room also goes into `SAVED` in `server/rooms/model.js`.

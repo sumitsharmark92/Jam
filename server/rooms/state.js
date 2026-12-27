@@ -111,7 +111,7 @@ export function outsideView(room, people) {
   return {
     code: room.code, name: room.name, description: room.settings.description || '', theme: room.theme, people, host: room.hostName,
     now: m ? { title: m.title, author: m.author || '', art: openly(m.art), live: !!m.live, playing: room.playing } : null,
-    position: positionAt(room, Date.now()), pocket: room.settings.source === 'audio', plan: publicPlan(room, 12), onAir: !!room.show,
+    position: positionAt(room, Date.now()), pocket: room.settings.source === 'audio', plan: publicPlan(room, 12), onAir: !!room.show, play: room.settings.perms.play === 'everyone',
   };
 }
 

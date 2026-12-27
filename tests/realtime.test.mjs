@@ -96,10 +96,11 @@ describe('playback runs on the server', () => {
     await a.sees(x => x.media?.ref === 'fake2', 'the song');
     assert.equal(a.room.at, b.room.at);
   });
-  test('guests can’t control, hosts can: pause, play, seek', async () => {
+  test('where only hosts play: guests can’t control, hosts can: pause, play, seek', async () => {
     const a = who('Asha'), b = who('Bilal');
     const { state } = await a.create();
     await b.join(state.code);
+    await a.ask('room:settings', { perms: { play: 'hosts' } });
     await a.ask('song:add', { track: fake(0), mode: 'now' });
     for (const ev of ['player:pause', 'player:play', 'media:next', 'media:prev']) assert.equal((await b.ask(ev)).ok, false, ev);
     assert.equal((await b.ask('player:seek', { position: 3 })).ok, false);
@@ -187,6 +188,50 @@ describe('playback runs on the server', () => {
     assert.equal(b.room.media.ref, 'fake0');
     await c.ask('media:failed', { id });
     await b.sees(r => r.media.ref === 'fake1', 'the skip');
+  });
+  test('friends control the music too, until the host says otherwise', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const { state } = await a.create();
+    await b.join(state.code);
+    const heardA = [], heardB = [];
+    a.socket.on('player:by', x => heardA.push(`${x.name} ${x.did}`)); b.socket.on('player:by', x => heardB.push(`${x.name} ${x.did}`));
+    assert.ok((await b.ask('song:add', { tracks: [fake(0), fake(1), fake(2)], mode: 'now' })).started);
+    await a.sees(r => r.media?.ref === 'fake0' && r.playing, 'a friend’s song, right away');
+    assert.ok((await b.ask('player:pause')).ok); await a.sees(r => !r.playing, 'the pause');
+    assert.ok((await b.ask('player:play')).ok); await a.sees(r => r.playing, 'playing');
+    assert.ok((await b.ask('player:seek', { position: 9 })).ok); await a.sees(r => r.position >= 9, 'the jump');
+    assert.ok((await b.ask('media:next')).ok); await a.sees(r => r.media.ref === 'fake1', 'the next song');
+    assert.ok((await b.ask('media:prev')).ok); await a.sees(r => r.media.ref === 'fake0', 'the one before');
+    assert.ok((await b.ask('queue:play', { id: a.room.queue.find(q => q.ref === 'fake2').id })).ok); await a.sees(r => r.media.ref === 'fake2', 'the picked one');
+    assert.deepEqual([heardA, heardB], [['Bilal pause', 'Bilal next'], []], 'the others hear who it was');
+    // What only a host may do stays that way.
+    for (const [event, p] of [['room:settings', { locked: true }], ['queue:clear', {}], ['user:kick', { id: a.socket.id }], ['user:role', { id: b.socket.id, role: 'cohost' }]]) assert.equal((await b.ask(event, p)).ok, false, event);
+    // The host switches it off: a vote again, and a song goes into the queue.
+    await a.ask('room:settings', { perms: { play: 'hosts' } });
+    await b.sees(r => r.settings.perms.play === 'hosts', 'the rule');
+    for (const [event, p] of [['player:pause'], ['player:play'], ['player:seek', { position: 1 }], ['media:next'], ['media:prev'], ['queue:play', { id: 1 }], ['queue:pin', { id: 1 }]]) assert.equal((await b.ask(event, p)).error, 'Only the host can play, pause or change songs in this room.', event);
+    assert.equal((await b.ask('song:add', { track: fake(5), mode: 'now' })).started, false);
+    assert.ok((await a.ask('player:pause')).ok);
+  });
+  test('where strangers can walk in, the host keeps the music', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const { state } = await a.create();
+    await b.join(state.code);
+    await a.ask('song:add', { track: fake(0), mode: 'now' });
+    await a.ask('room:settings', { public: true });
+    await b.sees(r => r.settings.public && ['play', 'reorder', 'games'].every(k => r.settings.perms[k] === 'hosts') && r.settings.perms.add === 'everyone', 'the rules of an open room');
+    assert.equal((await b.ask('player:pause')).ok, false);
+    await a.ask('room:settings', { public: true, perms: { play: 'everyone' } }); // the host may still want it
+    assert.ok((await b.ask('player:pause')).ok);
+  });
+  test('a room where songs are approved first can’t be got round with “play now”', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    const { state } = await a.create();
+    await b.join(state.code);
+    await a.ask('song:add', { track: fake(0), mode: 'now' });
+    await a.ask('room:settings', { approval: true });
+    for (const mode of ['now', 'next']) assert.equal((await b.ask('song:add', { track: fake(mode === 'now' ? 1 : 2), mode })).pending, true);
+    await a.sees(r => r.pending.length === 2 && r.media.ref === 'fake0', 'both waiting');
   });
   test('vote to skip needs half the room', async () => {
     const a = who('Asha'), b = who('Bilal'), c = who('Chris'), d = who('Dev');
@@ -388,6 +433,7 @@ describe('the queue', () => {
     const a = who('Asha'), b = who('Bilal');
     const { state } = await a.create();
     await b.join(state.code);
+    await a.ask('room:settings', { perms: { play: 'hosts', reorder: 'hosts' } });
     await a.ask('song:add', { track: fake(0), mode: 'now' });
     await b.ask('song:add', { track: fake(1) });
     assert.equal((await b.ask('song:add', { track: fake(1) })).duplicate, true);
@@ -953,8 +999,10 @@ describe('guess the song', () => {
     const { state } = await a.create();
     await b.join(state.code);
     await a.ask('song:add', { track: fake(9), mode: 'now' });
+    await a.ask('room:settings', { perms: { games: 'hosts' } });
     assert.equal((await b.ask('game:start', { query: 'trending' })).ok, false);
-    assert.ok((await a.ask('game:start', { query: 'trending', rounds: 3, seconds: 10, mode: 'tap' })).ok);
+    await a.ask('room:settings', { perms: { games: 'everyone' } });
+    assert.ok((await b.ask('game:start', { query: 'trending', rounds: 3, seconds: 10, mode: 'tap' })).ok);
     await b.sees(r => r.game?.status === 'round' && r.media.hidden, 'round 1');
     assert.equal(b.room.game.choices.length, 4);
     assert.equal(b.room.game.correct, null);

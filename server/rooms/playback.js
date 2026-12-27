@@ -1,12 +1,12 @@
 // Playback. The server keeps the time: it starts songs, moves to the next one when a song ends, and
-// keeps going whatever happens to anyone's phone. Hosts give commands; nobody's device is the clock.
+// keeps going whatever happens to anyone's phone. People give commands; nobody's device is the clock.
 import * as store from '../store.js';
 import * as sources from '../sources/index.js';
 import { reportPlay } from '../sources/radio.js';
 import { clean } from '../text.js';
 import { log, count } from '../log.js';
 import { LEAD_NEW_MS, LEAD_RESUME_MS, endsAt, positionAt, project } from '../../shared/timeline.js';
-import { rooms, allUsers, canControl, can, exclusive, gameOn, hooks, newItemId, peopleIn, touch, PERM_ERRORS } from './model.js';
+import { net, rooms, allUsers, canControl, can, exclusive, gameOn, hooks, newItemId, peopleIn, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { groupPicks } from './taste.js';
 import * as saving from '../saving.js';
@@ -164,7 +164,9 @@ hooks.tastes = room => { topUp(room, { again: true }); };
 
 // ---------- commands ----------
 export function register(on) {
-  const host = { control: true, noGame: true };
+  const player = { perm: 'play', noGame: true };
+  /** Everybody else hears who it was: the music stopped, and it's nobody's phone that's broken. */
+  const tell = (r, user, did) => { if (r.users.size > 1 || store.enabled) net.io.to(r.code).except(user.id).emit('player:by', { name: user.name, pid: user.pid, did }); };
 
   on('player:play', async (r, p, reply) => {
     if (!r.media) return reply({ ok: false });
@@ -173,13 +175,13 @@ export function register(on) {
     if (r.media.duration && r.position >= r.media.duration - 0.5) r.position = 0;
     r.playing = true; r.parked = false; r.at = Date.now() + LEAD_RESUME_MS;
     touch(r); arm(r); broadcast(r, 'play', 'play'); topUp(r); reply({ ok: true });
-  }, host);
+  }, player);
 
-  on('player:pause', async (r, p, reply) => {
+  on('player:pause', async (r, p, reply, user) => {
     if (!r.media) return reply({ ok: false });
-    if (r.playing) { r.position = positionAt(r, Date.now()); r.playing = false; r.at = Date.now(); touch(r); arm(r); broadcast(r, 'pause', 'play'); }
+    if (r.playing) { tell(r, user, 'pause'); r.position = positionAt(r, Date.now()); r.playing = false; r.at = Date.now(); touch(r); arm(r); broadcast(r, 'pause', 'play'); }
     reply({ ok: true });
-  }, host);
+  }, player);
 
   on('player:seek', async (r, p, reply) => {
     const to = Number(p.position);
@@ -187,12 +189,17 @@ export function register(on) {
     r.position = Math.max(0, r.media.duration ? Math.min(to, r.media.duration - 1) : to);
     r.at = Date.now() + (r.playing ? LEAD_RESUME_MS : 0);
     touch(r); arm(r); broadcast(r, 'seek', 'play'); reply({ ok: true });
-  }, host);
+  }, player);
 
   on('media:next', async (r, p, reply, user) => {
     await haveNext(r);
-    await exclusive(r, () => reply(playNext(r, user.name) ? { ok: true } : { ok: false, error: 'The queue is empty. Add a song first.' }));
-  }, { ...host, own: true });
+    await exclusive(r, () => {
+      const last = !!r.media;
+      if (!playNext(r, user.name)) return reply({ ok: false, error: 'The queue is empty. Add a song first.' });
+      if (last) tell(r, user, 'next');
+      reply({ ok: true });
+    });
+  }, { ...player, own: true });
 
   on('media:prev', async (r, p, reply, user) => {
     // Like every player: early in a song go back one, otherwise restart it.
@@ -205,7 +212,7 @@ export function register(on) {
     if (!prev) return reply({ ok: false, error: 'No earlier song in this room yet.' });
     startMedia(r, { ...prev, id: newItemId(), votes: [], by: user.name, byPid: user.pid, auto: false }, user.name);
     reply({ ok: true });
-  }, host);
+  }, player);
 
   // Anyone can vote to skip; half the room skips the song.
   on('media:voteSkip', async (r, p, reply, user) => {

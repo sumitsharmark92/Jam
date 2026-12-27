@@ -54,6 +54,8 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | YouTube only when asked | Playlists don't go to YouTube by themselves; a pasted link plays at once | In version 7.1 |
 | No waiting | A tapped song plays while the free server wakes up; the room opens around it | In version 7.2 |
 | Your data, all of it | A page with every single thing that's saved, here and on the live server, each with a button to delete it | In version 7.3 |
+| Invite in any app | WhatsApp, Instagram, Telegram and others with one tap, right in the invite | In version 7.4 |
+| Everyone runs the music | Whoever comes in with the link can play, pause and change songs. The host can keep that to themselves; in open rooms it starts that way | In version 7.4 |
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |
 | Playing | Guess the Song, dance floor, planned parties, loud mode, jam without internet | Live |

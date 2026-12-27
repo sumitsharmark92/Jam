@@ -4,7 +4,7 @@
 import './bring.css';
 import { $, dialogSetup, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S } from '../../core/state.js';
+import { S, can } from '../../core/state.js';
 import { go } from '../../core/views.js';
 import { toast } from '../../ui/toast.js';
 import { looksLikeLink } from '../../utils/links.js';
@@ -82,7 +82,7 @@ function keep() {
   return on_;
 }
 $('#bringKeep').onclick = () => { const l = keep(); go('library'); toast(l.length === 1 ? `“${l[0].name}” is in your library` : `${l.length} playlists are in your library`); };
-$('#bringPlay').onclick = () => { const [l] = keep(); addSongs(l.songs.map(toFind), S.roomCode && !S.isCtl ? 'queue' : 'now'); };
+$('#bringPlay').onclick = () => { const [l] = keep(); addSongs(l.songs.map(toFind), S.roomCode && !can('play') ? 'queue' : 'now'); };
 $('#bringPick').onclick = () => $('#bringFile').click();
 $('#bringFile').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) take(files); };
 $('#bringRead').onclick = () => { const [l] = readText($('#bringText').value); if (!l.songs.length) return say('Write one song on each line, like this: Tum Hi Ho - Arijit Singh'); $('#bringText').value = ''; show([l], 'paste'); };

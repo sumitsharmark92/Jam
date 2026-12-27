@@ -11,15 +11,22 @@ import { tint } from '../../ui/art.js';
 import { toast } from '../../ui/toast.js';
 import { store } from '../../utils/storage.js';
 import { isIOS } from '../../utils/links.js';
-import { isPlaying, local, nowPlaying, setDelay, setRemote, setSleep, soundAgain, syncInfo } from '../../engine/index.js';
+import { isPlaying, local, nowPlaying, setDelay, setRemote, setSleep, soundAgain, stopForMe, syncInfo } from '../../engine/index.js';
 import { setTaste, tasteOn } from '../picks/index.js';
 import { openness, setFriendPrefs, showing } from '../friends/store.js';
 
 const dialog = dialogSetup($('#settingsDialog'));
-const NOTES = { private: 'Anyone who has the link or the code.', public: 'Listed under “Open rooms” on Home, so strangers can come in.', locked: 'Only people who’ve been in this room before.' };
+const NOTES = { private: 'Anyone who has the link or the code.', public: 'Listed under “Open rooms” on Home, so strangers can come in. The music stays with you, unless you change that below.', locked: 'Only people who’ve been in this room before.' };
 const privacy = () => $('input[name="privacy"]:checked')?.value || 'private';
 const showNote = () => setText($('#privacyNote'), NOTES[privacy()]);
-$$('input[name="privacy"]').forEach(r => r.addEventListener('change', showNote));
+// Friends may do everything with the music. Strangers may not, unless the host says so: these follow the choice until Save.
+let wasPublic = false;
+$$('input[name="privacy"]').forEach(r => r.addEventListener('change', () => {
+  showNote();
+  const strangers = privacy() === 'public';
+  if (strangers !== wasPublic) for (const k of ['play', 'reorder', 'games']) $(`[data-perm="${k}"]`).checked = !strangers;
+  wasPublic = strangers;
+}));
 
 const calm = v => document.body.classList.toggle('calm', v);
 calm(store.get('jam:calm') === '1');
@@ -53,6 +60,7 @@ function open() {
   $$('input[name="privacy"]').forEach(x => { x.checked = x.value === p; });
   $$('input[name="theme"]').forEach(x => { x.checked = x.value === r.theme; });
   showNote();
+  wasPublic = p === 'public';
   $('#setPocket').checked = r.settings.source === 'audio';
   $('#setAutoplay').checked = r.settings.autoplay;
   $('#setTurns').checked = r.settings.turns;
@@ -93,7 +101,9 @@ on('room:left', () => { if (dialog.open) dialog.close(); if (listen.open) listen
 const listen = dialogSetup($('#listenDialog'));
 $$('.ios-only').forEach(x => { x.hidden = !isIOS; });
 $$('.android-only').forEach(x => { x.hidden = !/Android/i.test(navigator.userAgent); });
+$('#pauseMe').onclick = () => { stopForMe('me'); listen.close(); };
 function drawListen() {
+  $('#pauseMe').disabled = !!local.stopped || local.remote || !isPlaying();
   const i = syncInfo(), m = nowPlaying();
   setText($('#listenSync'), local.remote ? 'This device is a remote.' : local.stopped ? 'Paused for you.' : !m || !isPlaying() ? 'Nothing is playing right now.' : m.live ? 'Live radio. Stations can differ by a few seconds between phones.' : `In step with the room, within ${Math.max(1, Math.abs(i.drift))} ms.${i.ready ? ' The next song is already on this device.' : ''}`);
   const v = local.sleepAfterSong ? 'song' : local.sleepAt ? 'time' : '0';

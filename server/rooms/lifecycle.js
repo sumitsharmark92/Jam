@@ -7,7 +7,7 @@ import { windowLimit } from '../limits.js';
 import { log, count, safely } from '../log.js';
 import { LEAD_RESUME_MS } from '../../shared/timeline.js';
 import {
-  rooms, net, PERMS, THEMES, EMPTY_KEEP_MS, agree, allUsers, canControl, defaultName, exclusive, forget, freshStats, gameOn, getRoom, moment, newCode, newRoom, peopleIn, refresh, roleOf, touch,
+  rooms, net, AMONG_FRIENDS, PERMS, THEMES, EMPTY_KEEP_MS, agree, allUsers, canControl, defaultName, exclusive, forget, freshStats, gameOn, getRoom, moment, newCode, newRoom, peopleIn, refresh, roleOf, touch,
 } from './model.js';
 import { HOST_GRACE_MS, broadcast, outsideView, systemMsg, wholeRoom } from './state.js';
 import { arm, makeItem, settle, topUp } from './playback.js';
@@ -333,12 +333,14 @@ function rebuild(code, user, s, party = null) {
 }
 
 export function applySettings(r, p) {
+  const opened = p.public === true && !r.settings.public;
   for (const k of ['locked', 'approval', 'public', 'autoplay', 'turns']) if (typeof p[k] === 'boolean') r.settings[k] = p[k];
   if (['any', 'audio'].includes(p.source)) r.settings.source = p.source;
   if (['off', 'one', 'all'].includes(p.repeat)) r.settings.repeat = p.repeat;
   if (p.description !== undefined) r.settings.description = decent(p.description, 140);
   if (p.capacity !== undefined) r.settings.capacity = Math.max(2, Math.min(config.maxPeople, Math.round(Number(p.capacity)) || 50));
   if (p.perms && typeof p.perms === 'object') for (const [k, allowed] of Object.entries(PERMS)) if (allowed.includes(p.perms[k])) r.settings.perms[k] = p.perms[k];
+  if (opened) for (const k of AMONG_FRIENDS) if (!p.perms?.[k]) r.settings.perms[k] = 'hosts';
 }
 
 export async function recapOf(room) {

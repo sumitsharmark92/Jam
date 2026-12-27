@@ -1,6 +1,6 @@
 // The lock screen and headset buttons (Media Session): title, cover, progress and working controls.
-//   Hosts:  the buttons control the room.
-//   Guests: pause and play are just for you; next is a vote to skip.
+//   Who may play music here (everyone, among friends): the buttons control the room.
+//   Everybody else: pause and play are just for you; next is a vote to skip.
 import { S, can } from '../core/state.js';
 import { isIOS } from '../utils/links.js';
 import { bestPicture } from '../utils/pictures.js';
@@ -13,20 +13,20 @@ export function onLockScreen(map) { actions = map; }
 const set = (name, fn) => { try { ms.setActionHandler(name, fn); } catch { /* this browser doesn't have that button */ } };
 let mode = '';
 function buttons(live) {
-  const next = S.isCtl || can('skip');
-  const now = `${S.isCtl}:${next}:${!!live}`;
+  const all = can('play'), next = all || can('skip');
+  const now = `${all}:${next}:${!!live}`;
   if (now === mode) return;
   mode = now;
   set('play', () => actions.play?.());
   set('pause', () => actions.pause?.());
   set('stop', () => actions.pause?.());
   set('nexttrack', next ? () => actions.next?.() : null);
-  set('previoustrack', S.isCtl ? () => actions.previous?.() : null);
-  set('seekto', S.isCtl && !live ? e => actions.seek?.(e.seekTime) : null);
+  set('previoustrack', all ? () => actions.previous?.() : null);
+  set('seekto', all && !live ? e => actions.seek?.(e.seekTime) : null);
   // On iPhones these two would take the place of next and previous.
   if (!isIOS) {
-    set('seekbackward', S.isCtl && !live ? e => actions.jump?.(-(e.seekOffset || 10)) : null);
-    set('seekforward', S.isCtl && !live ? e => actions.jump?.(e.seekOffset || 10) : null);
+    set('seekbackward', all && !live ? e => actions.jump?.(-(e.seekOffset || 10)) : null);
+    set('seekforward', all && !live ? e => actions.jump?.(e.seekOffset || 10) : null);
   }
 }
 

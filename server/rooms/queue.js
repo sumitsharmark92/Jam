@@ -77,7 +77,7 @@ function sortByVotes(room) {
 }
 
 export function register(on) {
-  // { track } or { tracks } or { url }, with mode: 'now' (hosts), 'next' (hosts) or 'queue'.
+  // { track } or { tracks } or { url }, with mode: 'now' or 'next' (whoever may play), or 'queue'.
   on('song:add', async (r, p, reply, user) => {
     const control = canControl(r, user.clientId);
     if (!can(r, user.clientId, 'add')) return reply({ ok: false, error: PERM_ERRORS.add });
@@ -110,9 +110,9 @@ export function register(on) {
         if (!tracks.length) return reply({ ok: false, error: 'Your own files can be played only in private rooms.' });
       }
 
-      const mode = control && ['now', 'next'].includes(p.mode) ? p.mode : 'queue';
+      const mode = ['now', 'next'].includes(p.mode) && can(r, user.clientId, 'play') && (control || !r.settings.approval) ? p.mode : 'queue';
       const mine = [...r.queue, ...r.pending].filter(q => q.byPid === user.pid).length;
-      const space = Math.min(MAX_QUEUE - r.queue.length - r.pending.length, control ? MAX_QUEUE : MAX_PER_PERSON - mine);
+      const space = Math.min(MAX_QUEUE - r.queue.length - r.pending.length, control || can(r, user.clientId, 'play') ? MAX_QUEUE : MAX_PER_PERSON - mine);
       const have = new Set([...r.queue, ...r.pending].map(q => q.key));
       if (r.media && mode !== 'now' && (r.playing || r.media.live)) have.add(r.media.key);
       const fresh = [];
@@ -181,7 +181,7 @@ export function register(on) {
     r.queue = [item, ...r.queue.filter(q => q !== item)];
     touch(r); broadcast(r, 'queue', 'queue');
     reply({ ok: true });
-  }, { control: true });
+  }, { perm: 'play' });
 
   // Play a song that's waiting (or an autoplay pick) right now.
   on('queue:play', async (r, p, reply, user) => {
@@ -191,7 +191,7 @@ export function register(on) {
     const [item] = list.splice(i, 1);
     startMedia(r, item, user.name);
     reply({ ok: true });
-  }, { control: true, noGame: true });
+  }, { perm: 'play', noGame: true });
 
   // Keep an autoplay pick: it moves into the queue under your name.
   on('queue:keep', async (r, p, reply, user) => {
@@ -205,7 +205,7 @@ export function register(on) {
   });
 
   on('queue:remove', async (r, p, reply, user) => {
-    const control = canControl(r, user.clientId);
+    const control = can(r, user.clientId, 'play');
     const item = [...r.queue, ...r.pending, ...(control ? r.auto : [])].find(q => q.id === p.id);
     if (!item) return reply({ ok: false });
     if (!control && item.byPid !== user.pid) return reply({ ok: false, error: 'You can remove only songs you added.' });

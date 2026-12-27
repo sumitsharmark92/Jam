@@ -3,7 +3,7 @@
 import './chat.css';
 import { $, btn, confirmDialog, el } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S } from '../../core/state.js';
+import { S, can } from '../../core/state.js';
 import { ask, reply, socket } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
 import { face, nameColor } from '../../ui/faces.js';
@@ -63,9 +63,9 @@ function build(m, { sending = false } = {}) {
   if (!sending) { const r = el('div', 'm-reacts'); drawReacts(r, m.reactions, m.id); d.append(r, tools(m, mine)); }
   return d;
 }
-/** The second a remark is about. Hosts can jump there. */
+/** The second a remark is about. Who may play music can jump there. */
 function pinTag(pin) {
-  const here = () => { const m = nowPlaying(); return S.isCtl && m && keyOf(m) === pin.key; };
+  const here = () => { const m = nowPlaying(); return can('play') && m && keyOf(m) === pin.key; };
   return btn('m-at num', fmt(pin.t), () => (here() ? seekTo(Math.max(0, pin.t - 2)).then(reply) : toast(`At ${fmt(pin.t)} of “${pin.title}”`)), { aria: `At ${fmt(pin.t)} of ${pin.title}` });
 }
 const react = (id, emoji) => ask('chat:react', { id, emoji }).then(reply);

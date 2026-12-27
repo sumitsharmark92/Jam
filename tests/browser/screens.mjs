@@ -153,7 +153,9 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await p.until(() => window.__jam.deck() === 'audio', 'the song again');
   await wait(400);
   // Two moments without music, each with one button that brings it back: my own pause, and a page that was refreshed.
-  await p.tap('#playBtn'); await p.until(() => !document.querySelector('#notice').hidden, 'my own pause'); await wait(300);
+  await p.run(() => document.querySelector('#syncBtn').click()); await wait(500);
+  await audit(p, `${size} listening on this device`, { phone });
+  await p.tap('#pauseMe'); await p.until(() => !document.querySelector('#notice').hidden, 'my own pause'); await wait(300);
   await audit(p, `${size} paused just for me`, { phone });
   if (w === 390 || w === 1440) await checkAxe(p, `${size} paused just for me`);
   await p.tap('#noticeActions button'); await p.until(() => !window.__jam.audio.paused, 'the music again');

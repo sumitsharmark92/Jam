@@ -14,9 +14,12 @@ export const hooks = {
   over: () => {},     // this room was ended on another server copy, and the news of it didn't get here
 };
 
-export const PERMS = { add: ['everyone', 'hosts'], skip: ['everyone', 'hosts'], reorder: ['hosts', 'everyone'], chat: ['everyone', 'hosts'], games: ['hosts', 'everyone'] };
-const DEFAULT_PERMS = { add: 'everyone', skip: 'everyone', reorder: 'hosts', chat: 'everyone', games: 'hosts' };
+export const PERMS = { play: ['everyone', 'hosts'], add: ['everyone', 'hosts'], skip: ['everyone', 'hosts'], reorder: ['everyone', 'hosts'], chat: ['everyone', 'hosts'], games: ['everyone', 'hosts'] };
+const DEFAULT_PERMS = { play: 'everyone', add: 'everyone', skip: 'everyone', reorder: 'everyone', chat: 'everyone', games: 'everyone' };
+/** Among friends everybody may do these. When strangers can walk in, they're the hosts', until a host says otherwise. */
+export const AMONG_FRIENDS = ['play', 'reorder', 'games'];
 export const PERM_ERRORS = {
+  play: 'Only the host can play, pause or change songs in this room.',
   add: 'Only the host can add songs in this room.', skip: 'Only the host can skip songs in this room.',
   reorder: 'Only the host can reorder the queue.', chat: 'Only the host can chat in this room right now.', games: 'Only the host can start games in this room.',
 };
@@ -86,6 +89,7 @@ function applySnapshot(room, s) {
   Object.assign(room, words, { clock });
   const base = defaultSettings();
   room.settings = { ...base, ...s.settings, perms: { ...base.perms, ...(s.settings?.perms || {}) } };
+  if (room.settings.public && !s.settings?.perms?.play) room.settings.perms.play = 'hosts'; // saved before 7.4.0
   room.stats = { ...freshStats(), ...s.stats };
   room.game = s.game ? { ...s.game, scores: new Map(s.game.scores || []) } : null;
   room.skipVotes = new Set(s.skipVotes || []);

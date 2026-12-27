@@ -38,7 +38,7 @@ input.onchange = async () => {
   }
   const ref = await songId(file);
   useCopy(ref, file);
-  if (await addSongs({ src: 'copy', ref, title: filmTitle(file.name), duration }, S.isCtl ? 'now' : 'queue')) dialog.close();
+  if (await addSongs({ src: 'copy', ref, title: filmTitle(file.name), duration }, can('play') ? 'now' : 'queue')) dialog.close();
 };
 
 // ---------- on the stage ----------

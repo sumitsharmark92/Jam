@@ -69,8 +69,9 @@ function draw() {
   setText($('#roomName'), r.name);
   setText($('#roomPeople'), n === 1 ? 'Just you so far' : `${n} ${waiting() ? 'here' : 'listening'}`);
   document.body.classList.toggle('is-host', S.isCtl);
-  // Parts marked for hosts, guests or the owner in any feature's HTML.
+  // Parts marked for hosts, for whoever may play music, for guests or the owner in any feature's HTML.
   $$('.host-only').forEach(b => { b.hidden = !S.isCtl; });
+  $$('.player-only').forEach(b => { b.hidden = !can('play'); });
   $$('.guest-only').forEach(b => { b.hidden = S.isCtl; });
   $$('.owner-only').forEach(b => { b.hidden = S.role !== 'owner'; });
   recolor();
@@ -206,6 +207,8 @@ socket.on('disconnect', reason => {
 });
 window.addEventListener('online', () => { if (!socket.connected) socket.connect(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !socket.connected) socket.connect(); });
+// Everyone may touch the music, so the others hear who it was.
+socket.on('player:by', ({ name, did } = {}) => { if (S.room && name) toast(did === 'pause' ? `${name} paused the music` : `${name} went to the next song`); });
 socket.on('hello', ({ version }) => {
   if (version && version !== __VERSION__) toast('OneMeet has been updated.', { action: { label: 'Refresh', run: () => location.reload() }, ms: 15000 });
 });

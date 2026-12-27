@@ -92,7 +92,7 @@ async function openInvite(c) {
     partyHost = r.host;
     setText($('#joinHost'), r.host ? `${r.host} invited you to` : 'You’re invited to');
     if (guest) setText($('#joinLine'), 'Add songs and vote. The music comes from the speaker there, not from your phone.');
-    else setText($('#joinLine'), [r.description, r.now ? `${r.now.playing ? 'Playing' : 'Paused on'} ${r.now.title}${r.now.author ? ` by ${r.now.author}` : ''}.` : 'No music yet.', r.people ? `${r.people} ${r.people === 1 ? 'person is' : 'people are'} listening.` : 'Nobody’s here right now.'].filter(Boolean).join(' '));
+    else setText($('#joinLine'), [r.description, r.now ? `${r.now.playing ? 'Playing' : 'Paused on'} ${r.now.title}${r.now.author ? ` by ${r.now.author}` : ''}.` : 'No music yet.', r.people ? `${r.people} ${r.people === 1 ? 'person is' : 'people are'} listening.` : 'Nobody’s here right now.', r.play && 'You can play, pause and change songs there too.'].filter(Boolean).join(' '));
     if (r.plan && !r.plan.started) { drawParty(r.plan, r); syncClock(3); } else if (r.full) problem('full');
   });
   if (socket.connected) return peek();

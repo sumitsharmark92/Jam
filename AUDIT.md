@@ -1,8 +1,27 @@
 # What was tested
 
-Version 7.3.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 7.4.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 7.4.0: send the link in any app, and friends run the music too
+
+| What happens | Result |
+|---|---|
+| *Invite* | a row of apps: WhatsApp, Instagram, Telegram, Messages, Email, and *More* for the phone's own share sheet. Each opens with the words and the link, and there you pick who gets it |
+| Instagram | it takes no ready-made text from a website, so the link is copied, its messages open, and you paste |
+| A friend taps the link | any name, and they're in |
+| They press play, pause, next, back, move along the line, tap a song | it happens for everyone, and the others read who paused or skipped |
+| *Sound*, *Pause just for me* | only this phone is quiet |
+| An open room, where strangers can come in | the music stays with the host, unless they switch it on |
+| *Room settings*, *Play, pause and change songs* off | only hosts, and a vote to skip for the others, as before |
+| Songs are approved first | "Play now" from a friend waits for a yes as well |
+
+Still only for hosts: room settings, removing or muting people, ending the room, radio shows, loud mode, emptying the queue.
+
+Found on the way and fixed: a paused YouTube video often didn't start again when clicked, because the page stopped it while it was still loading; a phone that leaves the page stops its video, and that can no longer pause the room; pausing and playing on a phone now always opens the sound anew, which helps when earbuds went quiet; on a small phone the hint beside a YouTube video filled the page and pushed the play button out of sight (online for hosts since 6.2.0), now it's small; the laptops in the browser tests said they were Android phones.
+
+**Not tested:** whether WhatsApp, Instagram, Telegram and the others really open on a real phone. The addresses are the official ones of [WhatsApp](https://faq.whatsapp.com/5913398998672934/) and [Telegram](https://core.telegram.org/widgets/share). Instagram publishes none for its messages, so the ones used here are commonly known ones, and that's why the link is copied as well.
 
 ## The owner's logo
 
@@ -261,7 +280,7 @@ Earlier visits, with version 4, also found mistakes that no test at home had sho
 | Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
 | Whole app | 192 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
 | Whole app, server 0.24 s away | 192 | the same, as if the server were on another continent |
-| Screens | 1175 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, readable text, accessibility (axe) |
+| Screens | 1462 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, readable text, accessibility (axe) |
 
 GitHub repeats them on every push, except the one with the far server.
 
