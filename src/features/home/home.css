@@ -117,3 +117,17 @@
 @media (hover: hover) { .thing:hover > .i { transform: scale(1.14) rotate(-4deg); } }
 @media (min-width: 900px) { .things { --card: 200px; } .thing { height: 246px; } }
 @media (max-width: 899px) { .home:has(#nameFirst[hidden]) #heroText { display: none; } #heroChange { margin-top: .1rem; } }
+
+/* Laptop: the words, the way in below them, and the light behind both. Rows of one grid, so nothing can lie over anything, however
+   large the name or low the window is. */
+@media (min-width: 900px) {
+  .meet:not([hidden]) { display: contents; }
+  .home:has(#hero:not([hidden])) { grid-template-rows: auto auto; row-gap: 0; }
+  .home:has(#hero:not([hidden])) > :not(.home-top, .meet, .start) { margin-top: 2.2rem; }
+  .meet .lights { position: relative; inset: auto; left: auto; grid-column: 1 / -1; grid-row: 1 / span 2; --lh: clamp(560px, 76dvh, 720px); min-height: var(--lh); margin: -1.8rem calc(-1 * var(--gutter)) 0 40%; container-type: normal; overflow: hidden; overflow: clip; } /* (measured by its own height: Chrome counts 0 for a container whose parent has no box) */
+  .meet .lights > i { width: min(100%, calc(var(--lh) * .86)); margin-left: 0; translate: -50% 0; } .meet .you { width: clamp(180px, calc(var(--lh) * .34), 240px); } .meet .others img { width: clamp(120px, calc(var(--lh) * .23), 165px); }
+  .meet .meet-text { position: relative; z-index: 1; grid-column: 1 / -1; grid-row: 1; justify-self: start; width: 60%; max-width: none; padding-top: clamp(1rem, 7dvh, 4.5rem); padding-bottom: 1.6rem; text-align: left; }
+  .home:has(#nameFirst[hidden]) #heroText { display: none; }
+  .home:has(#hero:not([hidden])) .start { grid-row: 2; align-self: start; padding-bottom: 1.4rem; }
+}
+@media (min-width: 900px) { .start .pocket { max-width: 420px; } }

@@ -102,6 +102,18 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await wait(900);
   await audit(p, `${size} home first`, { phone });
   if (w === 390 || w === 1440) await checkAxe(p, `${size} home`);
+  // Nothing on Home lies over anything else: with no name, one that's being typed, and one that's known, short and long.
+  const apart = async what => {
+    const over = await p.run(() => {
+      const list = ['#heroTitle', '#heroText', '#heroChange', '#nameFirst', '#lightPick', '#startBtn', '#codeForm', '#start .pocket', '#planBtn', '#offlineBtn'].map(s => [s, document.querySelector(s)]).filter(([, e]) => e?.offsetParent).map(([s, e]) => [s, e.getBoundingClientRect()]);
+      return list.flatMap(([a, r], i) => list.slice(i + 1).filter(([, q]) => r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1).map(([b]) => `${a} and ${b}`));
+    });
+    check(!over.length, `${size} home, nothing lies over anything, ${what}`, over.join('; '));
+  };
+  await apart('no name');
+  for (const name of ['Sumit', 'Venkataraghavan Subramaniam']) { await p.run(v => { const i = document.querySelector('#nameInput'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, name.slice(0, 24)); await wait(250); await apart(`typing ${name}`); }
+  await p.run(() => { localStorage.setItem('jam:name', 'Sumit'); }); await p.open(BASE); await wait(700); await apart('a name that’s known');
+  await p.run(() => { localStorage.removeItem('jam:name'); }); await p.open(BASE); await wait(500);
   await p.run(() => document.querySelector('#navMe').click()); await wait(500);
   await audit(p, `${size} you`, { phone });
   await p.run(() => document.querySelector('#dataBtn').click()); await p.until(() => document.querySelectorAll('.data-row').length > 8, 'what is saved'); await wait(900);

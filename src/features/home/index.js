@@ -205,10 +205,10 @@ matchMedia('(min-width: 900px)').addEventListener('change', drawBill);
 const self = () => ({ face: S.myFace, pid: S.myPid, name: S.myName });
 /** As large as the place allows, whatever the name and the script. */
 function fitName() {
-  const sign = $('.neon', $('#heroTitle')), wide = matchMedia('(min-width: 900px)').matches, room = $('#hero').clientWidth * (wide ? 0.54 : 1) - (wide ? 40 : 34);
+  const sign = $('.neon', $('#heroTitle')), wide = matchMedia('(min-width: 900px)').matches, room = $('#hero').hidden ? 0 : $('#homeView').clientWidth * (wide ? 0.5 : 1) - (wide ? 40 : 34);
   if (!sign || room < 100) return;
   sign.style.setProperty('--size', '100px');
-  const w = sign.scrollWidth || 1, most = wide ? 150 : Math.min(innerHeight * 0.115, 104);
+  const w = sign.scrollWidth || 1, most = wide ? Math.min(140, innerHeight * 0.17) : Math.min(innerHeight * 0.115, 104);
   sign.style.setProperty('--size', `${Math.floor(Math.max(18, Math.min(most, (room / w) * 100)))}px`);
 }
 addEventListener('resize', fitName);
