@@ -10,7 +10,9 @@ import { cover } from '../../ui/art.js';
 import { openMenu } from '../../ui/menu.js';
 import { toast } from '../../ui/toast.js';
 import { nowPlaying } from '../../engine/index.js';
-import { unknown } from '../songs/lookup.js';
+import { setVideosToo, unknown, videosToo } from '../songs/lookup.js';
+import { inSpotify } from '../songs/spotify.js';
+import { listInSpotify } from '../../utils/spotify.js';
 import { adoptFile, getFile, readFile } from '../../engine/files.js';
 import { addSongs, songList } from '../songs/index.js';
 import { saveSong, savedSongs, removeSong } from './files-db.js';
@@ -35,6 +37,20 @@ function playButtons(list) {
   if (!list.length) return null;
   const inRoom = S.roomCode && !S.isCtl;
   return el('div', 'lib-acts', btn('btn primary', inRoom ? 'Add all to queue' : 'Play', () => addSongs(list, inRoom ? 'queue' : 'now'), { icon: inRoom ? 'plus' : 'play' }), btn('btn', 'Shuffle', () => addSongs(shuffled(list), inRoom ? 'queue' : 'now'), { icon: 'shuffle' }));
+}
+/** A playlist from Spotify: the real one for yourself, or together with friends from what plays in the background here. */
+function spotifyButtons(p) {
+  const together = playButtons(p.items);
+  if (!together) return null;
+  together.firstChild.classList.remove('primary');
+  setText(together.firstChild.lastChild, S.roomCode && !S.isCtl ? 'Add all to queue' : 'Play together here');
+  const box = el('input'); box.type = 'checkbox'; box.id = 'listVideos'; box.checked = videosToo();
+  box.addEventListener('change', () => setVideosToo(box.checked));
+  return el('div', 'from-spotify',
+    btn('btn primary big', 'Play in Spotify', () => { inSpotify(listInSpotify(p)); if (!p.sp) toast(`Open “${p.name}” there. Connect Spotify again under “Bring your playlists”, and this button goes straight to it.`, { ms: 9000 }); }, { icon: 'play' }),
+    el('p', 'muted', 'The real songs, also with the phone locked. Only you hear them.'), together,
+    el('p', 'muted', 'Friends in the room hear these. OneMeet looks for each song on Audius, where music goes on in the background.'),
+    el('label', 'switch', el('b', null, 'Use YouTube for missing songs'), el('small', null, 'Plays the video. It stops when you leave OneMeet or lock the phone.'), box));
 }
 const empty = (title, text) => el('div', 'empty', el('b', null, title), el('p', null, text));
 
@@ -72,8 +88,8 @@ function draw() {
     body.querySelectorAll('.song').forEach((li, i) => li.querySelector('.acts').append(btn('icon', '', async () => { await removeSong(list[i].ref); await loadMine(); }, { icon: 'trash', aria: `Remove ${list[i].title} from this device’s list` })));
     return;
   }
-  const list = p ? p.items : lib[open], byName = p ? list.filter(unknown).length : 0;
-  body.replaceChildren(...[playButtons(list), byName ? el('p', 'muted', `${byName === list.length ? 'These songs are' : `${count(byName)} of these ${byName === 1 ? 'is' : 'are'}`} known by name only. OneMeet finds each one on Audius or YouTube when it’s about to play.`) : null, list.length ? songList(list, { playAll: true }) : empty('Nothing here yet', p ? 'Use the three dots on any song to add it to this playlist.' : open === 'liked' ? 'Tap the heart on a song to keep it here.' : 'Songs you hear show up here.'),
+  const list = p ? p.items : lib[open], byName = p ? list.filter(unknown).length : 0, spotify = p && (p.from === 'Spotify' || list.some(t => t.sp));
+  body.replaceChildren(...[spotify ? spotifyButtons(p) : playButtons(list), byName && !spotify ? el('p', 'muted', `${byName === list.length ? 'These songs are' : `${count(byName)} of these ${byName === 1 ? 'is' : 'are'}`} known by name only. OneMeet finds each one on Audius when it’s about to play.`) : null, list.length ? songList(list, { playAll: true }) : empty('Nothing here yet', p ? 'Use the three dots on any song to add it to this playlist.' : open === 'liked' ? 'Tap the heart on a song to keep it here.' : 'Songs you hear show up here.'),
     open === 'history' && list.length ? btn('btn quiet small', 'Clear this list', clearHistory) : null].filter(Boolean));
   if (p) body.querySelectorAll('.song').forEach((li, i) => {
     const b = btn('icon', '', () => openMenu(b, [

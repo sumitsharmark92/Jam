@@ -91,12 +91,12 @@ export async function searchHandler(req, res) {
   if (r.down.length === 3) return json(res, 502, { ok: false, error: 'Search isn’t available right now. Try again in a minute, or paste a link.' });
   json(res, 200, { ok: true, ...r, youtube: sources.status().youtube }, r.down.length ? 'no-store' : kind === 'videos' && r.videos.length ? LONG : 'public, s-maxage=600, stale-while-revalidate=3600');
 }
-/** /api/match?title=…&artist=…: one particular song, for a list somebody brought along. { track } or { track: null, why } */
+/** /api/match?title=…&artist=…(&bg=1: only what plays with the phone locked): one particular song, for a list somebody brought along. { track } or { track: null, why } */
 export async function matchHandler(req, res) {
   if (!allowSearch(visitor(req))) return json(res, 429, { ok: false, error: 'Too many requests. Wait a few seconds.' });
   const title = clean(query(req).get('title'), 160), artist = clean(query(req).get('artist'), 100);
   if (!title) return json(res, 400, { ok: false, error: 'Which song?' });
-  const r = await asking.run(visitor(req), () => sources.match({ title, artist }));
+  const r = await asking.run(visitor(req), () => sources.match({ title, artist, bg: query(req).get('bg') === '1' }));
   json(res, 200, { ok: true, ...r }, r.track ? LONG : 'no-store');
 }
 /** /api/browse?shelf=trending | desi | genre:lofi | mood:party | radio:hindi */

@@ -1,8 +1,22 @@
 # What was tested
 
-Version 7.0.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 7.1.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 7.1.0: Spotify playlists play in Spotify, YouTube only when asked
+
+| What happens | Result |
+|---|---|
+| *Play in Spotify* on a playlist or a song | opens it in Spotify's own app or page, and the room pauses for that person only |
+| *Play together here* | only songs that go on in the background; none goes to YouTube by itself |
+| A song that isn't on Audius | a choice: Spotify, its YouTube video, or nothing. Never another song in its place |
+| Somebody pastes a YouTube link | plays at once, if that takes nobody's song |
+| A link to a page with its own player (Vimeo, Facebook, X …) | a short word why, and the way to share the screen |
+
+Of 16 well-known songs, tried with the real Audius on this day, 7 had a match there.
+
+**Not tested:** Spotify's own app on a phone.
 
 ## New in 7.0.0: OneMeet, and everyone brings a light
 

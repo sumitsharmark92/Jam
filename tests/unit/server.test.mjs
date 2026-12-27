@@ -79,6 +79,10 @@ test('links are read without fetching them', () => {
   assert.ok(readLink('javascript:alert(1)').error);
   assert.ok(readLink('kesariya').error);
   assert.ok(readLink('https://open.spotify.com/track/abc').find);
+  for (const page of ['https://vimeo.com/76979871', 'https://www.facebook.com/watch?v=1', 'https://x.com/a/status/1/video/1']) assert.equal(readLink(page).page, 'share', page);
+  assert.equal(readLink('https://www.netflix.com/watch/1').page, 'locked');
+  assert.equal(readLink('https://player.vimeo.com/files/clip.mp4').track.type, 'video', 'a file is a file, wherever it lies');
+  assert.equal(readLink('https://notvimeo.com/clip.mp3').track.type, 'audio');
 });
 test('YouTube helpers', () => {
   assert.equal(isoToSeconds('PT1H2M3S'), 3723);

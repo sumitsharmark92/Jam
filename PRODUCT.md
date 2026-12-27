@@ -50,6 +50,8 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |
 | Music while YouTube can't play | Other songs on this phone until you're back from another app | Live |
 | Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | Live |
+| Play in Spotify | A playlist or song opens in Spotify's own app, for yourself, also in the background | In version 7.1 |
+| YouTube only when asked | Playlists don't go to YouTube by themselves; a pasted link plays at once | In version 7.1 |
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |
 | Playing | Guess the Song, dance floor, planned parties, loud mode, jam without internet | Live |

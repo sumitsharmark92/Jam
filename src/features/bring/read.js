@@ -3,8 +3,9 @@
 //   lists from export tools: .csv, .tsv, .m3u, .m3u8
 //   plain text, one song per line: "Tum Hi Ho - Arijit Singh"
 // Every reader gives playlists: [{ name, songs: [{ title, artist, duration? }] }], in the order they were in.
+import { spotifyId } from '../../utils/spotify.js';
 const tidy = (s, n = 200) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u2028-\u202e\ufeff]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const song = (title, artist, duration = 0) => { const t = tidy(title); return t ? { title: t, artist: tidy(artist, 100), ...(duration > 0 ? { duration: Math.round(duration) } : {}) } : null; };
+const song = (title, artist, duration = 0, uri = '') => { const t = tidy(title), sp = spotifyId(uri); return t ? { title: t, artist: tidy(artist, 100), ...(duration > 0 ? { duration: Math.round(duration) } : {}), ...(sp ? { sp } : {}) } : null; };
 const named = file => tidy(String(file || '').split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_+/g, ' '), 60) || 'My playlist';
 
 /** Spotify writes a song from your computer as spotify:local:Artist:Album:Title:Seconds. */
@@ -15,7 +16,7 @@ function local(uri) {
 }
 const fromSpotify = i => {
   const t = i?.track;
-  if (t) return song(t.trackName ?? t.name ?? t.track, t.artistName ?? t.artist ?? t.artists?.map?.(a => a.name).join(', '), (t.duration_ms || t.durationMs || 0) / 1000);
+  if (t) return song(t.trackName ?? t.name ?? t.track, t.artistName ?? t.artist ?? t.artists?.map?.(a => a.name).join(', '), (t.duration_ms || t.durationMs || 0) / 1000, t.trackUri ?? t.uri);
   return i?.localTrack ? local(i.localTrack.uri ?? i.localTrack) : null; // podcasts and audiobooks have no place in a room of songs
 };
 function readJson(text, file) {
@@ -23,7 +24,7 @@ function readJson(text, file) {
   try { j = JSON.parse(text); } catch { return []; }
   const out = [];
   for (const p of Array.isArray(j?.playlists) ? j.playlists : []) out.push({ name: tidy(p?.name, 60) || 'Playlist', songs: (Array.isArray(p?.items) ? p.items : Array.isArray(p?.tracks) ? p.tracks.map(track => ({ track })) : []).map(fromSpotify).filter(Boolean) });
-  if (Array.isArray(j?.tracks)) out.push({ name: 'Liked on Spotify', liked: true, songs: j.tracks.map(t => song(t?.track ?? t?.trackName ?? t?.name, t?.artist ?? t?.artistName)).filter(Boolean) });
+  if (Array.isArray(j?.tracks)) out.push({ name: 'Liked on Spotify', liked: true, songs: j.tracks.map(t => song(t?.track ?? t?.trackName ?? t?.name, t?.artist ?? t?.artistName, 0, t?.uri ?? t?.trackUri)).filter(Boolean) });
   else if (Array.isArray(j) || Array.isArray(j?.items)) out.push({ name: named(file), songs: (Array.isArray(j) ? j : j.items).map(i => (i?.track ? fromSpotify(i) : song(i?.title ?? i?.name ?? i?.trackName, i?.artist ?? i?.artistName ?? i?.author))).filter(Boolean) });
   return out;
 }
@@ -87,6 +88,6 @@ export function readList(text, file = '') {
 export const holdsLists = name => /(^|\/)(playlist\d*|yourlibrary)\.json$/i.test(name);
 
 /** Songs that can be looked up later. Their ref is what they're called, so the same song in two playlists is one song. */
-export function toFind({ title, artist, duration = 0 }) {
-  return { src: 'find', ref: `${title}~${artist}`.toLowerCase().slice(0, 240), title, author: artist, duration, art: '' };
+export function toFind({ title, artist, duration = 0, sp = '' }) {
+  return { src: 'find', ref: `${title}~${artist}`.toLowerCase().slice(0, 240), title, author: artist, duration, art: '', ...(sp ? { sp } : {}) };
 }

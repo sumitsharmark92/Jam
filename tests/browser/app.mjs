@@ -457,9 +457,9 @@ await section('YouTube right in the search', async () => {
 
 await section('Playlists from Spotify', async () => {
   const p = await join('Asha', { phone: true });
-  const track = (trackName, artistName) => ({ track: { trackName, artistName, albumName: 'x', trackUri: 'spotify:track:0' }, episode: null, localTrack: null });
+  const track = (trackName, artistName) => ({ track: { trackName, artistName, albumName: 'x', trackUri: 'spotify:track:4cOdK2wGLETKBW3PvgPWqT' }, episode: null, localTrack: null });
   const lists = { playlists: [
-    { name: 'Road trip 🚗', items: [track('Night Bus Home', 'Kavi Rao'), track('A Song Nobody Has', 'No One'), track('Marigold', 'The Terrace'), track('Paper Kites', 'Anaya Sen')] },
+    { name: 'Road trip 🚗', items: [track('Night Bus Home', 'Kavi Rao'), track('A Song Nobody Has', 'No One'), track('Pasoori', 'Test Channel'), track('Marigold', 'The Terrace'), track('Paper Kites', 'Anaya Sen')] },
     { name: 'हिन्दी गाने', items: [track('Tum Hi Ho', 'Arijit Singh')] },
   ] };
   const drop = J((name, text) => { const dt = new DataTransfer(); dt.items.add(new File([text], name, { type: 'application/json' })); for (const type of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })); });
@@ -469,19 +469,49 @@ await section('Playlists from Spotify', async () => {
   check((await p.run(J(() => [...document.querySelectorAll('#bringLists b')].map(b => b.textContent).join('|')))) === 'Road trip 🚗|हिन्दी गाने', 'a file dropped anywhere shows its playlists, with their own names');
   await p.tap('#bringKeep');
   await p.until(J(() => document.body.dataset.view === 'library' && document.querySelector('#libBody').innerText.includes('Road trip 🚗')), 'the library');
-  check((await p.text('#libBody')).includes('4 songs, from Spotify'), 'they’re in the library just as they were');
+  check((await p.text('#libBody')).includes('5 songs, from Spotify'), 'they’re in the library just as they were');
   await p.run(J(() => [...document.querySelectorAll('.lib-item')].find(x => x.textContent.includes('Road trip')).querySelector('.hit').click()));
-  check((await p.run(J(() => [...document.querySelectorAll('#libBody .song b')].map(b => b.textContent).join('|')))) === 'Night Bus Home|A Song Nobody Has|Marigold|Paper Kites', 'every song, in its order');
-  await p.tap('#libBody .lib-acts .btn.primary');
+  check((await p.run(J(() => [...document.querySelectorAll('#libBody .song b')].map(b => b.textContent).join('|')))) === 'Night Bus Home|A Song Nobody Has|Pasoori|Marigold|Paper Kites', 'every song, in its order');
+  await p.run(J(() => { window.opened = []; window.open = url => { window.opened.push(url); return null; }; }));
+  await p.tap('.from-spotify > .btn.primary');
+  check((await p.run(J(() => window.opened[0]))) === 'https://open.spotify.com/collection/playlists', '“Play in Spotify” opens Spotify itself');
+  await p.tap('#libBody .lib-acts .btn');
   await playing(p);
   check((await p.text('#nowTitle')) === 'Night Bus Home', 'Play starts a room with the first one, found on Audius');
   await p.until(J(() => window.__jam.S.room.queue.map(q => q.title).join('|') === 'Marigold|Paper Kites'), 'the others following');
-  check(true, 'the others follow by themselves; the one that nobody has is left out');
-  await p.until(J(() => { const l = JSON.parse(localStorage.getItem('jam:library')).playlists.find(x => x.name.startsWith('Road')); return l.items.length === 4 && l.items[0].src === 'audius' && Array.isArray(l.items[1]) && l.items[0].was; }), 'the found songs in the playlist');
+  check(await p.run(J(() => !window.__jam.S.room.queue.some(q => q.src === 'youtube'))), 'the others follow by themselves, and none of them goes to YouTube');
+  await p.until(J(() => document.querySelector('#toast').textContent.includes('aren’t on Audius')), 'word about the others');
+  check((await p.text('#toast')).includes('2 songs of that list') && (await p.text('#toast')).includes('Play their videos'), 'it says which ones are missing, and offers their videos', await p.text('#toast'));
+  // Tapping one song means that song. It isn't on Audius, so there's a choice instead of another song.
+  const pick = (name, sel = '.hit') => p.run(new Function('return (' + ((n, s) => [...document.querySelectorAll('#libBody .song')].find(x => x.textContent.includes(n)).querySelector(s).click()).toString() + `)(${JSON.stringify(name)}, ${JSON.stringify(sel)})`));
+  await p.run(J(() => { window.__jam.go('library'); }));
+  await pick('Pasoori');
+  await p.until(J(() => document.querySelector('dialog.confirm')?.textContent.includes('isn’t on Audius')), 'the choice');
+  await p.run(J(() => [...document.querySelectorAll('dialog.confirm button')].find(b => b.textContent === 'Play in Spotify').click()));
+  await p.until(J(() => window.opened.length === 2), 'Spotify');
+  const there = await p.run(J(() => ({ url: window.opened[1], paused: window.__jam.audio.paused })));
+  check(there.url === 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT' && there.paused, 'one song goes to Spotify, and the room pauses just for me', there.url);
+  await pick('Pasoori');
+  await p.until(J(() => !!document.querySelector('dialog.confirm')), 'the choice again');
+  await p.run(J(() => [...document.querySelectorAll('dialog.confirm button')].find(b => b.textContent === 'Play the video').click()));
+  await p.until(J(() => window.__jam.S.room.media?.type === 'youtube' && window.__jam.S.room.media.title.includes('Pasoori')), 'the video');
+  check(true, 'or its YouTube video plays, because somebody asked for it');
+  await p.until(J(() => { const l = JSON.parse(localStorage.getItem('jam:library')).playlists.find(x => x.name.startsWith('Road')); return l.items.length === 5 && l.items[0].src === 'audius' && Array.isArray(l.items[1]) && l.items[0].was && l.items[0].sp; }), 'the found songs in the playlist');
   check(true, 'and the playlist remembers what was found');
   await p.run(J(() => { const dt = new DataTransfer(); dt.setData('text/uri-list', 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'); for (const type of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })); }));
   await p.until(J(() => document.querySelector('#bringDialog').open && document.querySelector('#bringHow').open), 'the explanation');
   check((await p.text('#bringNote')).includes('doesn’t let other apps'), 'a playlist’s link explains itself, and shows the way that works');
+});
+
+await section('A pasted link', async () => {
+  const p = await join('Asha', { phone: true });
+  const paste = url => p.run(new Function('return (' + (u => { const i = document.querySelector('#searchInput'); window.__jam.go('search'); i.value = u; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new ClipboardEvent('paste', { bubbles: true })); }).toString() + `)(${JSON.stringify(url)})`));
+  await paste('https://www.youtube.com/watch?v=FAKEVIDEO04');
+  await p.until(J(() => window.__jam.S.room?.media?.type === 'youtube'), 'the video');
+  check(true, 'a pasted YouTube link starts a room and plays, without another tap');
+  await paste('https://vimeo.com/76979871');
+  await p.until(J(() => document.querySelector('dialog.confirm')?.textContent.includes('Share my screen')), 'the way for other pages');
+  check(await p.run(J(() => window.__jam.S.room.media.type === 'youtube')), 'a page that plays only itself: the way is sharing the screen, and what plays goes on');
 });
 
 await section('A planned party', async () => {

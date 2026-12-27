@@ -33,16 +33,18 @@ export function score(found, want) {
 }
 const best = (list, want, least) => list.map((t, i) => ({ t, s: score(t, want) - i * 0.08 })).filter(x => x.s >= least).sort((a, b) => b.s - a.s)[0]?.t || null;
 
-/** The song, or why there is none: 'none' (looked everywhere), 'later' (no more searches today) or 'off' (YouTube isn't set up). */
+/** The song, or why there is none: 'none' (looked everywhere), 'later' (no more searches today) or 'off' (YouTube isn't set up).
+ *  `bg`: only what plays with the phone locked, so YouTube isn't asked. 'tube' then says that others may still have it. */
 export async function match(asked) {
   const want = { title: clean(asked.title, 160), artist: clean(asked.artist, 100) };
   const q = `${coreTitle(want.title)} ${mainArtist(want.artist)}`.trim();
   if (!words(want.title).length) return { track: null, why: 'none' };
-  if (config.fakeMusic) { const all = [...await fake.allSongs(), ...await fake.allVideos()]; const t = best(all, want, 4); return t ? { track: t } : { track: null, why: 'none' }; }
+  if (config.fakeMusic) { const all = [...await fake.allSongs(), ...(asked.bg ? [] : await fake.allVideos())]; const t = best(all, want, 4); return t ? { track: t } : { track: null, why: asked.bg ? 'tube' : 'none' }; }
   let down = false;
   const quiet = p => p.catch(e => { down = true; if (!e.busy) log.warn('match_failed', { message: e.message }); return []; });
   const own = best((await quiet(audius.search(q, 14))).filter(audius.trusted), want, 6.2); // title and artist both right
   if (own) return { track: own };
+  if (asked.bg) return { track: null, why: down ? 'later' : 'tube' };
   if (!youtube.enabled()) return { track: null, why: down ? 'later' : 'off' };
   down = false;
   const video = best(await quiet(youtube.search(q, 14, 0.9)), want, 3.4);

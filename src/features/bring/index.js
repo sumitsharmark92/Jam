@@ -64,7 +64,7 @@ function show(lists, where) {
     box.addEventListener('change', () => { l.on = box.checked; sum(); });
     return el('li', null, el('label', null, box, el('span', 'grow', el('b', 'cut', l.liked ? 'Liked songs' : l.name), el('span', 'cut', `${count(l.songs.length)}: ${names}`))));
   }));
-  setText($('#bringWhere'), 'OneMeet finds each song on Audius or YouTube when it’s about to play. Spotify’s own music only plays in Spotify.');
+  setText($('#bringWhere'), from === 'Spotify' ? 'On your own you hear the real songs in Spotify, also with the phone locked. In a room with friends, OneMeet looks for each song on Audius.' : 'OneMeet finds each song on Audius when it’s about to play.');
   sum();
 }
 function sum() {
@@ -77,7 +77,7 @@ function sum() {
 }
 function keep() {
   const on_ = found.filter(l => l.on);
-  bringPlaylists(on_.map(l => ({ name: l.name, liked: l.liked, items: l.songs.map(toFind) })), from);
+  bringPlaylists(on_.map(l => ({ name: l.name, liked: l.liked, sp: l.sp, items: l.songs.map(toFind) })), from);
   dialog.close();
   return on_;
 }

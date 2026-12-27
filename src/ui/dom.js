@@ -38,8 +38,8 @@ export function dialogSetup(d) {
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
   return d;
 }
-/** Yes or no, in our own words. Resolves true only for yes. */
-export function confirmDialog({ title, text = '', yes = 'Yes', no = 'Cancel', danger = false }) {
+/** Yes or no, in our own words. Resolves true only for yes. With `other`, a third way: then it can also resolve 'other'. */
+export function confirmDialog({ title, text = '', yes = 'Yes', no = 'Cancel', other = '', danger = false }) {
   return new Promise(done => {
     const d = el('dialog', 'confirm');
     d.setAttribute('aria-labelledby', 'confirmTitle');
@@ -47,7 +47,8 @@ export function confirmDialog({ title, text = '', yes = 'Yes', no = 'Cancel', da
     h.id = 'confirmTitle';
     let answer = false;
     const ok = btn(`btn ${danger ? 'danger' : 'primary'}`, yes, () => { answer = true; d.close(); });
-    d.append(el('div', 'dlg-head', h), el('div', 'dlg-body', text && el('p', 'muted', text), el('div', 'row', btn('btn quiet', no, () => d.close()), el('span', 'grow'), ok)));
+    d.append(el('div', 'dlg-head', h), el('div', 'dlg-body', text && el('p', 'muted', text), other ? el('div', 'choices', ok, btn('btn', other, () => { answer = 'other'; d.close(); }), btn('btn quiet', no, () => d.close()))
+      : el('div', 'row', btn('btn quiet', no, () => d.close()), el('span', 'grow'), ok)));
     d.addEventListener('close', () => { d.remove(); done(answer); });
     dialogSetup(d);
     document.body.append(d);

@@ -19,7 +19,7 @@ Listen together: the same song at the same second on every phone, even with the 
 - Thousands of radio stations through [Radio Browser](https://www.radio-browser.info), with Hindi, Punjabi, Tamil and more on the front page
 - Songs from your own phone, sent straight to your friends' phones in private rooms
 - YouTube videos, found right in the search (with the screen on, which is YouTube's rule), and direct links to audio or video files
-- **Your playlists from Spotify,** just as they are: choose or drop the file from Spotify's "Download your data", or any list of songs. OneMeet finds each song on Audius or YouTube when it's about to play
+- **Your playlists from Spotify,** just as they are. One tap plays them in Spotify itself, for you alone. With friends, OneMeet finds each song on Audius, and on YouTube if you want the videos
 
 **A room that runs itself:** votes move songs up, half the room can skip one, "take turns" mixes everyone's songs fairly, and autoplay carries on when the queue runs out. Hosts can add co-hosts, approve songs first, lock the room, mute or remove people.
 

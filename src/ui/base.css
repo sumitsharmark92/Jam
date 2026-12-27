@@ -143,6 +143,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--text); }
 
 /* A switch: a checkbox with its label and a line about what it does. */
+.choices { display: grid; gap: .5rem; } .choices .btn { min-height: 52px; }
 .switch { display: grid; grid-template-columns: 1fr auto; gap: .1rem 1rem; align-items: center; padding: .7rem 0; cursor: pointer; }
 .switch b { font-weight: 650; }
 .switch small { grid-column: 1; color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }

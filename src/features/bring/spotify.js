@@ -2,6 +2,7 @@
 // a secret this browser made up (PKCE) give a pass that can only read playlists. It's used once and forgotten; nothing about
 // it goes through our servers. Spotify lets an app like this one do it only for people its owner has put on a list.
 import { S } from '../../core/state.js';
+import { spotifyId } from '../../utils/spotify.js';
 import { store } from '../../utils/storage.js';
 
 const KEY = 'jam:spotify', ASKED = 15 * 60000, MOST_LISTS = 200, MOST_SONGS = 1000;
@@ -48,7 +49,7 @@ async function all(url, pass, most) {
   }
   return out.slice(0, most);
 }
-const songs = items => items.map(i => i?.item || i?.track).filter(t => t?.name && (t.type || 'track') === 'track').map(t => ({ title: t.name, artist: (t.artists || []).map(a => a.name).join(', '), duration: Math.round((t.duration_ms || 0) / 1000) }));
+const songs = items => items.map(i => i?.item || i?.track).filter(t => t?.name && (t.type || 'track') === 'track').map(t => ({ title: t.name, artist: (t.artists || []).map(a => a.name).join(', '), duration: Math.round((t.duration_ms || 0) / 1000), sp: spotifyId(t.uri) || spotifyId(t.external_urls?.spotify) }));
 
 /** Reads their playlists and liked songs. `tell` hears how far it is. Lists Spotify doesn't open are counted, not hidden. */
 export async function readSpotify({ code, verifier }, tell) {
@@ -61,7 +62,7 @@ export async function readSpotify({ code, verifier }, tell) {
   try { const liked = songs(await all(`${API}/me/tracks`, pass, MOST_SONGS)); if (liked.length) lists.push({ name: 'Liked on Spotify', liked: true, songs: liked }); } catch (e) { if (e.status !== 403) throw e; }
   for (const [i, p] of mine.filter(Boolean).entries()) {
     tell(`Reading playlist ${i + 1} of ${mine.length}…`);
-    try { const s = songs(await all(`${API}/playlists/${encodeURIComponent(p.id)}/items`, pass, MOST_SONGS)); if (s.length) lists.push({ name: String(p.name || 'Playlist').slice(0, 60), songs: s }); }
+    try { const s = songs(await all(`${API}/playlists/${encodeURIComponent(p.id)}/items`, pass, MOST_SONGS)); if (s.length) lists.push({ name: String(p.name || 'Playlist').slice(0, 60), sp: spotifyId(p.uri, 'playlist') || spotifyId(p.external_urls?.spotify, 'playlist'), songs: s }); }
     catch (e) { if (![403, 404].includes(e.status)) throw e; closed++; }
   }
   return { lists, closed };

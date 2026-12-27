@@ -1,7 +1,7 @@
 // Song rows and cards, and what happens when you tap one.
 //   Not in a room: starts one with that song. Alone: plays it now.
 //   With friends and music on: adds it to the queue, so nobody's song gets cut off.
-import { $, btn, el, icon } from '../../ui/dom.js';
+import { $, btn, confirmDialog, el, icon } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, alone, can, gameRunning, waiting } from '../../core/state.js';
 import { ask, reply } from '../../core/socket.js';
@@ -13,7 +13,9 @@ import { fmt } from '../../utils/format.js';
 import { forServer, keyOf, ownFile, playsLocked } from '../../utils/media.js';
 import { isPlaying, nowPlaying } from '../../engine/index.js';
 import { isLiked, library, toggleLike, addToPlaylist } from '../library/store.js';
-import { lookUp, unknown, whyNot } from './lookup.js';
+import { songInSpotify } from '../../utils/spotify.js';
+import { inSpotify } from './spotify.js';
+import { lookUp, setVideosToo, unknown, unsure, whyNot } from './lookup.js';
 
 const short = t => (t.length > 42 ? `${t.slice(0, 40)}…` : t);
 /** Sends up to 50 songs to the room. Covers of songs from this phone follow by themselves: all in one message would be too much. */
@@ -24,10 +26,10 @@ async function send(list, mode) {
   return r;
 }
 /** Adds songs. mode: 'now', 'next' or 'queue'. Resolves true when it worked. */
-export async function addSongs(songs, mode = 'queue') {
+export async function addSongs(songs, mode = 'queue', { this: exact = false } = {}) {
   const list = Array.isArray(songs) ? songs : [songs];
   if (!list.length) return false;
-  if (list.length > 50 || list.some(unknown)) return bringIn(list, mode);
+  if (list.length > 50 || list.some(unsure)) return bringIn(list, mode, exact || list.length === 1);
   if (!S.roomCode) { startRoomWith(list); return true; }
   const r = await send(list, mode);
   if (!r?.ok) { toast(r?.error || 'Couldn’t add that song.'); return false; }
@@ -47,21 +49,44 @@ export async function addSongs(songs, mode = 'queue') {
 // doesn't bury what friends add, and only songs somebody gets to hear are looked up.
 const AHEAD = 6;
 let feed = null; // { songs, code, missing }
-async function bringIn(list, mode) {
-  const rest = [...list], first = unknown(list[0]) || list.length === 1 ? list[0] : null;
+/** `exact`: somebody tapped the first one, so no other song may play in its place. */
+async function bringIn(list, mode, exact = false) {
+  const rest = [...list], first = unknown(list[0]) || list.length === 1 ? list[0] : null, left = [];
   if (first && unknown(first)) toast(`Looking for “${short(first.title)}”…`, { ms: 12000 });
   let track = null, why = '';
-  for (let tries = 0; rest.length && !track && tries < 6; tries++) { const r = await lookUp(rest.shift()); track = r.track; why ||= r.why; if (r.why && r.why !== 'none') break; }
+  for (let tries = 0; rest.length && !track && tries < (exact ? 1 : 25); tries++) {
+    const t = rest.shift(), r = await lookUp(t);
+    track = r.track; why ||= r.why;
+    if (r.why === 'tube') left.push(t); else if (r.why && r.why !== 'none') break;
+  }
+  if (!track && left.length) return elsewhere(list, left, mode);
   if (!track) { toast(`“${short(list[0].title)}” ${whyNot[why] || whyNot.none}.`, { ms: 7000 }); return false; }
   const start = async () => {
     const r = await send([track], mode);
     if (!r?.ok && !r?.duplicate) { toast(r?.error || 'Couldn’t add that song.'); return false; }
-    if (rest.length) { feed = { songs: rest, code: S.roomCode, missing: 0 }; toast(`${r.started ? 'Playing' : 'Added'} “${short(r.title || track.title)}”. ${rest.length === 1 ? 'One more follows' : `${rest.length} more follow`}.`); fill(); } else toast(r.started ? `Playing “${short(r.title)}”` : r.ok ? `Added “${short(r.title)}” to the queue` : r.error);
+    if (rest.length) { feed = { songs: rest, code: S.roomCode, missing: 0, left }; toast(`${r.started ? 'Playing' : 'Added'} “${short(r.title || track.title)}”. ${rest.length === 1 ? 'One more follows' : `${rest.length} more follow`}.`); fill(); } else toast(r.started ? `Playing “${short(r.title)}”` : r.ok ? `Added “${short(r.title)}” to the queue` : r.error);
     return true;
   };
   if (S.roomCode) return start();
   emit('room:create', { then: start });
   return true;
+}
+/** Nothing of it plays in the background here. Spotify has the real thing, for one person; YouTube has it for all, with the screen on. */
+async function elsewhere(list, left, mode) {
+  $('#toast').classList.remove('show');
+  const one = left.length === 1 || list.length === 1, t = left[0];
+  const say = await confirmDialog({
+    title: one ? `“${short(t.title)}” isn’t on Audius` : 'These songs aren’t on Audius',
+    text: one ? 'So it can’t play in the background here. Spotify plays the real song, also with the phone locked, but only for you. Its YouTube video plays for everyone in the room, with the screen on.'
+      : 'So they can’t play in the background here. Spotify plays the real songs, also with the phone locked, but only for you. Their YouTube videos play for everyone in the room, with the screen on.',
+    yes: 'Play in Spotify', other: one ? 'Play the video' : 'Play the videos',
+  });
+  if (say === true) return inSpotify(songInSpotify(t)), false;
+  if (say !== 'other') return false;
+  if (!one) { setVideosToo(true); emit('library:change'); return addSongs(list, mode); }
+  const { track, why } = await lookUp(t, { video: true });
+  if (!track) { toast(`“${short(t.title)}” ${whyNot[why] || whyNot.none}.`, { ms: 7000 }); return false; }
+  return addSongs({ ...track, was: undefined }, mode);
 }
 let filling = false;
 async function fill() {
@@ -71,14 +96,18 @@ async function fill() {
     while (feed && feed.code === S.roomCode && feed.songs.length && (S.room?.queue?.length || 0) < AHEAD) {
       const f = feed, t = f.songs[0], { track, why } = await lookUp(t);
       if (feed !== f || f.code !== S.roomCode) break;
-      if (!track && why !== 'none' && why !== 'off') { toast(`${why === 'later' ? 'YouTube’s free searches are used up for today' : 'No connection'}, so ${f.songs.length === 1 ? 'one song waits' : `${f.songs.length} songs wait`} in your playlist.`, { ms: 7000 }); feed = null; break; }
+      if (!track && !['none', 'off', 'tube'].includes(why)) { toast(`${why === 'later' ? 'YouTube’s free searches are used up for today' : 'No connection'}, so ${f.songs.length === 1 ? 'one song waits' : `${f.songs.length} songs wait`} in your playlist.`, { ms: 7000 }); feed = null; break; }
       f.songs.shift();
-      if (!track) { f.missing++; continue; }
+      if (!track) { if (why === 'tube') f.left.push(t); else f.missing++; continue; }
       const r = await send([track], 'queue');
       if (!r?.ok && !r?.duplicate) { if (!/up to|full/.test(r?.error || '')) feed = null; else f.songs.unshift(t); break; } // no room in the queue: later
       await new Promise(done => setTimeout(done, 250));
     }
-    if (feed && !feed.songs.length) { if (feed.missing) toast(feed.missing === 1 ? 'One song of that list couldn’t be found.' : `${feed.missing} songs of that list couldn’t be found.`, { ms: 6000 }); feed = null; }
+    if (feed && !feed.songs.length && feed.left.length) {
+      const { left } = feed;
+      toast(`${left.length === 1 ? 'One song' : `${left.length} songs`} of that list ${left.length === 1 ? 'isn’t' : 'aren’t'} on Audius.`, { ms: 9000, action: { label: left.length === 1 ? 'Play its video' : 'Play their videos', run: () => { setVideosToo(true); emit('library:change'); addSongs(left); } } });
+      feed = null;
+    } else if (feed && !feed.songs.length) { if (feed.missing) toast(feed.missing === 1 ? 'One song of that list couldn’t be found.' : `${feed.missing} songs of that list couldn’t be found.`, { ms: 6000 }); feed = null; }
   } finally { filling = false; }
 }
 on('render', () => { if (feed) { if (feed.code !== S.roomCode) feed = null; else if ((S.room?.queue?.length || 0) < AHEAD / 2) fill(); } });
@@ -92,10 +121,10 @@ function startRoomWith(list) {
 }
 /** A plain tap on a song. `rest` are the songs after it in the same list, queued behind it when it plays now. */
 export function tapSong(t, rest = []) {
-  if (!S.roomCode) return startRoomWith([t, ...rest]);
+  if (!S.roomCode) return [t, ...rest].some(unsure) ? addSongs([t, ...rest], 'now', { this: true }) : startRoomWith([t, ...rest]);
   if (waiting()) return addSongs(t, 'queue');
   const quiet = !isPlaying() || !nowPlaying();
-  if (S.isCtl && !gameRunning() && (alone() || quiet)) return addSongs([t, ...rest], 'now');
+  if (S.isCtl && !gameRunning() && (alone() || quiet)) return addSongs([t, ...rest], 'now', { this: true });
   return addSongs(t, 'queue');
 }
 
@@ -111,6 +140,7 @@ export function songMenu(anchor, t, extra = []) {
     !ownFile(t) && { label: 'Add to a new playlist', icon: 'plus', run: () => emit('playlist:new', t) },
     ...(extra.length ? ['-', ...extra] : []),
     unknown(t) && { label: 'Search for it', icon: 'search', run: () => emit('search:for', `${t.title} ${t.author || ''}`.trim()) },
+    (t.sp || unknown(t)) && { label: 'Play in Spotify', icon: 'link', run: () => inSpotify(songInSpotify(t)) },
     t.page && { label: 'Open the original', icon: 'link', run: () => window.open(t.page, '_blank', 'noopener') },
   ], { label: `Options for ${t.title}` });
 }

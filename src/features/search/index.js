@@ -2,9 +2,9 @@
 // Also takes links shared to OneMeet from other apps (installed on Android).
 // Listens: view:change, app:ready, search:for (words or a link)
 import './search.css';
-import { $, $$, btn, el, icon } from '../../ui/dom.js';
+import { $, $$, btn, confirmDialog, el, icon } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S } from '../../core/state.js';
+import { S, alone, gameRunning, waiting } from '../../core/state.js';
 import { ask } from '../../core/socket.js';
 import { currentView, go, phone } from '../../core/views.js';
 import { configReady } from '../../core/config.js';
@@ -157,6 +157,7 @@ async function sendLink(url, mode) {
   const send = async () => {
     const r = await ask('song:add', { url, mode });
     if (!r?.ok) {
+      if (r?.page === 'share') { if (await confirmDialog({ title: 'Watch it together', text: r.error, yes: 'Share my screen' })) { go('room'); emit('screen:press'); } return; }
       toast(r?.error || 'Couldn’t add that link.', { ms: 6000 });
       if (r?.find) { go('search'); input.value = r.find; run(r.find); }
       return;
@@ -177,6 +178,12 @@ input.addEventListener('input', () => {
   if (looksLikeLink(q)) return linkCard(q);
   if (q.length >= 3) timer = setTimeout(() => run(q, { typing: true }), 420); // search as you type, once you pause
 });
+// A pasted link plays right away when that takes nobody's song. Otherwise the card asks: now, or in the queue.
+input.addEventListener('paste', () => setTimeout(() => {
+  const q = input.value.trim();
+  if (!looksLikeLink(q) || roomCodeIn(q) || reelLink(q) || spotifyList(q)) return;
+  if (!S.roomCode || (S.isCtl && !waiting() && !gameRunning() && (alone() || !S.room.media))) sendLink(q, 'now');
+}));
 $('#searchForm').addEventListener('submit', e => { e.preventDefault(); run(input.value); if (phone.matches) input.blur(); });
 $('#searchClear').onclick = () => { input.value = ''; reset(); input.focus(); };
 $('#searchKinds').addEventListener('click', e => {

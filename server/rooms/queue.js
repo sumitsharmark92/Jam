@@ -46,7 +46,7 @@ async function trusted(p) {
 /** One pasted link: a song, a playlist, or something we can only search for. */
 async function fromLink(raw) {
   const link = sources.readLink(raw);
-  if (link.error) return { error: link.error };
+  if (link.error) return { error: link.error, page: link.page };
   if (link.track) return { tracks: [link.track] };
   if (link.lookup) { const t = await sources.track(...link.lookup).catch(e => (e.busy ? BUSY : null)); return t === BUSY ? { error: TOO_MANY } : t ? { tracks: [t] } : { error: 'Couldn’t open that link.' }; }
   if (link.audius) {
@@ -84,7 +84,7 @@ export function register(on) {
     let tracks, list = false, error = 'Couldn’t add that song.';
     if (p.url) {
       const res = await fromLink(p.url);
-      if (res.error) return reply({ ok: false, error: res.error, find: res.find || undefined });
+      if (res.error) return reply({ ok: false, error: res.error, find: res.find || undefined, page: res.page });
       ({ tracks, list = false } = res);
     } else {
       const asked = (Array.isArray(p.tracks) ? p.tracks : [p.track]).slice(0, 50);

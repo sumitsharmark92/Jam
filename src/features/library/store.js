@@ -13,9 +13,9 @@ import { toFind } from '../bring/read.js';
 import { toast } from '../../ui/toast.js';
 
 const KEY = 'jam:library';
-// Songs known only by name are kept as [title, artist, seconds]: a whole Spotify library is thousands of them.
-const short = t => (t.src === 'find' ? [t.title, t.author, ...(t.duration ? [t.duration] : [])] : t);
-const long = t => (Array.isArray(t) ? toFind({ title: String(t[0] || ''), artist: String(t[1] || ''), duration: Number(t[2]) || 0 }) : t);
+// Songs known only by name are kept as [title, artist, seconds, where they are in Spotify]: a whole Spotify library is thousands of them.
+const short = t => (t.src === 'find' ? [t.title, t.author, ...(t.duration || t.sp ? [t.duration || 0] : []), ...(t.sp ? [t.sp] : [])] : t);
+const long = t => (Array.isArray(t) ? toFind({ title: String(t[0] || ''), artist: String(t[1] || ''), duration: Number(t[2]) || 0, sp: String(t[3] || '') }) : t);
 const each = (l, how) => ({ ...l, liked: (l.liked || []).map(how), playlists: (l.playlists || []).map(p => ({ ...p, items: (p.items || []).map(how) })) });
 let lib = { history: [], at: 0, ...each(store.json(KEY, {}), long) };
 let likes = new Set(lib.liked.map(keyOf)), size = 1;
@@ -62,10 +62,10 @@ export function createPlaylist(name, items = []) {
  *  and the songs that have been found since stay found. Liked songs join the liked songs. */
 export function bringPlaylists(lists, from) {
   const made = [];
-  for (const { name, liked, items } of [...lists].reverse()) {
+  for (const { name, liked, items, sp } of [...lists].reverse()) {
     if (liked) { const have = new Set(lib.liked.map(t => keyOf(t)).concat(lib.liked.map(t => t.was || ''))); lib.liked = [...lib.liked, ...items.filter(t => !have.has(keyOf(t))).map(t => ({ ...slim(t), at: 1 }))].slice(0, 1000); continue; }
     const old = lib.playlists.find(p => p.from === from && p.name === name), found = new Map((old?.items || []).filter(t => t.was).map(t => [t.was, t]));
-    const p = { id: old?.id || newId(), name: name.slice(0, 60), at: Date.now(), from, items: items.slice(0, MOST_SONGS).map(t => found.get(keyOf(t)) || slim(t)) };
+    const p = { id: old?.id || newId(), name: name.slice(0, 60), at: Date.now(), from, ...(sp || old?.sp ? { sp: sp || old.sp } : {}), items: items.slice(0, MOST_SONGS).map(t => (found.has(keyOf(t)) ? { ...found.get(keyOf(t)), ...(t.sp ? { sp: t.sp } : {}) } : slim(t))) };
     lib.playlists = [p, ...lib.playlists.filter(x => x !== old)].slice(0, 200);
     made.unshift(p);
   }
@@ -75,7 +75,7 @@ export function bringPlaylists(lists, from) {
 /** A song known only by name was found. Everywhere it stands, it keeps its name and gets its music. */
 export function foundSong(key, track) {
   let n = 0;
-  const swap = t => { if (keyOf(t) !== key) return t; n++; return { ...slim(track), title: t.title, author: t.author || track.author || '', at: t.at, was: key }; };
+  const swap = t => { if (keyOf(t) !== key) return t; n++; return { ...slim(track), title: t.title, author: t.author || track.author || '', at: t.at, was: key, ...(t.sp ? { sp: t.sp } : {}) }; };
   lib.liked = lib.liked.map(swap);
   for (const p of lib.playlists) if (p.items.some(t => keyOf(t) === key)) p.items = p.items.map(swap);
   if (n) save();

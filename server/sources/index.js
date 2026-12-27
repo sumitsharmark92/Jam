@@ -162,14 +162,18 @@ export function readReel(raw) {
 }
 
 // ---------- pasted links ----------
-const FILE_VIDEO = /\.(mp4|m4v|webm|mov|ogv)$/i;
+const FILE_VIDEO = /\.(mp4|m4v|webm|mov|ogv|m3u8)$/i;
 function prettyFileName(name) {
   let base = name;
   try { base = decodeURIComponent(name); } catch { /* keep as is */ }
   base = base.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
   return base ? base[0].toUpperCase() + base.slice(1) : 'Audio link';
 }
-/** Reads what a link points at, without fetching it: { track }, { lookup: [src, ref] }, { list }, { find } or { error }. */
+// Pages with a player of their own. Only their own page plays them, so the way to watch together is showing the screen.
+const PAGES = [[/(^|\.)(vimeo\.com|dailymotion\.com|dai\.ly|facebook\.com|fb\.watch|x\.com|twitter\.com|tiktok\.com|twitch\.tv|reddit\.com|mxplayer\.in|bilibili\.com|ted\.com)$/, 'share'],
+  [/(^|\.)(netflix\.com|primevideo\.com|hotstar\.com|jiohotstar\.com|jiocinema\.com|sonyliv\.com|zee5\.com|disneyplus\.com|hulu\.com|max\.com)$/, 'locked']];
+/** Reads what a link points at, without fetching it: { track }, { lookup: [src, ref] }, { list }, { find } or { error }, with { page } when
+ *  it's another site's player: 'share' (it can be watched together by sharing the screen) or 'locked' (its picture turns black then). */
 export function readLink(raw) {
   let url;
   try { url = new URL(/^https?:\/\//i.test(String(raw).trim()) ? String(raw).trim() : `https://${String(raw).trim()}`); } catch { return { error: 'That doesn’t look like a link. Paste a full link, or search by name.' }; }
@@ -182,6 +186,8 @@ export function readLink(raw) {
   const host = url.hostname.replace(/^www\./, '');
   if (host === 'audius.co') return { audius: url.href };
   if (/^(open\.spotify\.com|music\.apple\.com|spotify\.link|gaana\.com|jiosaavn\.com|music\.amazon\.\w+)$/.test(host)) return { find: url.href, host };
+  const isFile = /\.(mp3|m4a|aac|ogg|opus|wav|flac|mp4|m4v|webm|mov|ogv|m3u8)$/i.test(url.pathname), page = !isFile && PAGES.find(([re]) => re.test(url.hostname))?.[1];
+  if (page) return { page, error: page === 'locked' ? 'Films and shows from there are locked by their makers: they can’t play here, and the picture turns black when a screen is shared.' : 'That page plays its videos only itself. Share your screen, and everyone in the room can watch it with you.' };
   // Any other link has to be the audio or video file itself.
   if (url.protocol === 'http:' && url.hostname !== 'localhost') url.protocol = 'https:';
   const file = url.pathname.split('/').filter(Boolean).pop() || url.hostname;
