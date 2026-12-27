@@ -1,5 +1,5 @@
 // Calls: whoever started a room can call back the people who were in their rooms before, with a real notification. You get such
-// calls only if you want them. Humtaal asks once, after you've been in somebody's room for a while, and there's a switch in Settings.
+// calls only if you want them. OneMeet asks once, after you've been in somebody's room for a while, and there's a switch in Settings.
 // Listens: room:entered, room:left, call:open (from the room's menu), settings:open
 import './call.css';
 import { $, btn, dialogSetup, el } from '../../ui/dom.js';
@@ -28,7 +28,7 @@ async function tell() {
   return (await ask('call:me', { sub: sub.toJSON(), clientId }))?.ok;
 }
 async function turnOn() {
-  if (!able()) { toast(isIOS && !isInstalled() ? 'On an iPhone, first add Humtaal to your Home Screen: Share, then “Add to Home Screen”.' : 'This browser can’t receive calls.', { ms: 7000 }); return false; }
+  if (!able()) { toast(isIOS && !isInstalled() ? 'On an iPhone, first add OneMeet to your Home Screen: Share, then “Add to Home Screen”.' : 'This browser can’t receive calls.', { ms: 7000 }); return false; }
   if (await Notification.requestPermission() !== 'granted') { toast('Notifications are blocked. Allow them in your browser’s site settings.', { ms: 6000 }); return false; }
   const ok = await tell().catch(() => false);
   if (ok) store.set('jam:calls', '1');

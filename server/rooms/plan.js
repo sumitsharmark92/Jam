@@ -124,8 +124,8 @@ function fold(line) {
 }
 export function calendarFile({ code, name, at, link, site }) {
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Humtaal//Party//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${code}-${stamp(at)}@${site}`, `DTSTAMP:${stamp(Date.now())}`,
-    `DTSTART:${stamp(at)}`, `DTEND:${stamp(at + 3 * 3600 * 1000)}`, `SUMMARY:${icsText(name)}`, `DESCRIPTION:${icsText(`Listen together on Humtaal: ${link}`)}`, `URL:${link}`,
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OneMeet//Party//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${code}-${stamp(at)}@${site}`, `DTSTAMP:${stamp(Date.now())}`,
+    `DTSTART:${stamp(at)}`, `DTEND:${stamp(at + 3 * 3600 * 1000)}`, `SUMMARY:${icsText(name)}`, `DESCRIPTION:${icsText(`Listen together on OneMeet: ${link}`)}`, `URL:${link}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(`${name} starts in 10 minutes`)}`, 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '',
   ].map(fold).join('\r\n');
 }

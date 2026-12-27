@@ -3,5 +3,5 @@ dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "Humtaal"
+rootProject.name = "OneMeet"
 include(":app")

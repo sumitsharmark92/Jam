@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { count, timing } from '../log.js';
 import { asking } from '../visitors.js';
 
-export const APP = 'Humtaal';
+export const APP = 'OneMeet';
 const UA = `${APP}/${config.version} (group listening web app)`;
 
 export async function fetchJson(url, { timeout = 6000, headers = {}, source = 'http' } = {}) {

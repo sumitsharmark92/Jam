@@ -52,10 +52,10 @@ function draw() {
       item({ name: 'Listened lately', line: lib.history.length ? count(lib.history.length) : 'Nothing yet', badge: 'clock', run: () => show('history') }),
     ], bring = el('div', 'bring-card', el('span', 'badge', icon('drop')), el('span', 'grow', el('b', null, 'Bring your playlists'), el('span', 'muted', 'From Spotify, just as they are, or from any list of songs')), btn('hit', '', () => emit('bring:open'), { aria: 'Bring your playlists' }));
     body.replaceChildren(
-      el('ul', 'lib-list', ...own),
+      el('ul', 'lib-list three', ...own),
       el('section', null, el('h2', null, 'Playlists'), bring, lib.playlists.length ? el('ul', 'lib-list', ...lib.playlists.map(x => item({
         name: x.name, line: `${count(x.items.length)}${x.from === 'Spotify' ? ', from Spotify' : ''}`, pic: quad(x), run: () => show(x.id),
-        more: [{ label: 'Rename', icon: 'edit', run: () => ask_(x) }, { label: 'Delete playlist', icon: 'trash', danger: true, run: async () => { if (await confirmDialog({ title: `Delete “${x.name}”?`, text: 'The songs stay in Humtaal; only the playlist goes.', yes: 'Delete playlist', danger: true })) deletePlaylist(x.id); } }],
+        more: [{ label: 'Rename', icon: 'edit', run: () => ask_(x) }, { label: 'Delete playlist', icon: 'trash', danger: true, run: async () => { if (await confirmDialog({ title: `Delete “${x.name}”?`, text: 'The songs stay in OneMeet; only the playlist goes.', yes: 'Delete playlist', danger: true })) deletePlaylist(x.id); } }],
       }))) : null),
       el('div', 'lib-acts', btn('btn', 'New playlist', () => ask_(), { icon: 'plus' })),
       signedIn() || (S.session && S.config.sync) ? el('p', 'muted', 'Kept in your account, on every device you sign in on.')
@@ -73,7 +73,7 @@ function draw() {
     return;
   }
   const list = p ? p.items : lib[open], byName = p ? list.filter(unknown).length : 0;
-  body.replaceChildren(...[playButtons(list), byName ? el('p', 'muted', `${byName === list.length ? 'These songs are' : `${count(byName)} of these ${byName === 1 ? 'is' : 'are'}`} known by name only. Humtaal finds each one on Audius or YouTube when it’s about to play.`) : null, list.length ? songList(list, { playAll: true }) : empty('Nothing here yet', p ? 'Use the three dots on any song to add it to this playlist.' : open === 'liked' ? 'Tap the heart on a song to keep it here.' : 'Songs you hear show up here.'),
+  body.replaceChildren(...[playButtons(list), byName ? el('p', 'muted', `${byName === list.length ? 'These songs are' : `${count(byName)} of these ${byName === 1 ? 'is' : 'are'}`} known by name only. OneMeet finds each one on Audius or YouTube when it’s about to play.`) : null, list.length ? songList(list, { playAll: true }) : empty('Nothing here yet', p ? 'Use the three dots on any song to add it to this playlist.' : open === 'liked' ? 'Tap the heart on a song to keep it here.' : 'Songs you hear show up here.'),
     open === 'history' && list.length ? btn('btn quiet small', 'Clear this list', clearHistory) : null].filter(Boolean));
   if (p) body.querySelectorAll('.song').forEach((li, i) => {
     const b = btn('icon', '', () => openMenu(b, [

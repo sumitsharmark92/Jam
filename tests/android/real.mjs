@@ -23,7 +23,7 @@ try {
   const { version } = await until(async () => { try { return await (await fetch(`${LIVE}/readyz`, { signal: AbortSignal.timeout(70000) })).json(); } catch { return null; } }, { what: 'the live server', timeout: 150000 });
   const knows = version.split('.').map(Number).reduce((n, x) => n * 100 + x, 0) >= 50200;
   await shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://screen?ticket=eyJpZCI6InNjcmVlbi0xMjM0NTY3ODkwIn0.abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'`);
-  await sees(knows ? /took too long/ : /^Can’t reach Humtaal\./, 'what the live server says', 45000);
+  await sees(knows ? /took too long/ : /^Can’t reach OneMeet\./, 'what the live server says', 45000);
   await picture(`${out}/real-answer.png`);
   check(true, knows ? 'the app reaches the real live server, which refuses a made-up ticket' : 'the live server online is an older one, and the app says it can’t reach it', version);
   await tap(/^Back to the room$|^Not now$/);

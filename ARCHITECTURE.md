@@ -1,4 +1,4 @@
-# How Humtaal works
+# How OneMeet works
 
 ## The one big idea
 
@@ -68,7 +68,7 @@ Shorts come from YouTube's search (one of the day's 100 searches brings 50, kept
 
 ## Calling people back
 
-`server/rooms/call.js` remembers for 90 days who was in a host's rooms, and which browsers may be called. A call goes out as Web Push: `server/push.js` encrypts it for that one browser and signs it with this site's key, and the browser's own service delivers it, also when Humtaal is closed. `src/sw.js` shows it. People turn calls on themselves, a host can't call the same person twice in half an hour, and blocked hosts can't call at all. Hosts see names and whether somebody can be called, never an address. The server only knocks at the known services of the browser makers.
+`server/rooms/call.js` remembers for 90 days who was in a host's rooms, and which browsers may be called. A call goes out as Web Push: `server/push.js` encrypts it for that one browser and signs it with this site's key, and the browser's own service delivers it, also when OneMeet is closed. `src/sw.js` shows it. People turn calls on themselves, a host can't call the same person twice in half an hour, and blocked hosts can't call at all. Hosts see names and whether somebody can be called, never an address. The server only knocks at the known services of the browser makers.
 
 ## Songs known only by name
 
@@ -117,7 +117,7 @@ When the screen locks, a phone goes back to the ordinary player, which may run i
 
 Android treats an open microphone as a phone call. Bluetooth earbuds have one link for music and one for calls, and while the call link is open the music link is parked. A song that was already playing stays on the parked link, so you'd hear your friends but no music.
 
-`src/utils/microphone.js` avoids the call. With Bluetooth earbuds it opens the phone's own microphone with echo cancelling off, and the music keeps its full sound. When earbuds come or go during a talk, it opens the microphone the other way. A phone decides where a sound goes when that sound starts, so afterwards voices, shared screens and music start again (`afterMicrophone()` in `src/engine/index.js`). Some browsers hide the names of microphones. If Humtaal can't tell whether there are earbuds, it starts the sounds again to be safe. The same happens when someone presses pause and play, or **Start the sound again**.
+`src/utils/microphone.js` avoids the call. With Bluetooth earbuds it opens the phone's own microphone with echo cancelling off, and the music keeps its full sound. When earbuds come or go during a talk, it opens the microphone the other way. A phone decides where a sound goes when that sound starts, so afterwards voices, shared screens and music start again (`afterMicrophone()` in `src/engine/index.js`). Some browsers hide the names of microphones. If OneMeet can't tell whether there are earbuds, it starts the sounds again to be safe. The same happens when someone presses pause and play, or **Start the sound again**.
 
 No test computer has earbuds. `tests/browser/pretend-phone.js` stands in for them. It follows Chrome's own rules for where each sound goes.
 

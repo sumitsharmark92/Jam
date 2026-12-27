@@ -139,7 +139,7 @@ function keepCode(c, { first = false, done = null } = {}) {
 $('#accCopy').onclick = async () => { try { await navigator.clipboard.writeText(code); toast('Copied'); } catch { toast('Couldn’t copy. Write it down instead.'); } };
 $('#accSave').onclick = () => {
   const a = el('a');
-  a.href = URL.createObjectURL(new Blob([`Humtaal recovery code\n\nUser ID: ${S.account?.user || ''}\nCode: ${code}\n\nForgot your password? Open ${location.host}, tap Sign in, then "Forgot your password?".\nAnyone with this code can get into your account, so keep it to yourself.\n`], { type: 'text/plain' }));
+  a.href = URL.createObjectURL(new Blob([`OneMeet recovery code\n\nUser ID: ${S.account?.user || ''}\nCode: ${code}\n\nForgot your password? Open ${location.host}, tap Sign in, then "Forgot your password?".\nAnyone with this code can get into your account, so keep it to yourself.\n`], { type: 'text/plain' }));
   a.download = 'humtaal-recovery-code.txt';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -239,6 +239,6 @@ on('app:ready', () => {
   accountsReady.then(() => { if (accountsOn() && !signedIn()) open({ step: to }); });
 });
 on('account:ended', ({ why }) => {
-  if (why === 'suspended') toast('This account is suspended. Ask the person who runs Humtaal.', { ms: 9000 });
+  if (why === 'suspended') toast('This account is suspended. Ask the person who runs OneMeet.', { ms: 9000 });
   else if (why === 'expired') toast('You’ve been signed out. Sign in again to carry on.', { ms: 8000, action: { label: 'Sign in', run: () => open({ step: 'in' }) } });
 });

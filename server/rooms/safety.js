@@ -36,7 +36,7 @@ export function register(on, socket, ctx) {
     if (!socket.data.account?.admin) return reply({ ok: false, error: 'Only the admin can do that.' });
     const r = await getRoom(clean(p.code, 6).toUpperCase());
     if (!r) return reply({ ok: false, reason: 'gone', error: 'That room has already ended.' });
-    await exclusive(r, () => endRoom(r, 'Humtaal’s admin'));
+    await exclusive(r, () => endRoom(r, 'OneMeet’s admin'));
     reply({ ok: true });
   });
 

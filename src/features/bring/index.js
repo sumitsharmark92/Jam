@@ -64,7 +64,7 @@ function show(lists, where) {
     box.addEventListener('change', () => { l.on = box.checked; sum(); });
     return el('li', null, el('label', null, box, el('span', 'grow', el('b', 'cut', l.liked ? 'Liked songs' : l.name), el('span', 'cut', `${count(l.songs.length)}: ${names}`))));
   }));
-  setText($('#bringWhere'), 'Humtaal finds each song on Audius or YouTube when it’s about to play. Spotify’s own music only plays in Spotify.');
+  setText($('#bringWhere'), 'OneMeet finds each song on Audius or YouTube when it’s about to play. Spotify’s own music only plays in Spotify.');
   sum();
 }
 function sum() {

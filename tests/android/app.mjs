@@ -123,9 +123,9 @@ const icon = () => shell(`am start -a android.intent.action.MAIN -c android.inte
 const sharingNow = async () => /ScreenService[\s\S]*isForeground=true/.test(await shell(`dumpsys activity services ${APP}/.ScreenService`));
 /** Everything the phone wrote down about crashes of our app (others on a virtual phone crash, too), and what our app and the parts it uses said last. */
 const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split(/(?=^FATAL EXCEPTION|^\*\*\* \*\*\*)/m).filter(c => c.includes(APP)).join('').split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
-const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(Humtaal|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor|GlShader|AudioRecordExternal/.test(l)).slice(-40).map(l => `     ${l.slice(0, 220)}`).join('\n');
+const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(OneMeet|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor|GlShader|AudioRecordExternal/.test(l)).slice(-40).map(l => `     ${l.slice(0, 220)}`).join('\n');
 /** Mistakes that the app noticed itself and went on from. */
-const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------') && !/the processor takes over/.test(l)).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
+const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'OneMeet:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------') && !/the processor takes over/.test(l)).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
 
 async function part(name, fn) {
   if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
@@ -312,7 +312,7 @@ await part('Again and again', async () => {
     await until(async () => !await sharingNow(), { what: 'the app stopping', timeout: 10000 });
   }
   await shell(`appops set ${APP} PROJECT_MEDIA default`);
-  const nudges = (await adb('logcat', '-d', '-v', 'raw', 'Humtaal:I', '*:S')).split('\n').filter(l => /a nudge/.test(l)).length;
+  const nudges = (await adb('logcat', '-d', '-v', 'raw', 'OneMeet:I', '*:S')).split('\n').filter(l => /a nudge/.test(l)).length;
   check(true, `it starts every time, ${took.length} times`, `the slowest took ${(Math.max(...took) / 1000).toFixed(1)} s${nudges ? `, and Android had to be nudged ${nudges} times` : ''}`);
   for (const p of [asha, bilal]) await p.quit();
 });

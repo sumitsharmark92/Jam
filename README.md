@@ -1,4 +1,4 @@
-# Humtaal
+# OneMeet
 
 Listen together: the same song at the same second on every phone, even with the phone locked. Every room is a small concert: the song hangs on the big screen, its cover lights the hall, and your friends stand in the front row.
 
@@ -19,7 +19,7 @@ Listen together: the same song at the same second on every phone, even with the 
 - Thousands of radio stations through [Radio Browser](https://www.radio-browser.info), with Hindi, Punjabi, Tamil and more on the front page
 - Songs from your own phone, sent straight to your friends' phones in private rooms
 - YouTube videos, found right in the search (with the screen on, which is YouTube's rule), and direct links to audio or video files
-- **Your playlists from Spotify,** just as they are: choose or drop the file from Spotify's "Download your data", or any list of songs. Humtaal finds each song on Audius or YouTube when it's about to play
+- **Your playlists from Spotify,** just as they are: choose or drop the file from Spotify's "Download your data", or any list of songs. OneMeet finds each song on Audius or YouTube when it's about to play
 
 **A room that runs itself:** votes move songs up, half the room can skip one, "take turns" mixes everyone's songs fairly, and autoplay carries on when the queue runs out. Hosts can add co-hosts, approve songs first, lock the room, mute or remove people.
 
@@ -84,11 +84,11 @@ On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Resu
 
 - **YouTube stops when the phone locks.** YouTube allows playback only while its player can be seen. The app marks those songs "Screen on", and a host can turn on a "Pocket room" that leaves them out.
 - **On an iPhone, use Safari** rather than the Home Screen icon. Apple has open bugs where installed web apps stop between songs.
-- **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste a song's link, or bring your playlists as a file, and Humtaal looks for the songs by name instead.
+- **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste a song's link, or bring your playlists as a file, and OneMeet looks for the songs by name instead.
 - **Voice, radio shows and screen sharing connect people directly.** A few strict office and college networks block that. A TURN server fixes it (`TURN_URL`).
 - **A radio show has up to 30 listeners per speaker,** because each speaker's own phone sends their voice.
-- **Streaming films can't be shared.** Netflix, Prime Video and others lock their videos. A shared screen shows them black, so Humtaal plays files that everyone has.
+- **Streaming films can't be shared.** Netflix, Prime Video and others lock their videos. A shared screen shows them black, so OneMeet plays files that everyone has.
 
 ## Find your way around
 
-[PRODUCT.md](PRODUCT.md) is what Humtaal is for and where it's going. [ARCHITECTURE.md](ARCHITECTURE.md) is the map of the code and how to add a feature. [supabase/README.md](supabase/README.md) is the database. [android/README.md](android/README.md) is the Android app. [DEPLOY.md](DEPLOY.md) is how the site is hosted, how to update it, and how to undo an update. [AUDIT.md](AUDIT.md) is what was tested and what wasn't.
+[PRODUCT.md](PRODUCT.md) is what OneMeet is for and where it's going. [ARCHITECTURE.md](ARCHITECTURE.md) is the map of the code and how to add a feature. [supabase/README.md](supabase/README.md) is the database. [android/README.md](android/README.md) is the Android app. [DEPLOY.md](DEPLOY.md) is how the site is hosted, how to update it, and how to undo an update. [AUDIT.md](AUDIT.md) is what was tested and what wasn't.

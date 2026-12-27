@@ -1,10 +1,10 @@
-# Humtaal: what we’re making and why
+# OneMeet: what we’re making and why
 
 25 December 2026
 
-## What Humtaal is
+## What OneMeet is
 
-Humtaal is a listening room for friends. One person starts a room and shares a link. Everyone hears the same song at the same second, each on their own phone, and can chat, talk and pick the next song together.
+OneMeet is a listening room for friends. One person starts a room and shares a link. Everyone hears the same song at the same second, each on their own phone, and can chat, talk and pick the next song together.
 
 It comes in two forms: a **website** and an **Android app** for the Play Store. A friend without the app can still join from the link, on any phone.
 
@@ -27,7 +27,7 @@ The name joins *hum* (we, together) and *taal* (beat).
 
 ## What it’s for
 
-Humtaal is for moments when friends want to listen or watch together and aren’t on the same speaker.
+OneMeet is for moments when friends want to listen or watch together and aren’t on the same speaker.
 
 - **Friends in different cities.** A Friday evening with the same songs, chat and voice, as if in one room.
 - **Hostel or college group.** Everyone adds songs and votes. No single person has to be the DJ.
@@ -45,6 +45,7 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked | Live |
 | Music | Independent songs from Audius, live radio, links, your own files, and YouTube videos with the screen on | Live |
 | The look | Every room is a small concert: the song on a big screen, light in its colours, friends in the front row, flames and confetti for everyone at once | Live |
+| Everyone brings a light | A colour for each person: their beam on Home, their edge of light in the room. Where the lights meet it's white, like the logo | In version 7.0 |
 | Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | Live |
 | Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |
 | Music while YouTube can't play | Other songs on this phone until you're back from another app | Live |
@@ -60,7 +61,7 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 
 ## What similar apps leave open
 
-None of these five gives free listening in step, with voice, on any phone. That gap is Humtaal’s place.
+None of these five gives free listening in step, with voice, on any phone. That gap is OneMeet’s place.
 
 | App | What it does well | Where it falls short |
 | --- | --- | --- |
@@ -76,7 +77,7 @@ India makes the gap bigger. Android runs on [about 95% of phones here](https://g
 
 Two findings shape the plan most: chat must be moderated from the first day, and sharing a phone’s screen needs a real app.
 
-| What we found | What Humtaal does |
+| What we found | What OneMeet does |
 | --- | --- |
 | Spotify’s jam needs Premium and ends when the host leaves | Free to start and join. The room lives on our server, so the music goes on without the host. |
 | Google requires [terms, reporting and blocking](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en) wherever people post | All three are built, with a filter for abusive words on top. |
@@ -101,7 +102,7 @@ The APK is the file for trying the app directly on a phone. The Play Store takes
 
 ## What it costs
 
-The Play Store costs US$25 once. Running Humtaal can stay free while the group is small.
+The Play Store costs US$25 once. Running OneMeet can stay free while the group is small.
 
 | What | Price | Needed? |
 | --- | --- | --- |
@@ -110,7 +111,7 @@ The Play Store costs US$25 once. Running Humtaal can stay free while the group i
 | [Live server](https://render.com/hosting/nodejs) | Free, or US$7 a month | The free one sleeps after 15 quiet minutes and needs about a minute to wake |
 | [Database](https://supabase.com/pricing) | Free, or from US$25 a month | The free one pauses after a week without use. The paid one also makes daily backups. |
 
-Advice: pay Google after trying the app on your own phone. Take the US$7 server on the day strangers start using Humtaal, since a one-minute wait loses them. The database can stay free until people use it every day and would miss their history.
+Advice: pay Google after trying the app on your own phone. Take the US$7 server on the day strangers start using OneMeet, since a one-minute wait loses them. The database can stay free until people use it every day and would miss their history.
 
 ## Where it stands, and what comes next
 
@@ -130,7 +131,7 @@ These limits come from other companies’ rules, not from missing work.
 | One person’s Spotify for the whole room | [Spotify forbids](https://developer.spotify.com/policy) playing one source to several listeners | Your Spotify playlists come along as lists, and their songs play from Audius or YouTube |
 | Reading a Spotify playlist from its link | Spotify shares it only with registered apps, and those may have five users until a company applies | Spotify’s own “Download your data” file, which holds all of them |
 | Netflix or Prime through one account | Their picture turns black when a screen is shared | Films you own, and YouTube videos |
-| Scrolling Instagram’s own Reels feed inside Humtaal | [Instagram closed this to ordinary accounts](https://developers.facebook.com/blog/post/2024/09/04/update-on-instagram-basic-display-api/) in December 2024, and its API for businesses shows only a business’s own posts | Reels together: YouTube Shorts by topic, plus single Instagram reels by their link. For the real feed: sharing the phone’s screen from the app |
+| Scrolling Instagram’s own Reels feed inside OneMeet | [Instagram closed this to ordinary accounts](https://developers.facebook.com/blog/post/2024/09/04/update-on-instagram-basic-display-api/) in December 2024, and its API for businesses shows only a business’s own posts | Reels together: YouTube Shorts by topic, plus single Instagram reels by their link. For the real feed: sharing the phone’s screen from the app |
 | YouTube with the phone locked | [YouTube forbids](https://developers.google.com/youtube/terms/developer-policies-guide) playing its videos in the background | Audius and radio go on with the phone locked, and other songs take over while a video can’t play |
 | Every film song in the background | Big labels ask for licences and fees | Their songs play as YouTube videos, with the screen on |
 | A promise that the Play Store says yes | Google decides after its own review | Meeting its written rules before sending |

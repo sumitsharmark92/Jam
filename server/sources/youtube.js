@@ -1,6 +1,6 @@
 // YouTube, through its official API only. Searching and importing playlists need YOUTUBE_API_KEY (free);
 // pasting a video link works without one. YouTube videos need the screen on: its rules don't allow
-// playing them in the background, so Humtaal never tries to.
+// playing them in the background, so OneMeet never tries to.
 import { config } from '../config.js';
 import { clean } from '../text.js';
 import { asking } from '../visitors.js';

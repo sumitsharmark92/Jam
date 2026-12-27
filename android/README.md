@@ -1,4 +1,4 @@
-# Humtaal for Android
+# OneMeet for Android
 
 The app shows the website full screen, in the phone's own browser. So everything works exactly as on the site, music goes on with the phone locked, and most updates arrive without a new app.
 
@@ -77,7 +77,7 @@ A word at the end runs only the parts with that word in their name, for example 
 Phones and the Play Store only take an app that's signed, always with the same key. **The key isn't in this project and must never be.** Whoever has it can publish as you; whoever loses it can't update the app any more. For a file to install directly:
 
 ```bash
-$ANDROID_HOME/build-tools/36.0.0/apksigner sign --ks humtaal-upload.jks --out humtaal.apk app-release-unsigned.apk
+$ANDROID_HOME/build-tools/36.0.0/apksigner sign --ks humtaal-upload.jks --out onemeet.apk app-release-unsigned.apk
 ```
 
 For the Play Store:
@@ -97,6 +97,6 @@ keytool -list -v -keystore humtaal-upload.jks -alias upload | grep SHA256
 1. In the Play Console, make the app `me.sumitlabs.humtaal` and upload the signed `.aab`.
 2. Google signs what people install with a key of its own. Copy its SHA-256 from **Setup, App signing** into `assetlinks.json`, next to the first one, and put the site online again. (Or give Google this key during setup. Then the file you send around and the one from the store are the same app to a phone.)
 3. Under **App content**, describe sharing the screen (*foreground service, media projection*) and link a short video of it.
-4. Set `ANDROID_APP_URL` on Vercel to the app's page in the store. Before that, it can be the site's own page `/app`, whose button downloads `public/humtaal.apk`, the signed app. Put a new one there when `android/` has changed. Then the site offers the app to people on Android.
+4. Set `ANDROID_APP_URL` on Vercel to the app's page in the store. Before that, it can be the site's own page `/app`, whose button downloads `public/onemeet.apk`, the signed app. Put a new one there when `android/` has changed. Then the site offers the app to people on Android.
 
 A second upload of the same version needs a higher number: add `-Pagain=1` when building.

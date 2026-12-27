@@ -57,5 +57,31 @@
 @media (hover: hover) { .way:hover { background: rgb(255 255 255 / .14); } }
 .home-foot { display: grid; gap: .5rem; justify-items: start; font-size: var(--fs-sm); padding-top: .6rem; } .home-foot a { color: var(--muted); } .home-foot a.btn { color: var(--text); } .home-foot p a + a { margin-left: .8rem; }
 .poster-x { position: absolute; z-index: 3; top: .35rem; right: .35rem; width: 44px; height: 44px; } .poster-x .i { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: rgb(0 0 0 / .62); }
-/* Somebody new: name, start and join fit on the screen together. */
-@media (max-width: 899px) { .home:has(#nameFirst:not([hidden])) #hero { min-height: 0; height: clamp(190px, 32dvh, 300px); } .home:has(#nameFirst:not([hidden])) #heroText { display: none; } }
+
+/* Two lights that meet. Each beam is a picture of light only, so it takes any colour. (Drawn after a picture made with Figma.) */
+.home-mark { display: flex; align-items: center; gap: .5rem; font-size: 1.5rem !important; font-stretch: 112%; font-weight: 760; letter-spacing: -.045em; line-height: 1; } .logo { width: 32px; height: 32px; flex: none; }
+.meet { position: relative; display: grid; justify-items: center; text-align: center; margin: calc(-1 * (1.1rem + 48px + 1.7rem)) calc(-1 * var(--gutter)) 0; padding: calc(1.1rem + 48px + 1.2rem) var(--gutter) 0; min-height: var(--mh); --mh: clamp(300px, 49dvh, 520px); overflow: hidden; overflow: clip; }
+.home-top { position: relative; z-index: 2; } .home:has(#nameFirst:not([hidden])) .home-me { visibility: hidden; }
+.lights { position: absolute; inset: 0; isolation: isolate; container-type: size; --lw: max(100cqw, 66cqh); }
+.lights > i { position: absolute; left: 50%; bottom: 0; width: min(100cqw, 640px); height: 100%; margin-left: calc(min(100cqw, 640px) / -2); mix-blend-mode: screen; }
+.beam::before, .pool::before { content: ''; position: absolute; inset: 0; background: var(--lc); -webkit-mask: url(/stage/beam.webp) 0 100% / 100% 129%; mask: url(/stage/beam.webp) 0 100% / 100% 129%; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.beam { transition: opacity .9s var(--ease); } .beam.mine { --lc: var(--me); opacity: .13; } .beam.theirs { --lc: var(--with); transform: scaleX(-1); opacity: .8; }
+.pool { transition: opacity .9s var(--ease), filter .9s; opacity: .42; } .pool::before { --lc: #fff; -webkit-mask-image: url(/stage/pool.webp); mask-image: url(/stage/pool.webp); }
+.on .beam.mine { opacity: 1; } .on .pool { opacity: 1; }
+.you { position: absolute; left: 50%; bottom: 0; width: clamp(150px, 34cqh, 200px); transform: translateX(-50%); display: grid; justify-items: center; } .you img { width: 100%; opacity: .25; transition: opacity .7s; -webkit-mask: linear-gradient(#000 62%, transparent 96%); mask: linear-gradient(#000 62%, transparent 96%); } .on .you img { opacity: 1; }
+.you b { position: absolute; bottom: 8%; max-width: 190px; font-size: var(--fs-sm); font-weight: 700; text-shadow: 0 1px 8px #000, 0 0 3px #000; }
+.meet-text { position: relative; z-index: 1; max-width: 300px; } .meet h2 { font-size: clamp(1.75rem, 7.4vw, 2.3rem); text-shadow: 0 2px 24px rgb(0 0 0 / .7); } .meet p { margin: .6rem auto 0; max-width: 27ch; color: #dedee4; line-height: 1.36; }
+.light-pick { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); max-width: 520px; margin: -.2rem -.2rem .1rem; } .light-pick[hidden] { display: none; }
+.light-pick button { display: grid; place-items: center; min-height: 46px; border-radius: 23px; } .light-pick button::before { content: ''; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 50% 42%, #fff, var(--fc) 46%); box-shadow: 0 0 16px color-mix(in srgb, var(--fc), transparent 45%); transition: transform .3s var(--ease), box-shadow .2s; } .light-pick [aria-checked="true"]::before { transform: scale(1.08); box-shadow: 0 0 0 3px #000, 0 0 0 5.5px #fff, 0 0 26px var(--fc); }
+@media (max-width: 899px) { .home { gap: 1.2rem; } .start { gap: .6rem; } #startBtn { grid-column: 1 / -1; order: 1; } .start .code { order: 2; } #planBtn, .start .link { order: 3; grid-column: auto !important; } .start .link { justify-self: center; min-height: 56px; } .start .error { order: 4; } .home-foot, .shelf, .shelves { margin-top: .4rem; } }
+@media (max-width: 899px) and (max-height: 700px) { .meet { --mh: 270px; } .meet p { display: none; } }
+@media (min-width: 900px) {
+  .home-top { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); } /* the name stands beside the page already; this stays its heading */
+  .home:has(#hero:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .home:has(#hero:not([hidden])) > * { grid-column: 1 / -1; }
+  .meet { --mh: clamp(600px, 78dvh, 740px); grid-row: 1; justify-items: start; align-content: start; text-align: left; margin: -1.8rem calc(-1 * var(--gutter)) 0; padding: 2.6rem var(--gutter) 0; }
+  .meet h2 { font-size: clamp(2.5rem, 4.6vw, 4.2rem); } .meet p { margin: .8rem 0 0; max-width: 34ch; font-size: 1.1rem; } .meet-text { max-width: 46%; }
+  .lights { left: 46%; -webkit-mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent); } .lights > i { width: min(100cqw, 84cqh); margin-left: calc(min(100cqw, 84cqh) / -2); } .you { width: clamp(180px, 36cqh, 240px); }
+  .home:has(#hero:not([hidden])) .start { position: relative; z-index: 1; grid-column: 1; grid-row: 1; align-self: end; padding-bottom: 1.4rem; grid-template-columns: auto auto minmax(0, 1fr); } .home:has(#hero:not([hidden])) .start .code { grid-column: 1 / -1; max-width: 420px; } .light-pick { max-width: 420px; } .name-first { max-width: 420px; }
+  .home:has(#nameFirst[hidden]) .meet { padding-top: clamp(2.6rem, 17dvh, 10rem); }
+}
+.meet h2 { white-space: pre-line; }

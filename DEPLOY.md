@@ -1,4 +1,4 @@
-# How Humtaal is hosted
+# How OneMeet is hosted
 
 ## What runs where
 

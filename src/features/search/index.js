@@ -1,5 +1,5 @@
 // Search: songs (Audius), stations, YouTube and pasted links, plus genres and languages to browse.
-// Also takes links shared to Humtaal from other apps (installed on Android).
+// Also takes links shared to OneMeet from other apps (installed on Android).
 // Listens: view:change, app:ready, search:for (words or a link)
 import './search.css';
 import { $, $$, btn, el, icon } from '../../ui/dom.js';
@@ -40,9 +40,9 @@ function drawStart() {
       li.append(btn('', el('span', 'cut', q), () => { input.value = q; run(q); }, { icon: 'search' }), btn('icon', '', () => { store.set('jam:searches', JSON.stringify(recent().filter(x => x !== q))); drawStart(); }, { icon: 'x', aria: `Forget ${q}` }));
       return li;
     })))] : []),
-    el('div', null, el('h2', null, 'Radio in your language'), el('div', 'signs', ...SIGNS.map(sign))),
     el('div', null, el('h2', null, 'Moods'), el('div', 'strip moods', ...MOODS.map(mood))),
     el('div', null, el('h2', null, 'Kinds of music'), el('div', 'chips', ...GENRES.map(([name, shelf]) => btn('chip', name, () => openShelf(name, shelf))))),
+    el('div', null, el('h2', null, 'Radio in your language'), el('div', 'signs', ...SIGNS.map(sign))),
   );
 }
 async function openShelf(name, shelf) {
@@ -189,7 +189,7 @@ $('#searchKinds').addEventListener('click', e => {
 on('view:change', v => { if (v === 'search') { if (!input.value && !out.childElementCount) drawStart(); if (!phone.matches) input.focus({ preventScroll: true }); } });
 configReady.then(() => { if (currentView() === 'search' && !input.value) drawStart(); });
 
-// Shared from another app: "Share, Humtaal" on a YouTube video lands here, as /?title=…&text=…&url=… (the manifest says so).
+// Shared from another app: "Share, OneMeet" on a YouTube video lands here, as /?title=…&text=…&url=… (the manifest says so).
 // Browsers drop anything else that stands after the ?, so these are all there is to go by.
 on('app:ready', () => {
   const p = new URLSearchParams(location.search), text = [p.get('url'), p.get('text'), p.get('title')].filter(Boolean).join(' ').trim();

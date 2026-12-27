@@ -202,7 +202,7 @@ test('the admin can close any room, and nobody else can', async () => {
   assert.equal((await bilal.ask('admin:close', { code })).ok, false);
   assert.equal((await sumit.ask('admin:close', { code: 'ZZZZZZ' })).reason, 'gone');
   assert.equal((await sumit.ask('admin:close', { code })).ok, true);
-  assert.equal((await out).by, 'Humtaal’s admin');
+  assert.equal((await out).by, 'OneMeet’s admin');
   assert.equal((await bilal.join(code)).reason, 'not_found');
   await until(async () => await count('app.rooms where code = $1 and ended_at is not null', code) === 1);
   const note = await s.api(tokens.Sumit.access_token, 'admin.room.closed', { code, why: 'Spam' });

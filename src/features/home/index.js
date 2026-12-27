@@ -10,7 +10,7 @@ import { socket } from '../../core/socket.js';
 import { currentView, go } from '../../core/views.js';
 import { hallPic } from '../../ui/hall-pic.js';
 import { nowPlaying } from '../../engine/index.js';
-import { face } from '../../ui/faces.js';
+import { colourOf, face, faceName, FACES, figureOf, lookOf } from '../../ui/faces.js';
 import { recentRooms, setRecentRooms } from '../../utils/storage.js';
 import { isAndroid, roomCodeIn } from '../../utils/links.js';
 import { inApp } from '../../utils/android.js';
@@ -28,7 +28,7 @@ const say = text => { $('#homeError').textContent = text; };
 const nameless = () => !S.myName && !S.profile && mayJoin();
 const takeName = () => { const v = $('#nameInput').value.trim(); if (v && v !== S.myName && !$('#nameFirst').hidden) setMe({ name: v }); };
 // Once typed, the field stays until they go somewhere: a page that moves makes the finger miss the button.
-const drawName = () => { $('#nameFirst').hidden = !nameless() && !(currentView() === 'home' && !S.room && !$('#nameFirst').hidden && $('#nameInput').value.trim() === S.myName); };
+const drawName = () => { $('#nameFirst').hidden = $('#lightPick').hidden = !nameless() && !(currentView() === 'home' && !S.room && !$('#nameFirst').hidden && $('#nameInput').value.trim() === S.myName); };
 $('#nameInput').addEventListener('change', takeName);
 $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') { takeName(); $('#startBtn').focus(); } });
 const startRoom = () => {
@@ -165,7 +165,7 @@ function drawLive() {
   });
 }
 
-// ---------- tonight's bill: your room, or the fullest one you could walk into, or what Humtaal is ----------
+// ---------- tonight's bill: your room, or the fullest one you could walk into, or what OneMeet is ----------
 function drawBill() {
   if (currentView() !== 'home') return;
   const box = $('#tonight'), wide = matchMedia('(min-width: 900px)').matches, m = S.room && nowPlaying();
@@ -177,17 +177,31 @@ function drawBill() {
   const text = best.now ? `${best.now.title}${best.now.author ? `, ${best.now.author}` : ''}` : 'Pick the first song', n = best.people;
   const who = S.room ? (n === 1 ? 'Just you so far' : `You and ${n - 1} ${n === 2 ? 'friend' : 'friends'}`) : `${n} listening`;
   box.replaceChildren(hallPic(best.now || { title: best.name, author: best.name }, { wide, big: true }), el('span', 'led on-now', 'LIVE'),
-    el('div', 'bill-text', el('h2', 'poster', best.name), el('div', 'who', best.faces ? el('span', 'pack', ...best.faces.slice(0, 5).map(u => face(u, 34))) : '', el('span', 'cut', `${who}. ${text}`)), el('span', 'btn primary big', S.room ? 'Back to the show' : 'Walk in')),
+    el('div', 'bill-text', el('h2', 'poster', best.name), el('div', 'who', best.faces ? el('span', 'pack', ...best.faces.slice(0, 5).map(u => face(u, 34))) : '', el('span', 'cut', `${who}. ${text}`)), el('span', 'btn primary big', S.room ? 'Back to the room' : 'Walk in')),
     btn('hit', '', () => (S.room ? go('room', { focus: true }) : emit('join:open', best.code)), { aria: S.room ? `Back to ${best.name}` : `Walk into ${best.name}` }));
 }
 on('render', drawBill);
 on('engine:change', drawBill);
 matchMedia('(min-width: 900px)').addEventListener('change', drawBill);
+const self = () => ({ face: S.myFace, pid: S.myPid, name: S.myName });
+/** The two lights. Yours is on once there's a name, also one that's only being typed. */
 function hero() {
-  const known = recentRooms().length > 0 && mayJoin();
-  setText($('#heroTitle'), known ? 'The stage is yours' : 'Same song, same second, every phone');
-  setText($('#heroText'), known ? 'Start a room, send the link, and everyone hears it at the same second.' : 'Start a room and send the link. Everyone hears the same beat, and it keeps playing with the phone locked.');
+  const typed = $('#nameInput').value.trim(), name = (!$('#nameFirst').hidden && typed) || S.profile?.name || S.myName || '', h = new Date().getHours();
+  $('#hero').classList.toggle('on', !!name);
+  $('#heroYou').src = figureOf(self());
+  setText($('#heroName'), name || 'You');
+  const known = !nameless() && $('#nameFirst').hidden;
+  setText($('#heroTitle'), known ? `Good ${h < 5 || h >= 17 ? 'evening' : h < 12 ? 'morning' : 'afternoon'},\n${name}` : 'Meet in the same song');
+  setText($('#heroText'), known ? 'Start a room and send the link to your friends.' : 'Everyone hears it at the same second, each on their own phone.');
+  for (const b of $('#lightPick').children) { const mine = lookOf(self()) === Number(b.dataset.i); b.setAttribute('aria-checked', String(mine)); b.tabIndex = mine ? 0 : -1; }
 }
+$('#nameInput').addEventListener('input', hero);
+$('#lightPick').append(...FACES.map((f, i) => { const b = btn('', '', () => setMe({ face: f }), { aria: faceName(f) }); b.setAttribute('role', 'radio'); b.dataset.i = i; b.style.setProperty('--fc', colourOf({ face: f })); return b; }));
+$('#lightPick').addEventListener('keydown', e => {
+  const all = [...$('#lightPick').children], to = all.indexOf(document.activeElement) + ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key] || 0), b = all[(to + all.length) % all.length];
+  if (b === document.activeElement) return;
+  e.preventDefault(); b.click(); b.focus();
+});
 
 $('#signUpBtn').onclick = () => emit('account:open', { step: 'up' });
 $('#signInBtn').onclick = () => emit('account:open', { step: 'in' });
@@ -196,16 +210,15 @@ const drawMe = () => $('#homeMe').replaceChildren(face({ name: S.profile?.name |
 $('#homeMe').onclick = () => emit('me:open');
 on('me:change', drawMe);
 on('me:change', drawName);
-/** What to call it: people look in the morning, too. */
-const greeting = () => { const h = new Date().getHours(); setText($('#homeTitle'), h < 5 || h >= 17 ? 'Tonight' : h < 12 ? 'This morning' : 'This afternoon'); };
-function refresh() { if (currentView() !== 'home') return; greeting(); drawBill(); drawRecent(); drawLive(); drawYours(); }
+on('me:change', hero);
+function refresh() { if (currentView() !== 'home') return; hero(); drawBill(); drawRecent(); drawLive(); drawYours(); }
 on('view:change', () => { if (currentView() !== 'home') drawName(); });
-on('room:entered', () => { $('#nameFirst').hidden = !nameless(); });
+on('room:entered', () => { $('#nameFirst').hidden = $('#lightPick').hidden = !nameless(); });
 on('view:change', refresh);
 on('room:left', refresh);
 on('rooms:known', refresh);
 socket.on('connect', () => { if (!S.roomCode) { drawLive(); drawRecent(); } });
-socket.on('connect_error', () => { if (!S.roomCode && currentView() === 'home') say(navigator.onLine ? 'Connecting to Humtaal…' : 'You’re offline. Connect to the internet to start a room.'); });
+socket.on('connect_error', () => { if (!S.roomCode && currentView() === 'home') say(navigator.onLine ? 'Connecting to OneMeet…' : 'You’re offline. Connect to the internet to start a room.'); });
 socket.on('connect', () => { if (/^(Connecting|You’re offline)/.test($('#homeError').textContent)) say(''); });
 
 // ---------- install as an app ----------
@@ -218,3 +231,4 @@ if (isAndroid && !inApp()) configReady.then(({ androidApp }) => { if (androidApp
 on('app:ready', () => { drawMe(); drawShelves(); refresh(); });
 drawName();
 on('account:gone', () => toast('No more passwords: your name is enough now. Your songs and playlists are still on this phone.', { ms: 9000 }));
+hero();

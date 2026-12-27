@@ -60,7 +60,7 @@ $('#reportReasons').append(...REASONS.map(([id, label]) => { const i = el('input
 const danger = 'If someone is in danger right now, call the police first. In India that’s 112.';
 function where() {
   const r = $('#reportForm').elements.reason.value;
-  setText($('#reportWhere'), ['child', 'violence'].includes(r) ? danger : `The person who runs Humtaal sees this${what?.kind === 'message' ? ', with the message and the few before it' : what?.kind === 'person' ? ', with their last few messages here' : ', with the room’s last few messages'}. ${what?.name && what.kind !== 'room' ? `${what.name} isn’t told.` : 'Nobody in the room is told.'}`);
+  setText($('#reportWhere'), ['child', 'violence'].includes(r) ? danger : `The person who runs OneMeet sees this${what?.kind === 'message' ? ', with the message and the few before it' : what?.kind === 'person' ? ', with their last few messages here' : ', with the room’s last few messages'}. ${what?.name && what.kind !== 'room' ? `${what.name} isn’t told.` : 'Nobody in the room is told.'}`);
 }
 $('#reportForm').addEventListener('change', where);
 on('report:open', w => {

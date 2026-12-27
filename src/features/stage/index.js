@@ -36,7 +36,9 @@ function drawStage(m) {
   $('#gameStage').hidden = type !== 'game' || screen;
   $('#stageCover').classList.toggle('blank', !m);
   $('#wallBtn').hidden = type !== 'audio' || screen || waiting();
-  if (type === 'audio') paintCover($('#stageCover'), m || { title: S.room.name }, { big: true, lazy: false });
+  if (type !== 'audio') return;
+  if (m) paintCover($('#stageCover'), m, { big: true, lazy: false });
+  else $('#stageCover').replaceChildren(el('span', 'wall-code', el('span', null, 'Friends, come in'), el('b', 'led', S.offline ? 'Hello' : S.roomCode))); // nothing on yet: the way in for everybody else
 }
 
 function drawTag(m) {
@@ -61,7 +63,7 @@ function notice(m) {
   if (failed()) return n(failMessage || 'This song can’t play here.', S.isCtl ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
   if (m.src === 'file' && !getFile(m.ref)) return n(`Getting this song from ${m.by || 'a friend'}… ${Math.round(fileProgress(m.ref) * 100)}%`);
   if (!isPlaying() && !S.isCtl) return n('Paused by the host.');
-  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n(awayOn() ? 'YouTube stops when you switch apps. Humtaal plays other music until you’re back.' : 'YouTube stops when you switch apps or lock the phone. Songs and radio play on.', S.isCtl ? btn('btn small', 'Find one that plays on', () => emit('search:songs', m)) : null, btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
+  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n(awayOn() ? 'YouTube stops when you switch apps. OneMeet plays other music until you’re back.' : 'YouTube stops when you switch apps or lock the phone. Songs and radio play on.', S.isCtl ? btn('btn small', 'Find one that plays on', () => emit('search:songs', m)) : null, btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
   return null;
 }
 function drawNotice(m) {
@@ -98,7 +100,7 @@ function draw() {
   $('#prevBtn').disabled = !m || game;
   $('#nextBtn').disabled = !m || game || (!S.isCtl && !can('skip'));
   const votes = S.room.skip?.votes || 0;
-  $('#nextBtn').setAttribute('aria-label', S.isCtl ? 'Next song' : `Vote to skip${votes ? `, ${votes} of ${S.room.skip.needed}` : ''}`);
+  $('#nextBtn').setAttribute('aria-label', S.isCtl ? 'Next song' : `Next: vote to skip${votes ? `, ${votes} of ${S.room.skip.needed}` : ''}`);
   setText($('#skipVotes'), votes ? `${votes}/${S.room.skip.needed}` : '');
   const { repeat } = S.room.settings;
   $('#repeatBtn').setAttribute('aria-pressed', String(repeat !== 'off'));

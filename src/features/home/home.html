@@ -1,28 +1,30 @@
 <section id="homeView" class="home" data-panel-view="home" aria-label="Home">
   <header class="home-top">
-    <h1 id="homeTitle" class="poster">Tonight</h1>
+    <h1 class="home-mark"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>OneMeet</h1>
     <button type="button" class="home-me" id="homeMe" aria-label="Your name and picture" aria-haspopup="dialog"></button>
   </header>
 
-  <!-- What's on: your room, a friend's, an open one, or what Humtaal is. -->
-  <div class="bill" id="tonight" hidden></div>
-  <div class="bill" id="hero">
-    <span class="hall-pic auto" style="--a:#1cc7d6;--b:#ffb14d" aria-hidden="true"><i class="photo"></i><i class="tint"></i></span>
-    <div class="bill-text">
-      <h2 class="poster" id="heroTitle">Same song, same second, every phone</h2>
-      <p id="heroText">Start a room and send the link. Everyone hears the same beat, and it keeps playing with the phone locked.</p>
+  <!-- Two lights that meet: yours on the left, your friends' on the right. Yours comes on while you type your name. -->
+  <div class="meet" id="hero">
+    <div class="lights" aria-hidden="true"><i class="beam theirs"></i><i class="beam mine"></i><i class="pool"></i><span class="you"><img id="heroYou" alt="" decoding="async"><b class="cut" id="heroName"></b></span></div>
+    <div class="meet-text">
+      <h2 class="poster" id="heroTitle">Meet in the same song</h2>
+      <p id="heroText">Everyone hears it at the same second, each on their own phone.</p>
     </div>
   </div>
+  <!-- What's on: your room, a friend's or an open one. -->
+  <div class="bill" id="tonight" hidden></div>
 
   <div class="start" id="start">
     <label class="name-first" id="nameFirst" hidden><span>Your name</span><input id="nameInput" maxlength="24" placeholder="What friends call you" autocomplete="nickname" enterkeyhint="done"><small>Any name works. No sign-up, no password.</small></label>
+    <div class="light-pick" id="lightPick" role="radiogroup" aria-label="The colour of your light" hidden></div>
     <button type="button" class="btn primary big" id="startBtn" data-for="member"><svg class="i"><use href="#i-plus"/></svg>Start a room</button>
-    <button type="button" class="btn big" id="planBtn" data-for="member"><svg class="i"><use href="#i-calendar"/></svg>Plan a party</button>
+    <button type="button" class="btn big" id="planBtn" data-for="member"><svg class="i"><use href="#i-calendar"/></svg>Plan for later</button>
     <button type="button" class="btn primary big" id="signUpBtn" data-for="visitor">Create your account</button>
     <button type="button" class="btn big" id="signInBtn" data-for="visitor">Sign in</button>
     <form id="codeForm" class="code" autocomplete="off">
       <label class="sr" for="codeInput">Room code or invite link</label>
-      <input id="codeInput" placeholder="Have a code?" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="200">
+      <input id="codeInput" placeholder="Got a room code?" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="200">
       <button class="btn" id="codeBtn">Join</button>
     </form>
     <button type="button" class="link" id="offlineBtn">No internet? Jam over a hotspot</button>
@@ -36,7 +38,7 @@
   <div id="shelves" class="shelves"></div>
 
   <footer class="home-foot">
-    <button type="button" class="btn small outline" id="installBtn" hidden>Install Humtaal</button>
+    <button type="button" class="btn small outline" id="installBtn" hidden>Install OneMeet</button>
     <a id="androidLink" class="btn small outline" target="_blank" rel="noopener" hidden>Android app</a>
     <p class="muted">Songs come from <a href="https://audius.co" target="_blank" rel="noopener">Audius</a>, where artists share their own music, and stations from <a href="https://www.radio-browser.info" target="_blank" rel="noopener">Radio Browser</a>.</p>
     <p class="muted"><a href="/privacy">Privacy</a> <a href="/terms">Terms and rules</a> <a href="/contact">Contact</a></p>

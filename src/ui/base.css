@@ -1,13 +1,16 @@
-/* Humtaal's design system: colour, type, spacing and the shared pieces. Loaded before any feature.
+/* OneMeet's design system: colour, type, spacing and the shared pieces. Loaded before any feature.
    A dark hall with one bright thing in it: the song. Everything here is black and white; colour only ever comes from the
    music. --h and --c are the hue and strength of the cover that's playing, --a and --b the two lights it throws into the
-   room (left and right). Text and buttons never take those colours, so they stay readable with every song. */
+   room (left and right). Text and buttons never take those colours, so they stay readable with every song.
+   Outside a room, --me is your own light (the colour you picked) and --with the friend's across from it. */
 @import './fonts.css';
 @property --h { syntax: '<number>'; inherits: true; initial-value: 78; }
 @property --c { syntax: '<number>'; inherits: true; initial-value: 0.14; }
 @property --a { syntax: '<color>'; inherits: true; initial-value: #ff9a3d; }
 @property --b { syntax: '<color>'; inherits: true; initial-value: #6d7bff; }
 /* Lengths worked out where they're set, not where they're used: units of a hall and of a pass (features/scene, ui/pass.css). */
+@property --me { syntax: '<color>'; inherits: true; initial-value: #ff2fb0; }
+@property --with { syntax: '<color>'; inherits: true; initial-value: #3d74ff; }
 @property --u { syntax: '<length>'; inherits: true; initial-value: 1px; }
 @property --top { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --side { syntax: '<length>'; inherits: true; initial-value: 0px; }

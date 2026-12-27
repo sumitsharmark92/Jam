@@ -50,7 +50,7 @@ function draw() {
   const cur = nowPlaying()?.id;
   const queue = r.queue.filter(q => q.id !== cur), auto = r.auto.filter(q => q.id !== cur);
   $('#queueCount').textContent = $('#queueKey').textContent = queue.length || '';
-  $('#queueBtn').setAttribute('aria-label', queue.length ? `Up next, ${queue.length}` : 'Up next');
+  $('#queueBtn').setAttribute('aria-label', queue.length ? `Songs up next, ${queue.length}` : 'Songs up next');
   const rest = following();
   $('#follow').hidden = !rest;
   if (rest) $('#followText').textContent = rest === 1 ? 'One more song of your list follows' : `${rest} more songs of your list follow`;

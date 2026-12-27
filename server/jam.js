@@ -1,4 +1,4 @@
-// Humtaal's realtime server. Every feature lives in server/rooms/; this file connects them to Socket.IO.
+// OneMeet's realtime server. Every feature lives in server/rooms/; this file connects them to Socket.IO.
 // Used by the Vercel Function (api/socket-io.js) and by the always-on server (jamroom-server.js).
 import * as store from './store.js';
 import { config } from './config.js';

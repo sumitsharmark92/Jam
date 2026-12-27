@@ -1,5 +1,5 @@
 // The signed app, as people download it, with the real site: Chrome has to hide its address bar, because app and site belong together.
-//   node tests/android/signed.mjs public/humtaal.apk [folder for pictures]
+//   node tests/android/signed.mjs public/onemeet.apk [folder for pictures]
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { until, wait } from '../helpers.mjs';

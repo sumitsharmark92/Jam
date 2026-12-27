@@ -1,4 +1,4 @@
-// Humtaal as one always-on server (Railway, Render, Fly.io, Docker, a VPS or your laptop):
+// OneMeet as one always-on server (Railway, Render, Fly.io, Docker, a VPS or your laptop):
 // serves the website from dist/ and runs the realtime server. `npm run build && npm start`.
 import http from 'node:http';
 import path from 'node:path';

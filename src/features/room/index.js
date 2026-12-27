@@ -25,7 +25,7 @@ import { endShow, startShow } from '../show/index.js';
 import { canReport } from '../safety/index.js';
 
 const HOME_TITLE = document.title;
-const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach Humtaal. Check your connection and try again.' };
+const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach OneMeet. Check your connection and try again.' };
 const identity = () => ({ name: S.profile?.name || S.myName || 'Guest', face: S.myFace, clientId, session: S.session, packed: 1 });
 let revs = {}, pass = '';
 const known = new Map(); // what the server has sent us once (see shared/parcel.js)
@@ -81,7 +81,7 @@ function recolor() {
   if (key === tinted) return;
   tinted = key;
   tint(m, S.room?.theme);
-  document.title = m && !m.hidden ? `${m.title}, ${S.room.name}` : S.room ? `${S.room.name} on Humtaal` : HOME_TITLE;
+  document.title = m && !m.hidden ? `${m.title}, ${S.room.name}` : S.room ? `${S.room.name} on OneMeet` : HOME_TITLE;
 }
 on('engine:change', () => S.room && recolor());
 
@@ -206,7 +206,7 @@ socket.on('disconnect', reason => {
 window.addEventListener('online', () => { if (!socket.connected) socket.connect(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !socket.connected) socket.connect(); });
 socket.on('hello', ({ version }) => {
-  if (version && version !== __VERSION__) toast('Humtaal has been updated.', { action: { label: 'Refresh', run: () => location.reload() }, ms: 15000 });
+  if (version && version !== __VERSION__) toast('OneMeet has been updated.', { action: { label: 'Refresh', run: () => location.reload() }, ms: 15000 });
 });
 
 setInterval(() => { if (S.room && !document.hidden) emit('tick'); }, 250);

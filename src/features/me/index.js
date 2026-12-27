@@ -7,7 +7,7 @@ import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { ask } from '../../core/socket.js';
 import { configReady } from '../../core/config.js';
-import { FACES, face, faceName, lookOf, portraitOf } from '../../ui/faces.js';
+import { colourOf, FACES, face, faceName, lookOf, portraitOf } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
 import { clientId, store } from '../../utils/storage.js';
 import { clearSongs } from '../library/files-db.js';
@@ -45,6 +45,10 @@ $('#faceGrid').append(...FACES.map(f => {
 }));
 /** Everybody has a figure from the start, the same one everywhere, until they pick another. */
 if (!FACES.includes(S.myFace) && !S.profile?.photo) { S.myFace = FACES[lookOf(S.myFace ? { face: S.myFace } : { pid: clientId })]; store.set('jam:face', S.myFace); }
+/** The page glows in your colour, and a little in the one across from it: the friend who isn't here yet. */
+const glow = () => { const i = lookOf({ face: S.myFace, pid: S.myPid || clientId }); document.documentElement.style.setProperty('--me', colourOf({ face: FACES[i] })); document.documentElement.style.setProperty('--with', colourOf({ face: FACES[[5, 4, 5, 7, 7, 0, 5, 4][i]] })); };
+glow();
+on('me:change', glow);
 $('#faceGrid').addEventListener('keydown', e => {
   const all = [...$('#faceGrid').children], i = all.indexOf(document.activeElement);
   const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key];

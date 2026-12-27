@@ -5,7 +5,7 @@
   "db": { "major_version": 17 },
   // People who sign up don't have a token yet. The function checks everything itself.
   "functions": { "account": { "verify_jwt": false } },
-  // What Humtaal doesn't use
+  // What OneMeet doesn't use
   "realtime": { "enabled": false },
   "storage": { "enabled": false },
   "studio": { "enabled": false },

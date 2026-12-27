@@ -85,14 +85,14 @@ async function room(names = [], { songs = [song(4), song(9)], hostPhone = false,
 
 await section('First visit', async () => {
   const a = await join(accounts ? 'Asha' : '', { phone: true });
-  check(await a.run(J(() => !document.querySelector('#hero').hidden)), 'a new visitor sees what Humtaal is');
+  check(await a.run(J(() => !document.querySelector('#hero').hidden)), 'a new visitor sees what OneMeet is');
   await a.until(J(() => document.querySelectorAll('.strip .card .hit').length > 8), 'shelves');
   await wait(1500);
   const moving = await a.run(J(() => document.getAnimations().length));
   check(moving < 12, 'a quiet page lets the phone rest', `${moving} things moving`);
   const hue = await a.run(J(() => document.documentElement.style.getPropertyValue('--h')));
   if (!accounts) { // no accounts: a name is all it takes
-    check(await a.run(J(() => !document.querySelector('#nameFirst').hidden && !/sign in|create your account|password/i.test(document.querySelector('#start').innerText.replace(/no sign-up, no password/i, '')))), 'a name is the only thing Humtaal asks for', await a.run(J(() => document.querySelector('#start').innerText.replace(/\s+/g, ' '))));
+    check(await a.run(J(() => !document.querySelector('#nameFirst').hidden && !/sign in|create your account|password/i.test(document.querySelector('#start').innerText.replace(/no sign-up, no password/i, '')))), 'a name is the only thing OneMeet asks for', await a.run(J(() => document.querySelector('#start').innerText.replace(/\s+/g, ' '))));
     await a.tap('#startBtn');
     check((await a.text('#homeError')).includes('Type your name') && !(await code(a)), 'without a name no room starts, and it says why', await a.text('#homeError'));
     await a.type('#nameInput', 'Asha');
@@ -445,7 +445,7 @@ await section('YouTube right in the search', async () => {
   const names = J(() => [...document.querySelectorAll('#searchResults section')].map(x => [x.querySelector('h2').textContent, x.querySelector('.song b')?.textContent]));
   await phone.until(J(() => [...document.querySelectorAll('#searchResults .song b')].some(b => b.textContent.startsWith('Pasoori'))), 'the video in the results');
   const found = await phone.run(names);
-  check(found[0][0] === 'YouTube' && found[0][1].startsWith('Pasoori'), 'a song only YouTube has comes first, without leaving Humtaal', found.map(x => x.join(': ')).join(' | '));
+  check(found[0][0] === 'YouTube' && found[0][1].startsWith('Pasoori'), 'a song only YouTube has comes first, without leaving OneMeet', found.map(x => x.join(': ')).join(' | '));
   check(await phone.run(J(() => !document.querySelector('#searchResults a[href*="youtube.com/results"]'))), 'and nobody is sent to YouTube to copy a link');
   await phone.tap('#searchResults section:first-child .song .acts .icon');
   await host.until(J(() => window.__jam.S.room.queue.some(q => q.src === 'youtube' && q.title.startsWith('Pasoori'))), 'the video in the queue');
@@ -766,7 +766,7 @@ await section('Calling people back', async () => {
   await host.tap('#callAll');
   await until(() => calls.includes('/priya'), { what: 'the call' });
   check(true, 'the host sees who was here before, and one tap calls them');
-  // What arrives at a phone: the browser hands it to the part of Humtaal that works in the background.
+  // What arrives at a phone: the browser hands it to the part of OneMeet that works in the background.
   const other = await join('Kabir', { phone: true });
   let reg = null; other.on('ServiceWorker.workerRegistrationUpdated', e => { reg = e.registrations.find(r => r.scopeURL.startsWith(BASE))?.registrationId || reg; });
   await other.allow(BASE, 'notifications');

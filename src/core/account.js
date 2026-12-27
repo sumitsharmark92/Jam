@@ -14,7 +14,7 @@ const mail = username => `${String(username).trim().toLowerCase()}@${MAIL}`;
 // Written into the page by the build. A server that runs from its own computer says it in /api/config instead.
 const [metaUrl, metaKey] = (document.querySelector('meta[name="jam-accounts"]')?.content || '').split(' ');
 let server = metaUrl && metaKey ? { url: metaUrl, key: metaKey } : store.json('jam:accounts', null);
-/** Writes to the person who runs Humtaal, also without an account. */
+/** Writes to the person who runs OneMeet, also without an account. */
 export async function toOwner(words) {
   const { desk } = await configReady;
   if (!desk) return { ok: false, error: 'This can’t be sent from here.' };
@@ -70,7 +70,7 @@ window.addEventListener('storage', e => {
 });
 
 // ---------- talking to Supabase ----------
-const NO_ANSWER = { ok: false, offline: true, reason: 'offline', error: 'Can’t reach Humtaal. Check your connection and try again.' };
+const NO_ANSWER = { ok: false, offline: true, reason: 'offline', error: 'Can’t reach OneMeet. Check your connection and try again.' };
 const RESTING = { ok: false, offline: true, reason: 'down', error: 'Sign-in isn’t answering right now. Try again in a few minutes.' };
 async function send(path, { method = 'POST', body, token = '' } = {}) {
   let r;
@@ -127,7 +127,7 @@ async function openSession(username, password) {
     // A whole class on one address may have to queue for a moment.
     if (r.status === 429 && n < 3) { await new Promise(done => setTimeout(done, Math.max(r.wait * 1000, 2500 * (n + 1)))); continue; }
     if (r.status === 429) return { ok: false, reason: 'slow_down', error: 'A lot of people are signing in from here. Wait a minute and try again.' };
-    if (code === 'user_banned') return { ok: false, reason: 'suspended', error: 'This account is suspended. Ask the person who runs Humtaal.' };
+    if (code === 'user_banned') return { ok: false, reason: 'suspended', error: 'This account is suspended. Ask the person who runs OneMeet.' };
     if (r.status >= 400 && r.status < 500) return { ok: false, reason: 'wrong', error: 'That user ID and password don’t belong together.' };
     return down(r);
   }

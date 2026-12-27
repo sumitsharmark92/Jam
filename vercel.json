@@ -13,6 +13,13 @@
       "maxDuration": 300
     }
   },
+  "redirects": [
+    {
+      "source": "/humtaal.apk",
+      "destination": "/onemeet.apk",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/r/:code",

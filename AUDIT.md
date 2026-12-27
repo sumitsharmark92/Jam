@@ -1,8 +1,22 @@
 # What was tested
 
-Version 6.4.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 7.0.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 7.0.0: OneMeet, and everyone brings a light
+
+The app was called Humtaal until this version. Name, logo, icons and pages are new. Rooms, libraries, settings, the site's address and the Android app's package stay, so nobody loses anything.
+
+| What happens | Result |
+|---|---|
+| Somebody new types a name | their light comes on, in the colour they pick |
+| The room's buttons | a word under each, also said to people who use their voice or a screen reader |
+| An empty room | its code stands on the big screen |
+
+One mistake was found by the tests: with words under them, two buttons were called something else for people who use their voice.
+
+**Not tested:** real phones.
 
 ## New in 6.4.0: just a name, and Connect Spotify
 
@@ -40,7 +54,7 @@ One mistake was found this way: after typing a name, a tap on *Start a room* mis
 | The encryption of a notification, against the example in the standard (RFC 8291) | letter by letter the same |
 | A host calls: a pretend push service gets the letter, a pretend browser opens it | right words, right room, signed by this site |
 | Somebody who never turned calls on, an address that's gone, a guest who tries to call, the same person twice | nothing sent |
-| A call reaches Chrome with Humtaal in the background | shows as a notification that leads into the room |
+| A call reaches Chrome with OneMeet in the background | shows as a notification that leads into the room |
 | A room that has ended | leaves *Your rooms* by itself. Any other goes with one tap |
 | The signed Android app with the real site, on virtual phones with Android 14, 15 and 16 | full screen, no address bar |
 | A framed video when the phone's Home button is pressed, full screen before (Android 15) | Chrome stops it. So YouTube can't go on in a small window |
@@ -117,7 +131,7 @@ On a fifth phone, with Android 15, the app exactly as people get it opened the r
 These were found on the virtual phones, and fixed. Otherwise the first real ones would have found them:
 
 - The app crashed the moment sharing began: a part that the video library needs had been left out to save space. It also crashed when opening the site.
-- *Share, Humtaal* in other apps only opened Home, on the website as well. Browsers leave out a mark that the site was waiting for.
+- *Share, OneMeet* in other apps only opened Home, on the website as well. Browsers leave out a mark that the site was waiting for.
 - On Android 16 a new room was bright blue instead of golden brown: that colour lies a hair outside what a screen can show.
 - After Wi-Fi was cut, friends saw a still picture for five seconds.
 - On Android 14, sharing often began without a picture: Android says yes and then sends nothing. Now the app notices after a second and sets the capture up again, which it had to do up to five times in eight starts.
@@ -179,7 +193,7 @@ After the update to 5.1.0, a real Chrome on one of GitHub's computers in America
 | Somebody new taps a song, makes an account and hears it | 5 to 6.4 seconds after the last button. From America: the database is in Mumbai |
 | What they write is in their history | after 8.5 to 11.4 seconds |
 | They delete their account on the page | gone at once |
-| Getting an account past Humtaal's own sign-up | refused |
+| Getting an account past OneMeet's own sign-up | refused |
 | Pretending to come from another internet address | not believed, by the live server or by sign-up |
 | A friend opened the link and heard it | 1.4 seconds |
 | Difference between the two of them | 9 to 74 thousandths of a second |
@@ -262,8 +276,8 @@ Times leave out the internet between people. The free server is slower than this
 ## Known limits
 
 - Songs come from Audius, where artists upload their own music, so film songs are mostly covers and remixes. Uploads that look copied are left out, but some will slip through. Original Bollywood is on the radio stations and YouTube.
-- YouTube stops when the phone locks. That's YouTube's rule, and Humtaal follows it.
-- Netflix, Prime Video, Hotstar, Spotify and Apple Music don't let other apps play their films and songs. Humtaal doesn't try to get around that.
+- YouTube stops when the phone locks. That's YouTube's rule, and OneMeet follows it.
+- Netflix, Prime Video, Hotstar, Spotify and Apple Music don't let other apps play their films and songs. OneMeet doesn't try to get around that.
 - When a phone is so busy that its sound stumbles, loud mode notices after about 4 seconds and catches up slowly, so that nobody hears it happen. For up to 9 seconds that phone can be a fiftieth of a second off.
 - The last third of a second of each song is left out on purpose: if a song reached its very end, some phones would put the page to sleep.
 - One free server is one point of failure. If it restarts, phones keep playing and come back by themselves.

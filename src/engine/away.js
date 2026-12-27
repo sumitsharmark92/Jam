@@ -1,5 +1,5 @@
 // While a video can't play. YouTube has to stop when somebody switches to another app or locks the phone; that's its rule, and
-// Humtaal keeps to it. So that it isn't silent, other music takes over on this phone alone until they're back: songs from Audius,
+// OneMeet keeps to it. So that it isn't silent, other music takes over on this phone alone until they're back: songs from Audius,
 // first the ones that are in the room's queue anyway, or a radio station. (The takeover controller is the owner's idea.)
 import { store } from '../utils/storage.js';
 import { keyOf } from '../utils/media.js';

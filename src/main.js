@@ -1,4 +1,4 @@
-// Humtaal front end. Loads the base styles, the shared pieces, then every feature (see features/registry.js).
+// OneMeet front end. Loads the base styles, the shared pieces, then every feature (see features/registry.js).
 import './ui/base.css';
 import { installErrorReporting } from './utils/report.js';
 import { emit } from './core/bus.js';

@@ -1,5 +1,5 @@
 // The account tests once more, on the genuine Supabase instead of the stand-in: its Postgres, Auth, API and functions run
-// here in Docker, with Humtaal's tables and sign-up function. Needs Docker and psql; the first time it downloads about 2 GB.
+// here in Docker, with OneMeet's tables and sign-up function. Needs Docker and psql; the first time it downloads about 2 GB.
 //   npm run test:supabase                                  all of them, and Supabase's own check for open doors
 //   npm run test:supabase -- tests/accounts.test.mjs       one file
 import { spawnSync } from 'node:child_process';

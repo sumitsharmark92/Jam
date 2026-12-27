@@ -12,7 +12,7 @@ class Work {
 
     /** Null once it's over. */
     fun soon(ms: Long = 0, what: () -> Unit): ScheduledFuture<*>? = try {
-        thread.schedule({ try { what() } catch (e: Throwable) { Log.w("Humtaal", "a mistake", e) } }, ms, MILLISECONDS)
+        thread.schedule({ try { what() } catch (e: Throwable) { Log.w("OneMeet", "a mistake", e) } }, ms, MILLISECONDS)
     } catch (_: RejectedExecutionException) { null }
 
     fun end() { thread.shutdownNow() }

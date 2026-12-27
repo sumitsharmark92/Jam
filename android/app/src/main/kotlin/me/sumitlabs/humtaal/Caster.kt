@@ -67,8 +67,8 @@ class Caster(
         private fun done(then: (SessionDescription?) -> Unit) = object : SdpObserver {
             override fun onCreateSuccess(sdp: SessionDescription) = soon { if (alive()) then(sdp) }
             override fun onSetSuccess() = soon { if (alive()) then(null) }
-            override fun onCreateFailure(why: String?) { Log.w("Humtaal", "offer: $why") }
-            override fun onSetFailure(why: String?) { Log.w("Humtaal", "description: $why") }
+            override fun onCreateFailure(why: String?) { Log.w("OneMeet", "offer: $why") }
+            override fun onSetFailure(why: String?) { Log.w("OneMeet", "description: $why") }
         }
         /** No more than everyone's share. */
         fun limit() {
@@ -84,7 +84,7 @@ class Caster(
         override fun onIceCandidate(c: IceCandidate) = soon { if (alive()) on.say(id, JSONObject().put("kind", "ice").put("candidate", JSONObject().put("candidate", c.sdp).put("sdpMid", c.sdpMid).put("sdpMLineIndex", c.sdpMLineIndex))) }
         override fun onConnectionChange(state: PeerConnectionState) = soon {
             if (!alive()) return@soon
-            Log.i("Humtaal", "a viewer: $state")
+            Log.i("OneMeet", "a viewer: $state")
             count()
             when (state) {
                 PeerConnectionState.CONNECTED -> { tries = 0; since = System.nanoTime(); limit() }
@@ -153,7 +153,7 @@ class Caster(
     /** What the phone plays. Right after Android's yes it isn't always ready, so there are a few tries. */
     private fun listen(tries: Int = 1) {
         if (sound == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || camera.mediaProjection?.let(sound::open) == true) return
-        if (tries < 8) soon(1_000) { listen(tries + 1) } else Log.w("Humtaal", "no sound from the phone")
+        if (tries < 8) soon(1_000) { listen(tries + 1) } else Log.w("OneMeet", "no sound from the phone")
     }
 
     /** Twice a second: has the phone been turned? And does anything move? Android sends a picture only when something changes, but whoever comes in while nothing moves has to see something, too. */
@@ -173,7 +173,7 @@ class Caster(
     private fun nudge() {
         val right = wanted()
         size = if (size == right) right.first to right.second - 16 else right // (once pictures come, `fit` puts it right)
-        Log.i("Humtaal", "no picture yet: a nudge")
+        Log.i("OneMeet", "no picture yet: a nudge")
         camera.changeCaptureFormat(size.first, size.second, quality.fps)
     }
 
@@ -245,7 +245,7 @@ class Caster(
             soon { w.packed(packed) }
         }
         if (watchers.values.none { it.connected() && it.waits() > 6_000 }) return
-        Log.w("Humtaal", "the video chip delivers nothing, so the processor takes over")
+        Log.w("OneMeet", "the video chip delivers nothing, so the processor takes over")
         packer.chip = false
         watchers.keys.toList().forEach { offer(it, 0) }
     }

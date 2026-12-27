@@ -4,7 +4,7 @@
 .stage-cover img { object-fit: contain; } .hall[data-hall="wide"] .stage-cover:not(.party-clock) { left: 50%; right: auto; width: auto; aspect-ratio: 1; transform: translateX(-50%); }
 /* The live light draws the cover itself, lamp by lamp. The page's own one stays for when it can't. */
 .lit:not(.plain-wall) .stage-cover:not(.party-clock) { opacity: 0; }
-.stage-cover.blank .initials { font-size: 12cqw; }
+.wall-code { display: grid; place-content: center; justify-items: center; gap: .6cqw; width: 100%; height: 100%; background: radial-gradient(circle, #1a1a1e 30%, transparent 42%) 0 0 / 4px 4px, #060607; color: #ffb33a; font-weight: 650; font-size: max(4.4cqw, .8rem); } .wall-code .led { font-size: 15cqw; line-height: 1; color: #fff; text-shadow: 0 0 .4em rgb(255 255 255 / .4); } .hall[data-hall="wide"] .stage-cover.blank { left: 0 !important; width: 100% !important; aspect-ratio: auto !important; transform: none !important; } .hall[data-hall="wide"] .wall-code { font-size: 2.6cqw; } .hall[data-hall="wide"] .wall-code .led { font-size: 11cqw; }
 .wall-hit { position: absolute; inset: 0; width: 100%; border-radius: 6px; touch-action: pan-y; } .wall-hit[hidden] { display: none; }
 .wall-tip { position: absolute; z-index: 5; left: 50%; top: calc(var(--top) + 284 * var(--u)); transform: translate(-50%, 8px); width: max-content; max-width: 94cqw; padding: .5rem 1.05rem; border-radius: 20px; background: rgb(0 0 0 / .8); box-shadow: var(--rim); font-size: var(--fs-sm); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .35s, transform .5s var(--ease); }
 .hall[data-hall="wide"] .wall-tip { top: calc(var(--top) + 246 * var(--u)); }
@@ -49,3 +49,5 @@
 @container now (max-width: 760px) { .volume { width: auto; } .volume input { position: absolute; right: 100%; width: 0; padding: 0; height: 46px; border-radius: 23px; background: #26262c; opacity: 0; transition: width .3s var(--ease), opacity .2s; } .volume:is(:hover, :focus-within) input { width: 168px; padding: 0 16px; opacity: 1; z-index: 2; } }
 /* A phone on its side: the video beside the buttons, as large as both allow. No room for heads there. */
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) { .room.video .hall { flex: 1 1 58%; } .room.video .now-info { flex: 1 1 42%; } .room.video .stage { width: min(100cqw, 100cqh * 16 / 9); } .room.video :is(.row-of, .says) { display: none; } }
+/* A word under every key, so nobody has to guess. */
+[data-word]::after { content: attr(data-word) / ''; position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); font-size: .76rem; font-weight: 620; line-height: 1.2; color: #dcdce2; white-space: nowrap; }  .controls { padding-bottom: 1.25rem; } .sheet [data-word]::after { display: none; }

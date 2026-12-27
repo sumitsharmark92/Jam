@@ -83,8 +83,8 @@ async function draw(r) {
   const y = H - 96, foil = x.createLinearGradient(0, y, W, H);
   ['#7ff5ff', '#a99bff', '#ff9ad5', '#ffe9a3', '#9dffcf', '#8fc7ff', '#d9a6ff'].forEach((v, i) => foil.addColorStop(i / 6, v));
   x.fillStyle = foil; x.fillRect(0, y, W, 96);
-  set(800, 44, 'expanded'); x.fillStyle = '#000'; x.fillText('Humtaal', L, y + 63);
-  const w = x.measureText('Humtaal').width;
+  set(800, 44, 'expanded'); x.fillStyle = '#000'; x.fillText('OneMeet', L, y + 63);
+  const w = x.measureText('OneMeet').width;
   set(620, 29, 'normal'); x.fillText(location.host, L + w + 26, y + 60);
   for (let i = 0, bx = W - L - 210; i < 44; i++) { const t = 2 + ((i * 7) % 5); if (i % 2 === 0) x.fillRect(bx, y + 22, t, 52); bx += t; if (bx > W - L) break; }
 }
@@ -114,7 +114,7 @@ $('#recapDownload').onclick = download;
 $('#recapShare').onclick = async () => {
   const file = new File([await blob()], fileName(), { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Our Humtaal recap', text: `${data.room}: ${data.songs} songs, ${data.minutes} minutes together.` }); return; }
+    try { await navigator.share({ files: [file], title: 'Our OneMeet recap', text: `${data.room}: ${data.songs} songs, ${data.minutes} minutes together.` }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   await download();

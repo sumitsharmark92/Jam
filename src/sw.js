@@ -1,4 +1,4 @@
-// Humtaal's service worker: opens instantly from the home screen, shows a friendly page offline,
+// OneMeet's service worker: opens instantly from the home screen, shows a friendly page offline,
 // and opens the right room when a mention notification is tapped.
 const CACHE = 'humtaal-__VERSION__';
 const SHELL = __SHELL__;
@@ -26,11 +26,11 @@ self.addEventListener('fetch', e => {
     return res;
   })));
 });
-// A friend calls: "Asha is jamming". It comes from the live server through the browser's own service, also when Humtaal is closed.
+// A friend calls: "Asha is jamming". It comes from the live server through the browser's own service, also when OneMeet is closed.
 self.addEventListener('push', e => {
   let n = {};
   try { n = e.data.json(); } catch { /* shown in plain words then */ }
-  e.waitUntil(self.registration.showNotification(String(n.title || 'Humtaal'), {
+  e.waitUntil(self.registration.showNotification(String(n.title || 'OneMeet'), {
     body: String(n.body || 'A friend is jamming. Tap to join.'), tag: String(n.tag || 'call'), renotify: true, icon: '/icons/icon-192.png', badge: '/icons/badge.png', vibrate: [80, 60, 80],
     data: { url: /^\/(?!\/)/.test(n.url) ? n.url : '/', call: true },
   }));

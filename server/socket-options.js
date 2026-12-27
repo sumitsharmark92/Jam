@@ -19,5 +19,5 @@ export const SOCKET_OPTIONS = {
   pingInterval: 20000,
   pingTimeout: 40000,
   maxHttpBufferSize: 1e6,
-  allowRequest: (req, done) => { const no = !fromOurSite(req) ? 'This page can’t use Humtaal’s live server' : !hasRoom(visitor(req)) ? 'Too many connections' : null; done(no, !no); },
+  allowRequest: (req, done) => { const no = !fromOurSite(req) ? 'This page can’t use OneMeet’s live server' : !hasRoom(visitor(req)) ? 'Too many connections' : null; done(no, !no); },
 };

@@ -19,7 +19,7 @@ function handle(id, work) {
     if (!accounts) { say.textContent = 'This isn’t answering right now. Try again in a few minutes.'; return; }
     button.disabled = true;
     say.textContent = '';
-    const r = await work(Object.fromEntries(new FormData(form)), form).catch(() => 'Can’t reach Humtaal. Check your connection and try again.');
+    const r = await work(Object.fromEntries(new FormData(form)), form).catch(() => 'Can’t reach OneMeet. Check your connection and try again.');
     button.disabled = false;
     if (typeof r === 'string') { say.textContent = r; return; }
     const p = document.createElement('p');

@@ -1,4 +1,4 @@
-// The Docker way of running Humtaal, for real: builds the image, starts it with its storage as docker-compose.yml says, and
+// The Docker way of running OneMeet, for real: builds the image, starts it with its storage as docker-compose.yml says, and
 // kills the server with people in a room. Docker has to bring it back, and the room with it. Needs Docker, and port 3000 free.
 //   npm run test:docker
 import { execFileSync } from 'node:child_process';

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Humtaal</string>
+    <string name="app_name" translatable="false">OneMeet</string>
     <string name="share_target" translatable="false">{\"action\": \"https://sumit-labs.me/\", \"method\": \"GET\", \"params\": {\"title\": \"title\", \"text\": \"text\"}}</string>
 
     <!-- before sharing -->
@@ -14,14 +14,14 @@
     </plurals>
     <string name="ask_text">They’ll see everything on this phone, live: every app you open, what you type, and messages that pop up. You can stop at any time.</string>
     <string name="sound">With this phone’s sound</string>
-    <string name="sound_why">Android will ask for the microphone, because it has one question for all sound. Humtaal never listens to it. What your browser plays isn’t sent, because the room’s own music comes from there.</string>
+    <string name="sound_why">Android will ask for the microphone, because it has one question for all sound. OneMeet never listens to it. What your browser plays isn’t sent, because the room’s own music comes from there.</string>
     <string name="mobile_data">You’re on mobile data. This can use up to 0.6 GB an hour for each friend who watches.</string>
     <string name="go">Share my screen</string>
     <string name="not_now">Not now</string>
     <string name="retry">Try again</string>
     <string name="back">Back to the room</string>
-    <string name="no_line">Can’t reach Humtaal. Check your connection and try again.</string>
-    <string name="no_ticket">Open a room in Humtaal and tap Share there.</string>
+    <string name="no_line">Can’t reach OneMeet. Check your connection and try again.</string>
+    <string name="no_ticket">Open a room in OneMeet and tap Share there.</string>
 
     <!-- while sharing -->
     <string name="channel">Sharing your screen</string>

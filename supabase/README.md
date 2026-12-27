@@ -1,4 +1,4 @@
-# Humtaal's database
+# OneMeet's database
 
 A Supabase project: Supabase Auth keeps passwords and sign-ins, Postgres keeps everything else, and one small function makes accounts.
 

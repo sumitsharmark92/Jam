@@ -313,7 +313,7 @@ function rebuild(code, user, s, party = null) {
       alt: [], page: '', genre: '', videoId: /^[\w-]{11}$/.test(t.videoId || '') ? t.videoId : undefined, size: Number(t.size) || undefined, mime: clean(t.mime, 30) || undefined,
     }, { name: decent(t.by, 24), pid: clean(t.byPid, 12) }, { id: Number(t.id) || undefined, auto: !!t.auto });
   };
-  r.name = decent(s.name, 40) || 'Humtaal';
+  r.name = decent(s.name, 40) || 'OneMeet';
   r.autoName = false;
   if (party) {
     r.plan = { ...party.plan, started: Date.now() > party.plan.at };
@@ -400,7 +400,7 @@ export function register(on, socket, ctx) {
   wrap('room:create', async (p, reply) => {
     if (accountsOn && !socket.data.account) return reply({ ...NEEDS_ACCOUNT, error: 'Sign in to start a room.' });
     if (!allowCreateHere(ip) || (accountsOn && !allowCreate(socket.data.account.id))) return reply({ ok: false, reason: 'slow_down', error: 'You’ve started a lot of rooms. Wait a few minutes and try again.' });
-    if (rooms.size >= config.maxRooms) return reply({ ok: false, error: 'Humtaal is very busy right now. Try again in a few minutes.' });
+    if (rooms.size >= config.maxRooms) return reply({ ok: false, error: 'OneMeet is very busy right now. Try again in a few minutes.' });
     if (socket.data.room) await leaveRoom(socket);
     const user = identity(socket, p);
     const r = newRoom(await newCode(), user);

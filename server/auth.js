@@ -32,7 +32,7 @@ const sign = data => crypto.createHmac('sha256', secret).update(data).digest('ba
 /** Is this the mark we'd have made? (Strange letters can take more bytes than they are characters, so it's the bytes that count.) */
 const same = (mark, ours) => { const a = Buffer.from(mark || ''), b = Buffer.from(ours); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 
-/** Verifies a Google ID token with Google and returns a signed Humtaal session. */
+/** Verifies a Google ID token with Google and returns a signed OneMeet session. */
 export async function signInWithGoogle(credential) {
   if (!googleClientId) throw new Error('Google sign-in isn’t set up on this server.');
   const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, { signal: AbortSignal.timeout(6000) });
@@ -40,7 +40,7 @@ export async function signInWithGoogle(credential) {
   const t = await r.json();
   const issuerOk = t.iss === 'accounts.google.com' || t.iss === 'https://accounts.google.com';
   if (t.aud !== googleClientId || !issuerOk || Number(t.exp) * 1000 < Date.now() || t.email_verified === 'false') {
-    throw new Error('That sign-in isn’t valid for Humtaal.');
+    throw new Error('That sign-in isn’t valid for OneMeet.');
   }
   const profile = {
     sub: t.sub,

@@ -163,7 +163,7 @@ async function hangUp(fresh = false) {
   let img, own = false;
   if (!m || m.hidden || gameRunning()) {
     await document.fonts?.load('800 20px Archivo').catch(() => {});
-    img = m || waiting() ? lamps_(...(m ? ['#ffa01e', '#ff3d6e'] : ['#ff9a3d', '#6d7bff'])) : board([['PICK THE', 9, '#ffb33a'], ['FIRST SONG', 9, '#ffb33a']]);
+    img = m || waiting() ? lamps_(...(m ? ['#ffa01e', '#ff3d6e'] : ['#ff9a3d', '#6d7bff'])) : board([['FRIENDS, COME IN', 6, '#ffb33a'], [S.offline ? 'HELLO' : S.roomCode, 15, '#ffffff']]);
   } else ({ img, own } = await pictureOf(m));
   if (hanging !== key || !light) return;
   let p;

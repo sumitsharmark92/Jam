@@ -43,7 +43,7 @@ const PROBLEMS = {
   full: ['This room is full', 'Try again in a little while.'],
   banned: ['You can’t join this room', 'The host removed you from it.'],
   slow_down: ['Too many tries', 'Wait a minute, then try again.'],
-  offline: ['Can’t reach Humtaal', 'Check your internet connection and try again.'],
+  offline: ['Can’t reach OneMeet', 'Check your internet connection and try again.'],
 };
 function problem(reason, message) {
   const [title, text] = PROBLEMS[reason] || ['Couldn’t join', message || 'Something went wrong.'];

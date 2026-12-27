@@ -69,7 +69,7 @@ export async function setUpRight({ site, live, people, check }) {
   }
   const p = await people.somebody('door'); // Supabase has a sign-up of its own, without our rules. The database must turn away whoever comes that way
   await people.post('/auth/v1/signup', { email: mail(p.id), password: p.password });
-  check(await people.gone(p), 'Humtaal’s own sign-up is the only way to an account');
+  check(await people.gone(p), 'OneMeet’s own sign-up is the only way to an account');
 }
 
 /** Somebody new does everything on the page itself: signs up, listens, writes, and deletes the account again. */

@@ -1,4 +1,4 @@
-// Admin: reports to look at, the people who use Humtaal, their rooms, and how much is going on.
+// Admin: reports to look at, the people who use OneMeet, their rooms, and how much is going on.
 // Only the admin's own account sees this, and the database checks that on every request: this page is just a window.
 // The admin sees reported messages with the few before them, not everyone's chats.
 // Listens: admin:open, view:change, account:change

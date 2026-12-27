@@ -29,7 +29,7 @@ export function returned() {
   return { code: q.get('code'), verifier: was.verifier };
 }
 
-const NOT_ON_LIST = 'Spotify allows this only for people on Humtaal’s Spotify list. The file from “Download your data” works for everybody:';
+const NOT_ON_LIST = 'Spotify allows this only for people on OneMeet’s Spotify list. The file from “Download your data” works for everybody:';
 async function read(url, pass) {
   for (let n = 0; ; n++) {
     const r = await fetch(url, { headers: { authorization: `Bearer ${pass}` } }), secs = Number(r.headers.get('retry-after')) || 2;

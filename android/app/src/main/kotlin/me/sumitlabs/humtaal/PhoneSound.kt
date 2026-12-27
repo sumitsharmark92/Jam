@@ -36,7 +36,7 @@ class PhoneSound(private val without: Set<Int>) : JavaAudioDeviceModule.AudioBuf
         if (r.state == AudioRecord.STATE_INITIALIZED) r.startRecording()
         if (r.recordingState == AudioRecord.RECORDSTATE_RECORDING) record = r else r.release()
         record != null
-    } catch (e: RuntimeException) { Log.i("Humtaal", "sound", e); false }
+    } catch (e: RuntimeException) { Log.i("OneMeet", "sound", e); false }
 
     override fun onBuffer(buffer: ByteBuffer, format: Int, channels: Int, rate: Int, bytes: Int, time: Long): Long {
         buffer.clear()

@@ -1,6 +1,6 @@
 {
-  "name": "Humtaal",
-  "short_name": "Humtaal",
+  "name": "OneMeet",
+  "short_name": "OneMeet",
   "description": "Same song, same second, every phone. Listen together, and keep listening with the phone locked.",
   "id": "/",
   "start_url": "/?source=app",
@@ -17,7 +17,7 @@
   ],
   "screenshots": [
     { "src": "/screens/room.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "A room: the song on the big screen, friends in the front row" },
-    { "src": "/screens/laptop.jpg", "sizes": "1440x900", "type": "image/jpeg", "form_factor": "wide", "label": "Humtaal on a laptop" }
+    { "src": "/screens/laptop.jpg", "sizes": "1440x900", "type": "image/jpeg", "form_factor": "wide", "label": "OneMeet on a laptop" }
   ],
   "related_applications": [{ "platform": "play", "id": "me.sumitlabs.humtaal" }],
   "share_target": { "action": "/", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }

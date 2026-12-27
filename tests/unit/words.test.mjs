@@ -24,7 +24,7 @@ test('dressing a word up doesn’t help', () => {
 
 test('innocent words stay', () => {
   for (const t of ['chutney', 'Gandhi ji', 'chudail', 'Niger', 'Nigeria', 'snigger', 'Scunthorpe', 'train chhut gayi', 'chot lagi', 'chhod do yaar', 'chod do', 'Randeep', 'London', 'cocktail', 'accumulate', 'MC Stan', 'mc', 'bc', 'jhat se aao', 'kutiya', 'Chutia', 'Kathua', 'Katwa', 'a b c d e f', 'Kill Bill', 'classic',
-    'grand', 'ganda', 'gandha', 'Pakistan', 'spice', 'document', 'circumstance', 'load', 'Humtaal', '@sumit hi!', 'wow!!!', '455', '1000', 'मुझे छोड़ दो', 'लंदन', 'गांधी', 'गांव', 'चुटकी', 'Tum Hi Ho', 'you kill me yourself, haha', '']) {
+    'grand', 'ganda', 'gandha', 'Pakistan', 'spice', 'document', 'circumstance', 'load', 'OneMeet', '@sumit hi!', 'wow!!!', '455', '1000', 'मुझे छोड़ दो', 'लंदन', 'गांधी', 'गांव', 'चुटकी', 'Tum Hi Ho', 'you kill me yourself, haha', '']) {
     assert.equal(rude(t), false, t);
     assert.equal(mask(t), t);
   }
