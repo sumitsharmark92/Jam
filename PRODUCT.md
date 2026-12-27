@@ -47,13 +47,13 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | The look | Every room is a small concert: the song on a big screen, light in its colours, friends in the front row, flames and confetti for everyone at once | Live |
 | Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | Live |
 | Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |
-| Music while YouTube can't play | Other songs on this phone until you're back from another app | In version 6.3 |
+| Music while YouTube can't play | Other songs on this phone until you're back from another app | Live |
 | Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | Live |
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |
 | Playing | Guess the Song, dance floor, planned parties, loud mode, jam without internet | Live |
-| Just a name | No sign-up and no password. Two people may have the same name | In version 6.4 |
-| Connect Spotify | Own playlists straight from Spotify, for the owner and five people they add (Spotify's limit) | In version 6.4 |
+| Just a name | No sign-up and no password. Two people may have the same name | Live |
+| Connect Spotify | Own playlists straight from Spotify, for the owner and five people they add (Spotify's limit) | Live |
 | Accounts and history | User ID and password, a year of chats and songs, an admin page | Switched off in version 6.4, `SIGN_IN=on` brings them back |
 | Safety | Report and block | Live |
 | Android app | Shares the phone’s whole screen with its sound, opens invite links, and takes songs shared from other apps | Ready to try on a phone, not in the Play Store yet |
