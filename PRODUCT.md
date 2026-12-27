@@ -45,7 +45,7 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked | Live |
 | Music | Independent songs from Audius, live radio, links, your own files, and YouTube videos with the screen on | Live |
 | The look | Every room is a small concert: the song on a big screen, light in its colours, friends in the front row, flames and confetti for everyone at once | Live |
-| Everyone brings a light | A colour for each person: their beam on Home, their edge of light in the room. Where the lights meet it's white, like the logo | In version 7.0 |
+| Everyone brings a light | A colour for each person: their beam on Home, their edge of light in the room. Where the lights meet it's white, like the logo | Live |
 | Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | Live |
 | Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |
 | Music while YouTube can't play | Other songs on this phone until you're back from another app | Live |
