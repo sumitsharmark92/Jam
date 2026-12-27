@@ -4,6 +4,10 @@ Version 7.3.0, 27 December 2026. Only things that were really run are listed. Wh
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
 
+## The owner's logo
+
+On 27 December 2026 the owner sent their own logo: an open ring, half gold, half light, around an M made of sound bars. It replaces the two beams everywhere: header, menu, small pages, browser tab, Home Screen icons, notifications, link preview, screenshots, and the Android app (icon, one-colour icon, start screen), which is why there's an app 7.3.0. Large places show the original picture (`public/icons/mark.webp`, the PNG icons), the lettering is traced from it (`word.svg`), and tiny places use the same shapes redrawn (`icon.svg`, `favicon.ico`, `badge.png`), because the picture blurs below about 40 pixels. Addresses of changed icons end in `?2`, so nobody keeps the old one from their cache.
+
 ## New in 7.3.0: a name in lights, and everything that's saved
 
 | What happens | Result |

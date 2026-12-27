@@ -59,7 +59,7 @@
 .poster-x { position: absolute; z-index: 3; top: .35rem; right: .35rem; width: 44px; height: 44px; } .poster-x .i { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: rgb(0 0 0 / .62); }
 
 /* Two lights that meet. Each beam is a picture of light only, so it takes any colour. (Drawn after a picture made with Figma.) */
-.home-mark { display: flex; align-items: center; gap: .5rem; font-size: 1.5rem !important; font-stretch: 112%; font-weight: 760; letter-spacing: -.045em; line-height: 1; } .logo { width: 32px; height: 32px; flex: none; }
+.home-mark { display: flex; align-items: center; gap: .5rem; font-size: 1.5rem !important; font-stretch: 112%; font-weight: 760; letter-spacing: -.045em; line-height: 1; } /* The logo: its picture brings its own glow (the ring is 83% of it), the lettering is traced from the original. */ .logo { width: 50px; height: 50px; margin: -8px -3px -8px -5px; flex: none; } .word { width: auto; height: 21px; flex: none; }
 .meet { position: relative; display: grid; justify-items: center; text-align: center; margin: calc(-1 * (1.1rem + 48px + 1.7rem)) calc(-1 * var(--gutter)) 0; padding: calc(1.1rem + 48px + 1.2rem) var(--gutter) 0; min-height: var(--mh); --mh: clamp(300px, 49dvh, 520px); overflow: hidden; overflow: clip; }
 .home-top { position: relative; z-index: 2; } .home:has(#nameFirst:not([hidden])) .home-me { visibility: hidden; }
 .lights { position: absolute; inset: 0; isolation: isolate; container-type: size; --lw: max(100cqw, 66cqh); }

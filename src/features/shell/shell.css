@@ -3,7 +3,7 @@
   position: relative; z-index: 1; height: 100dvh; display: grid; grid-template-columns: 232px minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "nav view side" "nav mini side";
 }
-/* Outside the room the page is lit by two lamps, like the logo: yours from the left, a friend's from the right. */
+/* Outside the room the page is lit by two lamps: yours from the left, a friend's from the right. */
 body:not([data-view="room"]) .app { background: radial-gradient(74% 62% at 0 -6%, color-mix(in oklab, var(--me) 42%, transparent), transparent), radial-gradient(66% 54% at 100% -8%, color-mix(in oklab, var(--with) 30%, transparent), transparent); }
 body:not(.in-room) dialog:not(#joinDialog) { --a: var(--me); --b: var(--with); }
 .nav { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 1.7rem 1rem 1.1rem; min-height: 0; }
@@ -51,7 +51,7 @@ body[data-view="room"] .mini, body:not(.in-room) .mini { display: none; }
 @media (min-width: 900px) and (max-width: 1199px) {
   .app { grid-template-columns: 88px minmax(0, 1fr) auto; }
   .nav { align-items: center; padding-inline: .5rem; }
-  .mark { padding: 0 0 1rem; } .mark span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .mark .logo { width: 40px; height: 40px; }
+  .mark { padding: 0 0 1rem; } .mark .word { display: none; } .mark .logo { width: 56px; height: 56px; margin: -4px; }
   .nav-item { flex-direction: column; gap: .15rem; justify-content: center; width: 72px; min-height: 62px; padding: 0; font-size: var(--fs-xs); border-radius: 22px; }
   .nav-plus { width: 54px; height: 54px; padding: 0; justify-content: center; border-radius: 50%; } .nav-plus span { display: none; }
   .nav-rooms, .nav-me span:last-child { display: none; }

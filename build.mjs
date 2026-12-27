@@ -123,7 +123,7 @@ async function buildOnce() {
   }
 
   // Service worker: caches the app shell so it opens instantly and works offline.
-  const shell = ['/', assets['app.js'], assets['app.css'], assets['socket.io.js'], '/fonts/archivo-latin.woff2', '/fonts/doto-latin.woff2', '/stage/stage.webp', ...Array.from({ length: 8 }, (_, i) => [`/stage/figure-${i + 1}.webp`, `/stage/face-${i + 1}.webp`]).flat(), '/manifest.webmanifest', '/icons/icon-192.png', '/offline.html', '/pages.css', offlineFile, '/ear.js', '/chirp.mp3'];
+  const shell = ['/', assets['app.js'], assets['app.css'], assets['socket.io.js'], '/fonts/archivo-latin.woff2', '/fonts/doto-latin.woff2', '/stage/stage.webp', ...Array.from({ length: 8 }, (_, i) => [`/stage/figure-${i + 1}.webp`, `/stage/face-${i + 1}.webp`]).flat(), '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg', '/icons/mark.webp', '/icons/word.svg', '/offline.html', '/pages.css', offlineFile, '/ear.js', '/chirp.mp3'];
   const sw = readFileSync(`${SRC}/sw.js`, 'utf8').replace('__VERSION__', hash(JSON.stringify(shell) + html)).replace('__SHELL__', JSON.stringify(shell));
   writeFileSync(`${OUT}/sw.js`, sw);
 

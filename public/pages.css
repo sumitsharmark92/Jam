@@ -14,4 +14,4 @@ textarea { resize: vertical; } input:focus, textarea:focus { outline: none; bord
 .tick { display: flex; align-items: center; gap: .7rem; min-height: 46px; } .tick input { width: 24px; height: 24px; accent-color: #fff; }
 form .btn { margin: 0; border: 0; font: inherit; font-weight: 680; cursor: pointer; justify-self: start; min-height: 52px; } .btn:disabled { opacity: .5; } .btn.danger { background: #ff8078; color: #2c0502; }
 .say { margin: 0; color: #ff9d95; } .say:empty { display: none; } .done { font-size: 1.2rem; color: #fff; }
-.home { display: inline-flex; align-items: center; gap: .55rem; } .home::before { content: ''; width: 34px; height: 34px; border-radius: 9px; background: url(/icons/icon-192.png) center / cover; }
+.home { display: inline-flex; align-items: center; gap: .55rem; } .home { font-size: 0 !important; } .home::before { content: ''; width: 54px; height: 54px; margin: -8px -4px -8px -6px; background: url(/icons/mark.webp) center / cover; } .home::after { content: ''; width: 118px; height: 21px; background: url(/icons/word.svg) center / contain no-repeat; }
