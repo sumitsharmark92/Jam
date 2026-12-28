@@ -349,20 +349,24 @@ const inWindow = w => w.run(J(() => ({ id: window.__yt.id, state: window.__yt.ge
 const isSmall = async w => { const x = await inWindow(w); return x.part < 0.75 && x.shape > 1.5 && x.state === 1 && !x.hidden && x; };
 /** What Android did with the window, when it isn't as it should be. */
 const why = async w => {
-  console.log(`     the window: ${JSON.stringify(await inWindow(w).catch(e => e.message))}`);
+  console.log(`     the window: ${JSON.stringify(await Promise.race([inWindow(w).catch(e => e.message), wait(4000).then(() => 'doesn’t answer')]))}`);
   console.log((await adb('logcat', '-d', '-b', 'events', '-v', 'time', '-t', '600').catch(() => '')).split('\n').filter(l => /WatchActivity|StageActivity|HomeActivity/.test(l)).slice(-30).map(l => `     ${l.slice(6, 230)}`).join('\n'));
   console.log((await shell('dumpsys activity activities')).split('\n').filter(l => /WatchActivity|mode=pinned|state=|mVisible/i.test(l)).slice(0, 30).map(l => `     ${l.trim().slice(0, 220)}`).join('\n'));
 };
 const closed = what => until(async () => !(await windows()).length, { what, timeout: 15000 });
+/** Can this phone show pages inside an app? The one with Android 8 comes without that. */
+const pages = /webview/i.test(await shell('pm list packages'));
 await part('A video in a small window', async () => {
-  if (/No WebView|Current WebView package[^\n]*null/i.test(await shell('dumpsys webviewupdate')) || !/webview|chrome/i.test(await shell('pm list packages'))) {
-    await shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=FAKEVIDEO00&t=5'`); await wait(3000);
+  if (!pages) {
+    await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=FAKEVIDEO00&t=5'"); await wait(3000);
     return check(!(await look()).some(n => /has stopped|keeps stopping/.test(n.text)), 'a phone without Android’s own page viewer: the app says so, and doesn’t crash'); // (the crash log is looked at after every part)
   }
   let w = await openWindow('v=FAKEVIDEO00&t=5');
   let now = await inWindow(w);
   check(now.id === 'FAKEVIDEO00' && now.at > 5 && now.at < 25 && now.part > 0.95, 'the link opens this video at this second, as wide as the screen', `${now.at.toFixed(1)} s`);
   check((await w.run(J(() => document.querySelector('p').offsetTop))) > (await w.run(J(() => { const r = document.querySelector('#box').getBoundingClientRect(); return r.bottom; }))) - 1, 'what the window is for stands under it, and covers nothing');
+  const painted = async (x, y) => { const [r, g, b] = await colourAt(x, y); return Math.abs(r - 34) < 12 && Math.abs(g - 34) < 12 && Math.abs(b - 51) < 14; }; // (the stand-in's colour)
+  check(await until(() => painted(0.1, 0.5), { what: 'the picture', timeout: 20000 }).catch(() => false), 'and it’s really on the screen');
   await shot('a-video-in-its-window');
   await shell('input keyevent HOME');
   now = await until(() => isSmall(w), { what: 'the small window', timeout: 15000 });
@@ -386,14 +390,6 @@ await part('A video in a small window', async () => {
   check(true, 'the room’s page can close it');
   await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=https://example.com'"); await wait(2500);
   check(!(await windows()).length, 'a link with anything else than a video opens nothing');
-  let quick = 0;
-  for (let i = 0; i < 3; i++) { // a swipe straight into another app: it covers the window while that is still getting small
-    w = await openWindow('v=FAKEVIDEO00&t=1');
-    await Promise.all([shell('input keyevent HOME'), i ? wait(i * 250) : null]); await stage([RED, GREEN, BLUE][i]);
-    if (await until(() => isSmall(w), { what: 'the small window', timeout: 12000 }).catch(() => false)) quick++; else { await why(w); await shot(`not-small-${i}`); }
-    await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?close=1'"); await closed('the window going'); w.close();
-  }
-  check(quick === 3, 'straight into another app, three times: it comes along', `${quick} of 3`);
   w = await openWindow('v=FAKEVIDEO00&t=1');
   await w.run(J(() => window.__yt.set_(0))).catch(() => {});
   await closed('the end'); w.close();
@@ -402,6 +398,18 @@ await part('A video in a small window', async () => {
   await shell('input keyevent BACK');
   await closed('Back'); w.close();
   check(true, 'and Back closes it');
+});
+
+await part('A quick swipe with the small window', async () => {
+  if (!pages) return console.log('  --   this phone can’t show pages inside an app. Skipped');
+  let quick = 0;
+  for (let i = 0; i < 4; i++) { // straight into another app: it covers the window while that is still getting small
+    const w = await openWindow('v=FAKEVIDEO00&t=1');
+    await shell('input keyevent HOME'); await wait([0, 150, 400, 900][i]); await stage([RED, GREEN, BLUE, RED][i]);
+    if (await until(() => Promise.race([isSmall(w), wait(3000)]), { what: 'the small window', timeout: 12000 }).catch(() => false)) quick++; else { await why(w); await shot(`not-small-${i}`); }
+    await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?close=1'"); await closed('the window going'); w.close();
+  }
+  check(quick === 4, 'straight into another app: it comes along', `${quick} of 4 times`);
 });
 
 const browser = (await shell('dumpsys package com.android.chrome')).match(/versionName=(\d+)/)?.[1];
