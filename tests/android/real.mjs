@@ -20,7 +20,9 @@ try {
   await picture(`${out}/real-site.png`);
   check((await look()).some(n => /sumit-labs\.me/.test(n.text)), 'the app opens the real site');
   // The live server on the free plan may be asleep, and an older one doesn't know tickets yet.
-  const { version } = await until(async () => { try { return await (await fetch(`${LIVE}/readyz`, { signal: AbortSignal.timeout(70000) })).json(); } catch { return null; } }, { what: 'the live server', timeout: 150000 });
+  let said = '';
+  const { version } = await until(async () => { try { const r = await fetch(`${LIVE}/readyz`, { signal: AbortSignal.timeout(70000) }); said = `${r.status} ${r.headers.get('server') || ''}`; return await r.json(); } catch (e) { said += ` ${e.cause?.code || e.name}`; return null; } }, { what: 'the live server', timeout: 150000 })
+    .catch(e => { throw new Error(`${e.message} (it said: ${said.trim().slice(-120)})`); });
   const knows = version.split('.').map(Number).reduce((n, x) => n * 100 + x, 0) >= 50200;
   await shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://screen?ticket=eyJpZCI6InNjcmVlbi0xMjM0NTY3ODkwIn0.abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'`);
   await sees(knows ? /took too long/ : /^Can’t reach OneMeet\./, 'what the live server says', 45000);

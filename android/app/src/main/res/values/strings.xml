@@ -42,5 +42,6 @@
 
     <!-- A room's video in a window of its own -->
     <string name="watch_text">Go to another app, and this video comes along in a small window. It plays on this phone alone and doesn’t follow the room. To be back with everyone, return to OneMeet and join back in.</string>
+    <string name="watch_cant">Can’t open the video here. Switch on “Android System WebView” in your phone’s settings, under Apps.</string>
     <string name="watch_away">YouTube didn’t load. Check your connection.</string>
 </resources>

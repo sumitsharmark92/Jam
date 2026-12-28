@@ -347,8 +347,18 @@ const openWindow = async (video = '') => {
 };
 const inWindow = w => w.run(J(() => ({ id: window.__yt.id, state: window.__yt.getPlayerState(), at: window.__yt.getCurrentTime(), part: innerWidth / screen.width, shape: innerWidth / innerHeight, hidden: document.hidden })));
 const isSmall = async w => { const x = await inWindow(w); return x.part < 0.75 && x.shape > 1.5 && x.state === 1 && !x.hidden && x; };
+/** What Android did with the window, when it isn't as it should be. */
+const why = async w => {
+  console.log(`     the window: ${JSON.stringify(await inWindow(w).catch(e => e.message))}`);
+  console.log((await adb('logcat', '-d', '-b', 'events', '-v', 'time', '-t', '600').catch(() => '')).split('\n').filter(l => /WatchActivity|StageActivity|HomeActivity/.test(l)).slice(-30).map(l => `     ${l.slice(6, 230)}`).join('\n'));
+  console.log((await shell('dumpsys activity activities')).split('\n').filter(l => /WatchActivity|mode=pinned|state=|mVisible/i.test(l)).slice(0, 30).map(l => `     ${l.trim().slice(0, 220)}`).join('\n'));
+};
 const closed = what => until(async () => !(await windows()).length, { what, timeout: 15000 });
 await part('A video in a small window', async () => {
+  if (/No WebView|Current WebView package[^\n]*null/i.test(await shell('dumpsys webviewupdate')) || !/webview|chrome/i.test(await shell('pm list packages'))) {
+    await shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=FAKEVIDEO00&t=5'`); await wait(3000);
+    return check(!(await look()).some(n => /has stopped|keeps stopping/.test(n.text)), 'a phone without Android’s own page viewer: the app says so, and doesn’t crash'); // (the crash log is looked at after every part)
+  }
   let w = await openWindow('v=FAKEVIDEO00&t=5');
   let now = await inWindow(w);
   check(now.id === 'FAKEVIDEO00' && now.at > 5 && now.at < 25 && now.part > 0.95, 'the link opens this video at this second, as wide as the screen', `${now.at.toFixed(1)} s`);
@@ -376,6 +386,14 @@ await part('A video in a small window', async () => {
   check(true, 'the room’s page can close it');
   await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=https://example.com'"); await wait(2500);
   check(!(await windows()).length, 'a link with anything else than a video opens nothing');
+  let quick = 0;
+  for (let i = 0; i < 3; i++) { // a swipe straight into another app: it covers the window while that is still getting small
+    w = await openWindow('v=FAKEVIDEO00&t=1');
+    await Promise.all([shell('input keyevent HOME'), i ? wait(i * 250) : null]); await stage([RED, GREEN, BLUE][i]);
+    if (await until(() => isSmall(w), { what: 'the small window', timeout: 12000 }).catch(() => false)) quick++; else { await why(w); await shot(`not-small-${i}`); }
+    await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?close=1'"); await closed('the window going'); w.close();
+  }
+  check(quick === 3, 'straight into another app, three times: it comes along', `${quick} of 3`);
   w = await openWindow('v=FAKEVIDEO00&t=1');
   await w.run(J(() => window.__yt.set_(0))).catch(() => {});
   await closed('the end'); w.close();
@@ -492,7 +510,7 @@ await part('The site inside the app', async () => {
   check(Math.abs(await apart()) < 3, 'the room’s menu opens the window, where the room is in the video', `${(await apart()).toFixed(1)} s from Zoya`);
   check((await page.run(J(() => window.__jam.local.stopped))) === 'me', 'and the page itself is quiet');
   await shell('input keyevent HOME'); await stage(GREEN);
-  check(await until(() => isSmall(small), { what: 'the small window', timeout: 15000 }).catch(() => false), 'another app: the video comes along');
+  if (!check(await until(() => isSmall(small), { what: 'the small window', timeout: 15000 }).catch(() => false), 'another app: the video comes along')) await why(small);
   await shot('the-rooms-video-over-another-app');
   await icon(); await page.until(J(() => !document.hidden), 'the page', 15000); await wait(1500);
   await shot('back-with-the-small-window');

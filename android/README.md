@@ -2,7 +2,7 @@
 
 The app shows the website full screen, in the phone's own browser. So everything works exactly as on the site, music goes on with the phone locked, and most updates arrive without a new app.
 
-One thing is written for Android itself, because no browser on a phone can do it: **sharing the phone's whole screen, with its sound, live for the room.**
+Two things are written for Android itself, because no browser on a phone can do them: **sharing the phone's whole screen, with its sound, live for the room**, and **taking the room's YouTube video along in a small window** when you go to another app.
 
 Android 8 or newer. Package name `me.sumitlabs.humtaal`. The version is the one in the project's `package.json`.
 
@@ -30,11 +30,20 @@ Android 8 or newer. Package name `me.sumitlabs.humtaal`. The version is the one 
 - **How much:** 720p with 30 pictures a second for up to 2 people, less for more, at most 12 people. Half of that on mobile data, up to 0.6 GB an hour for each friend. The question says so.
 - **The phone's video chip** packs the picture (H.264), which saves battery and heat. There are hundreds of different ones, and some take every picture and deliver nothing. The app notices after six seconds, and the processor takes over (VP8).
 
+## How the small window works
+
+- **It opens from the room's menu,** *Keep this video if I switch apps*. The page pauses for this phone only and hands the app the video and the second the room is on (`humtaal://watch?v=…&t=…`).
+- **It's YouTube's own player** in a window of the app (`WatchActivity.kt`). Home, or another app, makes it small. Its X, Back, and the end of the video close it. With the screen off it waits, and then goes on where it would be by now.
+- **It doesn't follow the room.** It plays this one video, on this phone alone. *Join back in*, in the room, closes it and puts you back with everyone.
+- **Any page can make such a link,** so only a video's ID and a time get through. Nothing else can be opened with it.
+- **The page knows the app's version** (`?app=70600` in the address the app opens), so an app from before 7.6.0 doesn't offer it.
+
 ## The files
 
 | File | What it does |
 |---|---|
 | `App.kt` | The site, full screen (Google's helper library does it, from what the manifest says) |
+| `WatchActivity.kt` | A room's video in a window that comes along to other apps |
 | `ScreenActivity.kt` | The question before anything is shown |
 | `ScreenService.kt` | Keeps a share going while you're in other apps, with the notice |
 | `Show.kt` | One share, from its ticket to its end |
@@ -46,7 +55,7 @@ Android 8 or newer. Package name `me.sumitlabs.humtaal`. The version is the one 
 | `Quality.kt`, `Notes.kt` | How much for how many; tickets and ways through home networks |
 | `src/trial` | Only for tests: a server on the computer next to it, a coloured "other app" that plays two tones and shows a film, and something that plays the video chip, because virtual phones don't have one |
 
-The live server's part is `server/rooms/screen.js`, the website's part `src/features/share` and `src/utils/android.js`.
+For sharing, the live server's part is `server/rooms/screen.js`, the website's part `src/features/share` and `src/utils/android.js`. For the small window it's `src/engine/background.js`.
 
 ## Building it
 

@@ -26,7 +26,7 @@ Listen together: the same song at the same second on every phone, even with the 
 **A room that runs itself:** votes move songs up, where only hosts play half the room can skip a song, "take turns" mixes everyone's songs fairly, and autoplay carries on when the queue runs out. Hosts can add co-hosts, approve songs first, lock the room, mute or remove people.
 
 **Things to do together**
-- **Never silent.** YouTube has to stop when you switch apps. Then other songs play on your phone until you're back, and the video goes on where the room is
+- **Never silent.** YouTube has to stop when you switch apps. Then other songs play on your phone until you're back, and the video goes on where the room is. In the Android app you can take the video along in a small window instead (in the room's menu)
 - **Call people back.** Start a room and send a notification to those who were in your rooms before: one tap and they're in. Only for people who want that
 - **Reels together.** Shorts by topic, and any reel you share from Instagram: everyone sees the same one, and one swipe moves the whole room
 - **Reactions that move the hall.** Flames, confetti, phone lights: everybody sees them at the same moment, and they come back at that second of the song
@@ -84,7 +84,7 @@ On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Resu
 
 ## Good to know
 
-- **YouTube stops when the phone locks.** YouTube allows playback only while its player can be seen. The app marks those songs "Screen on", and a host can turn on a "Pocket room" that leaves them out.
+- **YouTube stops when the phone locks.** YouTube allows playback only while its player can be seen. The app marks those songs "Screen on", and a host can turn on a "Pocket room" that leaves them out. In the Android app, a video can come along to other apps in a small window, as long as the screen is on.
 - **On an iPhone, use Safari** rather than the Home Screen icon. Apple has open bugs where installed web apps stop between songs.
 - **This isn't Spotify's catalogue.** Spotify, Apple Music and others don't let other apps play their songs. Paste a song's link, or bring your playlists as a file, and OneMeet looks for the songs by name instead.
 - **Voice, radio shows and screen sharing connect people directly.** A few strict office and college networks block that. A TURN server fixes it (`TURN_URL`).

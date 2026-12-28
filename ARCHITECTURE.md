@@ -39,7 +39,7 @@ server/              the live server
   sources/           where music comes from: audius, radio, youtube, jamendo
   store.js           Redis, when there is one
 supabase/            the database: tables, rules, and the sign-up function
-android/             the Android app: the site full screen, and sharing the phone's whole screen
+android/             the Android app: the site full screen, sharing the phone's whole screen, and a room's video in a small window
 api/                 the same routes as small Vercel Functions
 jamroom-server.js    website and live server as one program
 build.mjs            src/ and public/ into dist/

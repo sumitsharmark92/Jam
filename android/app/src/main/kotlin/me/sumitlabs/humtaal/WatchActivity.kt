@@ -18,6 +18,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.text.htmlEncode
 import androidx.core.view.ViewCompat
@@ -40,9 +41,11 @@ class WatchActivity : Activity() {
         val video = Video.of(intent.data)
         before?.finish() // never two of them
         if (video == null) return finish() // "close", or a link that makes no sense
+        // Android shows pages with a part of its own, which can be missing, switched off, or just being updated.
+        web = runCatching { player() }.getOrNull()
+        if (web == null) { Toast.makeText(this, R.string.watch_cant, Toast.LENGTH_LONG).show(); return finish() }
         open = WeakReference(this)
         window.setBackgroundDrawable(Color.BLACK.toDrawable())
-        web = player()
         setContentView(FrameLayout(this).apply {
             addView(web)
             ViewCompat.setOnApplyWindowInsetsListener(this) { v, all ->
