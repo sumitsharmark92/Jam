@@ -13,10 +13,10 @@ const over = new Promise(r => gradle.once('exit', r));
 let done = false;
 over.then(() => { done = true; });
 await until(() => done || bilal.room.sharerId === id, { what: 'the screen coming in', timeout: 300000 });
-while (!done && !heard.some(x => x.data.kind === 'done')) { bilal.socket.emit('rtc:signal', { to: id, data: { kind: 'request' } }); await wait(200); }
+while (!done && !heard.some(x => x.data.kind === 'full')) { bilal.socket.emit('rtc:signal', { to: id, data: { kind: 'request' } }); await wait(200); }
 asha.socket.emit('screen:stop');
 const code = await over, kinds = [...new Set(heard.filter(x => x.from === id).map(x => x.data.kind))].join();
-const fine = code === 0 && kinds === 'offer,done' && bilal.room.users.length === 2;
+const fine = code === 0 && kinds === 'offer,full' && bilal.room.users.length === 2;
 console.log(fine ? 'ok   the app’s own code comes in, is asked, answers, changes networks, and stops' : `FAIL (gradle ${code}, heard ${kinds || 'nothing'})`);
 asha.close(); bilal.close();
 await server.stop();

@@ -43,7 +43,7 @@ class LiveTest {
             assertEquals("down", next("down"))
             assertEquals("again true", next("again"))
             assertTrue(next("asked by").endsWith(who))
-            work.soon { say(who, "done") } // now the page stops it
+            work.soon { say(who, "full") } // now the page stops it
             assertEquals("screen:end page", next("screen:end"))
         } finally { work.soon { live.close() }; work.end() }
     }

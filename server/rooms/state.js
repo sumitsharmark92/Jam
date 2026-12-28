@@ -54,7 +54,7 @@ export function publicGame(room) {
 }
 
 const partyOf = room => { const plan = publicPlan(room); return plan && { ...plan, link: linkOf(room) }; };
-const SLICES = {
+export const SLICES = {
   meta(room, users) {
     const host = users.find(u => u.clientId === room.hostClientId);
     const someoneCan = users.some(u => canControl(room, u.clientId));

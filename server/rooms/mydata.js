@@ -51,7 +51,7 @@ export function register(on, socket, ctx) {
           await store.setTaste(r.code, pid, []).catch(() => {});
           r.members = r.members.filter(c => c !== who || [r.ownerClientId, r.hostClientId].includes(who));
           touch(r);
-          broadcast(r, 'meta', 'party');
+          broadcast(r, 'forget', 'meta');
         });
       }
       reply({ ok: true });

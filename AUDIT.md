@@ -18,7 +18,7 @@ A look at the whole app for security, many people at once, and things that fail.
 | Somebody tries to send the server to a private address | it never connects |
 | The page's own code doesn't arrive | it says so, with a way to try again |
 
-Found on the way and fixed: the lock screen's *previous* and moving along the line did nothing on some phones; a friend's earbuds, taken out, now pause only that friend's phone.
+Found on the way and fixed: the lock screen's *previous* and moving along the line did nothing on some phones; a friend's earbuds, taken out, now pause only that friend's phone. After somebody pressed *Delete everything*, the others’ screens weren’t told (since 7.3.0; the deleting itself worked).
 
 **Not tested:** a real attack from many computers at once.
 
@@ -245,7 +245,7 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | Servers that die or stop: with one copy, with two, while the database is asleep, after a mistake | 5 of 5 |
 | The word filter: every word on the list, words dressed up, innocent words | 6 of 6 |
 | A phone's screen as the live server sees it: tickets, lost signals, two copies of the server, everything that may end it | 11 of 11 |
-| All server tests together | 264 of 264 |
+| All server tests together | 265 of 265 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
 | The whole app with everyone signed in | 273 of 273 |

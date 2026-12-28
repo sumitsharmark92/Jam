@@ -1208,8 +1208,9 @@ describe('what the live server knows about somebody', () => {
     // Somebody who was never there learns nothing, not even that the room exists.
     const d = who('Dev');
     assert.deepEqual((await d.ask('me:data', { clientId: d.clientId, rooms: [state.code] })).rooms, []);
+    const told = new Promise(r => a.socket.on('state', x => x.reason === 'forget' && r(true)));
     assert.equal((await b.ask('me:forget', { rooms: [state.code] })).ok, true);
-    await a.sees(() => true, 'the news');
+    assert.ok(await Promise.race([told, wait(3000)]), 'the others’ screens hear of it');
     assert.deepEqual((await b.ask('me:data', { rooms: [state.code] })).rooms.flatMap(r => r.messages), []);
     const again = await a.ask('me:data', { rooms: [state.code] });
     assert.equal(again.rooms[0].role, 'owner', 'the room goes on for the others');

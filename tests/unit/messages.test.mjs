@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { MESSAGES, read } from '../../server/messages.js';
 import { cleanLines } from '../../server/text.js';
 import { tally } from '../../server/rooms/model.js';
+import * as room from '../../server/rooms/state.js';
 import { isPicture } from '../../server/rooms/covers.js';
 
 const says = (event, data) => read(event, [data, () => {}]);
@@ -17,6 +18,12 @@ test('every message the server listens for has a shape, and every shape is for o
   assert.deepEqual([...heard].filter(e => !named.has(e)), [], 'without a shape they’d be refused');
   const others = code.replaceAll(/^ {2}'?[a-z:]+'?: object\(.*$/gm, '');
   assert.deepEqual([...named].filter(e => !others.includes(`'${e}'`)), [], 'nobody listens for these');
+});
+test('news of a room only names parts that a room has', () => {
+  const parts = Object.keys(room.SLICES), code = readdirSync('server/rooms').map(f => readFileSync(`server/rooms/${f}`, 'utf8')).join('\n');
+  const named = [...code.matchAll(/\bbroadcast\(\w+, ([^;]*?)\);/g)].flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].slice(1).map(x => x[1]));
+  assert.ok(named.length > 40, `${named.length}`);
+  assert.deepEqual(named.filter(n => !parts.includes(n)), []);
 });
 test('everything the page sends is known', () => {
   const code = readdirSync('src', { recursive: true }).filter(f => f.endsWith('.js') && !f.startsWith('offline')).map(f => readFileSync(`src/${f}`, 'utf8')).join('\n');

@@ -66,16 +66,17 @@ describe('the door', () => {
   });
 });
 
-test('too many: a few get through, then the visitor hears when to come back', async () => {
+test('too many: a few get through, then the visitor hears when to come back', async t => {
   const strict = await startServer(4171, { JAM_LIMIT_SCALE: '1' });
+  t.after(() => strict.stop());
   const all = await Promise.all(Array.from({ length: 30 }, () => fetch(`${strict.base}/api/report`, { method: 'POST', body: '{}', headers: JSON_TYPE })));
   assert.equal(all.filter(r => r.status === 200).length, 20);
   assert.ok(Number(all.find(r => r.status === 429).headers.get('retry-after')) > 0);
   const invites = await Promise.all(Array.from({ length: 300 }, () => fetch(`${strict.base}/r/ABCDEF`).then(r => r.status)));
   assert.ok(invites.every(s => s === 200), 'an invite opens all the same, only without its preview');
-  const flood = await Promise.all(Array.from({ length: 3000 }, () => fetch(`${strict.base}/robots.txt`).then(r => { r.body.cancel(); return r.status; })));
-  assert.ok(flood.includes(429) && flood.includes(200));
-  await strict.stop();
+  const seen = new Set();
+  for (let i = 0; i < 20 && !seen.has(429); i++) for (const s of await Promise.all(Array.from({ length: 500 }, () => fetch(`${strict.base}/robots.txt`).then(r => { r.body.cancel(); return r.status; })))) seen.add(s); // (a slow computer needs more: places come back all the while)
+  assert.deepEqual([...seen].sort(), [200, 429]);
 });
 test('slow ones lose their place; a proxy’s idle connection doesn’t', { timeout: 60000 }, async () => {
   const idle = net.connect(4170, 'localhost');
