@@ -9,7 +9,7 @@ on:
       part: { description: 'Only the parts with this word', default: '' }
       gpu: { description: 'What the virtual phone draws with', default: '' }
   push:
-    paths: ['android/**', 'tests/android/**', 'server/rooms/screen.js', 'src/features/share/**', 'src/utils/android.js', '.github/workflows/android.yml']
+    paths: ['android/**', 'tests/android/**', 'server/rooms/screen.js', 'src/features/share/**', 'src/utils/android.js', 'src/engine/background.js', '.github/workflows/android.yml']
 
 permissions:
   contents: read

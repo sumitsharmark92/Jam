@@ -22,6 +22,7 @@ android {
         versionName = site.joinToString(".")
         buildConfigField("String", "SITE", "\"https://sumit-labs.me\"")
         buildConfigField("String", "LIVE", "\"https://jamroom-live.onrender.com\"")
+        buildConfigField("String", "PLAYER", "\"https://www.youtube.com/iframe_api\"")
         manifestPlaceholders["host"] = "sumit-labs.me"
         manifestPlaceholders["site"] = "https://sumit-labs.me"
         resValue("string", "statements", "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://sumit-labs.me\\\"}}]")
@@ -43,6 +44,7 @@ android {
             ndk { abiFilters.clear(); abiFilters += listOf("x86_64", "arm64-v8a") } // a virtual phone, and yours
             buildConfigField("String", "SITE", "\"http://localhost:4400\"")
             buildConfigField("String", "LIVE", "\"http://localhost:4400\"")
+            buildConfigField("String", "PLAYER", "\"http://localhost:4403/iframe_api\"") // a stand-in: YouTube doesn't play for test computers
             manifestPlaceholders["host"] = "localhost"
             manifestPlaceholders["site"] = "https://localhost:4443" // the same server behind an encrypted door, because links have to be https
         }

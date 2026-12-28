@@ -19,7 +19,8 @@ import { resetChanged } from '../../utils/changed.js';
 import { afterPicture } from '../../utils/frame.js';
 import { positionAt } from '../../../shared/timeline.js';
 import { unpack } from '../../../shared/parcel.js';
-import { nowPlaying, whereAmI } from '../../engine/index.js';
+import { nowPlaying, whereAmI, position, stopForMe } from '../../engine/index.js';
+import { inOneMeetApp, keepYouTubeOnScreen } from '../../engine/background.js';
 import { linkFor, partyParams } from '../party/store.js';
 import { endShow, startShow } from '../show/index.js';
 import { canReport } from '../safety/index.js';
@@ -231,6 +232,17 @@ $('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
   { label: myScreen() ? 'Stop sharing your screen' : 'Share your screen', icon: 'screen', run: () => emit('screen:press') },
   { label: 'Room recap', icon: 'recap', run: () => emit('recap:open') },
   canReport() && S.role !== 'owner' && { label: 'Report this room', icon: 'flag', run: () => emit('report:open', { kind: 'room', name: S.room.name }) },
+  inOneMeetApp() && nowPlaying()?.type === 'youtube' && nowPlaying()?.videoId && {
+    label: 'Keep this video if I switch apps',
+    icon: 'screen',
+    run: () => {
+      const item = nowPlaying();
+      if (!item?.videoId) return;
+      const at = position();
+      stopForMe('me');
+      keepYouTubeOnScreen(item.videoId, at);
+    },
+  },
   '-',
   { label: 'Leave room', icon: 'leave', run: askToLeave, danger: true },
 ], { label: 'Room options' });

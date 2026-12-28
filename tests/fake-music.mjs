@@ -3,6 +3,7 @@
 import http from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { transformSync } from 'esbuild';
 
 export const DURATIONS = [24, 22, 26, 20, 28, 21, 25, 23, 24, 26.4, 22, 26]; // the catalogue says 27 for the tenth: real ones round, too
 const RATE = 11025;
@@ -33,6 +34,10 @@ export function startFakeMusic(port = 4010) {
     const url = new URL(req.url, 'http://x');
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range');
+    if (url.pathname === '/iframe_api') { // YouTube's player, for the Android app's window (tests/android). Old phones don't know the newest JavaScript.
+      res.setHeader('Content-Type', 'text/javascript');
+      return res.end(transformSync(readFileSync(new URL('./browser/fake-youtube.js', import.meta.url), 'utf8'), { target: 'chrome58' }).code);
+    }
     const tone = url.pathname.match(/^\/tone-(\d+)\.mp3$/);
     if (tone && DURATIONS[tone[1]]) {
       hits.songs++;

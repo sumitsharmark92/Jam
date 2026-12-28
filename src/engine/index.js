@@ -22,6 +22,7 @@ import { fetchFile, getFile } from './files.js';
 import { getCopy } from './copies.js';
 import { clearLockScreen, onLockScreen, showOnLockScreen } from './lockscreen.js';
 import { every, wakeIn } from './ticker.js';
+import { closeYouTubeWindow } from './background.js';
 import { awayOn, backAgain, comingAway, giveUpAway, takeAway, warmAway } from './away.js';
 
 /** Choices for this device only. */
@@ -400,6 +401,7 @@ export async function afterMicrophone({ changed }) {
 export function again() { failedId = null; unload(); goLive(); }
 /** Join back in, live. Call it from a tap when you can. `fresh` also opens the sound anew. */
 export function goLive({ fresh = false } = {}) {
+  closeYouTubeWindow();
   blocked = false; failedId = null;
   local.stopped = null;
   const d = deck, p = plan();

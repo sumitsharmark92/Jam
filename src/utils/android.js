@@ -4,8 +4,14 @@ import { isAndroid } from './links.js';
 import { session } from './storage.js';
 
 const APP = 'me.sumitlabs.humtaal';
-// The first page in the app says where it was opened. Kept for this tab only: Chrome and the app share everything else.
-if (document.referrer.startsWith(`android-app://${APP}`)) session.set('jam:app', '1');
+// The first page in the app says where it was opened, and since 7.6.0 the app says its version in the address (App.kt). After an
+// invite link that's the address of the page before this one. Kept for this tab only: Chrome and the app share everything else.
+const before = document.referrer.startsWith(`${location.origin}/`) ? document.referrer : '';
+const version = [location.href, before].map(from => /[?&]app=(\d{5,7})(?=[&#]|$)/.exec(from)?.[1]).find(Boolean);
+if (version) session.set('jam:appversion', version);
+if (version || document.referrer.startsWith(`android-app://${APP}`)) session.set('jam:app', '1');
+/** Which version of the app we're in, as in 70600 for 7.6.0. 0 in a browser, and in an app that doesn't say. */
+export const appVersion = () => (inApp() && Number(session.get('jam:appversion'))) || 0;
 /** Are we inside the app right now? */
 export const inApp = () => session.get('jam:app') === '1';
 /** Is the app on this phone? Chrome can tell, for an app that says it belongs to this site. */

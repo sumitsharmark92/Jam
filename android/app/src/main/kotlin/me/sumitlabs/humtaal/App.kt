@@ -3,6 +3,7 @@ package me.sumitlabs.humtaal
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import com.google.androidbrowserhelper.trusted.LauncherActivity
 import com.google.androidbrowserhelper.trusted.TwaLauncher
 import java.util.concurrent.TimeUnit
@@ -21,6 +22,9 @@ val Context.http get() = (applicationContext as App).http
 class HomeActivity : LauncherActivity() {
     /** Some phones come with a browser of their own that keeps its address bar. Where Chrome is there, it opens the site; otherwise whatever is. */
     override fun createTwaLauncher(): TwaLauncher = if (hasChrome()) TwaLauncher(this, CHROME) else super.createTwaLauncher()
+
+    /** The site is told which version it's in, so that it offers only what this one can do. */
+    override fun getLaunchingUrl(): Uri = super.getLaunchingUrl().buildUpon().appendQueryParameter("app", BuildConfig.VERSION_CODE.toString()).build()
 
     private fun hasChrome() = runCatching { packageManager.getApplicationInfo(CHROME, 0).enabled && packageManager.queryIntentServices(Intent("android.support.customtabs.action.CustomTabsService").setPackage(CHROME), 0).isNotEmpty() }.getOrDefault(false)
 

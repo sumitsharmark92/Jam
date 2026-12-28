@@ -1104,6 +1104,39 @@ await section('Voice and screen', async () => {
   check(true, 'stopping ends it for everyone');
 });
 
+await section('A video in a window of its own, with the app', async () => {
+  // The window itself is part of the Android app (tests/android). Here it's about what the room's page asks for, and when.
+  const asks = `window.__intents = []; navigation.addEventListener('navigate', e => { if (e.destination.url.startsWith('intent:')) { window.__intents.push(e.destination.url); e.preventDefault(); } });`;
+  const { host, friends: [phone, laptop] } = await room(['Priya', 'Dev'], { songs: [] });
+  const code_ = await code(host), KEEP = 'Keep this video if I switch apps';
+  const labels = async p => { await p.tap('#roomMenuBtn'); const all = await p.run(J(() => [...document.querySelectorAll('.menu button')].map(b => b.textContent))); await p.key('Escape'); await wait(250); return all; };
+  await phone.quit(); everyone.splice(everyone.indexOf(phone), 1);
+  // As the app opens a friend's link: its version is in the address, and the link leads on to the room.
+  const app = await join('Priya', { phone: true, url: `${BASE}/r/${code_}?app=70600`, before: asks });
+  await app.tap('#joinGo'); await app.until(J(() => window.__jam.S.roomCode), 'the room');
+  const old = await join('Zoya', { phone: true, url: `${BASE}/?room=${code_}&app=70510`, before: asks });
+  await old.tap('#joinGo'); await old.until(J(() => window.__jam.S.roomCode), 'the room');
+  await add(host, [song(4)], 'now'); await playing(app);
+  check(!(await labels(app)).includes(KEEP), 'a song that plays with the phone locked needs no window');
+  await add(host, [{ src: 'youtube', ref: 'FAKEVIDEO00' }], 'now');
+  await app.until(J(() => window.__yt?.getPlayerState() === 1 && window.__yt.getCurrentTime() > 1), 'the video', 12000);
+  const three = [await labels(app), await labels(old), await labels(laptop)].map(l => l.includes(KEEP));
+  check(three.join() === 'true,false,false', 'a video has it in the menu, but only in an app that can do it', three.join());
+  await menu(app, KEEP);
+  const [asked] = await app.run(J(() => window.__intents)), said = /^intent:\/\/watch\?([^#]+)#Intent;scheme=humtaal;package=me\.sumitlabs\.humtaal;end$/.exec(asked || ''), q = new URLSearchParams(said?.[1]);
+  const off = Number(q.get('t')) + (Date.now() - Number(q.get('now'))) / 1000 - await host.run(J(() => window.__yt.getCurrentTime()));
+  check(q.get('v') === 'FAKEVIDEO00' && Math.abs(off) < 0.5, 'one tap opens the window with this video, at the second the room is on', `${Math.round(off * 1000)} ms off`);
+  check(await app.run(J(() => window.__jam.local.stopped === 'me' && window.__yt.getPlayerState() !== 1)) && await host.run(J(() => window.__jam.S.room.playing && window.__yt.getPlayerState() === 1)), 'the page is quiet on this phone only, and the room plays on');
+  await app.tap('#noticeActions button');
+  await app.until(J(() => window.__yt.getPlayerState() === 1), 'the video in the room');
+  check((await app.run(J(() => window.__intents.slice(1)))).join() === 'intent://watch?close=1#Intent;scheme=humtaal;package=me.sumitlabs.humtaal;end', '“Join back in” closes the window');
+  await wait(4000);
+  check((await spread([host, app])) < 200, 'and the video goes on where everyone is', `${await spread([host, app])} ms apart`);
+  await add(host, [song(4)], 'now'); await playing(app); await playing(old);
+  for (const p of [app, old]) { await p.run(J(() => window.__jam.audio.pause())); await p.until(J(() => window.__jam.local.stopped), 'a pause for one'); await p.tap('#noticeActions button'); await playing(p); }
+  check((await app.run(J(() => window.__intents.length))) === 2 && (await old.run(J(() => window.__intents.length))) === 0, 'where no window is open, nothing is asked of the app');
+});
+
 await section('A phone’s screen, shared with the app', async () => {
   // The real app is tested on a virtual phone (tests/android). Here a page stands in for it and speaks the same language.
   const like = `delete MediaDevices.prototype.getDisplayMedia; navigator.getInstalledRelatedApps = async () => []; window.__intent = ''; navigation.addEventListener('navigate', e => { if (e.destination.url.startsWith('intent:')) { window.__intent = e.destination.url; e.preventDefault(); } });`;

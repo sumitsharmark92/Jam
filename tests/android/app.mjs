@@ -331,6 +331,61 @@ await part('A video chip that delivers nothing', async () => {
   for (const p of [asha, bilal]) await p.quit();
 });
 
+/** The pages inside the app's own window: none or one. */
+const windows = async () => {
+  const pid = (await shell(`pidof ${APP}`).catch(() => '')).trim().split(' ')[0];
+  if (!pid) return [];
+  try { await adb('forward', 'tcp:9378', `localabstract:webview_devtools_remote_${pid}`); return (await (await fetch('http://127.0.0.1:9378/json', { signal: AbortSignal.timeout(4000) })).json()).filter(t => t.type === 'page' && t.webSocketDebuggerUrl); } catch { return []; }
+};
+const openWindow = async (video = '') => {
+  if (video) await shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?${video}'`);
+  const w = await connect((await until(async () => (await windows())[0], { what: 'the window', timeout: 30000 })).webSocketDebuggerUrl);
+  w.name = 'the window';
+  await w.send('Runtime.enable');
+  await w.until(J(() => window.__yt && window.__yt.getPlayerState() === 1), 'the video in it', 30000);
+  return w;
+};
+const inWindow = w => w.run(J(() => ({ id: window.__yt.id, state: window.__yt.getPlayerState(), at: window.__yt.getCurrentTime(), part: innerWidth / screen.width, shape: innerWidth / innerHeight, hidden: document.hidden })));
+const isSmall = async w => { const x = await inWindow(w); return x.part < 0.75 && x.shape > 1.5 && x.state === 1 && !x.hidden && x; };
+const closed = what => until(async () => !(await windows()).length, { what, timeout: 15000 });
+await part('A video in a small window', async () => {
+  let w = await openWindow('v=FAKEVIDEO00&t=5');
+  let now = await inWindow(w);
+  check(now.id === 'FAKEVIDEO00' && now.at > 5 && now.at < 25 && now.part > 0.95, 'the link opens this video at this second, as wide as the screen', `${now.at.toFixed(1)} s`);
+  check((await w.run(J(() => document.querySelector('p').offsetTop))) > (await w.run(J(() => { const r = document.querySelector('#box').getBoundingClientRect(); return r.bottom; }))) - 1, 'what the window is for stands under it, and covers nothing');
+  await shot('a-video-in-its-window');
+  await shell('input keyevent HOME');
+  now = await until(() => isSmall(w), { what: 'the small window', timeout: 15000 });
+  await stage(GREEN); await wait(1500);
+  const later = await isSmall(w);
+  check(later && later.at > now.at, 'the Home button makes it small, and it plays on over another app', later ? `${Math.round(later.part * 100)}% of the screen’s width, ${now.at.toFixed(1)} to ${later.at.toFixed(1)} s` : JSON.stringify(await inWindow(w)));
+  const around = await colourAt(0.5, 0.35);
+  check(around[1] > 110 && around[0] < 110, 'the other app is there behind it', around.join(', '));
+  await shot('small-over-another-app');
+  await shell('input keyevent SLEEP');
+  const dark = await w.until(J(() => window.__yt.getPlayerState() === 2), 'the pause', 12000).then(() => true, () => false), asleep = await inWindow(w); await wait(3000);
+  check(dark && (await inWindow(w)).at - asleep.at < 0.2, 'with the screen off it waits');
+  await shell('input keyevent WAKEUP'); await wait(700); await shell('input keyevent MENU; wm dismiss-keyguard').catch(() => {});
+  now = await until(() => isSmall(w), { what: 'the video going on', timeout: 15000 });
+  check(now.at - asleep.at > 3, 'with the screen on again it goes on, further along', `${(now.at - asleep.at).toFixed(1)} s`);
+  await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=FAKEVIDEO04&t=1'");
+  await until(async () => { const all = await windows(); if (all.length !== 1) return false; w.close(); w = await openWindow(); return (await inWindow(w)).id === 'FAKEVIDEO04'; }, { what: 'the other video', timeout: 20000 });
+  check(true, 'another video takes its place: there’s never a second window');
+  await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?close=1'");
+  await closed('the window going'); w.close();
+  check(true, 'the room’s page can close it');
+  await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=https://example.com'"); await wait(2500);
+  check(!(await windows()).length, 'a link with anything else than a video opens nothing');
+  w = await openWindow('v=FAKEVIDEO00&t=1');
+  await w.run(J(() => window.__yt.set_(0))).catch(() => {});
+  await closed('the end'); w.close();
+  check(true, 'when the video is over, the window goes');
+  w = await openWindow('v=FAKEVIDEO00&t=1');
+  await shell('input keyevent BACK');
+  await closed('Back'); w.close();
+  check(true, 'and Back closes it');
+});
+
 const browser = (await shell('dumpsys package com.android.chrome')).match(/versionName=(\d+)/)?.[1];
 await part('The site inside the app', async () => {
   if (!browser || Number(browser) < 111) return console.log(`  --   this phone’s Chrome is ${browser || 'missing'}, too old for the site. Skipped`);
@@ -426,6 +481,25 @@ await part('The site inside the app', async () => {
   if (!second) console.log(`  --   ${await page.run(J(() => window.__ev.join(' ')))}`);
   if (!second) for (let i = 0; i < 4; i++) { console.log(`  --   ${await page.run(trace)}`); await wait(700); }
   check(second, 'and another one follows, still in the other app', `“${second}”`);
+  // The same video, taken along: from the room's menu into the small window, over to another app, and back.
+  await icon();
+  await page.until(J(() => !document.hidden && window.__jam.deck() === 'youtube'), 'the video in the room again', 20000).catch(() => {});
+  await page.run(J(() => window.__jam.go('room')));
+  await finger('#roomMenuBtn'); await wait(900); await shot('the-menu-with-a-video');
+  await finger('.menu button', 'Keep this video if I switch apps');
+  const small = await openWindow();
+  const apart = async () => { const [a, b] = await Promise.all([small.run(J(() => window.__yt.getCurrentTime())), zoya.run(J(() => window.__yt.getCurrentTime()))]); return a - b; };
+  check(Math.abs(await apart()) < 3, 'the room’s menu opens the window, where the room is in the video', `${(await apart()).toFixed(1)} s from Zoya`);
+  check((await page.run(J(() => window.__jam.local.stopped))) === 'me', 'and the page itself is quiet');
+  await shell('input keyevent HOME'); await stage(GREEN);
+  check(await until(() => isSmall(small), { what: 'the small window', timeout: 15000 }).catch(() => false), 'another app: the video comes along');
+  await shot('the-rooms-video-over-another-app');
+  await icon(); await page.until(J(() => !document.hidden), 'the page', 15000); await wait(1500);
+  await shot('back-with-the-small-window');
+  await finger('#noticeActions button');
+  await closed('the window going'); small.close();
+  check(await page.run(J(() => !window.__jam.local.stopped)), '“Join back in” closes the window, and she’s back with the room');
+  await wait(1500); await shot('back-in-the-room');
   await zoya.run(J(() => window.__jam.socket.emitWithAck('room:settings', { repeat: 'off' })));
   await zoya.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake6' }], mode: 'now' }))); await wait(500);
   await shell('input keyevent HOME'); await wait(1000);
