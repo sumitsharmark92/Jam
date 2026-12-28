@@ -4,4 +4,3 @@
 .person .grow { display: grid; } .person b { font-weight: 680; font-size: 1.05rem; } .person .grow span { font-size: var(--fs-sm); color: var(--muted); }
 .person .uid { margin-left: .5rem; font-weight: 500; }
 .person .icon { color: var(--muted); }
-.role { font-size: var(--fs-xs); font-weight: 720; padding: .16rem .65rem; border-radius: 11px; background: #fff; color: var(--ink); }

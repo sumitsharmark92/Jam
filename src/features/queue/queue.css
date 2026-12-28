@@ -1,5 +1,5 @@
 #panel-queue { padding-top: .8rem; }
-.queue-tools .btn.small { min-height: 44px; }
+.queue-tools .btn.small { min-height: 44px; } @media (max-width: 359px) { .queue-tools { gap: .4rem; } .queue-tools .btn.small { padding-inline: .8rem; } .q .handle { display: none; } } /* the ⋯ menu moves songs too */
 .queue-part { margin-top: 1.1rem; } .queue-part h2 { font-size: 1.05rem; padding: 0 .4rem .35rem; }
 #queueEmpty { padding: .2rem .4rem; }
 .q { grid-template-columns: 56px minmax(0, 1fr) auto; } .q .cover { width: 56px; } .q .acts .icon { width: 38px; color: var(--muted); } .q .from { flex: none; max-width: 48%; color: var(--fc); font-weight: 650; } .q .sub { gap: 0 9px; } .q .sub .num { display: none; }

@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#080a16",
+  "theme_color": "#080a16",
   "categories": ["music", "entertainment", "social"],
   "icons": [
     { "src": "/icons/icon-192.png?2", "sizes": "192x192", "type": "image/png" },
@@ -16,7 +16,7 @@
     { "src": "/icons/icon-maskable-512.png?2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "screenshots": [
-    { "src": "/screens/room.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "A room: the song on the big screen, friends in the front row" },
+    { "src": "/screens/room.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "A room: the song’s cover, and friends as bars of light in front of it" },
     { "src": "/screens/laptop.jpg", "sizes": "1440x900", "type": "image/jpeg", "form_factor": "wide", "label": "OneMeet on a laptop" }
   ],
   "related_applications": [{ "platform": "play", "id": "me.sumitlabs.humtaal" }],

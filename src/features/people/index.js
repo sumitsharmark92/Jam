@@ -42,10 +42,10 @@ function draw() {
   $('#peopleList').replaceChildren(...list.map(u => {
     const me = u.pid === S.myPid;
     const extra = [(u.id === r.sharerId || u.pid === r.sharer?.pid) && 'Sharing their screen', r.show?.air.includes(u.id) && 'On air', r.show?.asks.includes(u.id) && 'Wants to speak', r.voice.includes(u.id) && 'On voice', u.muted && 'Muted by the host'].filter(Boolean);
-    const li = el('li', 'person', face(u, 40), el('span', 'grow', el('b', 'cut', me ? `${u.name} (you)` : u.name, u.user && u.user.toLowerCase() !== u.name.toLowerCase() ? el('span', 'uid', u.user) : null), el('span', 'cut', isBlocked(u) ? 'Blocked by you' : extra.length ? extra.join(', ') : me && u.status === 'stopped' ? 'Paused for you' : STATUS[u.status] || 'Here')));
-    li.dataset.id = u.id;
     const role = u.id === r.hostId ? 'Host' : { owner: 'Owner', cohost: 'Co-host' }[u.role];
-    if (role) li.append(el('span', 'role', role));
+    const does = isBlocked(u) ? 'Blocked by you' : extra.length ? extra.join(', ') : me && u.status === 'stopped' ? 'Paused for you' : STATUS[u.status] || 'Here';
+    const li = el('li', 'person', face(u, 40), el('span', 'grow', el('b', 'cut', me ? `${u.name} (you)` : u.name, u.user && u.user.toLowerCase() !== u.name.toLowerCase() ? el('span', 'uid', u.user) : null), el('span', 'cut', role ? `${role}, ${does[0].toLowerCase()}${does.slice(1)}` : does)));
+    li.dataset.id = u.id;
     if (!me) { const b = btn('icon', '', () => openMenu(b, personMenu(u), { label: `Options for ${u.name}` }), { icon: 'dots', aria: `Options for ${u.name}` }); b.setAttribute('aria-haspopup', 'menu'); li.append(b); }
     if (me) li.append(btn('icon', '', () => emit('me:open'), { icon: 'edit', aria: 'Change your name or face' }));
     return li;

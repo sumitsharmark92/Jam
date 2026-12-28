@@ -201,10 +201,10 @@ export const inviteHandler = route('invite', { fields: object({ code: orNothing(
 <meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(`${origin}/r/${code}${rest.replace('&', '?')}`)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(image)}">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#080a16">
 <meta http-equiv="refresh" content="0;url=${esc(target)}">
 <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
-</head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font:18px system-ui,sans-serif">
+</head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#080a16;color:#fff;font:18px system-ui,sans-serif">
 <p>Opening OneMeet… <a style="color:#fff" href="${esc(target)}">Continue</a></p>
 </body></html>`, { 'Cache-Control': 'public, max-age=0, s-maxage=60', 'X-Robots-Tag': 'noindex' });
 });

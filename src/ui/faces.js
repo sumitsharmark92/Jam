@@ -11,8 +11,6 @@ const LOOKS = [
 export const faceName = f => `${['Pink', 'Green', 'Red', 'Orange', 'Violet', 'Blue', 'White', 'Light blue'][FACES.indexOf(f)] || ''}, ${LOOKS[FACES.indexOf(f)]?.[2] || ''}`;
 export const hueOf = str => { let h = 7; for (const c of String(str)) h = (h * 31 + c.codePointAt(0)) % 3600; return h % 360; };
 export const colourOf = u => LOOKS[lookOf(u)][0];
-export const figureOf = u => `/stage/figure-${lookOf(u) + 1}.webp`;
-export const portraitOf = u => `/stage/portrait-${lookOf(u) + 1}.webp`;
 
 /** A small round picture of somebody: their photo, or their figure. */
 export function face(u, size = 32) {

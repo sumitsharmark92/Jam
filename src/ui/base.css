@@ -8,13 +8,8 @@
 @property --c { syntax: '<number>'; inherits: true; initial-value: 0.13; }
 @property --a { syntax: '<color>'; inherits: true; initial-value: #6f8dff; }
 @property --b { syntax: '<color>'; inherits: true; initial-value: #c25cff; }
-/* Lengths worked out where they're set, not where they're used: units of a hall and of a pass (features/scene, ui/pass.css). */
 @property --me { syntax: '<color>'; inherits: true; initial-value: #ff2fb0; }
 @property --with { syntax: '<color>'; inherits: true; initial-value: #3d74ff; }
-@property --u { syntax: '<length>'; inherits: true; initial-value: 1px; }
-@property --top { syntax: '<length>'; inherits: true; initial-value: 0px; }
-@property --side { syntax: '<length>'; inherits: true; initial-value: 0px; }
-@property --pt { syntax: '<length>'; inherits: true; initial-value: 1px; }
 
 :root {
   --h: 262; --c: .13; --a: #6f8dff; --b: #c25cff;
@@ -38,7 +33,6 @@
   --ease: cubic-bezier(.2, .9, .25, 1); --slow: cubic-bezier(.62, .02, .14, 1);
   --pop: 0 24px 60px rgb(0 0 0 / .7), var(--rim);
   --font: Archivo, Anek, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Noto Sans Devanagari', sans-serif;
-  --led: Doto, ui-monospace, Menlo, monospace;
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   --beat: .7s;              /* one beat of the song */
   color-scheme: dark;
@@ -91,7 +85,6 @@ h1, h2, h3, .poster { font-stretch: 102%; font-weight: 780; letter-spacing: -.02
 .poster { text-wrap: balance; overflow-wrap: break-word; }
 .page-title { font-size: clamp(2.1rem, 5vw, 2.8rem); font-weight: 800; letter-spacing: -.035em; min-height: 48px; display: flex; align-items: center; }
 /* LED lettering, dot by dot. */
-.led { font-family: var(--led); font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -255,13 +248,11 @@ dialog::backdrop { background: rgb(0 0 0 / .66); animation: fade .25s; }
 .dlg-head h2 { font-size: var(--fs-xl); flex: 1; }
 .dlg-head .icon { background: rgb(255 255 255 / .1); }
 .dlg-body { padding: .7rem 1.5rem 1.5rem; display: grid; gap: 1.1rem; overflow-y: auto; overscroll-behavior: contain; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
-.dlg-foot { display: flex; gap: .6rem; padding: .9rem 1.5rem; border-top: 1px solid var(--edge); }
 @media (max-width: 899px) {
   dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; max-height: 92dvh; }
   dialog[open] { animation: slideUp .5s var(--ease); }
   .dlg-head { padding: 1.2rem .8rem .3rem 1.25rem; }
   .dlg-body { padding: .6rem 1.25rem calc(1.4rem + var(--safe-b)); }
-  .dlg-foot { padding: .9rem 1.25rem calc(.9rem + var(--safe-b)); }
 }
 @keyframes slideUp { from { transform: translateY(100%); } }
 

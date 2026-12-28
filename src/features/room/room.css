@@ -38,6 +38,7 @@
 @media (max-width: 359px) { .view > section.room { --edge-x: 16px; } .room-bar { gap: 0; padding-inline: 4px 10px; } .room-bar #inviteBtn { padding: 0 .9rem 0 .75rem; } .dock button { font-size: .76rem; } }
 /* A phone on its side: the cover and friends on the left, the song and its keys on the right. */
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) {
+  .room .stage-cover { -webkit-mask: linear-gradient(90deg, #000 62%, transparent 98%); mask: linear-gradient(90deg, #000 62%, transparent 98%); }
   .room .now { flex-direction: row; } .room .hall { flex: 1 1 48%; } .room .now-info { flex: 1 1 52%; align-content: end; padding-top: calc(58px + var(--safe-t)); padding-bottom: 6px; }
   .dock { padding-block: 0 calc(4px + var(--safe-b)); } .dock button { grid-auto-flow: column; justify-content: center; align-items: center; align-content: center; gap: 8px; min-height: 46px; } .dock em { left: 0; margin-left: calc(50% - 20px); } .dock .add span { width: 46px; height: 34px; }
   .view > section.room.video { overflow: hidden; } .room.video .room-bar { position: absolute; left: 48%; } .room.video .now { min-height: 0; flex: 1; } .room.video .hall { flex: 1 1 48%; } .room.video .hall :is(.row-of, .says) { display: none; }
