@@ -13,4 +13,4 @@
 @media (max-aspect-ratio: 1/1) { .big-next { display: none; } .big-foot { flex-direction: column; align-items: stretch; gap: 2vmin; } .big-join { justify-content: space-between; text-align: left; } .big-qr { width: 24vmin; } }
 /* With a YouTube video the player itself fills the space; nothing is drawn over it. */
 body.big-on.watching .tv { display: none; } body.big-on.watching :is(.nav, .side, .mini, .dock, .controls, .now-foot, .room-bar .btn) { display: none !important; }
-body.big-on.watching .app { display: block; } body.big-on.watching .view { height: 100dvh; }
+body.big-on.watching .app { display: block; } body.big-on.watching .view { height: calc(100 * var(--dvh)); }

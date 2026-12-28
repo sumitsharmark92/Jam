@@ -7,7 +7,7 @@
 #filmPlay { display: none; } .film-chat { display: none; }
 #filmFloats { display: none; }
 .stage:fullscreen { background: var(--well); container-type: normal; }
-.stage:fullscreen #fileVideo { width: 100vw; height: 100dvh; aspect-ratio: auto; border-radius: 0; object-fit: contain; }
+.stage:fullscreen #fileVideo { width: 100vw; height: calc(100 * var(--dvh)); aspect-ratio: auto; border-radius: 0; object-fit: contain; }
 .stage:fullscreen #filmPlay { display: inline-grid; } .stage:fullscreen .film-bar { padding: 2.4rem 1rem .8rem; border-radius: 0; }
 .stage:fullscreen .film-chat { display: grid; gap: .3rem; position: absolute; left: 1.2rem; bottom: 4.6rem; max-width: min(44ch, 60vw); pointer-events: none; text-shadow: 0 1px 4px var(--bg); }
 .stage:fullscreen #filmFloats { display: block; }

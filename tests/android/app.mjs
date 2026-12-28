@@ -513,24 +513,17 @@ await part('The site inside the app', async () => {
   await kabir.quit();
 
   // Two more ways into the app: a friend's invite link, and "Share" in another app.
-  const measure = async when => {
-    const says = await page.run(J(() => { const t = document.createElement('i'), px = c => { t.style.cssText = `position:fixed;visibility:hidden;${c}`; document.body.append(t); const h = t.getBoundingClientRect().height; t.remove(); return Math.round(h); }, b = document.querySelector('#joinGo').getBoundingClientRect(), d = document.querySelector('#joinDialog').getBoundingClientRect(), v = visualViewport; return `inner ${innerHeight} outer ${outerHeight} screen ${screen.height} client ${document.documentElement.clientHeight} seen ${Math.round(v.height)}+${Math.round(v.offsetTop)}x${v.scale} | dvh ${px('height:100dvh')} svh ${px('height:100svh')} lvh ${px('height:100lvh')} fixed ${px('top:0;bottom:0')} | safe ${px('height:env(safe-area-inset-top)')} ${px('height:env(safe-area-inset-bottom)')} | dialog ${Math.round(d.top)}-${Math.round(d.bottom)} button ${Math.round(b.top)}-${Math.round(b.bottom)} x${devicePixelRatio}`; }));
-    console.log(`  --   ${when}: ${says} | on the phone ${(await look()).filter(n => n.kind === 'android.webkit.WebView').map(n => n.box.join(',')).join(' ; ')}`);
-  };
-  await measure('in the room');
   const zoya = await inRoom('Zoya'), invite = `${SAFE}/r/${await zoya.run(J(() => window.__jam.S.roomCode))}`;
   await shell('input keyevent HOME'); await wait(1000);
   await shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '${invite}' -p ${APP}`);
   await page.until(J(() => document.querySelector('#joinGo')?.offsetParent && document.querySelector('#joinGo').closest('dialog, section')?.textContent.includes('Zoya')), 'the invitation', 25000);
-  const button = J(() => { const r = document.querySelector('#joinGo').getBoundingClientRect(); return { bottom: r.bottom * devicePixelRatio, tall: innerHeight, free: document.documentElement.classList.contains('behind-bars') }; });
+  const button = J(() => { const r = document.querySelector('#joinGo').getBoundingClientRect(); return { bottom: r.bottom * devicePixelRatio }; });
   const early = J(() => { const t = document.createElement('i'), px = c => { t.style.cssText = `position:fixed;visibility:hidden;${c}`; document.body.append(t); const h = t.getBoundingClientRect().height; t.remove(); return Math.round(h); }, b = document.querySelector('#joinGo').getBoundingClientRect(), d = document.querySelector('#joinDialog').getBoundingClientRect(), v = visualViewport; return `inner ${innerHeight} outer ${outerHeight} client ${document.documentElement.clientHeight} seen ${Math.round(v.height)}+${Math.round(v.offsetTop)} | dvh ${px('height:100dvh')} svh ${px('height:100svh')} lvh ${px('height:100lvh')} vh ${px('height:100vh')} fixed ${px('top:0;bottom:0')} body ${Math.round(document.body.getBoundingClientRect().height)} | dialog ${Math.round(d.top)}-${Math.round(d.bottom)} button ${Math.round(b.bottom)} ${document.documentElement.className}`; });
-  let last = ''; const since = Date.now();
-  while (Date.now() - since < 12000) { const now = await page.run(early); if (now !== last) console.log(`  --   ${Date.now() - since} ms: ${last = now}`); await wait(120); }
-  const first = await page.run(button), room = web.box ? web.box[3] - web.box[1] : web[3] - web[1];
-  await wait(1500); await shot('an-invite-link'); await measure('the invitation');
-  await page.until(J(() => innerHeight < screen.height), 'Chrome giving the page its real height', 15000).catch(() => {});
-  const then = await page.run(button);
-  check(first.bottom < room && then.bottom < room, '“Join” can be seen whole from the first moment, however tall Chrome says the page is', `${first.tall}${first.free ? ', strip kept free' : ''}, then ${then.tall}; it ends at ${Math.round(first.bottom)} and ${Math.round(then.bottom)} of ${room}`);
+  let last = '', lowest = 0; const since = Date.now();
+  while (Date.now() - since < 3000) { const now = await page.run(early); lowest = Math.max(lowest, (await page.run(button)).bottom); if (now !== last) console.log(`  --   ${Date.now() - since} ms: ${last = now}`); await wait(60); }
+  const room = web[3] - web[1];
+  await shot('an-invite-link');
+  check(lowest > 0 && lowest < room, '“Join” can be seen whole from the first moment', `it ends at ${Math.round(lowest)} of ${room} at the lowest`);
   await finger('#joinGo');
   await zoya.until(J(() => window.__jam.S.room.users.some(u => u.name === 'Priya')), 'Priya in Zoya’s room', 20000);
   check(!(await look()).some(n => /url_bar|location_bar/.test(n.id)), 'a friend’s invite link opens in the app and leads into their room');

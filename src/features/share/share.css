@@ -8,4 +8,4 @@
 .screening .room.video .hall .stage { width: max(min(230px, 100cqw), var(--tall) * var(--screen, 1.7778)); aspect-ratio: auto; height: calc(var(--tall) + 50px); }
 @media (max-width: 899px) { .screening .room.video .hall :is(.row-of, .says) { top: calc(var(--tall) + 56px); } }
 @media (min-width: 900px) { .screening .room.video .hall { --low: min(26cqh, 190px); } .screening .room.video .stage .screen video { border-radius: 14px; } }
-@media (max-width: 899px) { .now-info .screen { margin-inline: 0; } .now-info .screen video { max-height: 20dvh; } }
+@media (max-width: 899px) { .now-info .screen { margin-inline: 0; } .now-info .screen video { max-height: calc(20 * var(--dvh)); } }

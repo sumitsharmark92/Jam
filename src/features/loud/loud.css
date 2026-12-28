@@ -4,7 +4,7 @@
 .loud[hidden] { display: none; }
 .loud::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(110% 72% at 12% 4%, var(--a), transparent), radial-gradient(110% 72% at 90% 98%, var(--b), transparent), color-mix(in srgb, var(--a) 24%, var(--bg)); opacity: calc(.2 + var(--level) * .75); }
 .loud h2 { font-size: 1.3rem; } .loud > header { min-width: 0; } .loud > header :is(.btn, .icon) { background: rgb(0 0 0 / .62); } .loud > header .btn[aria-pressed="true"] { background: #fff; color: var(--ink); }
-.loud-cone { --size: min(86vw, 52dvh, 100dvh - 350px); position: relative; width: var(--size); height: var(--size); margin: auto; display: grid; place-items: center; }
+.loud-cone { --size: min(86vw, calc(52 * var(--dvh)), calc(100 * var(--dvh)) - 350px); position: relative; width: var(--size); height: var(--size); margin: auto; display: grid; place-items: center; }
 .loud-cone .glow { position: absolute; inset: 20%; border-radius: 50%; background: rgb(5 6 15 / .72); box-shadow: 0 0 0 calc(var(--size) * .045) rgb(255 255 255 / .05), 0 0 0 calc(var(--size) * .09) rgb(255 255 255 / .04), 0 0 calc(var(--level) * 80px) rgb(255 255 255 / .55); }
 .loud-me { position: relative; display: grid; justify-items: center; line-height: 1.2; font-weight: 600; }
 .loud-me[hidden] { display: none; }
@@ -19,6 +19,6 @@
 #loudNote { min-height: 3em; text-align: center; text-wrap: balance; max-width: 34ch; font-size: 1.05rem; line-height: 1.35; display: grid; align-items: center; font-weight: 600; text-shadow: 0 1px 10px var(--bg), 0 0 3px var(--bg); }
 .loud-foot .seg { width: 100%; background: rgb(0 0 0 / .7); }
 @media (orientation: landscape) and (max-height: 520px) {
-  .loud { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .4rem 1.6rem; } .loud > header { grid-column: 1 / -1; } .loud-cone { --size: min(46vw, 74dvh); } .loud-foot { align-content: center; }
+  .loud { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .4rem 1.6rem; } .loud > header { grid-column: 1 / -1; } .loud-cone { --size: min(46vw, calc(74 * var(--dvh))); } .loud-foot { align-content: center; }
 }
 .calm .loud::before { opacity: .2; }

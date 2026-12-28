@@ -1,6 +1,6 @@
 /* The frame: navigation, the main view, the side panel and the mini player. The room's light (features/scene) lies behind it. */
 .app {
-  position: relative; z-index: 1; height: 100dvh; display: grid; grid-template-columns: 232px minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto;
+  position: relative; z-index: 1; height: calc(100 * var(--dvh)); display: grid; grid-template-columns: 232px minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "nav view side" "nav mini side";
 }
 /* Outside the room the night is lit a little by two lights: yours from the left, a friend's from the right. */
@@ -61,7 +61,7 @@ body[data-view="room"] .mini, body:not(.in-room) .mini { display: none; }
 /* ---------- phones: a bar at the bottom, in the same place and shape as the room's own (features/room/room.css) ---------- */
 @media (max-width: 899px) {
   .app { display: block; }
-  .view { height: 100dvh; --under: calc(100px + var(--safe-b)); scroll-padding-block: 80px var(--under); } .in-room .view { --under: calc(172px + var(--safe-b)); }
+  .view { height: calc(100 * var(--dvh)); --under: calc(100px + var(--safe-b)); scroll-padding-block: 80px var(--under); } .in-room .view { --under: calc(172px + var(--safe-b)); }
   .view > section { padding-top: calc(1.1rem + var(--safe-t)); padding-bottom: var(--under); }
   .app::after { content: ''; position: fixed; z-index: 18; inset: auto 0 0; height: calc(var(--fade, 118px) + var(--safe-b)); background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 90%, transparent) 42%, var(--bg) 68%); pointer-events: none; } .in-room .app::after { --fade: 196px; }
   .nav { position: fixed; z-index: 20; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr 1.12fr 1fr 1fr; align-items: end; gap: 0; padding: 10px 6px calc(10px + var(--safe-b)); }
@@ -76,9 +76,9 @@ body[data-view="room"] .mini, body:not(.in-room) .mini { display: none; }
   body[data-view="room"] :is(.nav, .app::after), body[data-view="room"] .app::after { display: none; }
 
   /* The side panel becomes a sheet that comes up from below. A small stage stays in view above it. */
-  body { --sheet-top: clamp(150px, 27dvh, 236px); }
+  body { --sheet-top: clamp(150px, calc(27 * var(--dvh)), 236px); }
   body:has(.panel :is(input, textarea):focus) { --sheet-top: calc(64px + var(--safe-t)); } /* the keyboard is up: words need the room */
-  .side { position: fixed; inset: auto 0 0; z-index: 40; width: auto; margin: 0; height: calc(var(--vvh, 100dvh) - var(--sheet-top)); border-radius: var(--r-l) var(--r-l) 0 0; background: radial-gradient(75% 130px at 20% 0, color-mix(in srgb, var(--a) 26%, transparent), transparent), radial-gradient(75% 130px at 82% 0, color-mix(in srgb, var(--b) 22%, transparent), transparent), var(--surface); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 -20px 50px rgb(3 4 12 / .6); transform: translateY(calc(102% + var(--drag, 0px))); visibility: hidden; transition: transform .5s var(--ease), visibility 0s .5s, height .3s var(--ease); }
+  .side { position: fixed; inset: auto 0 0; z-index: 40; width: auto; margin: 0; height: calc(var(--vvh, calc(100 * var(--dvh))) - var(--sheet-top)); border-radius: var(--r-l) var(--r-l) 0 0; background: radial-gradient(75% 130px at 20% 0, color-mix(in srgb, var(--a) 26%, transparent), transparent), radial-gradient(75% 130px at 82% 0, color-mix(in srgb, var(--b) 22%, transparent), transparent), var(--surface); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 -20px 50px rgb(3 4 12 / .6); transform: translateY(calc(102% + var(--drag, 0px))); visibility: hidden; transition: transform .5s var(--ease), visibility 0s .5s, height .3s var(--ease); }
   .side.dragging { transition: none; }
   body:has(.room.video) { --sheet-top: calc(56.25vw + 66px + var(--safe-t)); } /* a video stays in full view above the sheet */
   .sheet .side, .side.dragging { visibility: visible; } .sheet .side { transform: translateY(var(--drag, 0px)); transition: transform .5s var(--ease), visibility 0s, height .3s var(--ease); } .sheet .side.dragging { transition: none; }
