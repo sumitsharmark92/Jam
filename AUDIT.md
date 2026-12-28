@@ -19,7 +19,11 @@ In the Android app, the room's menu has *Keep this video if I switch apps*. The 
 | A phone without Android System WebView | says so; before the fix, the app crashed there |
 | An older app, a browser, or a song that plays with the phone locked | the menu doesn't have it |
 
-**Not tested:** a real YouTube video in it. YouTube doesn't play for test computers, so only a real phone can show that. The window plays one video and doesn't follow the room when somebody skips or pauses.
+Found on the way and mended: opened from the room, the small window was a black corner on Android 14. It has a place of its own in Android's stack now (`taskAffinity` in the manifest).
+
+YouTube's real player, in the signed app on Android 14 and 15: it loaded each of ten times, and the window stayed. In an earlier try on Android 14 the window had gone away once by itself; the reason isn't known, and it didn't happen again.
+
+**Not tested:** a real YouTube video playing in it. YouTube asks test computers to sign in, so only a real phone can show that. The window plays one video and doesn't follow the room when somebody skips or pauses.
 
 ## New in 7.5.1: a tap in a room stays in the room
 

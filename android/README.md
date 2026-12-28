@@ -34,6 +34,7 @@ Android 8 or newer. Package name `me.sumitlabs.humtaal`. The version is the one 
 
 - **It opens from the room's menu,** *Keep this video if I switch apps*. The page pauses for this phone only and hands the app the video and the second the room is on (`humtaal://watch?v=…&t=…`).
 - **It's YouTube's own player** in a window of the app (`WatchActivity.kt`). Home, or another app, makes it small. Its X, Back, and the end of the video close it. With the screen off it waits, and then goes on where it would be by now.
+- **It has a place of its own in Android's stack** (`taskAffinity` in the manifest). Lying on the room's page, it was a black corner on Android 14.
 - **It doesn't follow the room.** It plays this one video, on this phone alone. *Join back in*, in the room, closes it and puts you back with everyone.
 - **Any page can make such a link,** so only a video's ID and a time get through. Nothing else can be opened with it.
 - **The page knows the app's version** (`?app=70600` in the address the app opens), so an app from before 7.6.0 doesn't offer it.
