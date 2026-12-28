@@ -522,7 +522,12 @@ await part('The site inside the app', async () => {
   await shell('input keyevent HOME'); await wait(1000);
   await shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '${invite}' -p ${APP}`);
   await page.until(J(() => document.querySelector('#joinGo')?.offsetParent && document.querySelector('#joinGo').closest('dialog, section')?.textContent.includes('Zoya')), 'the invitation', 25000);
-  await wait(1500); await shot('an-invite-link'); await measure('the invitation'); await wait(4000); await measure('4 s later'); await shot('an-invite-link-later');
+  const button = J(() => { const r = document.querySelector('#joinGo').getBoundingClientRect(); return { bottom: r.bottom * devicePixelRatio, tall: innerHeight, free: document.documentElement.classList.contains('behind-bars') }; });
+  const first = await page.run(button), room = web.box ? web.box[3] - web.box[1] : web[3] - web[1];
+  await wait(1500); await shot('an-invite-link'); await measure('the invitation');
+  await page.until(J(() => innerHeight < screen.height), 'Chrome giving the page its real height', 15000).catch(() => {});
+  const then = await page.run(button);
+  check(first.bottom < room && then.bottom < room, '“Join” can be seen whole from the first moment, however tall Chrome says the page is', `${first.tall}${first.free ? ', strip kept free' : ''}, then ${then.tall}; it ends at ${Math.round(first.bottom)} and ${Math.round(then.bottom)} of ${room}`);
   await finger('#joinGo');
   await zoya.until(J(() => window.__jam.S.room.users.some(u => u.name === 'Priya')), 'Priya in Zoya’s room', 20000);
   check(!(await look()).some(n => /url_bar|location_bar/.test(n.id)), 'a friend’s invite link opens in the app and leads into their room');

@@ -48,6 +48,7 @@
 * { scrollbar-width: thin; scrollbar-color: var(--edge-strong) transparent; } /* quiet scrollbars on computers */
 /* The song's colours change at once. Fading them here would work out the whole page anew for every frame, just when a song has to start on time. */
 html { -webkit-text-size-adjust: 100%; }
+.behind-bars { --safe-b: 48px; } /* src/early.js */
 html, body { margin: 0; height: 100%; background: var(--bg); }
 body {
   font: 500 var(--fs-md)/1.4 var(--font); color: var(--text);

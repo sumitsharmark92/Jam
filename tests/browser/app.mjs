@@ -257,6 +257,19 @@ await section('A friend’s invite', async () => {
   check(await host.run(J(() => decodeURIComponent(document.querySelector('[data-app="whatsapp"]').href).endsWith('?guest=1'))), 'the other sort of invite changes the links too');
   await host.tap('#inviteDialog [data-close]');
 
+  // Opened as an app on Android, Chrome calls the page as tall as the whole screen at first, and shorter a moment later.
+  const tall = await chrome.person('about:blank', { name: 'Tall', phone: true });
+  const size = height => tall.send('Emulation.setDeviceMetricsOverride', { width: 393, height, screenWidth: 393, screenHeight: 830, deviceScaleFactor: 2, mobile: true });
+  await size(830);
+  await tall.send('Page.addScriptToEvaluateOnNewDocument', { source: `const real = matchMedia.bind(window); window.matchMedia = q => q === '(display-mode: standalone)' ? Object.assign(new EventTarget(), { matches: true, media: q }) : real(q);` });
+  await tall.send('Page.navigate', { url: `${BASE}/r/${c}` });
+  await tall.until(J(() => window.__jam && document.querySelector('#joinDialog')?.open), 'the invite page');
+  const end = J(() => Math.round(document.querySelector('#joinGo').getBoundingClientRect().bottom)), first = await tall.run(end);
+  await size(782); await tall.until(J(() => innerHeight === 782), 'the real height'); await wait(300);
+  const then = await tall.run(end);
+  check(first < 782 && first === then, 'in the Android app “Join” is never behind the bar at the bottom, and doesn’t jump', `${first}, then ${then} of 782`);
+  await tall.quit();
+
   // On an Android phone every one of them is there, and Instagram opens itself with the link copied.
   const phone = await join('', { phone: true, url: `${BASE}/r/${c}` });
   await phone.until(J(() => document.querySelector('#joinDialog')?.open && document.querySelector('#joinLine').textContent.includes('You can play, pause and change songs')), 'the invite page');

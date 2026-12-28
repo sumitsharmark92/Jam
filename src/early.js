@@ -17,6 +17,12 @@ import { dayParts, starts } from './features/party/when.js';
   root.classList.toggle('back', back); // a refresh inside a room: it leads straight back in
   root.classList.toggle('invited', code.length === 6 && !back);
 
+  // Opened as an app on Android, Chrome at first makes the page as tall as the whole screen, and only a moment later as tall as what's
+  // left between Android's bars. Until then the lowest strip can't be seen, and that's where the buttons are. So it's kept free.
+  const bars = () => root.classList.toggle('behind-bars', /Android/.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches && !document.fullscreenElement && innerHeight > innerWidth && innerHeight >= screen.height);
+  bars();
+  addEventListener('resize', bars);
+
   // Half a page would jump when its other half comes. So it's shown as soon as all of it has been read.
   root.classList.add('unread');
   document.addEventListener('readystatechange', () => {
