@@ -7,15 +7,15 @@
   <!-- Five glasses, like the bars in the sign. Yours fills with light while you type your name; friends stand in the others. -->
   <div class="welcome" id="welcome">
     <div class="welcome-text">
-      <h2 id="heroTitle">Same song, same second.</h2>
+      <h2 id="heroTitle">Same song,&#10;same second.</h2>
       <p id="heroText">Play music with friends, each on their own phone.</p>
       <div class="light-pick" id="lightPick" role="radiogroup" aria-label="The colour of your light" hidden></div>
     </div>
-    <div class="hero" id="hero"><div class="row-of" id="heroBars"></div></div>
+    <div class="hero" id="hero"><div class="row-of" id="heroBars"></div><div class="glasses" aria-hidden="true"><span><i></i><i></i><i></i><i></i><i></i></span></div></div>
     <!-- A room somebody is in right now: a friend's or an open one. -->
     <div class="bill" id="tonight" hidden></div>
     <div class="start" id="start">
-      <label class="name-first" id="nameFirst" hidden><span class="sr">Your name</span><input id="nameInput" maxlength="24" placeholder="Type your name" autocomplete="nickname" enterkeyhint="done"><small>Any name works. No sign-up, no password.</small></label>
+      <label class="name-first" id="nameFirst"><span class="sr">Your name</span><input id="nameInput" maxlength="24" placeholder="Type your name" autocomplete="nickname" enterkeyhint="done"><small>Any name works. No sign-up, no password.</small></label>
       <button type="button" class="btn primary big" id="startBtn" data-for="member"><svg class="i"><use href="#i-plus"/></svg>Start a room</button>
       <button type="button" class="btn primary big" id="signUpBtn" data-for="visitor">Create your account</button>
       <button type="button" class="btn big" id="signInBtn" data-for="visitor">Sign in</button>
@@ -32,7 +32,7 @@
   <div class="shelf" id="friendsShelf" hidden><div class="shelf-head"><h2>Friends</h2></div><ul class="room-cards" id="friendCards"></ul></div>
   <div class="shelf" id="partyShelf" hidden><div class="shelf-head"><h2>Your parties</h2></div><ul class="room-cards" id="partyCards"></ul></div>
   <div class="shelf" id="liveShelf" hidden><div class="shelf-head"><h2>Open to everyone</h2></div><ul class="strip posters" id="liveCards"></ul></div>
-  <div class="shelf" id="doShelf"><div class="shelf-head"><h2>Do it together</h2></div><ul class="strip things" id="things"></ul></div>
+  <div class="shelf" id="doShelf" hidden><div class="shelf-head"><h2>Do it together</h2></div><ul class="strip things" id="things"></ul></div>
   <div id="shelves" class="shelves"></div>
 
   <footer class="home-foot">

@@ -11,7 +11,9 @@ The owner asked for a better and easier look, worked out from research. In a roo
 | What happens | Result |
 |---|---|
 | Somebody new opens OneMeet | a name is the only thing it asks for, and without one it says why no room starts |
-| A friend taps the link | sees the song's cover and the lights of the people in there; without music, only their lights |
+| A friend taps the link | the first picture already says whose room it is and what plays there, with the cover; then the lights of the people in there come on, and nothing moves |
+| Somebody presses a button before the program has arrived | a light runs through it, and it's done as soon as it can be, with the name typed in the meantime |
+| A list changes between pressing and letting go | the press counts, and never for a song or a friend that moved there |
 | The first song in a silent room | takes whoever tapped it into the room, to see it light up; *+* leaves them in the search |
 | The song plays | the bars dance in its tempo, on every phone the same step within 3 thousandths of a second; they stand still when it does |
 | Somebody writes, laughs, sends flames | it rises from their own bar, on every screen |
@@ -26,6 +28,8 @@ The owner asked for a better and easier look, worked out from research. In a roo
 Found on the way and mended: a friend's question covered the play keys on phones; with accounts on, a visitor was asked for a name and an account at once; choosing a room colour ended in an error; for whoever has movement switched off, every new song started over 6,000 tiny changes, now a handful; songs without a cover could come out olive or brown.
 
 Two more came to light at the very end. **A room's video in the small window was 1.6 to 3 seconds behind the room, on every phone.** The app told the window's page how long ago the tap was, but the page only starts after Android has got it ready, and that time was missing. Now it's told the moment itself, and after a slow start of the video it catches up once. **The soft light behind a room drifted by half a dot a second.** Nobody saw it, and a phone had to draw the whole screen anew for it sixty times a second. It stands still now, and all that stands still lies in one layer under the dancing lights. Drawing a room takes 17% of one processor core instead of 40%, measured here on a computer without a graphics chip (7.5.1: 10%).
+
+**The first seconds**, on a slow line (0.3 seconds away, 200 kB a second) and with a phone slowed down four times: whoever taps an invite link sees whose room it is and what plays there after 1.5 seconds. In 7.5.1 it's 4 seconds, and until then a dark page and another one. Home used to be a page with a hole in it until the program arrived, without the start button and the name field. Now it stands there complete in the first picture.
 
 **Not tested:** real phones. How the new look feels under a thumb, in the sun, or on an iPhone, only people can say.
 
@@ -351,10 +355,10 @@ Earlier visits, with version 4, also found mistakes that no test at home had sho
 
 | Test | Checks | Covers |
 |---|---|---|
-| Server | 267 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event, floods, a crash. Also two server copies sharing Redis: twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told. And the watch over the real site: the owner hears once when something is wrong, in words, and once when all is well again |
+| Server | 268 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event, floods, a crash. Also two server copies sharing Redis: twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told. And the watch over the real site: the owner hears once when something is wrong, in words, and once when all is well again |
 | Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
-| Whole app | 319 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
-| Whole app, server 0.24 s away | 319 | the same, as if the server were on another continent |
+| Whole app | 336 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
+| Whole app, server 0.24 s away | 336 | the same, as if the server were on another continent |
 | Screens | 1528 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, readable text, accessibility (axe) |
 
 GitHub repeats them on every push, except the one with the far server.

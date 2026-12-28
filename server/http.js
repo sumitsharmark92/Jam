@@ -8,6 +8,7 @@ import { roomPreview } from './jam.js';
 import { net } from './rooms/model.js';
 import { calendarFile, cleanZone } from './rooms/plan.js';
 import { googleClientId, readSession, same } from './auth.js';
+import { builtPage, card, leadOn, write } from './invite.js';
 import { accountsOn } from './accounts.js';
 import { savingState } from './saving.js';
 import { carefully } from './breaker.js';
@@ -136,21 +137,21 @@ const mayPeek = sharedLimit('peek', 240, 60 * 1000);
 const PARTY = { t: orNothing(text(10)), n: orNothing(text(160)), o: orNothing(text(160)), h: orNothing(text(160)), z: orNothing(text(160)), s: orNothing(text(160)) };
 /** The party in an invite link (see server/rooms/plan.js), as text. Only the live server can tell whether it's genuine. */
 const partyIn = q => (/^[0-9a-z]{6,10}$/.test(q.t || '') ? Object.fromEntries(Object.keys(PARTY).map(k => [k, q[k] || ''])) : null);
-/** /api/room/CODE: what an outsider may know about a room. The website asks this to write link previews. */
+/** /api/room/CODE: what an invitation says about a room, and no more. The website asks this to write it. */
 export const roomHandler = route('room', { fields: object(PARTY), limit: mayPeek }, async ({ res, q, param }) => {
   const code = String(param || '').toUpperCase();
   if (!/^[A-Z2-9]{6}$/.test(code)) throw no(400, 'That isn’t a room code.');
   const room = await roomPreview(code, partyIn(q)).catch(() => null);
-  json(res, 200, { ok: true, room: room ? { name: room.name, now: room.now, ...(room.plan ? { host: room.host, plan: { at: room.plan.at, tz: room.plan.tz, started: room.plan.started } } : {}) } : null });
+  json(res, 200, { ok: true, room: room ? { name: room.name, description: room.description, host: room.host, now: room.now, people: room.people, play: room.play, ...(room.plan ? { plan: { at: room.plan.at, tz: room.plan.tz, started: room.plan.started } } : {}) } : null });
 });
 /** The room behind a code: from this server, or from the live server when that's somewhere else (it may be asleep: don't wait long).
  *  Null when it isn't there, or can't be asked right now: an invite works without a preview. */
-async function lookAt(code, party) {
+async function lookAt(code, party, ms = 2500) {
   if (code.length !== 6 || !(await mayPeek(whoAsks()))) return null;
   try {
     if (!config.liveUrl) return await roomPreview(code, party);
     return await carefully('live', async () => {
-      const r = await fetch(`${config.liveUrl}/api/room/${code}${party ? `?${new URLSearchParams(party)}` : ''}`, { redirect: 'error', signal: AbortSignal.timeout(2500) });
+      const r = await fetch(`${config.liveUrl}/api/room/${code}${party ? `?${new URLSearchParams(party)}` : ''}`, { redirect: 'error', signal: AbortSignal.timeout(ms) });
       if (r.status >= 500) throw new Error(`the live server answered ${r.status}`);
       return r.ok ? (await r.json()).room : null;
     });
@@ -175,38 +176,23 @@ export const calendarHandler = route('calendar', { fields: object({ code: orNoth
   send(res, 200, 'text/calendar; charset=utf-8', file, { 'Content-Disposition': 'inline; filename="onemeet-party.ics"' });
 });
 const HTML = 'text/html; charset=utf-8';
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/** /r/CODE: a tiny page with link-preview tags for WhatsApp, Instagram and others, which then opens the room. */
+/** /r/CODE: the app with this invitation already in it, and a card for WhatsApp, Instagram and others (see invite.js). */
 export const inviteHandler = route('invite', { fields: object({ code: orNothing(text(20)), loud: orNothing(oneOf(['1'])), guest: orNothing(oneOf(['1'])), ...PARTY }) }, async ({ req, res, q, param }) => {
   const code = codeOf(q, param), party = partyIn(q), { origin } = siteOf(req);
-  const room = await lookAt(code, party);
+  const room = await lookAt(code, party, req.headers['sec-fetch-mode'] === 'navigate' ? 1200 : 2500); // a person sees nothing until this answers; WhatsApp's preview can wait
   // The live server may be asleep. Then the time is taken from the link, but not its names: those could be anyone's words.
   const at = room ? room.plan?.at : party && parseInt(party.t, 36), soon = at > Date.now() && !room?.plan?.started;
   const when = soon ? longDate(at, cleanZone(room?.plan?.tz || party?.z)) : '';
   const title = soon ? `${room ? `${room.name}: ` : 'You’re invited: '}${when}` : room ? `Join “${room.name}” on OneMeet` : 'You’re invited to OneMeet';
   const desc = soon ? `${room?.host ? `${room.host} is throwing a listening party.` : 'A listening party on OneMeet.'} Say you’re coming and add songs. It starts by itself, for everyone at once.`
     : room?.now ? `Playing now: ${room.now.title}${room.now.author ? ` by ${room.now.author}` : ''}. Tap to listen together, in sync.` : 'Listen together, in sync. Lock your phone and it keeps playing.';
-  const image = /^https:/.test(room?.now?.art || '') ? room.now.art.split('#')[0] : `${origin}/og.jpg?3`;
+  const art = (room?.now?.art || '').split('#')[0], cover = art.startsWith('https:') || (config.fakeMusic && art.startsWith(config.fakeMusic)) ? art : ''; // (covers of people's own songs have no address)
   const extra = ['loud', 'guest'].filter(k => q[k]).map(k => `&${k}=1`).join(''); // "Add a phone", "Scan to add songs"
   const rest = party ? `&${new URLSearchParams(party)}` : '';
   const target = code.length === 6 ? `/?room=${code}${rest}${extra}` : '/';
+  const head = card({ title, desc, image: cover || `${origin}/og.jpg?3`, url: `${origin}/r/${code}${rest.replace('&', '?')}` }), page = await builtPage();
   // An invite is for whoever gets it, not for search engines.
-  send(res, 200, HTML, `<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title>
-<meta name="description" content="${esc(desc)}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="OneMeet">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(`${origin}/r/${code}${rest.replace('&', '?')}`)}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}">
-<meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(image)}">
-<meta name="theme-color" content="#080a16">
-<meta http-equiv="refresh" content="0;url=${esc(target)}">
-<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
-</head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#080a16;color:#fff;font:18px system-ui,sans-serif">
-<p>Opening OneMeet… <a style="color:#fff" href="${esc(target)}">Continue</a></p>
-</body></html>`, { 'Cache-Control': 'public, max-age=0, s-maxage=60', 'X-Robots-Tag': 'noindex' });
+  send(res, 200, HTML, page ? write(page, { code, head, room, guest: !!q.guest, cover }) : leadOn(head, target), { 'Cache-Control': `public, max-age=0, s-maxage=${room ? 60 : 5}`, 'X-Robots-Tag': 'noindex' });
 });
 
 // ---------- browser error reports ----------

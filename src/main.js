@@ -1,5 +1,7 @@
 // OneMeet front end. Loads the base styles, the shared pieces, then every feature (see features/registry.js).
+import './utils/address.js';
 import './ui/base.css';
+import './ui/press.js';
 import { installErrorReporting } from './utils/report.js';
 import { store } from './utils/storage.js';
 import { emit } from './core/bus.js';
@@ -11,7 +13,9 @@ import './features/registry.js';
 installErrorReporting();
 store.del('jam:gl'); // whether the graphics chip was fast enough: nothing needs one since 8.0
 startViews();
+const waiting = window.early?.(); // what somebody pressed before all this was here (src/early.js)
 emit('app:ready');
+if (waiting?.isConnected) waiting.click();
 document.querySelector('#stuck')?.remove();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

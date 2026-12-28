@@ -25,6 +25,13 @@ export function until(ms) {
   if (m < 36 * 60) return `in ${Math.round(m / 60)} h`;
   return `in ${Math.round(m / 1440)} days`;
 }
+/** For somebody who's invited: "Today, 8:00 pm. It starts by itself in 3 h." */
+export const starts = (at, now = Date.now()) => `${when(at)}. It starts by itself ${until(at - now)}.`;
+/** The day in three parts, for a sign: weekday, date, month. */
+export function dayParts(at) {
+  const d = new Date(at), part = o => d.toLocaleDateString([], o);
+  return [part({ weekday: 'short' }), String(d.getDate()), part({ month: 'short' })];
+}
 /** What fits in <input type="datetime-local">, in this device's time. */
 export const forInput = ms => { const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 /** A few likely times, so most people never touch the date field. */

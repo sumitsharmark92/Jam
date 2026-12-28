@@ -24,15 +24,17 @@ The maths is in `shared/timeline.js`, used by the server and the browser alike, 
 
 ```
 src/                 the website
+  early.js           runs before the first picture, while the program itself is still on its way
   core/              what every feature uses: events, room state, connection, clock, pages
   engine/            playing music: audio, video, early loading, own files, lock screen
   features/          one folder per feature, each with its code, styles and HTML
   offline/           the live server's room code, packed for a phone (jam without internet)
   ui/                shared pieces: colours and type (base.css), menus, covers and their light (glow.js), people as bars of light (bars.js)
   utils/             small helpers without any interface
-shared/              the timeline maths, how rooms are packed, the eight lights, and the word filter, for server and browser
+shared/              the timeline maths, how rooms are packed, the eight lights, the words of an invitation, and the word filter, for server and browser
 server/              the live server
   rooms/             what happens in rooms: playback, queue, chat, people, game, plans, shows
+  invite.js          the page behind an invite link: the app with that room already written into it
   friends.js         who is online among friends. Keeps nothing
   accounts.js        who somebody is: checks the token their browser got when they signed in
   saving.js          writes what happens in rooms to the database, and finishes the job of servers that died
@@ -65,6 +67,17 @@ Rules it follows:
 - **Less motion** (the phone's setting or OneMeet's own) stops the dancing and the effects.
 
 The choice of a light travels as a coloured heart, which servers and databases from before already understood (`shared/looks.js`). The server knows it too, so an invitation can show the bars of who's inside, without their names.
+
+## The first picture
+
+On a slow line the program (135 KB) arrives a second or more after the page. Nobody should see a hole until then, or press a button that does nothing.
+
+- **The page stands there as it will be.** Five empty glasses, the name field, the button. `src/early.js` (1 KB, loaded before the styles) looks what the phone knows and marks the page: somebody new, somebody to greet by name, an invitation, or a refresh inside a room. The styles do the rest (`.early` in `home.css` and `join.css`).
+- **An invite link brings its room along.** `/r/CODE` is the same page, and `server/invite.js` has written whose room it is into it, with the song and its cover. The program recognises that (`data-room`) and clears nothing away. Both take the words from `shared/invite.js`, so nothing changes in front of anybody. What day and hour a party starts, `early.js` writes: only the phone knows its time zone.
+- **A press counts, however early.** `early.js` keeps the last one and lets a light run through the button. `main.js` does it as soon as everything is there.
+- **It also counts when a list changes under the finger** (`ui/press.js`). In a room something changes all the time, and a list that's drawn anew between pressing and letting go takes the click with it, or hands it to whoever stands there now.
+
+`tests/browser/app.mjs` holds the program back (`slowly`), looks at the page, lets it go and measures that nothing has moved.
 
 ## Reels together
 

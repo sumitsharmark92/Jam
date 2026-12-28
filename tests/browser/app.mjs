@@ -39,6 +39,15 @@ const everyone = [];
 let part = 0;
 const idOf = name => `${(name || 'Guest').replace(/[^A-Za-z0-9]/g, '').slice(0, 14)}${part}`;
 const join = async (name, opts = {}) => { const p = await chrome.person(opts.url || BASE, { name, ...opts, before: `${opts.before || ''};${accounts ? await accounts.signedIn(name || 'Guest', { face: opts.face, id: idOf(name) }) : ''}` }); p.name = name; everyone.push(p); return p; };
+/** Somebody on a slow line: the page is there, and Chrome holds the program back until `go()`. */
+const slowly = async (name, url, opts = {}) => {
+  const p = await join(name, { phone: true, ...opts, url: 'about:blank' });
+  const letIn = await p.hold(/\/assets\/app\..*\.js$/);
+  p.go = async () => { await letIn(); await p.until(J(() => window.__jam), 'the program'); };
+  await p.send('Page.navigate', { url });
+  await p.until(J(() => document.querySelector('.glasses')), 'the page'); await p.painted();
+  return p;
+};
 /** Someone without a browser window: a connection that joins and talks. */
 const voiceOnly = async name => person(BASE, name, undefined, accounts ? { auth: { token: (await accounts.sessionOf(name, { id: idOf(name) })).access } } : {});
 const song = i => ({ src: 'audius', ref: `fake${i}` });
@@ -296,6 +305,44 @@ await section('A friend’s invite', async () => {
   check(true, 'the host can keep the music to themselves');
 });
 
+await section('The first seconds, before the program is there', async () => {
+  const there = J(list => list.filter(q => { const e = document.querySelector(q), r = e?.getBoundingClientRect(), s = e && getComputedStyle(e); return !(r?.width > 0 && s.visibility === 'visible'); }));
+  if (!accounts) {
+    const zoya = await slowly('', BASE);
+    const missing = await zoya.run(there, ['#hero .glasses i', '#nameInput', '#startBtn', '#codeInput']);
+    check(!missing.length && !await zoya.run(J(() => window.__jam)), 'a new visitor sees the glasses, the name field and the button at once', missing.join(' '));
+    await zoya.type('#nameInput', 'Zoya'); await zoya.tap('#startBtn');
+    check(await zoya.run(J(() => document.querySelector('#startBtn').getAttribute('aria-busy') === 'true')), 'a button that’s pressed too early shows that it heard');
+    await zoya.go();
+    await zoya.until(J(() => window.__jam?.S.roomCode && window.__jam.S.room.users[0].name === 'Zoya'), 'her room');
+    check(true, 'and does it as soon as it can, with the name she typed in the meantime');
+    const known = await slowly('Priya', BASE);
+    check(await known.run(J(() => getComputedStyle(document.querySelector('#heroTitle'), '::before').content.includes(', Priya') && !document.querySelector('#nameInput').offsetParent)), 'who’s been here before is greeted at once, and not asked for a name');
+  }
+
+  const { host, code: c } = await room([]), at = J(() => {
+    const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }, row = document.querySelector('#joinHall'), all = q => [...row.querySelectorAll(q)].filter(e => e.offsetParent).map(box).sort((a, b) => a[0] - b[0]);
+    return { words: ['joinHost', 'joinName', 'joinLine', 'joinGo'].map(id => document.getElementById(id).textContent), places: [...['joinName', 'joinGo'].map(id => box(document.getElementById(id))), ...(all('.glasses i').length ? all('.glasses i') : all('.seat .glass, .spare .glass'))] };
+  });
+  const kabir = await slowly('', `${BASE}/r/${c}`, { height: 780 }), first = await kabir.run(at);
+  check(first.words[0] === 'Asha invited you to' && first.words[1] === 'Asha’s room' && first.words[2].startsWith('Playing Neon Autorickshaw by Delhi Static. 1 person is listening.') && first.words[3] === 'Join', 'an invite link says whose room it is and what’s playing, in the first picture', first.words.join(' | '));
+  await kabir.until(J(() => document.querySelector('#joinCover img')?.naturalWidth > 0), 'the cover');
+  check(await kabir.run(J(x => location.pathname + location.search === `/?room=${x}`, c), c), 'with the song’s cover, and an address that a refresh can use');
+  if (!accounts) await kabir.type('#joinNameInput', 'Kabir');
+  await kabir.go();
+  await kabir.until(J(() => document.querySelector('#joinCover .edge') && document.querySelector('.join .seat:not(.me)')), 'the friends’ lights');
+  await wait(1200);
+  const then = await kabir.run(at), moved = Math.max(...first.places.flatMap((b, i) => b.map((v, k) => (i > 1 && k !== 0 && k !== 2 ? 0 : Math.abs(v - then.places[i][k]))))); // (a glass that fills with light grows)
+  check(then.places.length === 7 && moved <= 2 && then.words.join() === first.words.join(), 'then the lights come on, and nothing moves or says something else', `${moved.toFixed(1)} px`);
+  check(await kabir.run(J(() => document.querySelectorAll('#joinCover .pic').length)) === 1, 'the cover is there once');
+  await kabir.tap('#joinGo'); await playing(kabir);
+  check(accounts || await host.run(J(() => window.__jam.S.room.users.some(u => u.name === 'Kabir'))), 'the name typed in the meantime is still there');
+  const meera = await slowly('Meera', `${BASE}/r/${c}`);
+  if (!accounts) check(await meera.run(J(() => document.querySelector('#joinAs').offsetParent && getComputedStyle(document.querySelector('#joinAsName'), '::before').content.includes('Meera'))), 'who’s known sees which name they join with');
+  await meera.tap('#joinGo'); await meera.go(); await playing(meera);
+  check(true, 'and “Join”, pressed too early, leads in, with music');
+});
+
 await section('Pause just for me', async () => {
   const { host, friends: [phone] } = await room(['Priya']);
   await host.run(J(() => window.__jam.socket.emitWithAck('room:settings', { perms: { play: 'hosts' } })));
@@ -498,6 +545,24 @@ await section('Queue', async () => {
   await host.tap('#toast button');
   await phone.until(J(() => window.__jam.S.room.queue.length === 4), 'undo');
   check(true, 'removing a song can be undone');
+  // The list is drawn anew just between pressing and letting go: the press counts, and only for the song that was pressed.
+  const spot = p => p.run(J(() => { const r = document.querySelector('#queueList li:nth-child(2) .vote').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+  const votes = p => p.run(J(() => window.__jam.S.room.queue.filter(q => q.votes).map(q => `${q.title} ${q.votes}`).sort().join(', ')));
+  const mouse = async type => host.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 }), at = await spot(host), was = await votes(host), wanted = await host.run(J(() => window.__jam.S.room.queue[1].title));
+  await mouse('mousePressed');
+  await add(phone, song(9));
+  await host.until(J(() => document.querySelectorAll('#queueList li').length === 5), 'a new song under the mouse');
+  await mouse('mouseReleased');
+  const voted = await host.until(J(() => window.__jam.S.room.queue.filter(q => q.voters.includes(window.__jam.S.myPid)).map(q => q.title).join()), 'the vote', 4000).catch(() => '');
+  check(voted === wanted, 'a press counts even if the list changes under it', `${was} -> ${await votes(host)}`);
+  const finger = await spot(phone), all = await votes(phone);
+  await phone.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] });
+  await host.run(J(() => window.__jam.socket.emitWithAck('queue:remove', { id: window.__jam.S.room.queue[0].id })));
+  await phone.until(J(() => document.querySelectorAll('#queueList li').length === 4), 'one song less');
+  const left = await votes(phone);
+  await phone.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await wait(700);
+  check((await votes(phone)) === left, 'and never for another song that moved there', `${all} -> ${left} -> ${await votes(phone)}`);
 });
 
 await section('YouTube right in the search', async () => {
@@ -681,6 +746,16 @@ await section('A planned party', async () => {
   await phone.tap('#joinGo');
   await host.until(J(() => document.querySelector('#partyComing').textContent.includes('Priya')), 'Priya on the list');
   check(await phone.run(J(() => !document.querySelector('#joinYes').hidden && document.querySelector('#joinForm').hidden)), '“I’m coming” puts them on the list without going in', await host.text('#partyComing'));
+  const seen = J(() => ({ words: ['joinDate', 'joinHost', 'joinName', 'joinLine', 'joinGo', 'joinIn'].map(id => document.getElementById(id).innerText.replace(/\s+/g, ' ')), at: ['joinDate', 'joinName', 'joinGo', 'joinIn'].map(id => document.getElementById(id).getBoundingClientRect().top) }));
+  const dev = await slowly('Dev', BASE + link), first = await dev.run(seen);
+  await dev.go();
+  await dev.until(J(() => document.querySelector('#joinComing').textContent.includes('coming')), 'who’s coming');
+  const then = await dev.run(seen), moved = Math.max(...first.at.map((y, i) => Math.abs(y - then.at[i])));
+  check(first.words[1] === 'Asha invited you to' && first.words[2] === 'Diwali night' && first.words.join() === then.words.join() && moved < 1, 'the party’s day, hour and buttons are there in the first picture, and stay where they are', first.words.join(' | '));
+  const esha = await slowly('Esha', BASE + link);
+  await esha.tap('#joinGo'); await esha.go();
+  await host.until(J(() => window.__jam.S.room.plan.coming.some(p => p.name === 'Esha')), 'Esha on the list');
+  check(!await code(esha), '“I’m coming”, pressed before the program is there, counts as well');
   await phone.tap('#joinCal');
   check((await phone.run(J(() => [...document.querySelectorAll('.menu button')].map(b => b.textContent)))).length === 2, 'and offers their own calendar');
   await phone.run(J(() => document.querySelector('.menu button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))));
@@ -1441,7 +1516,7 @@ await section('The first song of a room', async () => {
   const { host: p, code: c } = await room([], { hostPhone: true, songs: [] });
   // Whoever is invited before there's music sees who's there, in their own light: no made-up cover, no large letters.
   const friend = await join('Kabir', { phone: true, url: `${BASE}/r/${c}` }), door = J(() => ({ cover: document.querySelectorAll('#joinCover .pic').length, light: document.querySelectorAll('#joinLight .wash').length, lit: document.querySelectorAll('#joinBars .seat:not(.me):not(.dim)').length, says: document.querySelector('#joinLine').textContent }));
-  await friend.until(J(() => document.querySelector('#joinLine')?.textContent.startsWith('No music yet.')), 'the invite'); await wait(400);
+  await friend.until(J(() => document.querySelector('#joinLine')?.textContent.startsWith('No music yet.') && document.querySelector('.join .seat:not(.me)') && document.querySelectorAll('#joinLight .wash').length === 1), 'the invite'); await wait(400);
   const quiet = await friend.run(door);
   check(quiet.cover === 0 && quiet.light === 1 && quiet.lit === 1, 'the invite to a silent room shows who’s there, in their own light', JSON.stringify(quiet));
   const press = (title, which) => p.run(J((t, w) => { const li = [...document.querySelectorAll('#searchResults .song')].find(x => x.querySelector('b')?.textContent === t); document.querySelectorAll('.pressme').forEach(x => x.classList.remove('pressme')); li.querySelector(w).classList.add('pressme'); }), title, which).then(() => p.tap('.pressme'));

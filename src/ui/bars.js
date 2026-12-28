@@ -40,11 +40,15 @@ export function bars(box, { says = null, more = null, most = () => 7, spare = ()
     node.dataset.pid = p.pid;
     return node;
   };
-  const glassFor = i => {
+  const glassFor = () => {
     const node = el(invite ? 'button' : 'span', 'spare', el('i', 'glass', invite ? el('span', 'plus', icon('plus')) : null), el('b'));
     if (invite) { node.type = 'button'; node.addEventListener('click', () => invite()); }
-    if (i || !invite) { node.tabIndex = -1; node.setAttribute('aria-hidden', 'true'); } else node.setAttribute('aria-label', 'Invite a friend');
     return node;
+  };
+  /** The first empty glass says "Invite", also to a screen reader and the Tab key. The others are the same button once more. */
+  const nameGlass = (node, asks) => {
+    setText(node.lastChild, asks ? 'Invite' : '');
+    if (asks) { node.removeAttribute('aria-hidden'); node.setAttribute('aria-label', 'Invite a friend'); node.tabIndex = 0; } else { node.setAttribute('aria-hidden', 'true'); node.removeAttribute('aria-label'); node.tabIndex = -1; }
   };
 
   function draw(list = people, mine = me) {
@@ -83,10 +87,18 @@ export function bars(box, { says = null, more = null, most = () => 7, spare = ()
       }
       dance(s, i);
     });
-    const empties = Math.max(0, places - shown.length), glasses = [...box.querySelectorAll('.spare')];
-    for (let g = glasses.length; g < empties; g++) { const node = glassFor(g); box.append(node); glasses.push(node); }
-    glasses.slice(empties).forEach(node => node.remove());
-    for (let g = 0; g < empties; g++) { const i = slotOf(shown.length + g, n); place(glasses[g], i, Math.round(Math.max(low, tall(i) * 0.86))); setText(glasses[g].lastChild, g || !invite ? '' : 'Invite'); }
+    // Whoever comes in takes the place of one glass, and the others stay where they are.
+    const had = [...box.querySelectorAll('.spare')], asked = had.includes(document.activeElement), empty = [];
+    for (let k = shown.length; k < places; k++) { const i = slotOf(k, n); empty.push({ i, node: had.find(x => x.dataset.at === `${i}`) }); }
+    const left = had.filter(x => !empty.some(e => e.node === x));
+    empty.forEach((e, k) => {
+      if (!e.node) box.append(e.node = left.shift() || glassFor());
+      e.node.dataset.at = e.i;
+      place(e.node, e.i, Math.round(Math.max(low, tall(e.i) * 0.86)));
+      nameGlass(e.node, invite && !k);
+    });
+    left.forEach(x => x.remove());
+    if (asked && invite) empty[0]?.node.focus({ preventScroll: true });
     if (!more) return;
     const rest = list.length - shown.length;
     more.hidden = rest <= 0;

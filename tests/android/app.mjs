@@ -126,6 +126,13 @@ const sharingNow = async () => /ScreenService[\s\S]*isForeground=true/.test(awai
 /** Everything the phone wrote down about crashes of our app (others on a virtual phone crash, too), and what our app and the parts it uses said last. */
 const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split(/(?=^FATAL EXCEPTION|^\*\*\* \*\*\*)/m).filter(c => c.includes(APP)).join('').split('\n').filter(l => l.trim() && !l.startsWith('---------')).slice(0, 45).map(l => `     ${l.slice(0, 220)}`).join('\n');
 const lately = async () => (await adb('logcat', '-d', '-v', 'time').catch(() => '')).split('\n').filter(l => /\/(OneMeet|org\.webrtc\.Logging|TWALauncherActivity|chromium) *\(/.test(l) && !/NetworkMonitor|GlShader|AudioRecordExternal/.test(l)).slice(-40).map(l => `     ${l.slice(0, 220)}`).join('\n');
+/** When Android says that the app isn't responding: since when, what it was waiting for, how busy the phone was, and where the app's main thread stood. */
+const stuck = async () => {
+  const why = (await shell('dumpsys activity lastanr').catch(() => '')).split('\n').filter(l => /^\s*(ANR time|ANR in|Reason|Load|CPU usage|\s*\d+(\.\d+)?% )/.test(l)).slice(0, 14);
+  if (!why.some(l => l.includes(APP))) return '';
+  const main = /^"main" prio[\s\S]*?(?=\n\n)/m.exec((await shell('dumpsys dropbox --print data_app_anr').catch(() => '')).split(/^=+$/m).filter(x => x.includes(APP)).at(-1) || '')?.[0] || '';
+  return [...why, ...main.split('\n').slice(0, 36)].map(l => `     ${l.trim().slice(0, 220)}`).join('\n');
+};
 /** Mistakes that the app noticed itself and went on from. */
 const mistakes = async () => (await adb('logcat', '-d', '-v', 'raw', 'OneMeet:W', '*:S').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------') && !/the processor takes over/.test(l)).slice(0, 12).map(l => `     ${l.slice(0, 220)}`).join('\n');
 
@@ -140,6 +147,8 @@ async function part(name, fn) {
     await shot(`FAIL-${name.replace(/\W+/g, '-').slice(0, 40)}`);
     console.log(`     on the phone: ${(await look()).map(n => n.text).filter(Boolean).join(' | ').slice(0, 900)}`);
     console.log(`     its log:\n${await lately()}`);
+    const still = await stuck();
+    if (still) console.log(`     Android waited for it:\n${still}`);
   }
   const bad = await crashes();
   if (bad) { failed++; console.log(`  FAIL something on the phone crashed:\n${bad}`); }

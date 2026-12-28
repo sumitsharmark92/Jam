@@ -13,7 +13,7 @@ import { face } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
 import { needName } from '../me/index.js';
-import { countdown, forInput, suggestions, until, when } from './when.js';
+import { countdown, dayParts, forInput, suggestions, until, when } from './when.js';
 import { forgetParty, parties, partyParams, rememberParty } from './store.js';
 
 const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
@@ -116,10 +116,7 @@ $('#partyMore').onclick = e => openMenu(e.currentTarget, [
 
 // ---------- Home ----------
 /** The day of a party: weekday, date, month. */
-export function dateSign(at) {
-  const d = new Date(at), part = o => d.toLocaleDateString([], o);
-  return [el('span', null, part({ weekday: 'short' })), el('b', null, String(d.getDate())), el('span', null, part({ month: 'short' }))];
-}
+export const dateSign = at => dayParts(at).map((text, i) => el(i === 1 ? 'b' : 'span', null, text));
 function shelf() {
   if (currentView() !== 'home') return;
   const list = parties().filter(p => p.coming && p.code !== S.roomCode);

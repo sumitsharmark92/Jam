@@ -21,7 +21,7 @@ import { unpack } from '../../../shared/parcel.js';
 import { nowPlaying, whereAmI } from '../../engine/index.js';
 import { linkFor, partyParams } from '../party/store.js';
 
-const HOME_TITLE = document.title;
+const HOME_TITLE = 'OneMeet: same song, same second, every phone'; // (an invite link's page has its own at first)
 const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach OneMeet. Check your connection and try again.' };
 const identity = () => ({ name: S.profile?.name || S.myName || 'Guest', face: S.myFace, clientId, session: S.session, packed: 1 });
 let revs = {}, pass = '';

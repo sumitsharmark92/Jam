@@ -1,0 +1,48 @@
+// Runs before the first picture, while the program itself is still on its way (on a slow line that takes seconds).
+// The page already stands there as it will be: a new visitor's start, a greeting or an invitation. Whatever somebody presses
+// in the meantime is kept, and done as soon as the program is here (src/main.js). Its look: ".early" in the features' styles.
+import './utils/address.js';
+import { hello } from './utils/hello.js';
+import { dayParts, starts } from './features/party/when.js';
+
+(() => {
+  const root = document.documentElement, get = (where, key) => { try { return window[where].getItem(key); } catch { return null; } }; // (some private windows refuse)
+  const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  const name = get('localStorage', 'jam:name'), back = !!name && code.length === 6 && get('sessionStorage', 'jam:in') === code;
+  root.classList.add('early');
+  root.classList.toggle('accounts', !!document.querySelector('meta[name="jam-accounts"]').content);
+  root.classList.toggle('known', !!name);
+  if (name) { root.style.setProperty('--hello', JSON.stringify(hello(name))); root.style.setProperty('--name', JSON.stringify(name)); }
+  root.classList.toggle('back', back); // a refresh inside a room: it leads straight back in
+  root.classList.toggle('invited', code.length === 6 && !back);
+
+  // The whole page has been read, and the program hasn't started yet: a party's day and hour, in this phone's own time zone.
+  document.addEventListener('readystatechange', () => {
+    const at = Number(document.querySelector('#joinDialog').dataset.at);
+    if (!at) return;
+    dayParts(at).forEach((text, i) => { document.querySelector('#joinDate').children[i].textContent = text; });
+    document.querySelector('#joinLine').textContent = starts(at);
+  }, { once: true });
+
+  let pressed = null;
+  const keep = e => {
+    const b = e.type === 'submit' ? e.submitter || e.target.querySelector('button') : e.target.closest('button, a[data-go]');
+    if (!b) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    pressed?.removeAttribute('aria-busy');
+    pressed = b;
+    b.setAttribute('aria-busy', 'true'); // a light runs through it: "yes, I heard you"
+  };
+  addEventListener('click', keep, true);
+  addEventListener('submit', keep, true);
+  /** The program is here. Says what was pressed last. */
+  window.early = () => {
+    removeEventListener('click', keep, true);
+    removeEventListener('submit', keep, true);
+    pressed?.removeAttribute('aria-busy');
+    root.classList.remove('early', 'back', 'invited');
+    delete window.early;
+    return pressed;
+  };
+})();

@@ -12,6 +12,7 @@ import { cover, lightUp } from '../../ui/art.js';
 import { bars } from '../../ui/bars.js';
 import { colourOf, face, faceName, FACES, lookOf } from '../../ui/faces.js';
 import { recentRooms, setRecentRooms, store } from '../../utils/storage.js';
+import { hello } from '../../utils/hello.js';
 import { isAndroid, roomCodeIn } from '../../utils/links.js';
 import { inApp } from '../../utils/android.js';
 import { changed } from '../../utils/changed.js';
@@ -29,6 +30,7 @@ const nameless = () => !S.myName && !S.profile && mayJoin();
 const takeName = () => { const v = $('#nameInput').value.trim(); if (v && v !== S.myName && !$('#nameFirst').hidden) setMe({ name: v }); };
 // Once typed, the field stays until they go somewhere: a page that moves makes the finger miss the button.
 const drawName = () => { $('#nameFirst').hidden = !nameless() && !(currentView() === 'home' && !S.room && !$('#nameFirst').hidden && S.myName && $('#nameInput').value.trim() === S.myName); };
+$('#nameFirst').hidden = !nameless(); // (it's there from the first picture on, and a browser may have put the old name back in)
 $('#nameInput').addEventListener('change', takeName);
 $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') { takeName(); $('#startBtn').focus(); } });
 const POCKET = 'jam:pocket', pocket = () => store.get(POCKET) === '1';
@@ -212,11 +214,11 @@ const row = bars($('#heroBars'), {
 });
 /** Who hasn't said a name yet sees friends of light, and an empty glass of their own. It fills while they type. */
 function hero() {
-  const typed = $('#nameInput').value.trim(), asking = !$('#nameFirst').hidden, name = (asking && typed) || S.profile?.name || S.myName || '', h = new Date().getHours(), known = !nameless() && !asking;
+  const typed = $('#nameInput').value.trim(), asking = !$('#nameFirst').hidden, name = (asking && typed) || S.profile?.name || S.myName || '', known = !nameless() && !asking;
   const mine = { pid: 'me', name: name || 'You', face: S.myFace || FACES[3], status: name ? '' : 'away' }, look = lookOf(mine), others = FACES.map((f, i) => i).filter(i => i !== look);
   const list = known ? crowd.slice(0, 4).map(f => ({ ...f, status: f.now ? '' : 'offline' })) : [0, 1, 5, 3].map((k, i) => ({ pid: `light${i}`, name: '', face: FACES[others[k]], status: '' }));
-  setText($('#heroTitle'), known ? `Good ${h < 5 || h >= 17 ? 'evening' : h < 12 ? 'morning' : 'afternoon'}, ${name}` : 'Same song,\nsame second.');
-  $('#welcome').classList.toggle('known', known);
+  setText($('#heroTitle'), known ? hello(name) : 'Same song,\nsame second.');
+  document.documentElement.classList.toggle('known', known); // (before the program is here, src/early.js says it)
   $('#heroText').hidden = known || !!name;
   $('#lightPick').hidden = known || !name;
   for (const b of $('#lightPick').children) { const on_ = look === Number(b.dataset.i); b.setAttribute('aria-checked', String(on_)); b.tabIndex = on_ ? 0 : -1; }
@@ -245,6 +247,7 @@ const THINGS = [
   ['radio', 'No internet?', 'Listen over a phone’s hotspot', '#1fcbff', () => emit('offline:open')],
 ];
 $('#things').append(...THINGS.map(([ic, name, line, light, run]) => { const b = btn('tile', '', run); b.style.setProperty('--tile', light); b.append(icon(ic), el('b', null, name), el('span', null, line)); return el('li', null, b); }));
+$('#doShelf').hidden = false;
 $('#lightPick').append(...FACES.map((f, i) => { const b = btn('', '', () => setMe({ face: f }), { aria: faceName(f) }); b.setAttribute('role', 'radio'); b.dataset.i = i; b.style.setProperty('--fc', colourOf({ face: f })); return b; }));
 $('#lightPick').addEventListener('keydown', e => {
   const all = [...$('#lightPick').children], to = all.indexOf(document.activeElement) + ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key] || 0), b = all[(to + all.length) % all.length];

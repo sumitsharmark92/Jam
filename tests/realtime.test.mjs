@@ -784,7 +784,7 @@ describe('planned parties', () => {
     const { state } = await a.create({ roomName: 'Tara, 30; <b>party</b>', plan: { at, tz: 'Asia/Kolkata' } });
     const { link } = a.room.plan, page = await (await fetch(`${base}/r/${state.code}?${link}`)).text();
     assert.match(page, /og:title" content="Tara, 30; &lt;b&gt;party&lt;\/b&gt;: \w+,? 3 \w+[^"]* 8:00 pm IST"/);
-    assert.ok(page.includes(`url=/?room=${state.code}&amp;t=`), 'the party goes along to the app');
+    assert.ok(page.includes('id="joinName">Tara, 30; &lt;b&gt;party&lt;/b&gt;<') && page.includes('id="joinGo">I’m coming<'), 'and the page is the invitation');
     const res = await fetch(`${base}/calendar?code=${state.code}&${link}`), ics = await res.text();
     assert.match(res.headers.get('content-type'), /^text\/calendar/);
     assert.ok(ics.includes('SUMMARY:Tara\\, 30\\; <b>party</b>\r\n') && ics.includes('TRIGGER:-PT10M'));
@@ -1079,7 +1079,8 @@ describe('website and live server on different hosts', () => {
     assert.match(page, /Join “Terrace” on OneMeet/);
     assert.match(page, /Playing now: Neon Autorickshaw/);
     const info = await (await fetch(`${live.base}/api/room/${state.code}`)).json();
-    assert.deepEqual(Object.keys(info.room).sort(), ['name', 'now'], 'no more than a preview needs');
+    assert.deepEqual(Object.keys(info.room).sort(), ['description', 'host', 'name', 'now', 'people', 'play'], 'no more than an invitation says');
+    assert.match(page, /id="joinHost">[^<]+ invited you to<[^]*id="joinName">Terrace<[^]*id="joinLine">Playing Neon Autorickshaw/, 'and the invitation is in the page');
     assert.equal((await (await fetch(`${live.base}/api/room/ZZZZZZ`)).json()).room, null);
     assert.equal((await fetch(`${live.base}/api/room/nope`)).status, 400);
     const party = await p.create({ roomName: 'Terrace party', plan: { at: Date.now() + 86400000, tz: 'Asia/Kolkata' } }), invite = `/r/${party.state.code}?${party.state.slices.meta.plan.link}`;
@@ -1088,7 +1089,7 @@ describe('website and live server on different hosts', () => {
     const lonely = await startServer(4116, { LIVE_URL: 'http://localhost:4199' }); // nobody there
     const plain = await (await fetch(`${lonely.base}/r/${state.code}`)).text();
     assert.match(plain, /You’re invited to OneMeet/);
-    assert.ok(plain.includes(`/?room=${state.code}`));
+    assert.match(plain, /id="joinName">You’re invited</, 'the rest comes when the live server is awake');
     const asleep = await (await fetch(lonely.base + invite)).text();
     assert.match(asleep, /og:title" content="You’re invited: \w+day/, 'the time is in the link');
     assert.ok(!/content="[^"]*Terrace party[^"]*"><meta property="og:desc/.test(asleep), 'its names could be anyone’s words, so they wait for the live server');
@@ -1166,9 +1167,16 @@ describe('HTTP', () => {
   test('invite pages preview the room and can’t be used for scripts', async () => {
     const a = who('Asha');
     const { state } = await a.create({ roomName: '<script>alert(1)</script>' });
+    const plain = await (await fetch(`${base}/`)).text(), scripts = page => [...page.matchAll(/<script[^>]*>/g)].map(m => m[0]).join('\n');
     const html = await (await fetch(`${base}/r/${state.code}`)).text();
-    assert.ok(html.includes('&lt;script&gt;') && !html.includes('<script>'));
-    assert.ok(html.includes(`/?room=${state.code}`));
+    assert.ok(html.includes('id="joinName">&lt;script&gt;alert(1)&lt;/script&gt;<') && html.includes('<title>Join “&lt;script&gt;'));
+    assert.equal(scripts(html), scripts(plain), 'the same scripts as on every other page, and no more');
+    assert.ok(html.includes(`<dialog id="joinDialog" data-room="${state.code}"`));
+    // Whatever else is put into the link isn't in the page.
+    for (const odd of [`/r/${state.code}?t=%22%3E%3Cimg%20src%3Dx%3E&n=%3Cb%3Eno%3C%2Fb%3E&h=%3Cimg%20src%3Dx%3E`, '/r/%22%3E%3Cimg%20src%3Dx%3E']) {
+      const page = await (await fetch(base + odd)).text();
+      assert.ok(!/<img src=x|<b>no/.test(page) && scripts(page) === scripts(plain), odd);
+    }
   });
   test('odd requests get an answer, and never a look inside', async () => {
     const report = await fetch(`${base}/api/report`, { method: 'POST', body: JSON.stringify({ message: { toString: 1 } }), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(4000) });

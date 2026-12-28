@@ -78,7 +78,7 @@ img { display: block; }
 
 /* On a site with accounts: what only members or only visitors see. Nothing flickers while that's being worked out. */
 body[data-account="out"] [data-for="member"], body:not([data-account="out"]) [data-for="visitor"] { display: none !important; }
-body:not([data-account]) .start { visibility: hidden; }
+.accounts body:not([data-account]) .start { visibility: hidden; }
 
 /* Names and titles: large, heavy and close. */
 h1, h2, h3, .poster { font-stretch: 102%; font-weight: 780; letter-spacing: -.028em; line-height: 1.06; }

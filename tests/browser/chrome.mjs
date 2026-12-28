@@ -33,11 +33,21 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
       page.context = browserContextId;
       await page.send('Page.enable'); await page.send('Runtime.enable');
       // Everything outside this computer is off, apart from a stand-in for YouTube's player.
+      let held = null;
       page.on('Fetch.requestPaused', ({ requestId, request }) => {
-        if (request.url.startsWith('https://www.youtube.com/iframe_api')) page.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }], body: Buffer.from(fakeYouTube).toString('base64') }).catch(() => {});
-        else page.send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }).catch(() => {});
+        if (held?.like.test(request.url)) held.waiting.push(requestId);
+        else if (request.url.startsWith('https://www.youtube.com/iframe_api')) page.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }], body: Buffer.from(fakeYouTube).toString('base64') }).catch(() => {});
+        else if (request.url.startsWith('https://') && !internet) page.send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }).catch(() => {});
+        else page.send('Fetch.continueRequest', { requestId }).catch(() => {});
       });
-      if (!internet) await page.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
+      const stop = (...more) => page.send('Fetch.enable', { patterns: [...(internet ? [] : [{ urlPattern: 'https://*' }]), ...more] });
+      if (!internet) await stop();
+      /** A slow line: what's called like this doesn't arrive before the function that comes back is called. */
+      page.hold = async like => {
+        held = { like, waiting: [] };
+        await stop({ urlPattern: '*' });
+        return async () => { const { waiting } = held; held = null; if (!waiting.length) throw new Error(`nothing asked for ${like}`); for (const requestId of waiting) await page.send('Fetch.continueRequest', { requestId }); await (internet ? page.send('Fetch.disable') : stop()); };
+      };
       await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: phone });
       await page.send('Emulation.setUserAgentOverride', { userAgent: phone ? ANDROID : LAPTOP });
       if (phone) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });

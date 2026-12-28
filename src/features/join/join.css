@@ -1,6 +1,9 @@
 /* The invitation: the room as it is right now, seen from the door. The song's cover fills the top as it does inside. */
 dialog.join { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; background: var(--bg); box-shadow: none; }
-dialog.join[open] { animation: fade .3s; }
+dialog.join[open] { animation: fade .3s; } dialog.join.still[open] { animation: none; }
+/* Before the program is here, an invitation already looks like one (src/early.js). */
+.early.invited #joinDialog { display: flex; flex-direction: column; position: fixed; z-index: 90; inset: 0; } .early.invited .app { visibility: hidden; } .early.invited:is(.known, .accounts) .name-first { display: none; } .early.invited.known:not(.accounts) #joinAs { display: flex !important; } .early #joinAsName::before { content: var(--name); }
+.join .glasses { inset: 0 14px 10px; --widest: 88px; --part: .56; --side: 6px; } .join[data-quiet] .glasses { --part: .86; }
 #joinLight { position: absolute; inset: 0; overflow: hidden; }
 /* Built up from the bottom: the button stays under your thumb while the picture above it loads. */
 .join-body { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 500px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; padding: 0 20px calc(1.3rem + var(--safe-b)); overflow: hidden auto; }
@@ -16,11 +19,12 @@ dialog.join[open] { animation: fade .3s; }
 .join.closed :is(.row-of, .hung) { filter: grayscale(1) brightness(.5); }
 /* A party that hasn't started: its day stands where the cover would. */
 .join .dated .hung { visibility: hidden; } .join .date-sign { position: absolute; z-index: 1; left: 50%; top: calc(20px + var(--safe-t)); width: auto; height: auto; transform: translateX(-50%); background: none; font-size: min(1.5rem, 9cqh); } .join .date-sign[hidden] { display: none; } .join .date-sign b { font-size: min(8rem, 34cqh); }
-@media (max-height: 620px) { .join .dated .spare { display: none; } .join-body { gap: .7rem; } .join .hall { min-height: 170px; } .join-text { padding-top: 0; } .join-form .btn.big, .join .name-first input { min-height: 54px !important; } }
+.join .party-coming { min-height: 34px; }
+@media (max-height: 620px) { .join .dated :is(.spare, .glasses) { display: none; } .join-body { gap: .7rem; } .join .hall { min-height: 170px; } .join-text { padding-top: 0; } .join-form .btn.big, .join .name-first input { min-height: 54px !important; } }
 /* The words stay in one column; the cover and the lights have the whole window, as in the room. */
-@media (min-width: 620px) { .join-body { max-width: none; padding: 0 calc(50% - 230px) max(2rem, 7dvh); } .join .hall { margin-inline: calc(230px - 50vw); } .join .row-of { inset: 0 calc(50% - 236px) 10px; } }
+@media (min-width: 620px) { .join-body { max-width: none; padding: 0 calc(50% - 230px) max(2rem, 7dvh); } .join .hall { margin-inline: calc(230px - 50vw); } .join :is(.row-of, .glasses) { inset: 0 calc(50% - 236px) 10px; } }
 /* A phone held sideways: the lights on the left, name and button on the right. */
 @media (min-width: 620px) and (max-height: 520px) {
   .join-body { padding: 10px calc(24px + var(--safe-r, 0px)) 10px calc(50% + 14px); } .join-body::before, .join-body::after { content: ''; margin: auto 0; }
-  .join .hall { position: absolute; inset: 0 50% 0 0; margin: 0; } .join .row-of { inset: 0 24px 34px calc(24px + var(--safe-l, 0px)); } .join .hung { -webkit-mask: linear-gradient(90deg, #000 62%, transparent 98%); mask: linear-gradient(90deg, #000 62%, transparent 98%); }
+  .join .hall { position: absolute; inset: 0 50% 0 0; margin: 0; } .join :is(.row-of, .glasses) { inset: 0 24px 34px calc(24px + var(--safe-l, 0px)); } .join .hung { -webkit-mask: linear-gradient(90deg, #000 62%, transparent 98%); mask: linear-gradient(90deg, #000 62%, transparent 98%); }
 }

@@ -3,17 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <!-- card: what a link to this page looks like in WhatsApp and others. An invite link brings its own (server/invite.js). -->
   <title>OneMeet: same song, same second, every phone</title>
   <meta name="description" content="Start a room, share the link and hear the same song at the same second as your friends. Lock your phone and the music keeps playing. Free, nothing to install.">
-  <meta name="theme-color" content="#080a16">
-  <meta name="color-scheme" content="dark">
-  <!-- Leave empty to use this site's own realtime server; set to e.g. https://jamroom.up.railway.app to use a separate one. -->
-  <meta name="jam-live-url" content="">
-  <!-- Filled in by the build: where accounts live and its public key, when this site has accounts. -->
-  <meta name="jam-accounts" content="">
-  <!-- Filled in by the build: where the code for a jam without internet is (loaded only when someone wants one). -->
-  <meta name="jam-offline" content="">
-
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="OneMeet">
   <meta property="og:title" content="OneMeet: meet in the same song">
@@ -25,6 +17,16 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="@site/og.jpg?3">
   <link rel="canonical" href="@site/">
+  <!-- /card -->
+  <meta name="theme-color" content="#080a16">
+  <meta name="color-scheme" content="dark">
+  <!-- Leave empty to use this site's own realtime server; set to e.g. https://jamroom.up.railway.app to use a separate one. -->
+  <meta name="jam-live-url" content="">
+  <!-- Filled in by the build: where accounts live and its public key, when this site has accounts. -->
+  <meta name="jam-accounts" content="">
+  <!-- Filled in by the build: where the code for a jam without internet is (loaded only when someone wants one). -->
+  <meta name="jam-offline" content="">
+
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"OneMeet","url":"@site/","applicationCategory":"MultimediaApplication","operatingSystem":"Any","description":"Listen to the same song together, at the same second, on every phone.","image":"@site/og.jpg?3","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}</script>
 
   <link rel="manifest" href="/manifest.webmanifest">
@@ -32,6 +34,7 @@
   <link rel="alternate icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?2">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?2">
   <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="@asset:early.js"></script>
   <link rel="stylesheet" href="@asset:app.css">
 </head>
 <body data-view="home">
