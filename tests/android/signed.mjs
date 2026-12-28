@@ -34,7 +34,16 @@ for (const time of ['first', 'second']) {
 // The window for a room's video, with YouTube's real player (the video is the one from YouTube's own manual). YouTube may not play for a
 // test computer; then the pictures show what it says instead.
 await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=M7lc1UVf-VE&t=5'");
-await wait(20000); await shot('youtube-large');
+const there = async () => /WatchActivity/.test(await shell('dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity|mode=pinned" | head -5; dumpsys activity activities | grep -A12 "mode=pinned" | head -14'));
+const since = Date.now(), stood = [];
+for (let i = 0; i < 8; i++) { await wait(1500); stood.push(`${((Date.now() - since) / 1000).toFixed(0)}s ${await there() ? 'open' : 'gone'}`); if (i === 1) await shot('youtube-early'); }
+console.log(`  the window: ${stood.join(', ')}`);
+await shot('youtube-large');
+if (/gone/.test(stood.join())) {
+  failed++; console.log('  FAIL the window went away by itself');
+  console.log((await shell("logcat -d -b events -v time | grep -E 'wm_.*(WatchActivity|humtaal)|am_(kill|proc_died|crash).*(humtaal|webview|sandboxed)' | tail -n 30")).slice(0, 5000));
+  console.log((await shell("logcat -d -v time | grep -iE 'chromium|cr_|OneMeet|WebView|lowmemory|ActivityManager.*(humtaal|webview)|ActivityTaskManager.*humtaal' | tail -n 60")).slice(0, 9000));
+}
 console.log(`  the window says: ${(await look()).map(n => n.text).filter(Boolean).join(' | ').slice(0, 700)}`);
 const mean = async () => JSON.stringify((await shell('dumpsys media_session')).split('\n').filter(l => /state=PlaybackState|package=me/.test(l)).map(l => l.trim().slice(0, 160)));
 console.log(`  media: ${await mean()}; sound: ${(await shell('dumpsys audio')).split('\n').filter(l => /AudioPlaybackConfiguration.*state:started/.test(l)).length} playing`);

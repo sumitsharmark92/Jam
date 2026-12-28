@@ -47,6 +47,8 @@ async function inLog(name, file) {
 const api = Number(await shell('getprop ro.build.version.sdk')), model = `Android ${(await shell('getprop ro.build.version.release')).trim()}`;
 console.log(`${model} (API ${api})`);
 const wifi = await until(async () => /ni\{[^}]{0,20}WIFI[^}]{0,90}\bCONNECTED\b/.test(await shell('dumpsys connectivity')), { what: 'Wi-Fi', timeout: 45000 }).then(() => true, () => false); // it comes a little later than the rest
+// Connected isn't yet in use: for some seconds more, everything still goes over mobile data.
+if (wifi) await until(async () => { const d = await shell('dumpsys connectivity'), id = /Active default network: (\d+)/.exec(d)?.[1]; return !id || new RegExp(`network\\{${id}\\}[^\\n]{0,300}?ni\\{[^}]{0,20}WIFI`).test(d); }, { what: 'the phone using its Wi-Fi', timeout: 30000 }).catch(e => console.log(`  --   ${e.message}`));
 const switches = wifi && api > 27; // (before that, a test isn't allowed to switch it off)
 const music = await startFakeMusic(4403), server = await startServer(4400, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '3000' });
 // The same server behind an encrypted door, as online, because invite links have to be https. Chrome is told to accept its certificate.
