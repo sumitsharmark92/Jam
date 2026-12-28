@@ -1430,6 +1430,17 @@ await section('Room settings', async () => {
   check((await phone.text('#toast')).includes('Asha removed you'), 'a removed guest is told, and lands on Home');
 });
 
+await section('The first song of a room', async () => {
+  const { host: p } = await room([], { hostPhone: true, songs: [] });
+  const press = (title, which) => p.run(J((t, w) => { const li = [...document.querySelectorAll('#searchResults .song')].find(x => x.querySelector('b')?.textContent === t); document.querySelectorAll('.pressme').forEach(x => x.classList.remove('pressme')); li.querySelector(w).classList.add('pressme'); }), title, which).then(() => p.tap('.pressme'));
+  await p.tap('#addBtn'); await p.type('#searchInput', 'marigold'); await p.until(() => [...document.querySelectorAll('#searchResults .song')].some(x => x.querySelector('b')?.textContent === 'Marigold'), 'the song');
+  await press('Marigold', '.hit'); await playing(p);
+  check(await p.run(J(() => document.body.dataset.view === 'room' && document.querySelector('#nowTitle').textContent === 'Marigold')), 'whoever ends the silence is taken to the room, to see it light up');
+  await p.tap('#addBtn'); await p.type('#searchInput', 'neon'); await p.until(() => [...document.querySelectorAll('#searchResults .song')].some(x => x.querySelector('b')?.textContent === 'Neon Autorickshaw'), 'the next song');
+  await press('Neon Autorickshaw', '.acts .icon'); await p.until(J(() => window.__jam.S.room.queue.length === 1), 'the song in the line'); await wait(500);
+  check(await p.run(J(() => document.body.dataset.view === 'search')), 'adding with + leaves you in the search, for the next one');
+});
+
 await section('Getting around on a phone', async () => {
   const { host: p } = await room([], { hostPhone: true });
   await p.drag('.now-text', -300);

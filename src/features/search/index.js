@@ -11,7 +11,7 @@ import { configReady } from '../../core/config.js';
 import { toast } from '../../ui/toast.js';
 import { store } from '../../utils/storage.js';
 import { looksLikeLink, reelLink, roomCodeIn } from '../../utils/links.js';
-import { skeletonRows, songList } from '../songs/index.js';
+import { silent, skeletonRows, songList } from '../songs/index.js';
 import { explainSpotify, spotifyList } from '../bring/index.js';
 
 const input = $('#searchInput'), out = $('#searchResults');
@@ -163,7 +163,7 @@ function linkCard(q) {
 }
 async function sendLink(url, mode) {
   const send = async () => {
-    const r = await ask('song:add', { url, mode });
+    const quiet = mode === 'now' && silent(), r = await ask('song:add', { url, mode });
     if (!r?.ok) {
       if (r?.page === 'share') { if (await confirmDialog({ title: 'Watch it together', text: r.error, yes: 'Share my screen' })) { go('room'); emit('screen:press'); } return; }
       toast(r?.error || 'Couldn’t add that link.', { ms: 6000 });
@@ -172,6 +172,7 @@ async function sendLink(url, mode) {
     }
     toast(r.pending ? 'Sent to the host to approve' : r.started ? `Playing “${r.title}”` : r.added > 1 ? `Added ${r.added} songs to the queue` : `Added “${r.title}” to the queue`);
     if (input.value === url) { input.value = ''; reset(); }
+    if (r.started && quiet) go('room');
   };
   if (S.roomCode) return send();
   emit('room:create', { then: send });

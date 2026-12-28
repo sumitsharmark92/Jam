@@ -1,9 +1,11 @@
 // Song rows and cards, and what happens when you tap one.
 //   Not in a room: starts one with that song. Alone: plays it now.
 //   With friends and music on: adds it to the queue, so nobody's song gets cut off.
+//   Whoever ends the silence in a room is taken there, to see it light up. Adding with + leaves you where you are.
 import { $, btn, confirmDialog, el, icon } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, alone, can, gameRunning, waiting } from '../../core/state.js';
+import { go } from '../../core/views.js';
 import { ask, reply } from '../../core/socket.js';
 import { nameCovers } from '../../core/covers.js';
 import { cover } from '../../ui/art.js';
@@ -18,11 +20,13 @@ import { inSpotify } from './spotify.js';
 import { lookUp, setVideosToo, unknown, unsure, whyNot } from './lookup.js';
 
 const short = t => (t.length > 42 ? `${t.slice(0, 40)}…` : t);
+export const silent = () => !isPlaying() || !nowPlaying();
 /** Sends up to 50 songs to the room. Covers of songs from this phone follow by themselves: all in one message would be too much. */
 async function send(list, mode) {
-  const { tracks, follow } = await nameCovers(list.slice(0, 50).map(forServer));
+  const quiet = mode === 'now' && silent(), { tracks, follow } = await nameCovers(list.slice(0, 50).map(forServer));
   const r = await ask('song:add', { ...(tracks.length === 1 ? { track: tracks[0] } : { tracks }), mode });
   if (r?.ok) follow();
+  if (r?.started && quiet) go('room');
   return r;
 }
 /** Adds songs. mode: 'now', 'next' or 'queue'. Resolves true when it worked. */
@@ -124,8 +128,7 @@ function startRoomWith(list) {
 export function tapSong(t, rest = []) {
   if (!S.roomCode) return [t, ...rest].some(unsure) ? addSongs([t, ...rest], 'now', { this: true }) : startRoomWith([t, ...rest]);
   if (waiting()) return addSongs(t, 'queue');
-  const quiet = !isPlaying() || !nowPlaying();
-  if (can('play') && !gameRunning() && (alone() || quiet)) return addSongs([t, ...rest], 'now', { this: true });
+  if (can('play') && !gameRunning() && (alone() || silent())) return addSongs([t, ...rest], 'now', { this: true });
   return addSongs(t, 'queue');
 }
 
