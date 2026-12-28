@@ -5,7 +5,7 @@ import * as sources from '../sources/index.js';
 import { clean, decent, shuffle, answerParts, isCorrectGuess, maskTitle } from '../text.js';
 import { LEAD_NEW_MS, positionAt } from '../../shared/timeline.js';
 import { log, count, safely } from '../log.js';
-import { rooms, allUsers, can, exclusive, gameOn, newItemId, touch, PERM_ERRORS } from './model.js';
+import { rooms, allUsers, can, exclusive, gameOn, newItemId, tally, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { arm, makeItem } from './playback.js';
 
@@ -99,7 +99,7 @@ export function endGame(room, silent = false) {
   const prev = g.prev || {};
   Object.assign(room, { media: prev.media || null, position: prev.position || 0, playing: !!(prev.media && prev.playing), at: Date.now() + LEAD_NEW_MS });
   const top = [...(g.scores?.values() || [])].sort((a, b) => b.points - a.points)[0];
-  if (top?.points > 0) room.stats.winners[top.name] = (room.stats.winners[top.name] || 0) + 1;
+  if (top?.points > 0) tally(room.stats.winners, top.name);
   if (!silent) systemMsg(room, top?.points > 0 ? `Game over. ${top.name} wins with ${top.points} points!` : 'Game over.', 'win');
   arm(room);
   touch(room);

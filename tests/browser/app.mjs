@@ -30,7 +30,7 @@ const letters = [], desk = createServer((q, r) => {
   q.on('data', d => { body += d; });
   q.on('end', () => { if (q.method === 'POST') letters.push(JSON.parse(body)); r.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }); r.end('{"ok":true}'); });
 }).listen(PORT + 14);
-const serverEnv = { JAM_PUSH_TEST: `http://localhost:${PORT + 12}/`, PUSH_PUBLIC_KEY: pushPair.getPublicKey('base64url'), PUSH_PRIVATE_KEY: pushPair.getPrivateKey('base64url'), SPOTIFY_CLIENT_ID: '0123456789abcdef0123456789abcdef', ...(accounts ? {} : { SUPABASE_URL: `http://localhost:${PORT + 14}`, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' }), JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
+const serverEnv = { METRICS_TOKEN: 'numbers', JAM_PUSH_TEST: `http://localhost:${PORT + 12}/`, PUSH_PUBLIC_KEY: pushPair.getPublicKey('base64url'), PUSH_PRIVATE_KEY: pushPair.getPrivateKey('base64url'), SPOTIFY_CLIENT_ID: '0123456789abcdef0123456789abcdef', ...(accounts ? {} : { SUPABASE_URL: `http://localhost:${PORT + 14}`, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' }), JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
 let server = await startServer(PORT, serverEnv);
 const line = LAG && await slowLine(PORT + 2, PORT, LAG);
 const chrome = await startChrome({ port: 5135 + PORT, headless: process.env.HEADLESS === '1', args: ['--auto-select-desktop-capture-source=Entire screen', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
@@ -65,7 +65,8 @@ async function section(name, fn) {
   part++;
   const from = everyone.length;
   try { await fn(); } catch (e) { failed++; console.log(`  FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`); for (const p of everyone.slice(from)) await p.shot(`/tmp/fail-${name.replace(/\W+/g, '-')}-${p.name || 'guest'}.png`).catch(() => {}); }
-  const errors = everyone.slice(from).flatMap(p => p.errors);
+  const errors = everyone.slice(from).flatMap(p => p.errors), numbers = await fetch(`http://localhost:${PORT}/metrics`, { headers: { authorization: 'Bearer numbers' } }).then(q => q.text(), () => '');
+  if (/^jam_unreadable_total/m.test(numbers)) errors.push('the server refused something a page sent'); // (its log says what)
   check(!errors.length, 'no errors on any page', errors.join(' | ').slice(0, 400));
   for (const p of everyone.splice(from)) await p.quit();
 }
@@ -253,10 +254,11 @@ await section('A friend’s invite', async () => {
   // On an Android phone every one of them is there, and Instagram opens itself with the link copied.
   const phone = await join('', { phone: true, url: `${BASE}/r/${c}` });
   await phone.until(J(() => document.querySelector('#joinDialog').open && document.querySelector('#joinLine').textContent.includes('You can play, pause and change songs')), 'the invite page');
-  await phone.type('#joinNameInput', 'whoever 7');
+  if (!accounts) await phone.type('#joinNameInput', 'whoever 7');
   await phone.tap('#joinGo');
   await playing(phone);
-  check(await host.run(J(() => window.__jam.S.room.users.some(u => u.name === 'whoever 7'))), 'any name will do, and you’re in');
+  const any = accounts ? await phone.run(J(() => window.__jam.S.room.users.find(u => u.id === window.__jam.socket.id).name)) : 'whoever 7'; // (with accounts, people have the name of theirs)
+  check(await host.run(J(n => window.__jam.S.room.users.some(u => u.name === n)), any), 'any name will do, and you’re in');
   const there = await phone.run(J(async () => {
     document.querySelector('#inviteBtn').click();
     await new Promise(r => setTimeout(r, 300));
@@ -274,7 +276,7 @@ await section('A friend’s invite', async () => {
   // Whoever came in with the link may do everything with the music.
   await phone.tap('#playBtn');
   await host.until(J(() => window.__jam.audio.paused && !window.__jam.S.room.playing), 'the friend’s pause');
-  check((await host.text('#toast')).includes('whoever 7 paused the music'), 'a friend pauses for everyone, and the others see who it was');
+  check((await host.text('#toast')).includes(`${any} paused the music`), 'a friend pauses for everyone, and the others see who it was');
   await phone.tap('#playBtn');
   await playing(host);
   const before = await host.run(J(() => window.__jam.S.room.media.id));
@@ -589,6 +591,14 @@ await section('When things fail', async () => {
   await p.tap('#startBtn');
   await p.until(J(() => window.__jam.S.room?.settings.source === 'audio'), 'a pocket room');
   check(true, 'one switch beside “Start a room” leaves YouTube out');
+  // The app's own code doesn't arrive.
+  const seen = J(() => { const s = document.querySelector('#stuck'); return s ? getComputedStyle(s).visibility : 'gone'; });
+  check((await p.run(seen)) === 'gone', 'a page that works says nothing of trouble');
+  await p.send('Network.enable'); await p.send('Network.setBypassServiceWorker', { bypass: true }); await p.send('Network.setBlockedURLs', { urls: ['*/assets/app.*.js'] });
+  await p.open(BASE);
+  check((await p.run(seen)) === 'hidden', 'a slow one says nothing yet');
+  await p.until(J(() => getComputedStyle(document.querySelector('#stuck')).visibility === 'visible'), 'the words', 16000);
+  check(true, 'a page that can’t start says so, with a way to try again');
 });
 
 if (!accounts) await section('A name that stays, and everything that’s saved', async () => {

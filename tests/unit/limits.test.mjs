@@ -46,7 +46,7 @@ test('connections are counted by address, and given back', () => {
 
 test('a line where everyone has a place of their own', async () => {
   const turn = fairLine(5, { each: 20, all: 30 }), order = [];
-  const ask = (name, n) => asking.run(name, () => Array.from({ length: n }, () => turn().then(() => order.push(name))));
+  const ask = (name, n) => asking.run({ who: name }, () => Array.from({ length: n }, () => turn().then(() => order.push(name))));
   const many = ask('a', 20);
   await many[0];
   const late = ask('b', 2);
@@ -57,7 +57,7 @@ test('a line where everyone has a place of their own', async () => {
 });
 test('and it doesn’t grow without end', async () => {
   const turn = fairLine(1, { each: 20, all: 30 });
-  const ask = (name, n) => asking.run(name, () => Promise.allSettled(Array.from({ length: n }, () => turn())));
+  const ask = (name, n) => asking.run({ who: name }, () => Promise.allSettled(Array.from({ length: n }, () => turn())));
   const results = await Promise.all([ask('a', 50), ask('b', 50)]);
   const [a, b] = results.map(r => r.filter(x => x.status === 'fulfilled').length);
   assert.deepEqual([a, b], [20, 10]);

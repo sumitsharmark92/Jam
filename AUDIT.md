@@ -1,8 +1,26 @@
 # What was tested
 
-Version 7.4.0, 27 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 7.5.0, 28 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 7.5.0: nobody can knock it over
+
+A look at the whole app for security, many people at once, and things that fail. What was found, what changed and what to set is in [SECURITY.md](SECURITY.md).
+
+| What happens | Result |
+|---|---|
+| A guest sends the longest nonsense there is | everybody else's answers still come in well under a second |
+| A guest floods the connection | that one is cut off, nobody else notices |
+| Something too big, too deep, too slow, of the wrong kind, or from another site | refused, with a short answer that shows nothing of the inside |
+| Every kind of message and address | has a strict form; the browser tests also look that the page itself is never refused |
+| A music service is down | after five failures it's left alone for a while, and the last good answer is shown |
+| Somebody tries to send the server to a private address | it never connects |
+| The page's own code doesn't arrive | it says so, with a way to try again |
+
+Found on the way and fixed: the lock screen's *previous* and moving along the line did nothing on some phones; a friend's earbuds, taken out, now pause only that friend's phone.
+
+**Not tested:** a real attack from many computers at once.
 
 ## New in 7.4.0: send the link in any app, and friends run the music too
 
@@ -227,11 +245,11 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | Servers that die or stop: with one copy, with two, while the database is asleep, after a mistake | 5 of 5 |
 | The word filter: every word on the list, words dressed up, innocent words | 6 of 6 |
 | A phone's screen as the live server sees it: tickets, lost signals, two copies of the server, everything that may end it | 11 of 11 |
-| All server tests together | 237 of 237 |
+| All server tests together | 264 of 264 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
-| The whole app with everyone signed in | 245 of 245 |
-| The whole app with just a name | 272 of 272 |
+| The whole app with everyone signed in | 273 of 273 |
+| The whole app with just a name | 301 of 301 |
 | Music on a locked phone | 34 of 34 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1217 of 1217 |
 | The Docker image: built, started, killed with people in a room (back after 1.4 seconds, with the room), stopped | 5 of 5 |

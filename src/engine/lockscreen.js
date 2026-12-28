@@ -1,6 +1,7 @@
 // The lock screen and headset buttons (Media Session): title, cover, progress and working controls.
-//   Who may play music here (everyone, among friends): the buttons control the room.
-//   Everybody else: pause and play are just for you; next is a vote to skip.
+//   Hosts: every button controls the room.
+//   Who may play music here (everyone, among friends): next, back and the line do too. Pause and play are just for you.
+//   Everybody else: next is a vote to skip.
 import { S, can } from '../core/state.js';
 import { isIOS } from '../utils/links.js';
 import { bestPicture } from '../utils/pictures.js';

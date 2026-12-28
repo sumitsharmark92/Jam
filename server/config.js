@@ -1,4 +1,5 @@
 // Every setting the server reads from the environment, in one place. All of them are optional.
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const env = process.env;
@@ -46,6 +47,7 @@ export const config = {
   turnUrls: list(env.TURN_URL),
   turnUser: env.TURN_USERNAME || '',
   turnPass: env.TURN_CREDENTIAL || '',
+  turnSecret: env.TURN_SECRET || '', // better than those two: every visitor gets a password of their own, good for a day
   // Limits
   maxRooms: num(env.MAX_ROOMS, 3000),
   maxPeople: num(env.MAX_PEOPLE_PER_ROOM, 200),
@@ -73,6 +75,9 @@ if (config.deskKey.startsWith('sb_secret_') || !['', 'anon', undefined].includes
 
 export function iceServers() {
   const servers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
-  if (config.turnUrls.length) servers.push({ urls: config.turnUrls, username: config.turnUser, credential: config.turnPass });
+  if (config.turnUrls.length && config.turnSecret) { // what coturn calls use-auth-secret: the name says until when, and the password proves that it's from us
+    const username = `${Math.floor(Date.now() / 1000) + 86400}:onemeet`;
+    servers.push({ urls: config.turnUrls, username, credential: createHmac('sha1', config.turnSecret).update(username).digest('base64') });
+  } else if (config.turnUrls.length) servers.push({ urls: config.turnUrls, username: config.turnUser, credential: config.turnPass });
   return servers;
 }

@@ -7,8 +7,8 @@ import { removeMessage } from './chat.js';
 import { clean, cleanLines, publicId } from '../text.js';
 import { answering, endRoom, leaveRoom } from './lifecycle.js';
 
-const KINDS = ['message', 'person', 'room'];
-const REASONS = ['spam', 'rude', 'hate', 'sexual', 'child', 'violence', 'other'];
+export const KINDS = ['message', 'person', 'room'];
+export const REASONS = ['spam', 'rude', 'hate', 'sexual', 'child', 'violence', 'other'];
 
 export function register(on, socket, ctx) {
   const { room, me } = ctx, wait = bucket(6, 1 / 20);
@@ -16,7 +16,6 @@ export function register(on, socket, ctx) {
   // The report carries the message as this server knows it, so nobody can make one up. The admin sees it with the few before it.
   on('report', async (r, p, reply, user) => {
     if (!savingOn || !user.account) return reply({ ok: false, error: 'Reports aren’t set up on this server.' });
-    if (!KINDS.includes(p.kind)) return reply({ ok: false });
     const msg = p.kind === 'message' ? r.messages.find(m => m.id === p.id && !m.system) : null;
     if (p.kind === 'message' && !msg) return reply({ ok: false, error: 'That message is gone.' });
     const users = await allUsers(r);
@@ -25,7 +24,7 @@ export function register(on, socket, ctx) {
     if (wait()) return reply({ ok: false, error: 'You’ve sent a few reports. Wait a minute before the next one.' });
     const said = msg ? r.messages.filter(m => !m.system && m.ts <= msg.ts && m !== msg).slice(-5) : p.kind === 'person' ? r.messages.filter(m => m.pid === person.pid).slice(-5) : r.messages.filter(m => !m.system).slice(-10);
     report(r, {
-      by: user.account, kind: p.kind, about: person?.user || '', room: r.uid, reason: REASONS.includes(p.reason) ? p.reason : 'other', note: cleanLines(p.note, 500),
+      by: user.account, kind: p.kind, about: person?.user || '', room: r.uid, reason: p.reason || 'other', note: cleanLines(p.note, 500),
       ...(msg ? { message_id: msg.id, message: msg.text } : {}), context: said.map(m => ({ user: m.user || m.name, text: m.text, at: m.ts })),
     });
     reply({ ok: true });
@@ -42,8 +41,8 @@ export function register(on, socket, ctx) {
 
   // People you've blocked can't come into rooms you started. Your browser tells us who they are when it connects.
   socket.on('me:blocks', async list => {
-    if (!socket.data.account || !Array.isArray(list)) return;
-    socket.data.blocks = list.filter(x => typeof x === 'string').slice(0, 500).map(x => x.slice(0, 20).toLowerCase());
+    if (!socket.data.account) return;
+    socket.data.blocks = list.slice(0, 500).map(x => x.slice(0, 20).toLowerCase());
     const r = room(), user = me();
     if (r && user && user.clientId === r.ownerClientId) await exclusive(r, () => { r.blocked = socket.data.blocks; touch(r); });
   });

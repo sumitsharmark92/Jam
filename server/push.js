@@ -2,7 +2,10 @@
 // maker's service (Google, Mozilla, Apple, Microsoft); what we send there is encrypted so that only that browser can read it.
 import crypto from 'node:crypto';
 import { config } from './config.js';
+import { carefully } from './breaker.js';
 import { count } from './log.js';
+
+const AGAIN_MS = 1000;
 
 const b64 = x => Buffer.from(x).toString('base64url'), raw = s => Buffer.from(String(s || ''), 'base64url');
 export const enabled = () => !!(config.pushPublic && config.pushPrivate);
@@ -37,12 +40,21 @@ function passFor(endpoint) {
 }
 /** Sends one. 'gone' means that browser doesn't want any more: forget its address. */
 export async function push(sub, data, { ttl = 1800 } = {}) {
-  try {
+  const knock = () => carefully(new URL(sub.endpoint).host, async () => {
     const r = await fetch(sub.endpoint, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000), body: encrypt(JSON.stringify(data), sub),
       headers: { authorization: passFor(sub.endpoint), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(ttl), urgency: 'high' },
     });
     r.body?.cancel().catch(() => {});
+    if (r.status >= 500 || r.status === 429) throw Object.assign(new Error(`answered ${r.status}`), { status: r.status });
+    return r;
+  }, { trouble: e => e.status !== 429 });
+  try {
+    const r = await knock().catch(async e => { // a hiccup: once more, a little later
+      if (e.resting) throw e;
+      await new Promise(done => setTimeout(done, AGAIN_MS + Math.random() * AGAIN_MS));
+      return knock();
+    });
     count(r.ok ? 'pushes_sent' : 'pushes_refused');
     return r.ok ? 'sent' : r.status === 404 || r.status === 410 ? 'gone' : 'failed';
   } catch { count('pushes_refused'); return 'failed'; }

@@ -30,12 +30,12 @@ const SESSION_DAYS = 30;
 const b64u = buf => Buffer.from(buf).toString('base64url');
 const sign = data => crypto.createHmac('sha256', secret).update(data).digest('base64url');
 /** Is this the mark we'd have made? (Strange letters can take more bytes than they are characters, so it's the bytes that count.) */
-const same = (mark, ours) => { const a = Buffer.from(mark || ''), b = Buffer.from(ours); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+export const same = (mark, ours) => { const a = Buffer.from(mark || ''), b = Buffer.from(ours); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 
 /** Verifies a Google ID token with Google and returns a signed OneMeet session. */
 export async function signInWithGoogle(credential) {
   if (!googleClientId) throw new Error('Google sign-in isn’t set up on this server.');
-  const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, { signal: AbortSignal.timeout(6000) });
+  const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, { redirect: 'error', signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw new Error('Google couldn’t confirm that sign-in. Try again.');
   const t = await r.json();
   const issuerOk = t.iss === 'accounts.google.com' || t.iss === 'https://accounts.google.com';

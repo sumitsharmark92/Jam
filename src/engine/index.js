@@ -451,10 +451,15 @@ export const pressPrevious = () => ask('media:prev');
 export function jump(by) { const p = plan(); if (can('play') && p?.item && !p.item.live) ask('player:seek', { position: Math.max(0, position() + by) }); }
 export const seekTo = to => ask('player:seek', { position: to });
 
+// The lock screen and earbuds. Play and pause there are for the whole room only when a host presses them: earbuds are taken out, and
+// phones pause by themselves for a call, and that mustn't stop the music for everybody else. The other buttons need a real press.
 const press = {
-  play: () => { if (local.stopped || blocked) goLive(); else if (!isPlaying() && can('play')) ask('player:play'); else goLive(); },
-  pause: () => { if (playingAway()) stopForMe(); else if (can('play') && socket.connected && !gameRunning()) ask('player:pause'); else stopForMe(); },
-  next: () => { if (playingAway()) { loadedKey = ''; tick(); } else pressNext(); }, // only this phone's song: the others are watching previous: () => { pressPrevious(); }, seek: seekTo, jump,
+  play: () => { if (local.stopped || blocked) goLive(); else if (!isPlaying() && S.isCtl) ask('player:play'); else goLive(); },
+  pause: () => { if (playingAway()) stopForMe(); else if (S.isCtl && socket.connected && !gameRunning()) ask('player:pause'); else stopForMe(); },
+  next: () => { if (playingAway()) { loadedKey = ''; tick(); } else pressNext(); }, // (away, it's only this phone's song: the others are watching)
+  previous: () => { pressPrevious(); },
+  seek: seekTo,
+  jump,
 };
 onLockScreen(press);
 

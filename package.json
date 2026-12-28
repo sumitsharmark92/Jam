@@ -1,6 +1,6 @@
 {
   "name": "humtaal",
-  "version": "7.4.0",
+  "version": "7.5.0",
   "private": true,
   "type": "module",
   "description": "Listen together in perfect sync, even with the phone locked: songs, radio, your own files, YouTube, chat, voice and games.",
@@ -9,7 +9,7 @@
     "dev": "node build.mjs --watch",
     "start": "node --env-file-if-exists=.env jamroom-server.js",
     "lint": "eslint .",
-    "test": "node --test --test-reporter=spec --test-timeout=240000 \"tests/unit/*.test.mjs\" tests/realtime.test.mjs tests/two-servers.test.mjs tests/screen.test.mjs tests/accounts.test.mjs tests/abuse.test.mjs tests/crash.test.mjs tests/up.test.mjs",
+    "test": "node --test --test-reporter=spec --test-timeout=240000 \"tests/unit/*.test.mjs\" tests/realtime.test.mjs tests/two-servers.test.mjs tests/screen.test.mjs tests/accounts.test.mjs tests/abuse.test.mjs tests/door.test.mjs tests/crash.test.mjs tests/up.test.mjs",
     "test:phone": "node tests/browser/locked-phone.mjs",
     "test:app": "node tests/browser/app.mjs",
     "test:far": "LAG=120 node tests/browser/app.mjs",
@@ -24,22 +24,23 @@
     "node": "22.x"
   },
   "dependencies": {
-    "@socket.io/redis-adapter": "^8.3.0",
-    "compression": "^1.8.2",
-    "express": "^4.21.2",
-    "ioredis": "^5.6.1",
+    "@socket.io/redis-adapter": "8.3.0",
+    "compression": "1.8.2",
+    "express": "4.22.3",
+    "ioredis": "5.11.1",
     "qr": "0.7.2",
-    "socket.io": "^4.8.1"
+    "socket.io": "4.8.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.4",
-    "@eslint/js": "^9.39.5",
-    "axe-core": "^4.14.1",
-    "esbuild": "^0.25.0",
-    "eslint": "^9.39.5",
-    "globals": "^17.15.1",
-    "pg": "^8.23.1",
-    "socket.io-client": "^4.8.4",
-    "uqr": "^0.1.3"
+    "@electric-sql/pglite": "0.6.4",
+    "@eslint/js": "9.39.5",
+    "axe-core": "4.14.1",
+    "esbuild": "0.25.12",
+    "eslint": "9.39.5",
+    "globals": "17.15.1",
+    "pg": "8.23.1",
+    "socket.io-client": "4.8.4",
+    "uqr": "0.1.3"
   }
 }

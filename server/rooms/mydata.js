@@ -12,10 +12,10 @@ const CODE = /^[A-Z0-9]{6}$/;
 
 export function register(on, socket, ctx) {
   const wait = bucket(8, 1 / 8);
-  const whoIs = p => (socket.data.account ? `a:${socket.data.account.id}` : ctx.me()?.clientId || guestKey({}, { clientId: p?.clientId || '' }));
+  const whoIs = p => (socket.data.account ? `a:${socket.data.account.id}` : ctx.me()?.clientId || guestKey({}, p));
   /** The rooms this browser remembers that still exist and know the person. */
   const roomsOf = async (p, who) => {
-    const codes = [...new Set([ctx.room()?.code, ...(Array.isArray(p?.rooms) ? p.rooms : [])].map(c => clean(c, 6).toUpperCase()).filter(c => CODE.test(c)))].slice(0, 12), pid = publicId(who);
+    const codes = [...new Set([ctx.room()?.code, ...p.rooms || []].map(c => clean(c, 6).toUpperCase()).filter(c => CODE.test(c)))].slice(0, 12), pid = publicId(who);
     const found = await Promise.all(codes.map(c => getRoom(c).catch(() => null)));
     return found.filter(r => r && (r.members.includes(who) || r.ownerClientId === who || r.messages.some(m => m.pid === pid) || r.plan?.coming[pid]));
   };

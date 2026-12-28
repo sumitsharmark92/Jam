@@ -5,8 +5,10 @@ import { config } from './config.js';
 import { shareSecret, signInWithGoogle } from './auth.js';
 import { accountsOn, letIn, signIn } from './accounts.js';
 import { saveNow, startSaving } from './saving.js';
-import { bucket, windowLimit } from './limits.js';
-import { asking, connected, connections, visitor } from './visitors.js';
+import { bucket, sharedLimit } from './limits.js';
+import { lookAfter } from './lines.js';
+import { read } from './messages.js';
+import { asking, connections, newRef, visitor } from './visitors.js';
 import { log, count, gauge, safely, timing } from './log.js';
 import { rooms, net, hooks, can, canControl, PERM_ERRORS, exclusive, forget, gameOn, refresh } from './rooms/model.js';
 import { arm } from './rooms/playback.js';
@@ -42,11 +44,14 @@ gauge('connections_open', connections);
 gauge('rooms', () => rooms.size);
 gauge('people', () => [...rooms.values()].reduce((n, r) => n + r.users.size, 0));
 
-const allowGoogle = windowLimit(60, 60 * 1000);
+const allowSignIn = sharedLimit('sign_in', 120, 60 * 1000);
+/** What isn't a message but news from Socket.IO itself. */
+const NEWS = new Set(['disconnect', 'disconnecting']);
+const UNREADABLE = { ok: false, reason: 'unreadable', final: true, error: 'That didn’t arrive the way it should. Refresh the page and try again.' };
 
 export function attachJam(io) {
   net.io = io;
-  io.engine?.on('connection', c => c.once('close', connected(visitor(c.request)))); // (in a jam without internet there's no engine)
+  if (io.engine) lookAfter(io.engine); // (in a jam without internet there's none)
   letIn(io);
   startSaving({ rooms: () => rooms.values(), closed: ids => safety.closed(ids).catch(e => log.error('closed', e)), removed: ids => safety.removed(ids).catch(e => log.error('removed', e)), gone: ids => safety.gone(ids).catch(e => log.error('gone', e)) });
   store.startBeating();
@@ -63,21 +68,29 @@ export function attachJam(io) {
     };
     socket.emit('hello', { version: config.version, accounts: accountsOn, user: socket.data.account?.username || null, push: config.pushPrivate ? config.pushPublic : '' });
 
-    // Whatever a browser sends, a mistake in one handler must never stop the server for everyone. Floods are ignored.
+    // The one door for everything a browser sends. Floods are ignored. What isn't in messages.js, or doesn't fit, goes no further.
+    // And a mistake in one handler never stops the server for everyone.
     const listen = socket.on.bind(socket), flood = bucket(1500, 150);
-    socket.on = (event, fn) => listen(event, async (...args) => {
-      if (event !== 'disconnect' && event !== 'disconnecting' && flood()) return;
-      if (socket.data.screen && !screen.SCREEN_EVENTS.has(event)) return ctx.ack(args.at(-1))({ ok: false }); // the app shows a screen, and nothing else
-      try { await asking.run(ctx.ip, () => fn(...args)); } catch (e) { log.warn('bad_message', { event, message: e.message }); count('action_errors'); }
-    });
+    let told = false;
+    socket.on = (event, fn) => {
+      const run = (...args) => asking.run({ who: ctx.ip, ref: newRef() }, async () => { try { await fn(...args); } catch (e) { log.error(event, e); count('action_errors'); } });
+      return listen(event, NEWS.has(event) ? run : (...args) => {
+        if (flood()) return;
+        const { ok, data, where, answer } = read(event, args), reply = ctx.ack(answer);
+        if (socket.data.screen && !screen.SCREEN_EVENTS.has(event)) return reply({ ok: false }); // the app shows a screen, and nothing else
+        if (ok) return run(data, answer);
+        count('unreadable');
+        if (!told) { told = true; log.info('unreadable', { event, where }); } // which field, never what was in it. Once for each connection
+        reply(UNREADABLE);
+      });
+    };
 
     const presses = bucket(80 * config.limitScale, 10 * config.limitScale); // every action is news for the whole room, and nobody presses buttons faster
     /** A room action: takes the room's turn with its newest state, checks who's asking, runs the handler, answers once.
      *  `control`: only for hosts. `perm`: for whoever has this permission in the room (see PERMS in rooms/model.js).
      *  `own`: the handler looks something up first, and calls exclusive() itself when it's ready to change the room. */
-    const on = (event, handler, { control = false, perm = '', noGame = false, own = false } = {}) => socket.on(event, async (payload, cb) => {
-      if (typeof payload === 'function') { cb = payload; payload = {}; }
-      const t0 = performance.now(), p = payload && typeof payload === 'object' ? payload : {};
+    const on = (event, handler, { control = false, perm = '', noGame = false, own = false } = {}) => socket.on(event, async (p, cb) => {
+      const t0 = performance.now();
       if (presses()) { count('actions_refused'); return ctx.ack(cb)({ ok: false, error: 'That was very fast. Wait a few seconds and try again.' }); }
       let answer = { ok: false };
       const reply = a => { answer = a; }; // sent at the end: once you have an answer, the change is saved
@@ -97,27 +110,27 @@ export function attachJam(io) {
       } catch (e) {
         log.error(event, e);
         count('action_errors');
-        answer = { ok: false, error: 'Something went wrong. Try again.' };
+        answer = { ok: false, error: 'Something went wrong. Try again.', ref: asking.getStore()?.ref };
       } finally { ctx.ack(cb)(answer); count('actions'); timing('action', performance.now() - t0); }
     });
 
     // Clock sync, and a sign of life for people counts across server copies.
-    socket.on('time:ping', cb => {
+    socket.on('time:ping', (p, cb) => {
       ctx.ack(cb)(Date.now());
       const r = ctx.room(), u = ctx.me();
       if (r && u && store.enabled && Date.now() - (u.noted || 0) > 60000) { u.noted = Date.now(); store.setPresence(r.code, u).catch(() => {}); }
     });
     socket.on('auth:google', async (p, cb) => {
-      if (!allowGoogle(ctx.ip)) return ctx.ack(cb)({ ok: false, error: 'Too many tries. Wait a minute and try again.' });
+      if (!await allowSignIn(ctx.ip)) return ctx.ack(cb)({ ok: false, error: 'Too many tries. Wait a minute and try again.' });
       try {
-        const { session, profile } = await signInWithGoogle(String(p?.credential || ''));
+        const { session, profile } = await signInWithGoogle(p.credential);
         ctx.ack(cb)({ ok: true, session, profile: { name: profile.name, photo: profile.photo } });
       } catch (e) { ctx.ack(cb)({ ok: false, error: e.message }); }
     });
 
     // Signing in or out while already connected.
-    socket.on('account:in', async (p, cb) => ctx.ack(cb)(await signIn(socket, p?.token)));
-    socket.on('account:out', async cb => { await lifecycle.leaveRoom(socket); socket.data.account = null; ctx.ack(cb)({ ok: true }); });
+    socket.on('account:in', async (p, cb) => ctx.ack(cb)(await allowSignIn(ctx.ip) ? await signIn(socket, p.token) : { ok: false, reason: 'slow_down', error: 'Too many tries. Wait a minute and try again.' }));
+    socket.on('account:out', async (p, cb) => { await lifecycle.leaveRoom(socket); socket.data.account = null; ctx.ack(cb)({ ok: true }); });
 
     for (const f of FEATURES) f.register(on, socket, ctx);
     socket.on('disconnect', () => { count('disconnects'); if (!net.closing) lifecycle.dropped(socket).catch(e => log.error('leave', e)); });

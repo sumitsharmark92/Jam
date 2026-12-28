@@ -1,20 +1,54 @@
-// Shared by every music source: JSON requests with a timeout, and a small cache that also
-// joins identical requests and keeps serving the last good answer when a provider is down.
+// Shared by every music source: questions to the few services we know, and a small cache that joins identical questions and
+// keeps serving the last good answer when a service is slow or down.
 import { config } from '../config.js';
+import { carefully } from '../breaker.js';
 import { count, timing } from '../log.js';
-import { asking } from '../visitors.js';
+import { whoAsks } from '../visitors.js';
 
 export const APP = 'OneMeet';
 const UA = `${APP}/${config.version} (group listening web app)`;
+const LARGEST = 5e6; // bytes in one answer. The longest list of songs is a tenth of that
+const STEPS = 4;     // how often a service may send us on to another address
 
+const originOf = url => { try { return new URL(url).origin; } catch { return ''; } };
+/** The services this server asks. It never goes anywhere else, whatever a link says or an answer points to. */
+const OURS = new Set([...config.audiusHosts, ...config.radioHosts, 'https://www.googleapis.com', 'https://www.youtube.com', 'https://open.spotify.com', 'https://api.jamendo.com'].map(originOf));
+
+async function readUpTo(r, most) {
+  const parts = [];
+  let size = 0;
+  for await (const part of r.body || []) {
+    size += part.length;
+    if (size > most) throw new Error('its answer is far too long');
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString();
+}
+async function ask(url, options) {
+  const from = originOf(url);
+  for (let step = 0; step < STEPS; step++) {
+    if (!OURS.has(originOf(url))) throw Object.assign(new Error('that address isn’t one of ours'), { status: 400 });
+    const r = await fetch(url, { ...options, headers: { ...options.headers, ...(originOf(url) === from ? options.secret : {}) }, redirect: 'manual' });
+    const to = r.status >= 300 && r.status < 400 && r.headers.get('location');
+    if (!to) return r;
+    r.body?.cancel().catch(() => {});
+    const next = new URL(to, url);
+    if (next.host === new URL(url).host) next.protocol = new URL(url).protocol; // (some name themselves http behind their proxy)
+    url = next.href;
+  }
+  throw new Error('it sends us round in circles');
+}
+/** A JSON answer from one of the services above. `headers` go to that service alone, not to where it may send us on. */
 export async function fetchJson(url, { timeout = 6000, headers = {}, source = 'http' } = {}) {
-  const t0 = Date.now();
+  const t0 = Date.now(), { host } = new URL(url);
   try {
-    const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': UA, ...headers }, signal: AbortSignal.timeout(timeout) });
-    if (!r.ok) throw Object.assign(new Error(`${source} answered ${r.status}`), { status: r.status });
-    return await r.json();
+    return await carefully(host, async () => {
+      const r = await ask(url, { headers: { accept: 'application/json', 'user-agent': UA }, secret: headers, signal: AbortSignal.timeout(timeout) });
+      if (!r.ok) { r.body?.cancel().catch(() => {}); throw Object.assign(new Error(`${source} answered ${r.status}`), { status: r.status }); }
+      return JSON.parse(await readUpTo(r, LARGEST));
+    }, { trouble: e => !(e.status < 500) }); // "no such song" or "not so fast" is an answer too
   } catch (e) {
-    count(`source_errors_${source}`);
+    if (!e.resting) count(`source_errors_${source}`);
     throw e;
   } finally {
     count(`source_requests_${source}`);
@@ -39,7 +73,7 @@ export function fairLine(gapMs, { each = 60, all = 600 } = {}) {
     go();
   };
   return () => new Promise((go, no) => {
-    const who = asking.getStore() || '', waiting = places.get(who) || [];
+    const who = whoAsks(), waiting = places.get(who) || [];
     if (waiting.length >= each || size >= all) return no(tooMany());
     waiting.push(go); size++;
     places.set(who, waiting);
@@ -47,25 +81,19 @@ export function fairLine(gapMs, { each = 60, all = 600 } = {}) {
   });
 }
 
+const DAY = 24 * 3600 * 1000;
 const cache = new Map(); // key -> { at, value, pending }
+/** The answer to `load`, kept for `ttlMs`. For a day after that, whoever asks gets the old one at once, while a new one is on
+ *  its way. So nobody waits for a slow service because of a list that everyone looks at, and one that's down goes unnoticed. */
 export async function cached(key, ttlMs, load) {
-  const hit = cache.get(key);
-  const now = Date.now();
-  if (hit?.value !== undefined && now - hit.at < ttlMs) return hit.value;
-  if (hit?.pending) return hit.pending;
-  const entry = hit || { at: 0, value: undefined };
-  entry.pending = load().then(v => {
-    entry.value = v; entry.at = Date.now();
-    return v;
-  }).catch(e => {
-    if (entry.value !== undefined && now - entry.at < 24 * 3600 * 1000) return entry.value; // better old than nothing
-    cache.delete(key);
-    throw e;
-  }).finally(() => { entry.pending = null; });
-  cache.delete(key);
+  const entry = cache.get(key) || { at: 0, value: undefined, pending: null }, age = Date.now() - entry.at;
+  if (entry.value !== undefined && age < ttlMs) return entry.value;
+  entry.pending ||= load().then(v => { entry.value = v; entry.at = Date.now(); return v; }).finally(() => { entry.pending = null; });
+  cache.delete(key); // to the end of the list: what nobody has asked for the longest goes first
   cache.set(key, entry);
   if (cache.size > 800) cache.delete(cache.keys().next().value);
-  return entry.pending;
+  if (entry.value !== undefined && age < ttlMs + DAY) { entry.pending.catch(() => {}); return entry.value; }
+  try { return await entry.pending; } catch (e) { if (entry.value === undefined) cache.delete(key); throw e; }
 }
 
 // Songs we've shown lately, so adding one doesn't need another request to its provider.

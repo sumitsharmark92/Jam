@@ -73,7 +73,7 @@ test('the app and whoever watches are introduced to each other, under one name t
   s.bilal.socket.emit('rtc:signal', { to: s.id, data: { kind: 'request' } });
   await until(() => s.phone.signals.length === 1);
   assert.deepEqual(s.phone.signals[0], { from: s.bilal.socket.id, data: { kind: 'request' } });
-  s.phone.socket.emit('rtc:signal', { to: s.bilal.socket.id, data: { kind: 'offer', sdp: 'x' } });
+  s.phone.socket.emit('rtc:signal', { to: s.bilal.socket.id, data: { kind: 'offer', sdp: { type: 'offer', sdp: 'x' } } });
   await until(() => s.sees.signals.length === 1);
   assert.equal(s.sees.signals[0].from, s.id);
   // Whoever closes the page needn't be sent anything more.

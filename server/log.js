@@ -2,13 +2,15 @@
 // Never log names, messages, codes of private rooms, tokens or IP addresses.
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { config } from './config.js';
+import { asking } from './visitors.js';
 
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40, silent: 99 };
 const min = LEVELS[config.logLevel] ?? 20;
 
 function write(level, event, data) {
   if (LEVELS[level] < min) return;
-  const line = JSON.stringify({ t: new Date().toISOString(), level, event, ...data });
+  const ref = asking.getStore()?.ref; // which request or message this belongs to
+  const line = JSON.stringify({ t: new Date().toISOString(), level, event, ...(ref ? { ref } : {}), ...data });
   (level === 'error' || level === 'warn' ? console.error : console.log)(line);
 }
 export const log = {
@@ -23,10 +25,15 @@ export const log = {
 export const safely = (event, fn) => async (...args) => { try { await fn(...args); } catch (e) { count('timer_errors'); log.error(event, e); } };
 
 // ---------- metrics (Prometheus text format, see /metrics) ----------
-const counters = new Map();
+const counters = new Map(); // name -> its values: labels as text ('' without any) -> number
 const gauges = new Map();
 const timings = new Map();
-export function count(name, n = 1) { counters.set(name, (counters.get(name) || 0) + n); }
+/** `labels` come from our own code, never from a visitor: every new value is another line that's kept. */
+export function count(name, n = 1, labels = null) {
+  const values = counters.get(name) || new Map(), which = labels ? `{${Object.entries(labels).map(([k, v]) => `${k}="${v}"`).join()}}` : '';
+  values.set(which, (values.get(which) || 0) + n);
+  counters.set(name, values);
+}
 export function gauge(name, fn) { gauges.set(name, fn); }
 export function timing(name, ms) {
   const t = timings.get(name) || { count: 0, sum: 0, recent: [] };
@@ -41,7 +48,7 @@ late?.enable();
 export function metricsText() {
   const out = [`# TYPE jam_info gauge`, `jam_info{version="${config.version}"} 1`];
   const add = (name, type, value) => out.push(`# TYPE ${name} ${type}`, `${name} ${value}`);
-  for (const [k, v] of [...counters].sort()) add(`jam_${k}_total`, 'counter', v);
+  for (const [k, values] of [...counters].sort(([a], [b]) => (a < b ? -1 : 1))) out.push(`# TYPE jam_${k}_total counter`, ...[...values].sort().map(([which, v]) => `jam_${k}_total${which} ${v}`));
   for (const [k, fn] of gauges) add(`jam_${k}`, 'gauge', fn());
   for (const [k, t] of timings) {
     const s = [...t.recent].sort((a, b) => a - b);

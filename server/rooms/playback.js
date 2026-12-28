@@ -6,7 +6,7 @@ import { reportPlay } from '../sources/radio.js';
 import { clean } from '../text.js';
 import { log, count } from '../log.js';
 import { LEAD_NEW_MS, LEAD_RESUME_MS, endsAt, positionAt, project } from '../../shared/timeline.js';
-import { net, rooms, allUsers, canControl, can, exclusive, gameOn, hooks, newItemId, peopleIn, touch, PERM_ERRORS } from './model.js';
+import { net, rooms, allUsers, canControl, can, exclusive, gameOn, hooks, newItemId, peopleIn, tally, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { groupPicks } from './taste.js';
 import * as saving from '../saving.js';
@@ -14,6 +14,7 @@ import * as saving from '../saving.js';
 /** After everyone has gone, the music plays on this long, so a short signal drop changes nothing. */
 export const EMPTY_PLAY_MS = 2 * 60 * 1000;
 const AUTO_SONGS = 4;
+const MOST_SONGS = 400; // that a room's statistics remember. One that never empties would grow for ever
 
 /** Turns a source's track into an item in this room. */
 export function makeItem(track, by = null, extra = {}) {
@@ -28,9 +29,12 @@ function noteStart(room, item) {
   room.history = [{ ...item, votes: [], pinned: false }, ...room.history.filter(h => h.key !== item.key)].slice(0, 40);
   const s = room.stats.songs[item.key] || { title: item.title, author: item.author || '', art: item.art || '', plays: 0 };
   s.plays++;
+  delete room.stats.songs[item.key]; // to the end of the list: the one that was played longest ago comes first
   room.stats.songs[item.key] = s;
+  const known = Object.keys(room.stats.songs);
+  if (known.length > MOST_SONGS) delete room.stats.songs[known[0]];
   room.stats.plays++;
-  if (item.by && !item.auto) room.stats.djs[item.by] = (room.stats.djs[item.by] || 0) + 1;
+  if (item.by && !item.auto) tally(room.stats.djs, item.by);
   count('songs_started');
   if (item.src === 'radio') reportPlay(item.ref);
   saving.played(room, item);

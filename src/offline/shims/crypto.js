@@ -32,6 +32,7 @@ export function sha256(input) {
 }
 const join = parts => { const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { all.set(p, at); at += p.length; } return all; };
 export const encode = (b, how) => {
+  if (how === 'latin1') return String.fromCharCode(...b);
   if (how === 'hex') return [...b].map(x => x.toString(16).padStart(2, '0')).join('');
   const s = btoa(String.fromCharCode(...b));
   return how === 'base64url' ? s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : s;

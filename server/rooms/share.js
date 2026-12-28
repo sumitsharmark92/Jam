@@ -38,9 +38,9 @@ export function register(on, socket, { room, me }) {
   });
 
   // ----- introductions between two browsers in the same room (screen, voice and files) -----
-  socket.on('rtc:signal', async (p = {}) => {
+  socket.on('rtc:signal', async p => {
     const r = room(), from = socket.data.screen?.id || socket.id; // (the app keeps its name, whichever connection it's on)
-    if (!r || typeof p?.to !== 'string' || p.to === from || signalWait() || (socket.data.screen && r.screen?.id !== from)) return;
+    if (!r || p.to === from || signalWait() || (socket.data.screen && r.screen?.id !== from)) return;
     const here = r.users.has(p.to) || p.to === r.screen?.id || (p.to.startsWith('screen-') ? (await refresh(r)).screen?.id === p.to : (await allUsers(r)).some(u => u.id === p.to));
     if (here) net.io.to(p.to).emit('rtc:signal', { from, data: p.data });
   });
@@ -69,24 +69,23 @@ export function register(on, socket, { room, me }) {
 
   // ----- songs from people's own devices -----
   // Who has which file is part of presence. Everyone who has finished downloading a song can pass it on.
-  socket.on('file:have', (p = {}) => {
-    const r = room(), user = me();
-    const ids = (Array.isArray(p?.ids) ? p.ids : []).filter(x => FILE_ID.test(x)).slice(0, 60);
+  socket.on('file:have', p => {
+    const r = room(), user = me(), ids = p.ids.filter(x => FILE_ID.test(x)).slice(0, 60);
     if (!r || !user || !ids.length) return;
     user.files = [...new Set([...(user.files || []), ...ids])].slice(-80);
     store.setPresence(r.code, user).catch(() => {});
   });
   on('file:find', async (r, p, reply, user) => {
-    if (!FILE_ID.test(p.id || '')) return reply({ ok: false });
+    if (!FILE_ID.test(p.id)) return reply({ ok: false });
     const has = (await allUsers(r)).filter(u => u.id !== socket.id && u.files?.includes(p.id));
     // Spread the load: start with a random person who has it, the original owner included.
     const from = has.map(u => u.id).sort(() => Math.random() - 0.5).slice(0, 4);
     reply({ ok: true, from, mine: !!user.files?.includes(p.id) });
   });
   // Backup route when two networks can't connect directly: small pieces through the server, never stored.
-  const relay = (event, check) => socket.on(event, async (p = {}) => {
+  const relay = (event, check) => socket.on(event, async p => {
     const r = room();
-    if (!r || typeof p?.to !== 'string' || p.to === socket.id || !FILE_ID.test(p.id || '') || !check(p)) return;
+    if (!r || p.to === socket.id || !FILE_ID.test(p.id) || !check(p)) return;
     if (!r.users.has(p.to) && !(await allUsers(r)).some(u => u.id === p.to)) return;
     net.io.to(p.to).emit(event, { ...p, to: undefined, from: socket.id });
   });
@@ -98,7 +97,7 @@ export function register(on, socket, { room, me }) {
     return false;
   });
   relay('file:chunk', p => {
-    if (!Number.isInteger(p.seq) || !Buffer.isBuffer(p.data) || p.data.length > 65536 || chunkWait()) return false;
+    if (!Number.isInteger(p.seq) || chunkWait()) return false;
     if (mayRelay(p.data.length)) return true;
     net.io.to(p.to).emit('file:refused', { id: p.id, from: socket.id });
     return false;

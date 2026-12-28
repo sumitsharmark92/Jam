@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const FRESH_MS = 10 * 60000; // a key that's taken out of use stops working here within ten minutes
 let keys = new Map(), at = 0, asking = null;
 async function fetchKeys() {
-  const r = await fetch(`${config.supabaseUrl}/auth/v1/.well-known/jwks.json`, { headers: { apikey: config.supabaseKey }, signal: AbortSignal.timeout(6000) });
+  const r = await fetch(`${config.supabaseUrl}/auth/v1/.well-known/jwks.json`, { headers: { apikey: config.supabaseKey }, redirect: 'error', signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw new Error(`keys: ${r.status}`);
   const list = (await r.json()).keys || [];
   keys = new Map(list.filter(k => ['ES256', 'RS256'].includes(k.alg)).map(k => [k.kid, { alg: k.alg, key: crypto.createPublicKey({ key: k, format: 'jwk' }) }]));

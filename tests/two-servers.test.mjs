@@ -127,8 +127,8 @@ describe('two server copies, one Redis', { skip: url ? false : 'no Redis here: i
   test('introductions between browsers and shared files work across copies', async () => {
     const { people: [a, b] } = await crowd(2);
     const got = new Promise(r => b.socket.once('rtc:signal', r));
-    a.socket.emit('rtc:signal', { to: b.socket.id, data: { hello: 1 } });
-    assert.deepEqual((await got).data, { hello: 1 });
+    a.socket.emit('rtc:signal', { to: b.socket.id, data: { kind: 'request', hello: 1 } });
+    assert.deepEqual((await got).data, { kind: 'request' }, 'and nothing else slips through with it');
     const id = 'a'.repeat(32);
     a.socket.emit('file:have', { ids: [id] });
     await until(async () => (await b.ask('file:find', { id })).from?.includes(a.socket.id), { what: 'the file’s owner' });
@@ -217,7 +217,7 @@ describe('two server copies, one Redis', { skip: url ? false : 'no Redis here: i
   });
 
   test('covers from someone’s phone reach people on the other copy', async () => {
-    const { people: [a, b], code } = await crowd(2), art = `data:image/webp;base64,${'QUJD'.repeat(4000)}`;
+    const { people: [a, b], code } = await crowd(2), art = `data:image/jpeg;base64,/9j/${'QUJD'.repeat(4000)}`;
     await a.ask('song:add', { track: { src: 'file', ref: 'c'.repeat(32), title: 'Mine', duration: 100, size: 5000, mime: 'audio/mpeg', art }, mode: 'now' });
     await b.sees(r => /^~[0-9a-f]{16}$/.test(r.media?.art), 'the song');
     const name = b.room.media.art;
@@ -274,7 +274,7 @@ describe('two server copies, one Redis', { skip: url ? false : 'no Redis here: i
     const { people: [a, b, c], code } = await crowd(4), quickly = async answer => { const t0 = Date.now(), x = await answer; assert.ok(x.ok, x.error); assert.ok(Date.now() - t0 < 300, `${Date.now() - t0} ms`); return x; };
     await quickly(a.ask('song:add', { tracks: [fake(4), fake(1)], mode: 'now' }));
     await limit(Number(/used_memory:(\d+)/.exec(await r.info('memory'))[1]), 'volatile-lru'); // as in render.yaml
-    const cover = i => `data:image/webp;base64,${`${i}`.padStart(4, 'A').repeat(7000)}`;
+    const cover = i => `data:image/jpeg;base64,/9j/${`${i}`.padStart(4, 'A').repeat(7000)}`;
     for (let i = 0; i < 12; i++) {
       await quickly(b.ask('song:add', { track: { src: 'file', ref: `${i}`.padStart(32, 'd'), title: `Mine ${i}`, duration: 100, size: 5000, mime: 'audio/mpeg', art: cover(i) } }));
       await quickly([a, b, c][i % 3].ask('chat:send', { text: `full ${i}` }));

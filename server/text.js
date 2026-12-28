@@ -9,10 +9,14 @@ const UNSEEN = /[\u0000-\u001f\u007f\u00ad\u115f\u1160\u200b-\u200f\u202a-\u202e
 /** Except a joiner that belongs to an emoji (❤️‍🔥) or to the spelling of a word (दर्‍या): between two such characters, or after a
  *  sign on a letter. Those scripts start with Arabic; before it come Latin, Greek and Cyrillic, which have no use for joiners. */
 const unseen = (c, at, all) => (/^[\u200c\u200d]$/.test(c) && all[at - 1] >= '\u0600' && (all[at + 1] >= '\u0600' || /\p{M}/u.test(all[at - 1])) ? c : ' ');
+/** Nobody needs more than this to fill `max` characters, so what's beyond isn't even looked at: a huge text costs no more than a long one. */
+const near = (s, max) => String(s ?? '').slice(0, max * 4 + 200);
 /** One line of clean text, cut to a length. */
-export const clean = (s, max) => cut(String(s ?? '').replace(/\s+/g, ' ').replace(UNSEEN, unseen).replace(/ {2,}/g, ' '), max);
-/** The same for what people write to each other: line breaks stay, but no more than one empty line in a row. */
-export const cleanLines = (s, max) => cut(String(s ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e]|[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').replace(/ {2,}/g, ' ').replace(/\n{3,}/g, '\n\n'), max);
+export const clean = (s, max) => cut(near(s, max).replace(/\s+/g, ' ').replace(UNSEEN, unseen).replace(/ {2,}/g, ' '), max);
+/** The same for what people write to each other: line breaks stay, but no more than one empty line in a row.
+ *  Every run of blanks becomes one space first. (Looking for "spaces, then a line break" among thousands of spaces takes a time that
+ *  grows with the square of their number: one long message could keep the server busy for minutes.) */
+export const cleanLines = (s, max) => cut(near(s, max).replace(/\r/g, '').replace(/(?:[^\S\n]|[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e])+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n'), max);
 /** The same, for names and titles that people type and others see: abusive words are dotted out. */
 export const decent = (s, max) => mask(clean(s, max));
 /** A public id that can't be turned back into the private one. */
@@ -42,7 +46,7 @@ export function answerParts(title, artist = '') {
 function similarity(a, b) {
   if (a === b) return 1;
   const m = a.length, n = b.length;
-  if (!m || !n) return 0;
+  if (!m || !n || Math.abs(m - n) > 0.2 * Math.max(m, n)) return 0; // so different in length that it can't be 80% the same: not worth comparing letter by letter
   let prev = Array.from({ length: n + 1 }, (_, j) => j);
   for (let i = 1; i <= m; i++) {
     const cur = [i];

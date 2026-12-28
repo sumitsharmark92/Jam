@@ -10,6 +10,7 @@ import './features/registry.js';
 installErrorReporting();
 startViews();
 emit('app:ready');
+document.querySelector('#stuck')?.remove();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

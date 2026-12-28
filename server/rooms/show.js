@@ -50,7 +50,7 @@ export function register(on, socket) {
   });
   // Hosts: you're on, or that's it for now. Their microphone opens only when they say so themselves.
   on('show:air', async (r, p, reply, user) => {
-    if (!r.show || typeof p.id !== 'string') return reply({ ok: false });
+    if (!r.show) return reply({ ok: false });
     r.show.asks = r.show.asks.filter(id => id !== p.id);
     r.show.invited = r.show.invited.filter(id => id !== p.id);
     if (p.on === false) {

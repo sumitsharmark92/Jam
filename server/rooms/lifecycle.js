@@ -3,8 +3,9 @@ import * as store from '../store.js';
 import { config } from '../config.js';
 import { makePass, readPass, readSession, secretLasts } from '../auth.js';
 import { clean, decent, publicId } from '../text.js';
-import { windowLimit } from '../limits.js';
+import { sharedLimit } from '../limits.js';
 import { log, count, safely } from '../log.js';
+import { asking } from '../visitors.js';
 import { LEAD_RESUME_MS } from '../../shared/timeline.js';
 import {
   rooms, net, AMONG_FRIENDS, PERMS, THEMES, EMPTY_KEEP_MS, agree, allUsers, canControl, defaultName, exclusive, forget, freshStats, gameOn, getRoom, moment, newCode, newRoom, peopleIn, refresh, roleOf, touch,
@@ -25,8 +26,8 @@ import { checkScreen, screenAlone, screenOver, takeScreenAlong } from './screen.
 import { anyCover, find as findCovers, nameCovers } from './covers.js';
 
 // By account where there is one, otherwise by address. A whole class can share one address.
-const allowCreate = windowLimit(12, 10 * 60 * 1000), allowCreateHere = windowLimit(accountsOn ? 120 : 40, 10 * 60 * 1000); // (a whole hostel, or a mobile network, can share one address)
-export const allowJoin = windowLimit(accountsOn ? 150 : 90, 60 * 1000); // joins and previews: stops people guessing codes
+const allowCreate = sharedLimit('create', 12, 10 * 60 * 1000), allowCreateHere = sharedLimit('create_here', accountsOn ? 120 : 40, 10 * 60 * 1000); // (a whole hostel, or a mobile network, can share one address)
+export const allowJoin = sharedLimit('join', accountsOn ? 150 : 90, 60 * 1000); // joins and previews: stops people guessing codes
 const CODE = /^[A-Z2-9]{6}$/;
 
 /** The rooms strangers may join. With storage they're looked up at most every three seconds, however many people ask. */
@@ -391,9 +392,8 @@ export function sendHome(r) {
 
 /** For events that work outside a room: runs the handler and always answers. */
 export const answering = (socket, { ack }) => (event, handler) => socket.on(event, async (p, cb) => {
-  if (typeof p === 'function') { cb = p; p = {}; }
   let answer = { ok: false };
-  try { await handler(p && typeof p === 'object' ? p : {}, a => { answer = a; }); } catch (e) { log.error(event, e); answer = { ok: false, error: 'Something went wrong. Try again.' }; }
+  try { await handler(p, a => { answer = a; }); } catch (e) { log.error(event, e); answer = { ok: false, error: 'Something went wrong. Try again.', ref: asking.getStore()?.ref }; }
   ack(cb)(answer);
 });
 export function register(on, socket, ctx) {
@@ -401,7 +401,7 @@ export function register(on, socket, ctx) {
 
   wrap('room:create', async (p, reply) => {
     if (accountsOn && !socket.data.account) return reply({ ...NEEDS_ACCOUNT, error: 'Sign in to start a room.' });
-    if (!allowCreateHere(ip) || (accountsOn && !allowCreate(socket.data.account.id))) return reply({ ok: false, reason: 'slow_down', error: 'You’ve started a lot of rooms. Wait a few minutes and try again.' });
+    if (!await allowCreateHere(ip) || (accountsOn && !await allowCreate(socket.data.account.id))) return reply({ ok: false, reason: 'slow_down', error: 'You’ve started a lot of rooms. Wait a few minutes and try again.' });
     if (rooms.size >= config.maxRooms) return reply({ ok: false, error: 'OneMeet is very busy right now. Try again in a few minutes.' });
     if (socket.data.room) await leaveRoom(socket);
     const user = identity(socket, p);
@@ -422,8 +422,8 @@ export function register(on, socket, ctx) {
     const code = clean(p.code, 6).toUpperCase();
     if (!CODE.test(code)) return reply({ ok: false, reason: 'bad_code', error: 'Room codes have 6 letters and numbers.' });
     if (accountsOn && !socket.data.account) return reply(NEEDS_ACCOUNT);
-    const back = p.restore && typeof p.restore === 'object' ? p.restore : null; // coming back after a dropped connection
-    if (!allowJoin(ip)) return reply({ ok: false, reason: 'slow_down', error: 'Too many tries. Wait a minute and try again.' });
+    const back = p.restore || null; // coming back after a dropped connection
+    if (!await allowJoin(ip)) return reply({ ok: false, reason: 'slow_down', error: 'Too many tries. Wait a minute and try again.' });
     const user = identity(socket, p);
     let r = await getRoom(code);
     // Only someone who was really in the room can bring it back (their pass proves it).
@@ -444,7 +444,7 @@ export function register(on, socket, ctx) {
       if (r.settings.locked && !r.members.includes(user.clientId)) return reply({ ok: false, reason: 'locked', error: 'This room is locked. Ask the host to unlock it.' });
       const others = new Set((await allUsers(r)).map(u => u.clientId).filter(c => c !== user.clientId));
       if (others.size >= r.settings.capacity && !canControl(r, user.clientId)) return reply({ ok: false, reason: 'full', error: 'This room is full right now. Try again later.' });
-      const known = Array.isArray(back?.known) ? back.known.slice(0, 1000).filter(n => typeof n === 'string') : [];
+      const known = back?.known?.slice(0, 1000) || [];
       await enter(socket, r, user, reply, { quiet: !!back, resume: back?.now || null, was: clean(back?.was, 40), known, seen: clean(back?.seen, 40) });
     });
   });
@@ -454,7 +454,7 @@ export function register(on, socket, ctx) {
   // What's behind an invite link, before joining.
   wrap('room:peek', async (p, reply) => {
     const code = clean(p.code, 6).toUpperCase();
-    if (!CODE.test(code) || !allowJoin(ip)) return reply({ ok: false });
+    if (!CODE.test(code) || !await allowJoin(ip)) return reply({ ok: false });
     const v = await preview(code, p.party);
     reply(v ? { ok: true, exists: true, ...v } : { ok: true, exists: false });
   });

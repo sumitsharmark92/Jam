@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import Redis from 'ioredis';
 import { config } from './config.js';
-import { log, count, safely, timing } from './log.js';
+import { log, count, gauge, safely, timing } from './log.js';
 
 export const enabled = !!config.redisUrl;
 const ROOM_TTL = 30 * 24 * 3600;      // rooms last 30 days after the last activity, or until the owner ends them
@@ -47,6 +47,9 @@ export function news() {
   listeners.push(listen);
   return [send, listen];
 }
+gauge('storage_waiting', () => (client ? client.commandQueue.length + client.offlineQueue.length : 0)); // questions it hasn't answered yet
+/** This copy is done with storage. What it was told last still gets there. */
+export const close = () => Promise.allSettled([client, ...listeners].filter(Boolean).map(c => (c.down ? c.disconnect() : c.quit())));
 /** True when storage takes what it's given (or isn't used). Just asking isn't enough: a full one still answers. For the readiness check. */
 export async function healthy() {
   if (!enabled) return true;
@@ -58,8 +61,20 @@ const K = {
   room: c => `jam4:{${c}}:room`, rev: c => `jam4:{${c}}:rev`, lock: c => `jam4:{${c}}:lock`, presence: c => `jam4:{${c}}:people`,
   died: c => `jam4:{${c}}:died`, reactions: (c, id) => `jam4:{${c}}:react:${id}`, tally: (c, k) => `jam4:{${c}}:tally:${k}`, taste: c => `jam4:{${c}}:taste`, over: c => `jam4:{${c}}:over`,
   push: w => `jam4:push:${w}`, met: w => `jam4:met:${w}`,
-  covers: c => `jam4:{${c}}:covers`, copy: n => `jam4:copy:${n}`, unsaved: n => `jam4:unsaved:${n}`, heir: n => `jam4:unsaved:${n}:heir`, behind: 'jam4:unsaved', library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret', check: 'jam4:check',
+  covers: c => `jam4:{${c}}:covers`, copy: n => `jam4:copy:${n}`, unsaved: n => `jam4:unsaved:${n}`, heir: n => `jam4:unsaved:${n}:heir`, behind: 'jam4:unsaved', library: s => `jam4:lib:${s}`, public: 'jam4:public', secret: 'jam4:secret', check: 'jam4:check', limit: v => `jam4:limit:${v}`,
 };
+
+// ---------- limits that all copies keep together (see limits.js) ----------
+// A token bucket in one number: the moment at which everything this visitor used is given back. Until then it's kept, not longer.
+const SPEND = `
+local t = redis.call('TIME')
+local now, cost, cap, window = t[1] * 1000 + math.floor(t[2] / 1000), tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
+local back = math.max(now, tonumber(redis.call('GET', KEYS[1]) or '0')) + math.ceil(cost * window / cap)
+if back - now > window + 1 then return 0 end
+redis.call('SET', KEYS[1], string.format('%d', back), 'PX', back - now)
+return 1`;
+/** Takes `cost` of what this visitor may use: `cap` in `windowMs`. False when that's too much. */
+export const spend = async (visitor, cost, cap, windowMs) => (await redis().eval(SPEND, 1, K.limit(visitor), String(cost), String(cap), String(windowMs))) === 1;
 
 /** The secret all copies sign with: the first copy's one is kept, the others take it over. */
 export async function sharedSecret(mine) {
@@ -300,10 +315,11 @@ export async function tally(code, key, who) {
 }
 
 // ---------- notifications: whose browser may be called, and who a host has met in their rooms ----------
-const CALL_TTL = 90 * DAY, MET_MOST = 200, here = { push: new Map(), met: new Map() }; // (without storage: in memory)
+const CALL_TTL = 90 * DAY, MET_MOST = 200, here = { push: new Map(), met: new Map() }; // (without storage: in memory,
+const capped = map => { if (map.size > 5000) map.delete(map.keys().next().value); };  // and not without end)
 export async function setPush(who, x) {
   const r = redis();
-  if (!r) return void (x ? here.push.set(who, x) : here.push.delete(who));
+  if (!r) { here.push.delete(who); if (x) here.push.set(who, x); return capped(here.push); }
   if (x) await r.set(K.push(who), JSON.stringify(x), 'EX', CALL_TTL); else await r.del(K.push(who));
 }
 export async function getPush(who) {
@@ -314,16 +330,16 @@ export async function getPush(who) {
 }
 export async function addMet(host, who, x) {
   const r = redis();
-  if (!r) { if (!here.met.has(host)) here.met.set(host, {}); here.met.get(host)[who] = x; return; }
+  if (!r) { const all = here.met.get(host) || new Map(); all.delete(who); all.set(who, x); if (all.size > MET_MOST) all.delete(all.keys().next().value); here.met.set(host, all); return capped(here.met); }
   await r.multi().hset(K.met(host), who, JSON.stringify(x)).expire(K.met(host), CALL_TTL).exec();
   if (await r.hlen(K.met(host)) > MET_MOST) { const old = Object.entries(await getMet(host)).sort((a, b) => a[1].at - b[1].at).slice(0, 40).map(e => e[0]); if (old.length) await r.hdel(K.met(host), ...old); }
 }
 export async function dropMet(host) { here.met.delete(host); await redis()?.del(K.met(host)); }
 /** Somebody wants to be forgotten: also by the hosts they've visited. */
-export async function unmeet(host, who) { delete here.met.get(host)?.[who]; await redis()?.hdel(K.met(host), who); }
+export async function unmeet(host, who) { here.met.get(host)?.delete(who); await redis()?.hdel(K.met(host), who); }
 export async function getMet(host) {
   const r = redis();
-  if (!r) return here.met.get(host) || {};
+  if (!r) return Object.fromEntries(here.met.get(host) || []);
   return Object.fromEntries(Object.entries(await r.hgetall(K.met(host))).map(([k, v]) => [k, JSON.parse(v)]));
 }
 

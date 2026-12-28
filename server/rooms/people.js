@@ -10,7 +10,7 @@ import * as saving from '../saving.js';
 
 // listening: sound on, app open. pocket: sound on, phone locked or in another app.
 // stopped: paused just for themselves. remote: controls only, no sound here. away: not listening.
-const STATUSES = ['listening', 'pocket', 'stopped', 'muted', 'remote', 'away'];
+export const STATUSES = ['listening', 'pocket', 'stopped', 'muted', 'remote', 'away'];
 
 export function register(on, socket, { room, me }) {
   const find = async (r, id) => (await allUsers(r)).find(u => u.id === id);
@@ -51,7 +51,7 @@ export function register(on, socket, { room, me }) {
   on('user:kick', async (r, p, reply, user) => {
     const target = await find(r, p.id);
     if (!target || canControl(r, target.clientId)) return reply({ ok: false, error: 'You can’t remove that person.' });
-    if (!r.bans.includes(target.clientId)) r.bans.push(target.clientId);
+    if (!r.bans.includes(target.clientId)) r.bans = [...r.bans, target.clientId].slice(-500);
     r.banNames = { ...r.banNames, [publicId(target.clientId)]: target.name };
     net.io.to(target.id).emit('room:kicked', { by: user.name });
     net.io.in(target.id).socketsLeave(r.code);
@@ -78,11 +78,10 @@ export function register(on, socket, { room, me }) {
     touch(r); reply({ ok: true });
   }, { control: true });
 
-  socket.on('presence:status', async (p = {}) => {
-    const r = room(), user = me();
-    const status = STATUSES.includes(p?.status) ? p.status : null;
-    const stopped = status === 'stopped' && Number.isFinite(Number(p.position)) ? Math.max(0, Number(p.position)) : null;
-    if (!r || !user || !status || (user.status === status && user.stopped === stopped)) return;
+  socket.on('presence:status', async p => {
+    const r = room(), user = me(), { status } = p;
+    const stopped = status === 'stopped' && p.position !== undefined && p.position !== null ? Math.max(0, p.position) : null;
+    if (!r || !user || (user.status === status && user.stopped === stopped)) return;
     user.status = status;
     user.stopped = stopped;
     await store.setPresence(r.code, user).catch(() => {});

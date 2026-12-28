@@ -1,7 +1,8 @@
 // Who is asking: where a visitor comes from, how many connections they have open, and whom the work at hand is for.
-// Only limits use this. An address is never stored and never logged.
+// Only limits use this. An address is never logged, and storage only gets a mark made from it (see sharedLimit in limits.js).
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { BlockList, isIP } from 'node:net';
+import { randomUUID } from 'node:crypto';
 import { config } from './config.js';
 
 const inside = new BlockList(); // addresses of our own machines and networks, never of a visitor from outside
@@ -34,8 +35,11 @@ export function origin(req, headers = config.addressFrom) {
   return { who: at?.who || 'unknown', from };
 }
 export const visitor = req => origin(req).who;
-/** Whoever the work at hand is for, so that what one person asks for can't hold up everyone else (see sources/util.js). */
+/** What the work at hand is for: { who, ref }. `who` asked for it, so that one person's questions can't hold up everyone else's (see
+ *  sources/util.js). `ref` is a name for this one request or message, the same in every line of the log that belongs to it. */
 export const asking = new AsyncLocalStorage();
+export const whoAsks = () => asking.getStore()?.who || '';
+export const newRef = () => randomUUID().slice(0, 13);
 
 /** Connections that are open now. One computer can't take every place. */
 const open = new Map();

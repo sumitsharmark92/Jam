@@ -38,6 +38,8 @@ export async function newCode() {
 let nextId = Date.now() % 1e9;
 export const newItemId = () => nextId++;
 
+/** One more for this name. People choose their names, so it can be a word that every object knows already, like "constructor". */
+export const tally = (table, name) => { table[name] = (Object.hasOwn(table, name) ? table[name] : 0) + 1; };
 export const freshStats = () => ({ since: Date.now(), songs: {}, reactions: {}, messages: 0, peak: 0, plays: 0, winners: {}, djs: {} });
 const defaultSettings = () => ({ locked: false, approval: false, public: false, autoplay: true, capacity: 50, description: '', source: 'any', repeat: 'off', turns: false, perms: { ...DEFAULT_PERMS } });
 

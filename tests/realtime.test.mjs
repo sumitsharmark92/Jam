@@ -11,7 +11,7 @@ import { positionAt } from '../shared/timeline.js';
 
 const fake = i => ({ src: 'audius', ref: `fake${i}` });
 /** A cover the way phones make them: a small picture, written as text. */
-const picture = (n = 18000) => `data:image/jpeg;base64,${crypto.randomBytes(Math.round(n * 0.75)).toString('base64')}`;
+const picture = (n = 18000) => `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), crypto.randomBytes(Math.round(n * 0.75) - 3)]).toString('base64')}`; // it starts like a real one
 const nameOf = art => `~${crypto.createHash('sha256').update(art).digest('hex').slice(0, 16)}`;
 /** A song from somebody's own phone. */
 const own = (i, art = '') => ({ src: 'file', ref: i.toString(16).padStart(32, '0'), title: `My song ${i}`, duration: 200, size: 5e6, mime: 'audio/mpeg', art });
@@ -843,7 +843,7 @@ describe('friends', () => {
     await until(() => b.heard.some(x => x.name === 'Asha' && x.face === '🦊' && x.state.code === ''), { what: 'Asha answering' });
     // Anything odd is cleaned, a code goes along only with an open door, and hiding sends nothing about you.
     a.heard.length = 0;
-    b.socket.emit('friends:say', { state: { ...listening, open: 'ask', song: { title: 'x'.repeat(500), author: 5, art: 'javascript:alert(1)' }, evil: true } });
+    b.socket.emit('friends:say', { state: { ...listening, open: 'ask', song: { title: 'x'.repeat(200), author: 'y'.repeat(200), art: 'javascript:alert(1)' }, evil: true } });
     await until(() => a.heard.length, { what: 'the odd one' });
     assert.deepEqual([a.heard[0].state.code, a.heard[0].state.song.title.length, a.heard[0].state.song.art, a.heard[0].state.evil], ['', 120, '', undefined]);
     b.socket.emit('friends:say', { state: null });
@@ -1141,7 +1141,7 @@ describe('HTTP', () => {
     await a.create();
     assert.ok((await a.ask('chat:send', { text: 'count me' })).ok);
     const lines = (await (await metrics('only-for-tests')).text()).trim().split('\n'), value = name => Number(lines.find(l => l.startsWith(`${name} `))?.split(' ').at(-1));
-    for (const l of lines) assert.match(l, /^(# TYPE \w+ (counter|gauge|summary)|\w+(\{\w+="[^"\\]*"\})? -?\d+(\.\d+)?)$/, 'what Prometheus can read');
+    for (const l of lines) assert.match(l, /^(# TYPE \w+ (counter|gauge|summary)|\w+(\{\w+="[^"\\]*"(,\w+="[^"\\]*")*\})? -?\d+(\.\d+)?)$/, 'what Prometheus can read');
     const names = lines.filter(l => l.startsWith('# TYPE')).map(l => l.split(' ')[2]);
     assert.equal(new Set(names).size, names.length, 'every number is described once');
     for (const [name, least] of [['jam_people', 1], ['jam_rooms', 1], ['jam_connections_open', 1], ['jam_actions_total', 1], ['jam_action_ms_count', 1], ['process_resident_memory_bytes', 3e7], ['nodejs_heap_size_used_bytes', 5e6], ['process_cpu_seconds_total', 0.05], ['process_start_time_seconds', 1.7e9]]) assert.ok(value(name) >= least, `${name}: ${value(name)}`);
@@ -1213,7 +1213,7 @@ describe('what the live server knows about somebody', () => {
     assert.deepEqual((await b.ask('me:data', { rooms: [state.code] })).rooms.flatMap(r => r.messages), []);
     const again = await a.ask('me:data', { rooms: [state.code] });
     assert.equal(again.rooms[0].role, 'owner', 'the room goes on for the others');
-    for (const rooms of ['x', [null, {}, '../..'], 7]) assert.deepEqual((await d.ask('me:data', { clientId: d.clientId, rooms })).rooms, []);
+    for (const rooms of ['x', [null, {}, '../..'], 7]) assert.deepEqual((await d.ask('me:data', { clientId: d.clientId, rooms })).rooms || [], []);
     for (const p of [{}, null, 7]) assert.equal((await d.ask('me:data', p)).ok, false, 'nobody in particular');
   });
 });

@@ -80,7 +80,7 @@ npm run test:supabase  # accounts on the genuine Supabase, in Docker, and a back
 
 The Android app has its own tests, on virtual phones: see [android/README.md](android/README.md).
 
-On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Results from the last full run are in [AUDIT.md](AUDIT.md).
+On Linux without a screen, put `xvfb-run -a` in front of the browser tests. Results from the last full run are in [AUDIT.md](AUDIT.md). What protects the app, and how to test that, is in [SECURITY.md](SECURITY.md).
 
 ## Good to know
 

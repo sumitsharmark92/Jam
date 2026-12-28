@@ -123,7 +123,7 @@ const storable = (key, v) => (typeof v === 'string' ? v.toWellFormed().replaceAl
 async function send(items, ms) {
   const t0 = performance.now();
   const batch = { at: Date.now(), ...byRoom(items), ...(started ? { heard } : { start: true }) };
-  const r = await fetch(`${config.supabaseUrl}/rest/v1/rpc/record`, { method: 'POST', headers: { apikey: config.supabaseKey, 'content-type': 'application/json' }, body: JSON.stringify({ key: config.recordKey, batch }, storable), signal: AbortSignal.timeout(ms) });
+  const r = await fetch(`${config.supabaseUrl}/rest/v1/rpc/record`, { method: 'POST', redirect: 'error', headers: { apikey: config.supabaseKey, 'content-type': 'application/json' }, body: JSON.stringify({ key: config.recordKey, batch }, storable), signal: AbortSignal.timeout(ms) });
   if (!r.ok) {
     const code = (await r.json().catch(() => null))?.code || ''; // what Postgres calls it: https://www.postgresql.org/docs/current/errcodes-appendix.html
     throw Object.assign(new Error(`${r.status} ${code}`.trim()), { slow: code === '57014', refused: r.status === 413 || /^((22|23|54)...|57014|PGRST102)$/.test(code) });

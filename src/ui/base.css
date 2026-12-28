@@ -272,3 +272,8 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 .calm *, .calm *::before, .calm *::after, .calm { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+
+/* The app didn't start: no script is left to say so, so this appears by itself. */
+.stuck { position: fixed; z-index: 999; inset: auto 16px calc(24px + env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; padding: 16px 20px; border-radius: 16px; background: #fff; color: #000; text-align: center; visibility: hidden; animation: stuck 1ms 12s forwards !important; }
+.stuck a { color: inherit; font-weight: 700; text-decoration: underline; }
+@keyframes stuck { to { visibility: visible; } }

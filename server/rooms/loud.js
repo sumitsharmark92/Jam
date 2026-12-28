@@ -6,7 +6,7 @@ import { canControl, net, touch } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 
 const MAX_PHONES = 24;
-const EFFECTS = ['together', 'circle', 'sides'];
+export const EFFECTS = ['together', 'circle', 'sides'];
 export const SLOT_MS = 640;         // one phone's turn to chirp
 const PASSES = 2;                   // everyone chirps twice, so a slammed door doesn't spoil it
 const TUNE_LEAD_MS = 2600;          // time to fade the music out and open the microphone
@@ -48,8 +48,8 @@ export function register(on, socket) {
     if (!r.loud) return reply({ ok: false });
     if (p.off) r.loud = null;
     else {
-      if (EFFECTS.includes(p.effect)) r.loud.effect = p.effect;
-      const from = r.loud.phones.indexOf(p.id), to = Math.round(Number(p.to));
+      if (p.effect) r.loud.effect = p.effect;
+      const from = r.loud.phones.indexOf(p.id), to = Math.round(p.to);
       if (from >= 0 && to >= 0 && to < r.loud.phones.length) r.loud.phones.splice(to, 0, ...r.loud.phones.splice(from, 1));
     }
     touch(r); broadcast(r, 'loud', 'loud');
@@ -73,15 +73,15 @@ export function register(on, socket) {
     const t = r.loud?.tune;
     if (!t || t.id !== p.id || t.listener !== socket.id) return reply({ ok: false });
     r.loud.tune = null;
-    const trims = p.trims && typeof p.trims === 'object' ? p.trims : {}, heard = [];
+    const heard = [];
     for (const id of t.order) {
-      const ms = Number(trims[id]);
-      if (!Number.isFinite(ms) || Math.abs(ms) > 600) continue;
+      const ms = p.trims[id];
+      if (typeof ms !== 'number' || Math.abs(ms) > 600) continue;
       heard.push(id);
       net.io.to(id).emit('loud:trim', { ms: Math.round(ms * 10) / 10 });
     }
     touch(r);
-    net.io.to(r.code).emit('loud:tuned', { by: user.name, heard, order: t.order, apart: Math.max(0, Math.min(2000, Number(p.apart) || 0)) });
+    net.io.to(r.code).emit('loud:tuned', { by: user.name, heard, order: t.order, apart: Math.max(0, Math.min(2000, p.apart || 0)) });
     reply({ ok: true });
   });
 }

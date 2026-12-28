@@ -7,13 +7,21 @@
 import crypto from 'node:crypto';
 import * as store from '../store.js';
 import { log } from '../log.js';
+import { bucket, mayKeep, windowLimit } from '../limits.js';
+import { whoAsks } from '../visitors.js';
 import { PERM_ERRORS, allUsers, can, net } from './model.js';
 
-const PICTURE = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/, NAME = /^~[0-9a-f]{16}$/;
+const PICTURE = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/]+={0,2}$/, NAME = /^~[0-9a-f]{16}$/;
+/** How each kind of picture starts. What calls itself a picture has to be one. */
+const STARTS = { jpeg: /^\xff\xd8\xff/, png: /^\x89PNG\r\n\x1a\n/, webp: /^RIFF[^]{4}WEBPVP8/ };
 const MOST = 2e6;    // characters of pictures in one room
 const AT_ONCE = 8;   // in one message
+const maySend = windowLimit(150e6, 3600 * 1000); // to one address, in an hour. Pictures are what this server sends most of, and free hosts give it little traffic
 
-const isPicture = art => typeof art === 'string' && art.length < 30000 && PICTURE.test(art);
+export function isPicture(art) {
+  const kind = typeof art === 'string' && art.length < 30000 && PICTURE.exec(art)?.[1];
+  return !!kind && STARTS[kind].test(Buffer.from(art.slice(art.indexOf(',') + 1).slice(0, 24), 'base64').toString('latin1'));
+}
 const isName = art => typeof art === 'string' && NAME.test(art);
 /** Browsers work out the same name from the same picture (src/core/covers.js). */
 const nameOf = picture => `~${crypto.createHash('sha256').update(picture).digest('hex').slice(0, 16)}`;
@@ -41,7 +49,7 @@ const drop = (room, keep) => { if (store.enabled) return store.dropCovers(room.c
  *  enough, the song simply has no cover. */
 async function keep(room, pictures) {
   const list = pictures.map(p => [nameOf(p), p]);
-  if (!list.length) return;
+  if (!list.length || !await mayKeep(pictures.reduce((n, p) => n + p.length, 0))) return;
   try { if (!await put(room, list)) { await drop(room, new Set(songs(room).map(t => t.art))); await put(room, list); } } catch (e) { log.warn('covers', { message: e.message }); }
 }
 /** Songs that came with a picture get its name instead. */
@@ -68,10 +76,13 @@ async function askAround(room, names, me) {
 }
 
 export function register(on) {
+  const wait = bucket(60, 5); // every song of a full room at once, and then some
   // `again`: the ones this phone has asked for before. The first time, the picture may still be on its way.
   on('covers:get', async (r, p, reply, user) => {
-    const list = x => (Array.isArray(x) ? x.filter(isName).slice(0, AT_ONCE) : []), names = list(p.names);
+    if (wait()) return reply({ ok: false });
+    const list = x => (x || []).filter(isName).slice(0, AT_ONCE), names = list(p.names);
     const covers = names.length ? await find(r, names) : {}, lost = list(p.again).filter(n => names.includes(n) && !covers[n]);
+    if (!maySend(whoAsks(), Object.values(covers).reduce((n, c) => n + c.length, 0))) return reply({ ok: false });
     reply({ ok: true, covers });
     if (lost.length) await askAround(r, lost, user);
   }, { own: true });
@@ -79,7 +90,7 @@ export function register(on) {
   on('covers:put', async (r, p, reply, user) => {
     if (!can(r, user.clientId, 'add')) return reply({ ok: false, error: PERM_ERRORS.add });
     if (r.settings.public) return reply({ ok: false }); // no personal files where strangers can join
-    await keep(r, (Array.isArray(p.covers) ? p.covers : []).slice(0, AT_ONCE).filter(isPicture));
+    await keep(r, p.covers.filter(isPicture));
     reply({ ok: true });
   }, { own: true });
 }

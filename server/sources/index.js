@@ -11,8 +11,9 @@ import * as radio from './radio.js';
 import * as youtube from './youtube.js';
 import * as jamendo from './jamendo.js';
 import * as fake from './fake.js';
+import { probe } from './probe.js';
 import { fetchJson, recall, tooMany } from './util.js';
-import { asking } from '../visitors.js';
+import { whoAsks } from '../visitors.js';
 
 const TRACK = { audius: audius.track, radio: radio.track, youtube: youtube.track, jamendo: jamendo.track };
 export const KNOWN_SOURCES = Object.keys(TRACK);
@@ -82,20 +83,6 @@ export async function browse(shelf) {
   return null;
 }
 
-/** Follows a song's address the way a browser would: does it answer, and may a web page load it early (CORS on every step)? */
-async function probe(url) {
-  const t0 = Date.now(), steps = [];
-  try {
-    for (let next = url; next && steps.length < 6;) {
-      const r = await fetch(next, { headers: { origin: 'https://jamroom.example', range: 'bytes=0-1' }, redirect: 'manual', signal: AbortSignal.timeout(8000) });
-      r.body?.cancel().catch(() => {});
-      steps.push({ host: new URL(next).host, status: r.status, cors: r.headers.get('access-control-allow-origin') || '', type: r.headers.get('content-type') || '' });
-      next = r.status >= 300 && r.status < 400 ? new URL(r.headers.get('location'), next).href : null;
-    }
-  } catch (e) { return { ok: false, error: e.message, steps, ms: Date.now() - t0 }; }
-  const last = steps.at(-1);
-  return { ok: last.status === 200 || last.status === 206, loadsEarly: steps.every(s => s.cors === '*'), steps, ms: Date.now() - t0 };
-}
 /** A health check for whoever runs the site: one real song and a few stations, checked at most every ten minutes. */
 let checked = { at: 0, result: null };
 export async function check() {
@@ -113,7 +100,7 @@ const mayLook = windowLimit(300, 60 * 1000);
 export async function track(src, ref) {
   if (config.fakeMusic) return fake.track(src, ref);
   if (!TRACK[src]) return null;
-  const who = asking.getStore();
+  const who = whoAsks();
   if (who && !recall(src, String(ref || '')) && !mayLook(who)) throw tooMany();
   return TRACK[src](String(ref || ''));
 }

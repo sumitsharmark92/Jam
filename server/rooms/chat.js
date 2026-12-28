@@ -11,7 +11,7 @@ import { momentIn, pinReaction, pinRemark, remarkAt, unpin } from './pins.js';
 import * as saving from '../saving.js';
 
 export const REACTIONS = ['❤️', '🔥', '🎉', '🔦', '😂', '😮', '😢', '💃'];
-const CHAT_REACTIONS = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
+export const CHAT_REACTIONS = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
 
 /** Takes a message out of the room for everyone. */
 export function removeMessage(r, msg) {
@@ -34,6 +34,9 @@ export function register(on, socket, { room, me }) {
     const guessing = r.game?.status === 'round' && r.game.mode === 'type';
     const mayChat = can(r, user.clientId, 'chat');
     if (!guessing && !mayChat) return reply({ ok: false, error: PERM_ERRORS.chat, final: true });
+    // Sent again because the answer got lost on its way: it's here already.
+    const cid = clean(p.cid, 40), twin = cid && r.messages.find(m => m.cid === cid && m.pid === user.pid);
+    if (twin) return reply({ ok: true, id: twin.id });
     const wait = chatWait();
     if (wait) return reply({ ok: false, retryAfter: wait });
     if (guessing && await handleGuess(r, user, text)) return reply({ ok: true, guessed: true, cid: p.cid });
@@ -41,7 +44,7 @@ export function register(on, socket, { room, me }) {
     const orig = p.replyTo ? r.messages.find(m => m.id === p.replyTo && !m.system) : null;
     const now = moment(r), pin = remarkAt(r, p.pin);
     const msg = {
-      id: `m${now}${Math.random().toString(36).slice(2, 7)}`, cid: clean(p.cid, 40), pid: user.pid, name: user.name, ...(user.user ? { user: user.user } : {}), photo: user.photo || '', face: user.face || '',
+      id: `m${now}${Math.random().toString(36).slice(2, 7)}`, cid, pid: user.pid, name: user.name, ...(user.user ? { user: user.user } : {}), photo: user.photo || '', face: user.face || '',
       text: mask(text), ts: now, replyTo: orig ? { id: orig.id, name: orig.name, text: cut(orig.text, 80) } : null, reactions: {}, ...(pin ? { pin } : {}),
     };
     if (pin) pinRemark(r, pin, msg);
@@ -54,7 +57,7 @@ export function register(on, socket, { room, me }) {
   });
 
   on('chat:react', async (r, p, reply, user) => {
-    if (!CHAT_REACTIONS.includes(p.emoji) || reactWait()) return reply({ ok: false });
+    if (reactWait()) return reply({ ok: false });
     const msg = r.messages.find(m => m.id === p.id && !m.system);
     if (!msg) return reply({ ok: false, error: 'That message is gone.' });
     const list = msg.reactions[p.emoji] || [];
@@ -81,9 +84,9 @@ export function register(on, socket, { room, me }) {
   });
 
   // Reactions come in floods, so they're counted on their own and added to the room's totals every few seconds.
-  socket.on('react', async (p = {}) => {
-    const r = room(), user = me(), { emoji } = p || {};
-    if (!r || !user || !REACTIONS.includes(emoji) || r.muted.includes(user.clientId) || reactWait()) return;
+  socket.on('react', async p => {
+    const r = room(), user = me(), { emoji } = p;
+    if (!r || !user || r.muted.includes(user.clientId) || reactWait()) return;
     const id = r.media?.id ?? null, at = momentIn(r, p.at);
     r.reacted[emoji] = (r.reacted[emoji] || 0) + 1;
     if (at !== null) r.pinning.push({ key: r.media.key, t: at, emoji, by: user.name });

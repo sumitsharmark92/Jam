@@ -71,6 +71,8 @@ The owner's page (tap your picture, then Admin, Numbers) says under "The live se
 2. [sumit-labs.me/api/sources](https://sumit-labs.me/api/sources) says whether songs and radio stations answer.
 3. Logs: Vercel, project, Logs. Render, `jamroom-live`, Logs. They never contain names, messages or room codes.
 
+The list to go through before and after an update, and the one firewall rule to set at Vercel, are in [SECURITY.md](SECURITY.md).
+
 ## Settings
 
 Set them on the host that needs them, then redeploy. Every setting is explained in `.env.example`.
@@ -90,6 +92,7 @@ Set them on the host that needs them, then redeploy. Every setting is explained 
 | `SPOTIFY_CLIENT_ID` | Vercel only | “Connect Spotify” when bringing playlists. Public; the client secret isn't needed. Spotify lets only the app's owner and five people they add use it. The redirect URI at Spotify is the site's address with `/spotify` |
 | `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` | Render only | notifications that call people back into a room. Make the pair once with `node server/push-keys.js`; a new pair means everybody has to turn calls on again |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Vercel | voice and screen sharing on strict networks, the Android app included |
+| `TURN_SECRET` | Vercel | instead of the username and credential: everyone gets a relay password that ends after a day |
 | `ANDROID_APP_URL` | Vercel | where people get the Android app. Without it the site doesn't offer it (see [android/README.md](android/README.md)) |
 
 **YouTube in the search** needs one free key that only you can make, step by step: [console.cloud.google.com](https://console.cloud.google.com), new project, enable **YouTube Data API v3**, Credentials, Create API key, restrict it to that API. Add it as `YOUTUBE_API_KEY` on Vercel (the search) and on Render (autoplay). The free allowance is about 100 searches a day for the whole site. So answers are kept for a week for everybody, nobody gets more than a quarter of the searches, and autoplay leaves half. When they're used up, songs, radio and pasted links still work. [Google gives more for free](https://support.google.com/youtube/contact/yt_api_form) to apps that ask and keep YouTube's rules.

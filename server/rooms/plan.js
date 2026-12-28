@@ -8,6 +8,7 @@ import { accountsOn, NEEDS_ACCOUNT } from '../accounts.js';
 import * as sources from '../sources/index.js';
 import * as store from '../store.js';
 import { clean, decent } from '../text.js';
+import { sharedLimit } from '../limits.js';
 import { log, count } from '../log.js';
 import { LEAD_NEW_MS } from '../../shared/timeline.js';
 import { rooms, allUsers, exclusive, gameOn, getRoom, newRoom, touch } from './model.js';
@@ -24,6 +25,9 @@ const DAY = 24 * 3600 * 1000;
 const LATE_MS = DAY / 2;
 const FAR_MS = 60 * DAY;
 const MAX_COMING = 300;
+/** Places on one party's guest list for people at the same address (a hostel, a mobile network), in an hour. One person with many
+ *  made-up names can't fill the list. */
+const mayCome = sharedLimit('coming', 40, 3600 * 1000);
 
 export const waiting = room => !!room.plan && !room.plan.started;
 /** The party's evening isn't over yet (its long link still matters). */
@@ -137,16 +141,16 @@ export function register(on, socket, ctx) {
   wrap('room:rsvp', async (p, reply) => {
     const code = clean(p.code, 6).toUpperCase(), gone = { ok: false, reason: 'not_found', error: 'This party isn’t on any more.' };
     if (!/^[A-Z2-9]{6}$/.test(code)) return reply(gone);
-    if (!ctx.allowJoin()) return reply({ ok: false, reason: 'slow_down', error: 'Too many tries. Wait a minute and try again.' });
+    if (!await ctx.allowJoin()) return reply({ ok: false, reason: 'slow_down', error: 'Too many tries. Wait a minute and try again.' });
     if (accountsOn && !socket.data.account) return reply({ ...NEEDS_ACCOUNT, error: 'Sign in to say you’re coming.' });
     const r = await findRoom(code, p.party), user = identity(socket, p);
     if (!r?.plan) return reply(gone);
-    await exclusive(r, () => {
+    await exclusive(r, async () => {
       if (r.bans.includes(user.clientId)) return reply({ ok: false, reason: 'banned', error: 'You were removed from this room.' });
       if (!r.plan) return reply(gone);
       const { coming } = r.plan, had = coming[user.pid];
       if (p.coming === false) delete coming[user.pid];
-      else if (!had && Object.keys(coming).length >= MAX_COMING) return reply({ ok: false, error: 'The guest list is full. You can still come in when it starts.' });
+      else if (!had && (Object.keys(coming).length >= MAX_COMING || !await mayCome(`${code}|${ctx.ip}`))) return reply({ ok: false, error: 'The guest list is full. You can still come in when it starts.' });
       else coming[user.pid] = { name: user.name, face: user.face };
       if (p.coming !== false && !had) systemMsg(r, `${user.name} is coming`, 'join');
       touch(r); broadcast(r, 'party', 'meta');

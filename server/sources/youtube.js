@@ -3,7 +3,7 @@
 // playing them in the background, so OneMeet never tries to.
 import { config } from '../config.js';
 import { clean } from '../text.js';
-import { asking } from '../visitors.js';
+import { whoAsks } from '../visitors.js';
 import { cached, fetchJson, remember, recall, tooMany } from './util.js';
 
 export const enabled = () => !!config.youtubeKey;
@@ -42,7 +42,7 @@ async function details(ids) {
 const inCalifornia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' });
 const today = { name: '', all: 0, by: new Map() };
 function spend(share) {
-  const name = inCalifornia.format(), who = asking.getStore() || '', most = config.youtubeSearches;
+  const name = inCalifornia.format(), who = whoAsks(), most = config.youtubeSearches;
   if (today.name !== name) Object.assign(today, { name, all: 0, by: new Map() });
   const mine = today.by.get(who) || 0;
   if (today.all >= most * share || mine >= most / 4) throw tooMany();

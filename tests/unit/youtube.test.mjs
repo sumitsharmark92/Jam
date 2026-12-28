@@ -21,7 +21,7 @@ before(async () => {
 });
 after(() => { globalThis.fetch = real; });
 const searches = () => asked.filter(a => a === 'search').length;
-const as = (who, fn) => asking.run(who, fn);
+const as = (who, fn) => asking.run({ who }, fn);
 
 test('the day’s searches are shared out', async () => {
   const tries = await Promise.allSettled(Array.from({ length: 12 }, (_, i) => as('greedy', () => youtube.search(`greedy ${i}`))));

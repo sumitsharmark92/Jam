@@ -184,6 +184,15 @@ Two people who add each other share a random key, kept in their browsers (and, w
 - **The owner hears when it's down.** GitHub asks every three hours whether everything answers (`tests/up.mjs`), and writes an email when it doesn't.
 - **You can see how it's doing.** The owner's page (Numbers, "The live server") says in words whether it answers, saves and has its storage. `/readyz` says the same for a program. `/metrics` has the numbers for Prometheus or Grafana: how long people wait for an answer, for the storage and for the database, how busy and how full the server is, and how many mistakes there were.
 
+## What comes in
+
+Everything from outside goes through one of two doors before a feature sees it.
+
+- **Live messages:** `server/messages.js` has the shape of every message. `server/jam.js` refuses what doesn't fit and drops fields nobody knows. `server/lines.js` watches how much each connection sends. A new message needs a line there, or it's refused; a test finds forgotten ones.
+- **Web requests:** `route()` in `server/door.js` checks method, origin, fields, how often and how long, and turns every mistake into the same short answer with a `ref` that finds the full story in the log.
+
+Limits come from `server/limits.js` (in one copy's memory) or `store.spend` (one token bucket in Redis for all copies). Going out, `server/sources/util.js` only asks the services it knows, `server/breaker.js` leaves one in trouble alone for a while, and `server/sources/probe.js` refuses private addresses. More in [SECURITY.md](SECURITY.md).
+
 ## Rules the code follows
 
 - **The server decides.** Browsers hide buttons you can't use, but every action is checked again on the server.

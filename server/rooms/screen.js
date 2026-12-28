@@ -108,7 +108,7 @@ export function register(on, socket, ctx) {
   /** The room a ticket or pass is for, and who came with it. Or why not. */
   const read = async (note, fresh) => {
     if (!note) return { no: OLD };
-    if (!ctx.allowJoin()) return { no: { ok: false, reason: 'slow_down', error: 'Too many tries. Wait a minute and try again.' } };
+    if (!await ctx.allowJoin()) return { no: { ok: false, reason: 'slow_down', error: 'Too many tries. Wait a minute and try again.' } };
     const r = await getRoom(note.code);
     if (!r || (r.uid !== note.room && !r.rebuilt)) return { no: OVER };
     const users = await allUsers(r);
