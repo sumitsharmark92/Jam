@@ -246,6 +246,15 @@ await part('Locking the phone, and a room full of friends', async () => {
   await tap(/^Share my screen$/);
   await sayYes(sharingNow);
   await stage(GREEN); await shows(bilal, 'green', 30000);
+  // The page with the question once more, and away from it to another app. Android throws such a page away then.
+  await adb('logcat', '-c');
+  await openTicket('nothing'); await sees(/^Back to the room$/);
+  await shell('input keyevent HOME'); await wait(1500);
+  await shell('am start -a android.settings.SETTINGS'); await wait(4000);
+  const away = /put away: ScreenActivity/.test(await adb('logcat', '-d', '-v', 'raw', 'OneMeet:I', '*:S'));
+  await stage(BLUE); await shows(bilal, 'blue', 20000);
+  check(await sharingNow(), 'sharing goes on when Android tidies up the page with the question', away ? 'it did so just now' : 'this time it kept it');
+  await stage(GREEN); await shows(bilal, 'green', 20000);
   const more = [];
   for (const name of ['Kabir', 'Zoya', 'Meera', 'Dev']) more.push(await inRoom(name, code));
   for (const p of more) await shows(p, 'green', 25000);

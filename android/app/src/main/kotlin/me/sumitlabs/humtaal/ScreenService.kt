@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -42,8 +43,15 @@ class ScreenService : Service(), Show.Listener {
         return START_NOT_STICKY // Android's yes counts once, so there's nothing to go on with after a restart
     }
 
-    /** The app was swiped away: whoever does that wants it to be over. */
-    override fun onTaskRemoved(rootIntent: Intent?) { show?.stop() }
+    /**
+     * The app was swiped away: whoever does that wants it to be over. But Android also calls this when it tidies up the page with
+     * the question (it isn't in the list of recent apps, so it goes when another app opens), or when the small video is closed.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val page = rootIntent?.component?.className?.substringAfterLast('.')
+        Log.i("OneMeet", "put away: $page")
+        if (rootIntent?.component?.className == HomeActivity::class.java.name) show?.stop()
+    }
     override fun onDestroy() { show?.stop(); show = null; super.onDestroy() }
 
     // (Once another share has taken over, nobody needs to hear about the old one.)

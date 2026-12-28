@@ -29,6 +29,8 @@ Found on the way and mended: a friend's question covered the play keys on phones
 
 Two more came to light at the very end. **A room's video in the small window was 1.6 to 3 seconds behind the room, on every phone.** The app told the window's page how long ago the tap was, but the page only starts after Android has got it ready, and that time was missing. Now it's told the moment itself, and after a slow start of the video it catches up once. **The soft light behind a room drifted by half a dot a second.** Nobody saw it, and a phone had to draw the whole screen anew for it sixty times a second. It stands still now, and all that stands still lies in one layer under the dancing lights. Drawing a room takes 17% of one processor core instead of 40%, measured here on a computer without a graphics chip (7.5.1: 10%).
 
+**Sharing a phone's screen could end by itself right after it began.** Android tidies up the page with the question when another app opens, and the app took that for "OneMeet was swiped away". It happened on a slow virtual phone in about one of five tries, and it was in earlier versions too. Now only swiping away OneMeet itself ends it, and closing the small video window doesn't either.
+
 **The first seconds**, on a slow line (0.3 seconds away, 200 kB a second) and with a phone slowed down four times: whoever taps an invite link sees whose room it is and what plays there after 1.5 seconds. In 7.5.1 it's 4 seconds, and until then a dark page and another one. Home used to be a page with a hole in it until the program arrived, without the start button and the name field. Now it stands there complete in the first picture.
 
 **Not tested:** real phones. How the new look feels under a thumb, in the sun, or on an iPhone, only people can say.
