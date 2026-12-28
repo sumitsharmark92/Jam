@@ -8,7 +8,7 @@ import { startChrome } from './chrome.mjs';
 import { wait } from '../helpers.mjs';
 
 const J = fn => fn; // marks code that runs in the page
-const menu = async (p, label) => { await p.tap('#roomMenuBtn'); await p.run(J(l => [...document.querySelectorAll('.menu button')].find(b => b.textContent === l).click()), label); await wait(400); };
+const menu = async (p, label) => { await p.more(label); await wait(400); };
 const playing = J(() => { const j = window.__jam; return j.S.room && !j.audio.paused && j.audio.currentTime > 0.4 && !j.syncInfo().hush; });
 const startedAt = J(() => performance.timeOrigin + performance.now() - window.__jam.audio.currentTime * 1000);
 const apart = async (a, b) => { const all = []; for (let i = 0; i < 5; i++) { const [x, y] = await Promise.all([a.run(startedAt), b.run(startedAt)]); all.push(Math.abs(x - y)); await wait(400); } return Math.round(all.sort((x, y) => x - y)[2]); };
@@ -151,11 +151,11 @@ export async function withoutInternet({ site, check, shot, files, bypass, cut = 
       await eye.run(J(s => new Promise(done => { const i = new Image(); i.onload = () => { window.__see = i; done(); }; i.src = `data:image/svg+xml,${encodeURIComponent(s)}`; })), svg);
     };
     for (const p of [host, friend]) { await p.open(site); await p.run(camera); }
-    check(gone === 'gone' && await host.run(J(() => !window.__jam.socket.connected && !!document.querySelector('#offlineBtn')?.offsetParent)), 'with the internet switched off, the site still opens');
-    await host.tap('#offlineBtn'); await host.tap('#offStart');
+    check(gone === 'gone' && await host.run(J(() => !window.__jam.socket.connected && !!document.querySelector('#navStart')?.offsetParent)), 'with the internet switched off, the site still opens');
+    await host.start('No internet'); await host.tap('#offStart');
     await host.until(J(() => window.__jam.S.offline && window.__jam.S.roomCode && !document.querySelector('[data-step="show"]').hidden), 'the host’s code', 20000);
     await shot(host, 'offline');
-    await friend.tap('#offlineBtn'); await friend.tap('#offJoin');
+    await friend.start('No internet'); await friend.tap('#offJoin');
     await friend.until(J(() => !document.querySelector('[data-step="scan"]').hidden), 'the camera', 10000);
     await see(friend, host);
     await friend.until(J(() => !document.querySelector('[data-step="show"]').hidden), 'the friend’s code', 15000);
@@ -169,7 +169,7 @@ export async function withoutInternet({ site, check, shot, files, bypass, cut = 
     await wait(4000);
     const ms = await apart(host, friend);
     check(ms < 80, 'two scans, and a song plays on both phones without any internet', `${ms} ms apart`);
-    await friend.tap('#reacts [data-e="🔥"]');
+    await friend.react('🔥');
     await host.until(J(() => document.querySelector('.pin')), 'the pin', 10000);
     await shot(friend, 'offline-room');
     check(true, 'reactions work there too');

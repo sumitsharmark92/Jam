@@ -4,7 +4,7 @@
 // Listens: render, engine:change, tick, chat:message, react:seen, talking ({ from, ids }), view:change, room:left
 import { $ } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S, gameRunning, people, userById } from '../../core/state.js';
+import { S, gameRunning, people, userById, waiting } from '../../core/state.js';
 import { phone } from '../../core/views.js';
 import { bars } from '../../ui/bars.js';
 import { openMenu } from '../../ui/menu.js';
@@ -21,7 +21,7 @@ const pointsOf = p => game()?.scores?.find(s => s.pid === p.pid)?.points || 0;
 const most = () => (!phone.matches ? 12 : innerWidth < 380 ? 6 : 7);
 const row = bars(box, {
   says: $('#says'), more: $('#rowMore'), most, spare: () => (S.offline || game() ? 0 : 5),
-  share: h => (game() ? 1 - 32 / h : h < 330 ? 0.62 : 0.5), side: 20,
+  share: h => (game() ? 1 - 32 / h : h < 330 && !waiting() ? 0.62 : 0.5), side: 20, // the clock of a party stands above them
   rise: p => (game() ? pointsOf(p) / Math.max(10, ...game().scores.map(s => s.points)) : null),
   note: p => (game() ? String(pointsOf(p)) : ''),
   sign: p => (game()?.guessed.includes(p.pid) ? 'check' : game()?.answered?.includes(p.pid) ? 'x' : ''),
@@ -39,7 +39,7 @@ function draw() {
   dance();
   if (!g) seen.clear();
   for (const pid of g ? [...(g.answered || []), ...g.guessed] : []) if (!seen.has(`${g.round}|${pid}`)) { seen.add(`${g.round}|${pid}`); row.hop(pid); }
-  if (!changed('row', [g && [g.round, g.status, g.scores, g.answered, g.guessed], list.map(u => [u.id, u.pid, u.name, u.face, u.status]), S.myPid, box.clientWidth, Math.round(box.clientHeight), phone.matches])) return;
+  if (!changed('row', [g && [g.round, g.status, g.scores, g.answered, g.guessed], waiting(), list.map(u => [u.id, u.pid, u.name, u.face, u.status]), S.myPid, box.clientWidth, Math.round(box.clientHeight), phone.matches])) return;
   row.draw(list, S.myPid);
 }
 const soon = nextFrame(draw);

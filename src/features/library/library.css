@@ -1,6 +1,6 @@
 .library { display: grid; gap: 1.3rem; align-content: start; grid-template-columns: minmax(0, 1fr); max-width: 1040px; }
 .library-head { display: flex; align-items: center; gap: .6rem; min-height: 48px; } .library-head .icon { background: rgb(255 255 255 / .1); }
-.library-head h1 { min-height: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-bottom: .1em; }
+.library-head h1 { min-height: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-bottom: .035em; }
 .lib-body { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); } .lib-body h2 { font-size: 1.35rem; margin-bottom: .6rem; }
 .lib-list { display: grid; gap: .15rem; } @media (min-width: 900px) { .lib-list { grid-template-columns: 1fr 1fr; column-gap: 1.4rem; } }
 .lib-item { position: relative; display: flex; align-items: center; gap: 1rem; min-height: 76px; padding: .4rem; border-radius: 24px; }

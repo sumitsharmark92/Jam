@@ -15,11 +15,11 @@ const only = process.argv[2] || '', shots = process.env.SHOTS || '';
 if (shots) mkdirSync(shots, { recursive: true });
 let failed = 0, passed = 0;
 const check = (ok, label, note = '') => { if (ok) passed++; else failed++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${note !== '' && note !== undefined ? ` (${note})` : ''}`); return ok; };
-const BASE = 'http://localhost:4230', J = fn => fn;
-const music = await startFakeMusic(4231), s = await startSupabase(4232);
+const PORT = Number(process.env.PORT || 4230), BASE = `http://localhost:${PORT}`, J = fn => fn; // with another PORT, parts can run side by side
+const music = await startFakeMusic(PORT + 1), s = await startSupabase(PORT + 2);
 const env = { ...s.env, JAM_FAKE_MUSIC: music.url, JAM_SAVE_MS: '250', JAM_DROP_MS: '1500' };
-const server = await startServer(4230, env);
-const chrome = await startChrome({ port: 9345, headless: process.env.HEADLESS === '1', args: ['--disable-backgrounding-occluded-windows'] });
+const server = await startServer(PORT, env);
+const chrome = await startChrome({ port: PORT + 5115, headless: process.env.HEADLESS === '1', args: ['--disable-backgrounding-occluded-windows'] });
 const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
 const everyone = [];
 const open = async (label, opts = {}) => { const p = await chrome.person(opts.url || BASE, { phone: true, ...opts }); p.name = label; everyone.push(p); return p; };
@@ -47,7 +47,7 @@ const signedIn = p => p.until(J(() => document.body.dataset.account === 'in'), `
 const row = (p, name) => p.run(J(n => { [...document.querySelectorAll('.row-item, .lib-item, .hist-msg')].find(l => l.innerText.includes(n)).querySelector('.hit').click(); }), name);
 const button = async (p, name, inside = 'body') => { await p.until(J(`() => [...document.querySelectorAll('${inside} button')].some(b => b.offsetParent && (b.textContent.trim() === ${JSON.stringify(name)} || b.getAttribute('aria-label') === ${JSON.stringify(name)}))`), `a “${name}” button`); await p.run(J((n, box) => [...document.querySelectorAll(`${box} button`)].find(b => b.offsetParent && (b.textContent.trim() === n || b.getAttribute('aria-label') === n)).click()), name, inside); await wait(250); };
 async function section(name, fn) {
-  if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
+  if (only && !only.toLowerCase().split('|').some(o => name.toLowerCase().includes(o))) return;
   console.log(`\n${name}`);
   const from = everyone.length;
   try { await fn(); } catch (e) { failed++; console.log(`  FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`); for (const p of everyone.slice(from)) await p.shot(`/tmp/fail-acc-${name.replace(/\W+/g, '-')}-${p.name}.png`).catch(() => {}); }

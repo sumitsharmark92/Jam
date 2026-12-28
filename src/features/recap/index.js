@@ -72,7 +72,7 @@ async function draw(r) {
   x.fillStyle = '#fff'; x.fillText(wrap(x, r.room, wide, 1)[0], L - 3, 962);
   set(600, 34); x.fillStyle = 'rgb(255 255 255 / .88)';
   x.fillText(wrap(x, [new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), r.topSong && `most played: ${cleanTitle(r.topSong.title)}`].filter(Boolean).join(', '), wide, 1)[0], L, 1014);
-  const stats = [[r.minutes, r.minutes === 1 ? 'minute' : 'minutes'], [r.songs, r.songs === 1 ? 'song' : 'songs'], [r.people, r.people === 1 ? 'friend' : 'friends'], [r.messages, r.messages === 1 ? 'message' : 'messages']], col = wide / 4;
+  const stats = [[r.minutes, r.minutes === 1 ? 'minute' : 'minutes'], [r.songs, r.songs === 1 ? 'song' : 'songs'], [r.people, r.people === 1 ? 'person' : 'people'], [r.messages, r.messages === 1 ? 'message' : 'messages']], col = wide / 4;
   stats.forEach(([v, label], i) => { set(800, String(v).length > 3 ? 64 : 84, 'semi-expanded'); x.fillStyle = '#fff'; x.fillText(String(v), L + i * col, 1124); set(600, 32); x.fillStyle = 'rgb(255 255 255 / .88)'; x.fillText(label, L + i * col, 1164); });
   const extras = [r.moment && `Best moment: ${fmt(r.moment.at)} of ${cleanTitle(r.moment.title)} ${r.moment.emoji}`, [r.topDj && `Most songs by ${r.topDj}`, r.champion && `Guess the song: ${r.champion}`, r.reactionCount && `${r.topReaction || ''} ${r.reactionCount} reactions`].filter(Boolean).join(',  ')].filter(Boolean);
   set(620, 32); x.fillStyle = '#fff';

@@ -8,15 +8,15 @@ dialog.join[open] { animation: fade .3s; }
 .join-x { position: absolute; z-index: 4; right: 12px; top: calc(12px + var(--safe-t)); width: 48px; height: 48px; background: rgb(8 10 22 / .6); }
 .join .hall { flex: 1 1 0; min-height: 210px; margin-inline: -20px; } .join .row-of { inset: 0 14px 10px; } .join .seat.me { cursor: pointer; }
 .join-text, .join-form, .join-help { position: relative; z-index: 3; }
-.join-text { display: grid; gap: .3rem; padding-top: .6rem; } .join h2 { font-size: clamp(2rem, 9vw, 2.8rem); font-weight: 800; font-stretch: 100%; letter-spacing: -.035em; line-height: 1.02; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-bottom: .1em; } .join-text p { line-height: 1.35; font-weight: 550; } #joinHost { font-weight: 650; } #joinHost:empty { display: none; }
+.join-text { display: grid; gap: .3rem; padding-top: .6rem; } .join h2 { font-size: clamp(2rem, 9vw, 2.8rem); font-weight: 800; font-stretch: 100%; letter-spacing: -.035em; line-height: 1.02; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-bottom: .045em; } .join-text p { line-height: 1.35; font-weight: 550; } #joinHost { font-weight: 650; } #joinHost:empty { display: none; }
 .join-form { display: grid; gap: .65rem; } .join-form[hidden] { display: none; } .join-form .btn.big { min-height: 60px; border-radius: 30px; }
 .join-form .link { justify-self: center; }
 .join-as { display: flex; align-items: center; justify-content: center; gap: .7rem; min-width: 0; } .join-as[hidden] { display: none; } .join-as b { font-weight: 720; } .join-as .link { min-height: 44px; color: var(--text); }
 .join-help { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; } .join-help:empty { display: none; } .join-help .btn { flex: 1; }
 .join.closed :is(.row-of, .hung) { filter: grayscale(1) brightness(.5); }
 /* A party that hasn't started: its day stands where the cover would. */
-.join .dated .hung { opacity: .3; } .join .date-sign { position: absolute; z-index: 1; left: 50%; top: calc(20px + var(--safe-t)); width: auto; height: auto; transform: translateX(-50%); background: none; font-size: min(1.5rem, 9cqh); } .join .date-sign[hidden] { display: none; } .join .date-sign b { font-size: min(8rem, 34cqh); }
-@media (max-height: 620px) { .join-body { gap: .7rem; } .join .hall { min-height: 170px; } .join-text { padding-top: 0; } .join-form .btn.big, .join .name-first input { min-height: 54px !important; } }
+.join .dated .hung { visibility: hidden; } .join .date-sign { position: absolute; z-index: 1; left: 50%; top: calc(20px + var(--safe-t)); width: auto; height: auto; transform: translateX(-50%); background: none; font-size: min(1.5rem, 9cqh); } .join .date-sign[hidden] { display: none; } .join .date-sign b { font-size: min(8rem, 34cqh); }
+@media (max-height: 620px) { .join .dated .spare { display: none; } .join-body { gap: .7rem; } .join .hall { min-height: 170px; } .join-text { padding-top: 0; } .join-form .btn.big, .join .name-first input { min-height: 54px !important; } }
 @media (min-width: 900px) {
   .join-body { padding-bottom: max(3rem, 7dvh); } .join .hall { max-height: 560px; margin-top: auto; } .join .hung { -webkit-mask: linear-gradient(90deg, transparent, #000 16% 84%, transparent); mask: linear-gradient(90deg, transparent, #000 16% 84%, transparent); }
 }

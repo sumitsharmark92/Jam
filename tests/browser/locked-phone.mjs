@@ -240,8 +240,7 @@ try {
   await ride.until(() => window.__jam.S.roomCode && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5, 'music after one tap');
   await other.show();
   await ride.until(() => document.hidden, 'the phone being locked');
-  await talker.tap('#roomMenuBtn');
-  await talker.run(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Go on air').click());
+  await talker.more('Go on air');
   await talker.tap('dialog.confirm .primary');
   await ride.until(() => [...document.querySelectorAll('audio[data-speaker]')].some(a => !a.paused && a.currentTime > 0.3), 'the voice', 15000);
   await ride.until(() => window.__jam.audio.volume < 0.35, 'the music dipping', 5000);

@@ -224,7 +224,7 @@ try {
   await send(phone, 'player:seek', { position: 30 });
   await friend.run(() => window.__jam.go('room'));
   await wait(1500);
-  await friend.tap('#reacts [data-e="🔥"]');
+  await friend.react('🔥');
   await phone.until(() => document.querySelector('.pin'), 'the pin', 8000);
   check(true, 'a reaction stays on the line at its second');
   await send(phone, 'taste:add', { songs: real.slice(4, 8).map(ref) });
@@ -233,7 +233,7 @@ try {
   check(picks[0]?.fans.length === 2, 'group picks start with songs both like', picks.slice(0, 3).map(p => `${p.title}: ${p.fans.join(' and ')}`).join(' | '));
 
   // ---------- loud mode: two real devices' sound clocks, real MP3s ----------
-  const openLoud = async p => { await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Loud mode').click()); };
+  const openLoud = p => p.more('Loud mode');
   await openLoud(phone);
   await phone.until(() => !document.querySelector('#loudView').hidden, 'loud mode', 10000);
   await friend.until(() => window.__jam.S.room.loud, 'the news'); await openLoud(friend);
