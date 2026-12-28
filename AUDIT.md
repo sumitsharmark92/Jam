@@ -248,7 +248,7 @@ Each of these was first made to go wrong with 5.0.0, and then fixed. All but the
 | All server tests together | 265 of 265 |
 | **On the genuine Supabase** (its Postgres, sign-in, API and functions, running here in Docker): the database rules, accounts and dying servers once more, and a backup brought back into an empty project | 48 of 48, and Supabase's own check for open doors has nothing to warn about |
 | Account screens in Chrome: signing up, a forgotten password, history, reports, the admin's page, deleting an account, the web pages, and the check of the real site, tried here first | 83 of 83, on the genuine Supabase as well |
-| The whole app with everyone signed in | 273 of 273 |
+| The whole app with everyone signed in | 276 of 276 |
 | The whole app with just a name | 301 of 301 |
 | Music on a locked phone | 34 of 34 |
 | Nine screen sizes, 320 to 1440 pixels wide | 1217 of 1217 |
@@ -298,7 +298,7 @@ Earlier visits, with version 4, also found mistakes that no test at home had sho
 | Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
 | Whole app | 192 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
 | Whole app, server 0.24 s away | 192 | the same, as if the server were on another continent |
-| Screens | 1462 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, readable text, accessibility (axe) |
+| Screens | 1390 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, readable text, accessibility (axe) |
 
 GitHub repeats them on every push, except the one with the far server.
 
