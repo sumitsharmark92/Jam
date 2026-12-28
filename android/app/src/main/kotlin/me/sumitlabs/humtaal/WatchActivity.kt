@@ -29,7 +29,8 @@ import java.lang.ref.WeakReference
 /**
  * The room's YouTube video in a window of its own, opened from the room's menu (src/engine/background.js). Whoever goes to another
  * app takes it along as a small window in the corner. It's YouTube's own player, and it plays only while it's on the screen: with
- * the screen off it waits, and closing the small window ends it. It plays this one video and doesn't follow the room.
+ * the screen off it waits, and closing the small window ends it. It begins where the room is, and after a slow start it catches up
+ * once. From then on it plays this one video and doesn't follow the room.
  */
 class WatchActivity : Activity() {
     private var web: WebView? = null
@@ -132,14 +133,15 @@ class WatchActivity : Activity() {
         p{position:absolute;left:24px;right:24px;top:50%;margin:calc(28.125vw + 24px) 0 0;text-align:center}
         @media (orientation:landscape){p{display:none}}
         </style></head><body><div id="box"><div id="player"></div></div><p data-away="${getString(R.string.watch_away).htmlEncode()}">${getString(R.string.watch_text).htmlEncode()}</p><script>
-        var tapped=Date.now()-${video.ago},from=${video.at},player=null,ready=false,out=false,waits=false;
+        var tapped=Date.now()-${video.ago},from=${video.at},player=null,ready=false,out=false,waits=false,runs=false;
         function here(){return from+(Date.now()-tapped)/1000}
+        function catchUp(){runs=true;if(here()-player.getCurrentTime()>1.5&&here()<player.getDuration()-3)player.seekTo(here()+.3,true)}
         function start(){player.loadVideoById({videoId:'${video.id}',startSeconds:here()})}
         function oneRest(){out=true;if(!ready)return;waits=player.getPlayerState()!==2;player.pauseVideo()}
         function oneBack(){if(!out)return;out=false;if(ready&&waits){waits=false;player.seekTo(here(),true);player.playVideo()}}
         function onYouTubeIframeAPIReady(){player=new YT.Player('player',{width:'100%',height:'100%',
           playerVars:{playsinline:1,rel:0,fs:0,origin:'$HOME',widget_referrer:'$HOME'},
-          events:{onReady:function(){ready=true;out=out||document.hidden;start();if(out){waits=true;player.pauseVideo()}},onStateChange:function(e){if(e.data===0)document.title='$OVER'}}})}
+          events:{onReady:function(){ready=true;out=out||document.hidden;start();if(out){waits=true;player.pauseVideo()}},onStateChange:function(e){if(e.data===0)document.title='$OVER';if(e.data===1&&!runs)catchUp()}}})}
         </script><script src="${BuildConfig.PLAYER}" onerror="var p=document.querySelector('p');p.style.cssText='display:block;margin:0';p.textContent=p.dataset.away"></script></body></html>
     """.trimIndent()
 

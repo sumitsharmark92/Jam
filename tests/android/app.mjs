@@ -524,11 +524,14 @@ await part('The site inside the app', async () => {
   for (const pause of [0, 300, 2500]) { // from there into another app: at once, or after a look at the Home screen
     const how = pause > 1000 ? 'after a moment' : `after ${pause} ms`, first = !pause;
     await finger('#roomMenuBtn'); if (first) { await wait(900); await shot('the-menu-with-a-video'); }
+    if (first) await zoya.until(J(() => window.__yt.getCurrentTime() < 9), 'the video’s beginning', 30000); // (near its end the window has nothing to catch up with)
     await finger('#moreRows button', 'Keep this video if I switch appsIn a small window');
     const small = await openWindow();
     const apart = async () => { const [a, b] = await Promise.all([small.run(J(() => window.__yt.getCurrentTime())), zoya.run(J(() => window.__yt.getCurrentTime()))]), long = 25.4; return ((a - b + 1.5 * long) % long + long) % long - long / 2; }; // (the room begins it again and again)
     if (first) {
-      check(Math.abs(await apart()) < 3, 'the room’s menu opens the window, where the room is in the video', `${(await apart()).toFixed(1)} s from Zoya`);
+      let far = 99;
+      await until(async () => Math.abs(far = await apart()) < 2, { what: 'the window catching up', timeout: 10000 }).catch(() => {});
+      check(Math.abs(far) < 2, 'the room’s menu opens the window, where the room is in the video', `${far.toFixed(1)} s from Zoya`);
       check((await page.run(J(() => window.__jam.local.stopped))) === 'me', 'and the page itself is quiet');
     }
     await shell('input keyevent HOME'); await wait(pause); await stage(GREEN);

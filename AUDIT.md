@@ -1,8 +1,32 @@
 # What was tested
 
-Version 7.6.0, 28 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 8.0.0, 28 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 8.0.0: everybody is a bar of light, and an easier app
+
+The owner asked for a better and easier look, worked out from research. In a room the song's cover fills the top, every friend is a bar of light in front of it, every key has its word, and one bar at the bottom holds *Songs, Chat, Add song, People* and *More*.
+
+| What happens | Result |
+|---|---|
+| Somebody new opens OneMeet | a name is the only thing it asks for, and without one it says why no room starts |
+| A friend taps the link | sees the song's cover and the lights of the people in there; without music, only their lights |
+| The first song in a silent room | takes whoever tapped it into the room, to see it light up; *+* leaves them in the search |
+| The song plays | the bars dance in its tempo, on every phone the same step within 3 thousandths of a second; they stand still when it does |
+| Somebody writes, laughs, sends flames | it rises from their own bar, on every screen |
+| A friend asks to come in | the question stands above the keys, not on them, and a tap that was meant for something else isn't a yes |
+| A song in the search | says *Keeps playing with your phone locked* or *Needs the screen on* |
+| A video | nothing lies over it, not the friends, not their words |
+| Long titles, nine sizes from 320 to 1440 pixels wide | nothing cut off, nothing spills sideways, everything large enough for a finger, all text readable |
+| Movement switched off on the phone | the bars stand still, and the page doesn't move in secret either |
+| A weak phone opens a room's video in the small window 3 seconds late (Android app) | the window catches up with the room once, to within a tenth of a second |
+
+**A slow phone**, that is Chrome with the processor slowed down four times and six people in the room: 60 pictures a second with music, with flames, with the chat open. The next song's name is there after 0.09 seconds. The concert hall from before needed the graphics chip; the new room is ordinary page, and a test looks that it never asks for one.
+
+Found on the way and mended: a friend's question covered the play keys on phones; with accounts on, a visitor was asked for a name and an account at once; choosing a room colour ended in an error; for whoever has movement switched off, every new song started over 6,000 tiny changes, now a handful; songs without a cover could come out olive or brown.
+
+**Not tested:** real phones. How the new look feels under a thumb, in the sun, or on an iPhone, only people can say.
 
 ## New in 7.6.0: a room's video in a small window
 
@@ -326,13 +350,11 @@ Earlier visits, with version 4, also found mistakes that no test at home had sho
 
 | Test | Checks | Covers |
 |---|---|---|
-| Server | 132 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event |
-| Two server copies sharing Redis | 19 | twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told |
-| The watch over the real site | 2 | the owner hears once when something is wrong, in words, and once when all is well again |
+| Server | 267 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event, floods, a crash. Also two server copies sharing Redis: twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told. And the watch over the real site: the owner hears once when something is wrong, in words, and once when all is well again |
 | Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
-| Whole app | 192 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
-| Whole app, server 0.24 s away | 192 | the same, as if the server were on another continent |
-| Screens | 1390 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, readable text, accessibility (axe) |
+| Whole app | 319 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
+| Whole app, server 0.24 s away | 319 | the same, as if the server were on another continent |
+| Screens | 1528 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, readable text, accessibility (axe) |
 
 GitHub repeats them on every push, except the one with the far server.
 

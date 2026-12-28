@@ -1,7 +1,7 @@
-/* What you can throw at a song: a tray above the keys, one tap each. It stays open, so you can throw more than one. */
-.reacts { position: absolute; z-index: 12; left: 50%; bottom: calc(100% - 6px); width: min(100%, 460px); transform: translateX(-50%); display: grid; grid-template-columns: repeat(8, 1fr); padding: 6px; border-radius: 34px; background: #20253c; box-shadow: var(--pop); animation: tray-in .28s var(--ease); } .reacts[hidden] { display: none; }
+/* What you can throw at a song: a tray above the keys, one tap each. It stays open, so you can throw more than one. Its shadow falls upwards, not on the keys. */
+.reacts { position: absolute; z-index: 12; left: 50%; bottom: calc(100% + 5px); width: min(100%, 460px); transform: translateX(-50%); display: grid; grid-template-columns: repeat(8, 1fr); padding: 6px; border-radius: 34px; background: #20253c; box-shadow: 0 -14px 26px -6px rgb(0 0 0 / .5); animation: tray-in .28s var(--ease); } .reacts[hidden] { display: none; }
 @keyframes tray-in { from { opacity: 0; transform: translate(-50%, 14px) scale(.96); } }
-.reacts button { position: relative; min-width: 0; height: 52px; display: grid; place-items: center; border-radius: 26px; font-size: clamp(1.4rem, 7vw, 1.75rem); line-height: 1; transition: transform .4s var(--ease), background .2s; }
+.reacts button { position: relative; min-width: 0; height: 48px; display: grid; place-items: center; border-radius: 26px; font-size: clamp(1.4rem, 7vw, 1.75rem); line-height: 1; transition: transform .4s var(--ease), background .2s; }
 .reacts button:active { transform: scale(1.35); transition-duration: .05s; }
 .reacts button span { position: absolute; right: -1px; top: -1px; min-width: 18px; padding: 0 .28rem; text-align: center; border-radius: 9px; background: #fff; font-size: .72rem; line-height: 18px; font-weight: 750; color: var(--ink); } .reacts button span:empty { display: none; }
 @media (hover: hover) { .reacts button:hover { background: rgb(255 255 255 / .14); } }

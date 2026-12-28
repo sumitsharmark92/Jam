@@ -133,7 +133,7 @@ if (!accounts) await section('Just a name', async () => {
   await b.type('#nameInput', 'Sumit');
   await b.type('#codeInput', await code(a));
   await b.tap('#codeBtn');
-  await b.until(J(() => !!window.__jam.S.roomCode || document.querySelector('#joinDialog').open), 'the way in');
+  await b.until(J(() => !!window.__jam?.S.roomCode || document.querySelector('#joinDialog')?.open), 'the way in');
   if (!(await code(b))) { await b.tap('#joinGo'); await b.until(J(() => !!window.__jam.S.roomCode), 'the room'); }
   await a.until(J(() => window.__jam.S.room.users.length === 2), 'both');
   const both = await a.run(J(() => window.__jam.S.room.users.map(u => ({ name: u.name, pid: u.pid, role: u.role }))));
@@ -250,7 +250,7 @@ await section('A friend’s invite', async () => {
 
   // On an Android phone every one of them is there, and Instagram opens itself with the link copied.
   const phone = await join('', { phone: true, url: `${BASE}/r/${c}` });
-  await phone.until(J(() => document.querySelector('#joinDialog').open && document.querySelector('#joinLine').textContent.includes('You can play, pause and change songs')), 'the invite page');
+  await phone.until(J(() => document.querySelector('#joinDialog')?.open && document.querySelector('#joinLine').textContent.includes('You can play, pause and change songs')), 'the invite page');
   if (!accounts) await phone.type('#joinNameInput', 'whoever 7');
   await phone.tap('#joinGo');
   await playing(phone);
@@ -371,8 +371,11 @@ await section('The cover and everybody’s light', async () => {
   check((await Promise.all([phone, laptop].map(p => p.run(J(() => window.__gl))))).join() === '0,0', 'and no graphics chip was asked for anything');
   // Somebody whose phone is set to less motion.
   await phone.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await phone.run(J(() => { window.__little = 0; document.addEventListener('transitionrun', () => window.__little++, true); }));
   await add(host, song(4), 'now'); await playing(phone); await wait(1200);
   check((await steps(phone)).length === 0 && (await steps(laptop)).length === 3, 'whoever asked for less motion sees still bars');
+  const little = await phone.run(J(() => window.__little));
+  check(little < 200, 'and there a new song starts no tiny movements in every corner of the page', `${little}`);
 });
 
 await section('Chat', async () => {
@@ -613,7 +616,7 @@ if (!accounts) await section('A name that stays, and everything that’s saved',
   await host.tap('#startBtn');
   await host.until(J(() => !!window.__jam.S.roomCode), 'the room');
   await p.open(`${BASE}/?room=${await code(host)}`);
-  await p.until(J(() => document.querySelector('#joinDialog').open), 'the invite');
+  await p.until(J(() => document.querySelector('#joinDialog')?.open), 'the invite');
   check(await p.run(J(() => document.querySelector('#joinNameField').hidden && document.querySelector('#joinAs').innerText.includes('Sumit'))), 'an invite doesn’t ask either, and says who goes in');
   await p.tap('#joinRename');
   await p.type('#joinNameInput', 'Sumit S');
@@ -1434,14 +1437,14 @@ await section('The first song of a room', async () => {
   const { host: p, code: c } = await room([], { hostPhone: true, songs: [] });
   // Whoever is invited before there's music sees who's there, in their own light: no made-up cover, no large letters.
   const friend = await join('Kabir', { phone: true, url: `${BASE}/r/${c}` }), door = J(() => ({ cover: document.querySelectorAll('#joinCover .pic').length, light: document.querySelectorAll('#joinLight .wash').length, lit: document.querySelectorAll('#joinBars .seat:not(.me):not(.dim)').length, says: document.querySelector('#joinLine').textContent }));
-  await friend.until(J(() => document.querySelector('#joinLine').textContent.startsWith('No music yet.')), 'the invite'); await wait(400);
+  await friend.until(J(() => document.querySelector('#joinLine')?.textContent.startsWith('No music yet.')), 'the invite'); await wait(400);
   const quiet = await friend.run(door);
   check(quiet.cover === 0 && quiet.light === 1 && quiet.lit === 1, 'the invite to a silent room shows who’s there, in their own light', JSON.stringify(quiet));
   const press = (title, which) => p.run(J((t, w) => { const li = [...document.querySelectorAll('#searchResults .song')].find(x => x.querySelector('b')?.textContent === t); document.querySelectorAll('.pressme').forEach(x => x.classList.remove('pressme')); li.querySelector(w).classList.add('pressme'); }), title, which).then(() => p.tap('.pressme'));
   await p.tap('#addBtn'); await p.type('#searchInput', 'marigold'); await p.until(() => [...document.querySelectorAll('#searchResults .song')].some(x => x.querySelector('b')?.textContent === 'Marigold'), 'the song');
   await press('Marigold', '.hit'); await playing(p);
   check(await p.run(J(() => document.body.dataset.view === 'room' && document.querySelector('#nowTitle').textContent === 'Marigold')), 'whoever ends the silence is taken to the room, to see it light up');
-  await friend.open(`${BASE}/r/${c}`); await friend.until(J(() => document.querySelector('#joinLine').textContent.startsWith('Playing Marigold')), 'the invite again'); await friend.until(J(() => document.querySelector('#joinCover .pic')), 'the cover');
+  await friend.open(`${BASE}/r/${c}`); await friend.until(J(() => document.querySelector('#joinLine')?.textContent.startsWith('Playing Marigold')), 'the invite again'); await friend.until(J(() => document.querySelector('#joinCover .pic')), 'the cover');
   check((await friend.run(door)).cover === 1, 'and with music, the song’s cover');
   await p.tap('#addBtn'); await p.type('#searchInput', 'neon'); await p.until(() => [...document.querySelectorAll('#searchResults .song')].some(x => x.querySelector('b')?.textContent === 'Neon Autorickshaw'), 'the next song');
   await press('Neon Autorickshaw', '.acts .icon'); await p.until(J(() => window.__jam.S.room.queue.length === 1), 'the song in the line'); await wait(500);

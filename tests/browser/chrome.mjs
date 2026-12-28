@@ -93,7 +93,8 @@ export async function connect(wsUrl) {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     },
-    until: (fn, what, timeout = 10000) => until(() => page.run(fn), { what, timeout }),
+    /** Waits until something is so. A page that's just changing into another one can't answer: that's a "not yet". */
+    until: (fn, what, timeout = 10000) => until(() => page.run(fn).catch(e => { if (/target navigated|context was destroyed|Cannot find context/.test(e.message)) return false; throw e; }), { what, timeout }),
     /** Chrome drops every touch and letter until it has painted the page for the first time. Nobody touches what they can't see yet, either. */
     painted: () => page.until(() => performance.getEntriesByName('first-contentful-paint').length > 0, 'the first picture of the page', 15000),
     /** A real tap: it counts as a person touching the page. */
