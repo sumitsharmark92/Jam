@@ -435,11 +435,13 @@ await part('The site inside the app', async () => {
   /** A finger on something in the page: the first thing that matches, or the one with these words. */
   let web = null; // where on the screen the page is
   const finger = async (selector, words = '') => {
-    const spot = J((s, w) => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && (!w || x.textContent.trim() === w)); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; });
-    await until(() => page.run(spot, selector, words), { what: `${words || selector} on the page`, timeout: 15000 });
-    await wait(1200); // it may still be sliding in
+    const spot = J((s, w) => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && (!w || x.textContent.trim() === w)); if (!e) return null; e.scrollIntoView({ block: 'nearest' });
+      for (let p = e; p; p = p.parentElement) if (p.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)) return null; // still sliding in: half a row lower at first
+      const r = e.getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; });
+    const place = () => until(() => page.run(spot, selector, words), { what: `${words || selector} on the page, standing still`, timeout: 25000 });
+    await place(); await wait(1200); // something else may come and push it away
     web ||= (await look()).find(n => n.kind === 'android.webkit.WebView').box; // (once is enough: while music plays, some phones take a minute to say)
-    const at = await page.run(spot, selector, words);
+    const at = await place();
     await tapAt(web[0] + at[0], web[1] + at[1]);
   };
   await page.run(J(() => { localStorage.setItem('jam:name', 'Priya'); window.__jam.S.myName = 'Priya'; }));
