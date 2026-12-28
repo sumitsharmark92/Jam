@@ -349,13 +349,14 @@ const inWindow = w => w.run(J(() => ({ id: window.__yt.id, state: window.__yt.ge
 const isSmall = async w => { const x = await inWindow(w); return x.part < 0.75 && x.shape > 1.5 && x.state === 1 && !x.hidden && x; };
 /** What Android did with the window, when it isn't as it should be. */
 const why = async w => {
+  console.log(await lately());
   console.log(`     the window: ${JSON.stringify(await Promise.race([inWindow(w).catch(e => e.message), wait(4000).then(() => 'doesn’t answer')]))}`);
   console.log((await adb('logcat', '-d', '-b', 'events', '-v', 'time', '-t', '600').catch(() => '')).split('\n').filter(l => /WatchActivity|StageActivity|HomeActivity/.test(l)).slice(-30).map(l => `     ${l.slice(6, 230)}`).join('\n'));
   console.log((await shell('dumpsys activity activities')).split('\n').filter(l => /WatchActivity|mode=pinned|state=|mVisible/i.test(l)).slice(0, 30).map(l => `     ${l.trim().slice(0, 220)}`).join('\n'));
 };
 const closed = what => until(async () => !(await windows()).length, { what, timeout: 15000 });
 /** Can this phone show pages inside an app? The one with Android 8 comes without that. */
-const pages = /webview/i.test(await shell('pm list packages'));
+const pages = !/No WebView|Current WebView package[^\n]*null/i.test(await shell('dumpsys webviewupdate'));
 await part('A video in a small window', async () => {
   if (!pages) {
     await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=FAKEVIDEO00&t=5'"); await wait(3000);
@@ -511,21 +512,27 @@ await part('The site inside the app', async () => {
   await icon();
   await page.until(J(() => !document.hidden && window.__jam.deck() === 'youtube'), 'the video in the room again', 20000).catch(() => {});
   await page.run(J(() => window.__jam.go('room')));
-  await finger('#roomMenuBtn'); await wait(900); await shot('the-menu-with-a-video');
-  await finger('.menu button', 'Keep this video if I switch apps');
-  const small = await openWindow();
-  const apart = async () => { const [a, b] = await Promise.all([small.run(J(() => window.__yt.getCurrentTime())), zoya.run(J(() => window.__yt.getCurrentTime()))]); return a - b; };
-  check(Math.abs(await apart()) < 3, 'the room’s menu opens the window, where the room is in the video', `${(await apart()).toFixed(1)} s from Zoya`);
-  check((await page.run(J(() => window.__jam.local.stopped))) === 'me', 'and the page itself is quiet');
-  await shell('input keyevent HOME'); await stage(GREEN);
-  if (!check(await until(() => isSmall(small), { what: 'the small window', timeout: 15000 }).catch(() => false), 'another app: the video comes along')) await why(small);
-  await shot('the-rooms-video-over-another-app');
-  await icon(); await page.until(J(() => !document.hidden), 'the page', 15000); await wait(1500);
-  await shot('back-with-the-small-window');
-  await finger('#noticeActions button');
-  await closed('the window going'); small.close();
-  check(await page.run(J(() => !window.__jam.local.stopped)), '“Join back in” closes the window, and she’s back with the room');
-  await wait(1500); await shot('back-in-the-room');
+  for (const pause of [0, 300, 2500]) { // from there into another app: at once, or after a look at the Home screen
+    const how = pause > 1000 ? 'after a moment' : `after ${pause} ms`, first = !pause;
+    await finger('#roomMenuBtn'); if (first) { await wait(900); await shot('the-menu-with-a-video'); }
+    await finger('.menu button', 'Keep this video if I switch apps');
+    const small = await openWindow();
+    const apart = async () => { const [a, b] = await Promise.all([small.run(J(() => window.__yt.getCurrentTime())), zoya.run(J(() => window.__yt.getCurrentTime()))]), long = 25.4; return ((a - b + 1.5 * long) % long + long) % long - long / 2; }; // (the room begins it again and again)
+    if (first) {
+      check(Math.abs(await apart()) < 3, 'the room’s menu opens the window, where the room is in the video', `${(await apart()).toFixed(1)} s from Zoya`);
+      check((await page.run(J(() => window.__jam.local.stopped))) === 'me', 'and the page itself is quiet');
+    }
+    await shell('input keyevent HOME'); await wait(pause); await stage(GREEN);
+    if (!check(await until(() => isSmall(small), { what: 'the small window', timeout: 15000 }).catch(() => false), `Home, and another app ${how}: the video comes along`)) await why(small);
+    await wait(800); await shot(`the-rooms-video-${pause}`);
+    await icon(); await page.until(J(() => !document.hidden), 'the page', 15000); await wait(1500);
+    if (first) await shot('back-with-the-small-window');
+    await finger('#noticeActions button');
+    await closed('the window going'); small.close();
+    check(await page.run(J(() => !window.__jam.local.stopped)), '“Join back in” closes the window, and she’s back with the room');
+    await wait(1500);
+  }
+  await shot('back-in-the-room');
   await zoya.run(J(() => window.__jam.socket.emitWithAck('room:settings', { repeat: 'off' })));
   await zoya.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake6' }], mode: 'now' }))); await wait(500);
   await shell('input keyevent HOME'); await wait(1000);

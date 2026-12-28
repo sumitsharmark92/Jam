@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.util.Rational
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -34,6 +35,7 @@ import java.lang.ref.WeakReference
 class WatchActivity : Activity() {
     private var web: WebView? = null
     private var onScreen = false // large or small
+    private var inFront = false  // large
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -46,6 +48,7 @@ class WatchActivity : Activity() {
         if (web == null) { Toast.makeText(this, R.string.watch_cant, Toast.LENGTH_LONG).show(); return finish() }
         open = WeakReference(this)
         window.setBackgroundDrawable(Color.BLACK.toDrawable())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setTranslucent(false) // the page behind it can rest
         setContentView(FrameLayout(this).apply {
             addView(web)
             ViewCompat.setOnApplyWindowInsetsListener(this) { v, all ->
@@ -63,6 +66,8 @@ class WatchActivity : Activity() {
         show(video)
     }
     override fun onStart() { super.onStart(); onScreen = true; web?.onResume(); web?.evaluateJavascript("window.oneBack&&oneBack()", null) }
+    override fun onResume() { super.onResume(); inFront = true }
+    override fun onPause() { inFront = false; look(web?.width ?: 0, 3); super.onPause() }
     override fun onStop() {
         onScreen = false
         web?.evaluateJavascript("window.oneRest&&oneRest()", null)
@@ -86,9 +91,22 @@ class WatchActivity : Activity() {
         r.top = r.centerY() - tall / 2
         r.bottom = r.top + tall
     }
-    private fun shape() = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setSourceRectHint(place()).apply {
+    private fun shape(wide: Int = 16, tall: Int = 9) = PictureInPictureParams.Builder().setAspectRatio(Rational(wide, tall)).setSourceRectHint(place()).apply {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(true).setSeamlessResizeEnabled(false)
     }.build()
+    /**
+     * Android 14 can lose its way when the next app opens while the window is still getting small: the window is small then, but
+     * what's in it isn't, and a black corner is all there is to see. Asked for a slightly different shape, it does it again.
+     */
+    private fun look(before: Int, tries: Int) {
+        window.decorView.postDelayed({
+            if (tries > 0 && !inFront && onScreen && !isFinishing && canShrink() && web?.width == before) {
+                Log.i("OneMeet", "The window hasn't become small. Asking again")
+                runCatching { if (tries % 2 == 1) setPictureInPictureParams(shape(178, 100)) else setPictureInPictureParams(shape()) }
+                look(before, tries - 1)
+            }
+        }, 1200)
+    }
     /** Home, or another app. Newer versions of Android do this by themselves, but not always when somebody is quick. */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()

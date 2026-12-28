@@ -49,6 +49,7 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | Live |
 | Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |
 | Music while YouTube can't play | Other songs on this phone until you're back from another app | Live |
+| A video over other apps | In the Android app, the room's menu takes its YouTube video along in a small window | Built, not online yet (7.6.0) |
 | Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | Live |
 | The way to Spotify's app | A playlist or song opens in Spotify's own app, for yourself and outside the room. In a room, playing here comes first | Live |
 | YouTube only when asked | Playlists don't go to YouTube by themselves; a pasted link plays at once | Live |

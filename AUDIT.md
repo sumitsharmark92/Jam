@@ -1,8 +1,25 @@
 # What was tested
 
-Version 7.5.1, 28 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 7.6.0, 28 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 7.6.0: a room's video in a small window
+
+In the Android app, the room's menu has *Keep this video if I switch apps*. The owner asked for it. It opens the room's YouTube video in a window of the app, and that becomes a small one over other apps. Tried on virtual phones with Android 11, 14 and 16, with a stand-in for YouTube's player.
+
+| What happens | Result |
+|---|---|
+| *Keep this video if I switch apps* | the window opens where the room is in the video; the page is quiet on this phone only, and the room plays on |
+| Home, or straight into another app | the video comes along and plays on |
+| The screen goes off | it waits, and then goes on where it would be by now |
+| *Join back in*, in the room | the window closes, and the phone is back in step with everyone |
+| The video ends, or Back | the window closes |
+| A link with anything but a video | opens nothing |
+| A phone without Android System WebView | says so; before the fix, the app crashed there |
+| An older app, a browser, or a song that plays with the phone locked | the menu doesn't have it |
+
+**Not tested:** a real YouTube video in it. YouTube doesn't play for test computers, so only a real phone can show that. The window plays one video and doesn't follow the room when somebody skips or pauses.
 
 ## New in 7.5.1: a tap in a room stays in the room
 
@@ -365,7 +382,7 @@ Times leave out the internet between people. The free server is slower than this
 ## Known limits
 
 - Songs come from Audius, where artists upload their own music, so film songs are mostly covers and remixes. Uploads that look copied are left out, but some will slip through. Original Bollywood is on the radio stations and YouTube.
-- YouTube stops when the phone locks. That's YouTube's rule, and OneMeet follows it.
+- YouTube stops when the phone locks. That's YouTube's rule, and OneMeet follows it. In other apps, a video can come along in a small window (Android app).
 - Netflix, Prime Video, Hotstar, Spotify and Apple Music don't let other apps play their films and songs. OneMeet doesn't try to get around that.
 - When a phone is so busy that its sound stumbles, loud mode notices after about 4 seconds and catches up slowly, so that nobody hears it happen. For up to 9 seconds that phone can be a fiftieth of a second off.
 - The last third of a second of each song is left out on purpose: if a song reached its very end, some phones would put the page to sleep.

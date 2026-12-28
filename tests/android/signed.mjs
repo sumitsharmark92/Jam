@@ -31,5 +31,17 @@ for (const time of ['first', 'second']) {
   if (await bar()) { failed++; console.log(`  FAIL ${time} start: an address bar`); } else console.log(`  ok   ${time} start: full screen, no address bar`);
   await shell(`am force-stop ${APP}; am force-stop com.android.chrome`); await wait(1500);
 }
+// The window for a room's video, with YouTube's real player (the video is the one from YouTube's own manual). YouTube may not play for a
+// test computer; then the pictures show what it says instead.
+await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?v=M7lc1UVf-VE&t=5'");
+await wait(20000); await shot('youtube-large');
+console.log(`  the window says: ${(await look()).map(n => n.text).filter(Boolean).join(' | ').slice(0, 700)}`);
+const mean = async () => JSON.stringify((await shell('dumpsys media_session')).split('\n').filter(l => /state=PlaybackState|package=me/.test(l)).map(l => l.trim().slice(0, 160)));
+console.log(`  media: ${await mean()}; sound: ${(await shell('dumpsys audio')).split('\n').filter(l => /AudioPlaybackConfiguration.*state:started/.test(l)).length} playing`);
+await shell('input keyevent HOME'); await wait(6000); await shot('youtube-small');
+await wait(8000); await shot('youtube-small-later');
+console.log(`  small: sound: ${(await shell('dumpsys audio')).split('\n').filter(l => /AudioPlaybackConfiguration.*state:started/.test(l)).length} playing`);
+const broke = (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------'));
+if (broke.length) { failed++; console.log(`  FAIL something crashed: ${broke.slice(0, 12).join(' | ').slice(0, 900)}`); } else console.log('  ok   nothing crashed');
 console.log((await adb('logcat', '-d')).split('\n').filter(l => /TWA|TrustedWeb|OriginVerif|AssetLink|digital.?asset|verif.*sumit/i.test(l)).slice(0, 25).join('\n').slice(0, 4000));
 process.exit(failed ? 1 : 0);
