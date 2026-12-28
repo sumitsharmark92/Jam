@@ -272,8 +272,10 @@ dialog::backdrop { background: rgb(0 0 0 / .66); animation: fade .25s; }
 
 kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 .4rem; border-radius: 8px; background: var(--surface-3); font: 650 var(--fs-xs) var(--font); }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
-.calm *, .calm *::before, .calm *::after, .calm { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+/* Without movement, on the phone's own wish or in the app's settings. Transitions are really off, not just short: a short one
+   still starts for every property of every element, thousands with each new song, on the phones that have the least to spare. */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; } }
+.calm *, .calm *::before, .calm *::after, .calm { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 
 /* The app didn't start: no script is left to say so, so this appears by itself. */
 .stuck { position: fixed; z-index: 999; inset: auto 16px calc(24px + env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; padding: 16px 20px; border-radius: 16px; background: #fff; color: #000; text-align: center; visibility: hidden; animation: stuck 1ms 12s forwards !important; }

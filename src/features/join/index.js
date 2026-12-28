@@ -8,8 +8,8 @@ import { S } from '../../core/state.js';
 import { ask, canSleep, introduce, socket } from '../../core/socket.js';
 import { tint } from '../../ui/art.js';
 import { bars } from '../../ui/bars.js';
-import { FACES, lookOf } from '../../ui/faces.js';
-import { copyOf, hanger } from '../../ui/glow.js';
+import { FACES, colourOf, lookOf } from '../../ui/faces.js';
+import { copyOf, hanger, lampLight } from '../../ui/glow.js';
 import { effect } from '../scene/index.js';
 import { clientId, session as tabSession } from '../../utils/storage.js';
 import { setMe } from '../me/index.js';
@@ -23,8 +23,9 @@ import { go } from '../../core/views.js';
 
 const dialog = dialogSetup($('#joinDialog'));
 // ---------- a look inside ----------
-const place = hanger($('#joinCover')), row = bars($('#joinBars'), { widest: () => 88, share: () => 0.56, side: 6, spare: () => 5, most: () => 5 });
+const place = hanger($('#joinCover')), row = bars($('#joinBars'), { widest: () => 88, share: () => (bare ? 0.86 : 0.56), side: 6, spare: () => 5, most: () => 5 });
 let inside = []; // the colours of up to four people in there
+let bare = false; // nothing plays in there: the bars have the whole place, and the light is theirs
 /** Your glass is empty until there's a name. Then it lights up, and a tap on it changes your colour. */
 function drawMe() {
   const name = $('#joinNameField').hidden ? S.profile?.name || S.myName || '' : $('#joinNameInput').value.trim(), was = $('.seat.me', dialog)?.classList.contains('dim');
@@ -43,9 +44,9 @@ function askName(yes) {
   setText($('#joinAsName'), S.myName);
 }
 $('#joinRename').onclick = () => { askName(true); $('#joinNameInput').value = S.myName; $('#joinNameInput').focus(); $('#joinNameInput').select(); drawMe(); };
-/** The song's cover, and its light behind everything. */
+/** The song's cover, and its light behind everything. Without a song it's the light of the people in there. */
 async function hang(what) {
-  const g = await place.show(what);
+  const shown = await place.show(what), g = what ? shown : lampLight(inside.map(face => colourOf({ face })));
   if (!g) return;
   const wash = el('div', 'wash on', copyOf(g.wash));
   wash.style.setProperty('--deep', Math.max(0.6, g.deep).toFixed(2));
@@ -89,8 +90,7 @@ async function openInvite(c) {
   setText($('#joinHost'), `Room ${c}`);
   setText($('#joinName'), 'You’re invited');
   setText($('#joinLine'), ' ');
-  hang({ title: c, author: c });
-  inside = []; drawMe();
+  inside = []; bare = false; hang(null); drawMe();
   if (!dialog.open) dialog.showModal();
   row.move({ bpm: 84, at: performance.now() / 1000, going: true });
   if (!S.myName && !S.profile && !accountsOn()) $('#joinNameInput').focus({ preventScroll: true }); else $('#joinGo').focus({ preventScroll: true });
@@ -98,8 +98,9 @@ async function openInvite(c) {
     if (code !== c || !dialog.open) return;
     if (err || !r?.ok) return; // the button still works; this was only a preview
     if (!r.exists) return problem('not_found');
-    hang(r.now ? { ...r.now, artBig: '' } : { title: r.name, author: r.name });
     inside = r.lights?.length ? r.lights : FACES.slice(0, Math.min(4, r.people)); // an older server only knows how many
+    bare = !r.now && !r.plan;
+    hang(r.now ? { ...r.now, artBig: '' } : null);
     drawMe();
     tint(r.now || { title: r.name }, r.theme);
     setText($('#joinName'), r.name);

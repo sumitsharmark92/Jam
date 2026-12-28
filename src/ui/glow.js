@@ -4,7 +4,7 @@
 import './glow.css';
 import { el } from './dom.js';
 import { calm } from './effects.js';
-import { hueOf } from './faces.js';
+import { besideHue, hueOf } from './faces.js';
 import { fromHue } from './light.js';
 import { loadPicture } from '../utils/pictures.js';
 
@@ -31,13 +31,14 @@ function look(wash) {
   const all = mean(d.length), sky = mean(wash.width * 4 * 5), veil = Math.min(0.82, 0.5 + light(sky) * 0.4);
   return { deep: Math.min(0.86, (all[0] > all[1] && all[0] > all[2] * 1.25 ? 0.84 : 0.42) + Math.max(0, light(all) - 0.45) * 0.7), veil, top: `rgb(${sky.map(v => Math.round(v * (1 - veil))).join(' ')})` };
 }
-const lit = picture => { const wash = soften(picture, 24, 48, 4); return { picture, edge: soften(picture, 96, 108, 5), wash, ...look(wash) }; };
+const lit = (picture, from = picture) => { const wash = soften(from, 24, 48, 4); return { picture, edge: soften(from, 96, 108, 5), wash, ...look(wash) }; };
 
-/** A song without a picture: its first letters, large, in a light of its own. */
-export const letters = item => sheet(720, 720, (x, w) => {
+/** A song without a picture: its first letters, large, in a light of its own. `bare`: only the light. */
+export const letters = (item, bare = false) => sheet(720, 720, (x, w) => {
   const h = hueOf(item?.author || item?.title || ''), lamp = (cx, cy, r, c) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, c); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.fillRect(0, 0, w, w); };
   x.fillStyle = fromHue(0.3, 0.12, h); x.fillRect(0, 0, w, w);
-  lamp(w * 0.1, 0, w * 0.95, fromHue(0.68, 0.19, h)); lamp(w, w * 0.75, w * 0.8, fromHue(0.56, 0.2, h + 60)); lamp(w * 0.85, 0, w * 0.5, fromHue(0.5, 0.17, h - 40));
+  lamp(w * 0.1, 0, w * 0.95, fromHue(0.68, 0.19, h)); lamp(w, w * 0.75, w * 0.8, fromHue(0.56, 0.2, besideHue(h, 60))); lamp(w * 0.85, 0, w * 0.5, fromHue(0.5, 0.17, besideHue(h, 95)));
+  if (bare) return;
   const first = String(item?.title || '♪').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map(t => t[0] || '').join('').toUpperCase() || '♪';
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
   try { x.fontStretch = 'expanded'; x.letterSpacing = '-14px'; } catch { /* older browsers: the normal width */ }
@@ -63,7 +64,7 @@ async function make(item) {
     try { return lit(await load(src, share)); } catch { /* not this way, or not this picture */ }
   }
   await document.fonts?.load('800 40px Archivo').catch(() => {});
-  return { ...lit(letters(item)), missing: !!(item.artBig || item.art) };
+  return { ...lit(letters(item), letters(item, true)), missing: !!(item.artBig || item.art) }; // blurred letters would look like a fault
 }
 /** Another copy, for a second place on the page. */
 export function copyOf(node) {

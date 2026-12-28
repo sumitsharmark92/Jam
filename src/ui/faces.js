@@ -9,7 +9,10 @@ const LOOKS = [
   ['#a05cff', '#c9a6ff', 'big curls'], ['#3d74ff', '#97b5ff', 'a bob and glasses'], ['#fff0dc', '#ffffff', 'headphones'], ['#1fcbff', '#86e2ff', 'a bun'],
 ];
 export const faceName = f => `${['Pink', 'Green', 'Red', 'Orange', 'Violet', 'Blue', 'White', 'Light blue'][FACES.indexOf(f)] || ''}, ${LOOKS[FACES.indexOf(f)]?.[2] || ''}`;
-export const hueOf = str => { let h = 7; for (const c of String(str)) h = (h * 31 + c.codePointAt(0)) % 3600; return h % 360; };
+/** A colour for a name, as a place on the colour wheel: always the same one. From mint over blue and violet to pink and red; olive and brown look like a fault. */
+export const hueOf = str => { let h = 7; for (const c of String(str)) h = (h * 31 + c.codePointAt(0)) % 3600; return Math.round(150 + (h % 360) * 0.65) % 360; };
+/** A second colour that goes with it, on the side where the fine ones are. */
+export const besideHue = (h, by = 45) => (h > 315 || h < 40 ? h - by : h + by);
 export const colourOf = u => LOOKS[lookOf(u)][0];
 
 /** A small round picture of somebody: their photo, or their figure. */

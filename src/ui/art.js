@@ -1,6 +1,6 @@
 // Covers, and the colour a cover gives to the app.
 import { el } from './dom.js';
-import { hueOf } from './faces.js';
+import { besideHue, hueOf } from './faces.js';
 import { loadPicture } from '../utils/pictures.js';
 import { fromHue, lamps, lightOf } from './light.js';
 
@@ -30,7 +30,7 @@ export function paintCover(c, item, { big = false, small = false, lazy = true } 
 
 // ---------- colour ----------
 const known = new Map(); // picture address -> { h, c, a, b }: its hue and strength, and the two lights it throws
-const byHue = (h, c, next = 45) => ({ h, c, a: fromHue(0.72, 0.17, h), b: fromHue(0.7, 0.17, h + next) });
+const byHue = (h, c, next = besideHue(h) - h) => ({ h, c, a: fromHue(0.72, 0.17, h), b: fromHue(0.7, 0.17, h + next) });
 const THEMES = { marigold: byHue(78, 0.14, -32), rose: byHue(5, 0.15, -40), ocean: byHue(228, 0.12, -40), forest: byHue(155, 0.13, 40) };
 const HOUSE = { h: 262, c: 0.13, a: '#6f8dff', b: '#c25cff' }; // when nothing plays
 /** The two lights of a room's own colour, or null for 'auto'. */

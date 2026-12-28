@@ -1431,11 +1431,18 @@ await section('Room settings', async () => {
 });
 
 await section('The first song of a room', async () => {
-  const { host: p } = await room([], { hostPhone: true, songs: [] });
+  const { host: p, code: c } = await room([], { hostPhone: true, songs: [] });
+  // Whoever is invited before there's music sees who's there, in their own light: no made-up cover, no large letters.
+  const friend = await join('Kabir', { phone: true, url: `${BASE}/r/${c}` }), door = J(() => ({ cover: document.querySelectorAll('#joinCover .pic').length, light: document.querySelectorAll('#joinLight .wash').length, lit: document.querySelectorAll('#joinBars .seat:not(.me):not(.dim)').length, says: document.querySelector('#joinLine').textContent }));
+  await friend.until(J(() => document.querySelector('#joinLine').textContent.startsWith('No music yet.')), 'the invite'); await wait(400);
+  const quiet = await friend.run(door);
+  check(quiet.cover === 0 && quiet.light === 1 && quiet.lit === 1, 'the invite to a silent room shows who’s there, in their own light', JSON.stringify(quiet));
   const press = (title, which) => p.run(J((t, w) => { const li = [...document.querySelectorAll('#searchResults .song')].find(x => x.querySelector('b')?.textContent === t); document.querySelectorAll('.pressme').forEach(x => x.classList.remove('pressme')); li.querySelector(w).classList.add('pressme'); }), title, which).then(() => p.tap('.pressme'));
   await p.tap('#addBtn'); await p.type('#searchInput', 'marigold'); await p.until(() => [...document.querySelectorAll('#searchResults .song')].some(x => x.querySelector('b')?.textContent === 'Marigold'), 'the song');
   await press('Marigold', '.hit'); await playing(p);
   check(await p.run(J(() => document.body.dataset.view === 'room' && document.querySelector('#nowTitle').textContent === 'Marigold')), 'whoever ends the silence is taken to the room, to see it light up');
+  await friend.open(`${BASE}/r/${c}`); await friend.until(J(() => document.querySelector('#joinLine').textContent.startsWith('Playing Marigold')), 'the invite again'); await friend.until(J(() => document.querySelector('#joinCover .pic')), 'the cover');
+  check((await friend.run(door)).cover === 1, 'and with music, the song’s cover');
   await p.tap('#addBtn'); await p.type('#searchInput', 'neon'); await p.until(() => [...document.querySelectorAll('#searchResults .song')].some(x => x.querySelector('b')?.textContent === 'Neon Autorickshaw'), 'the next song');
   await press('Neon Autorickshaw', '.acts .icon'); await p.until(J(() => window.__jam.S.room.queue.length === 1), 'the song in the line'); await wait(500);
   check(await p.run(J(() => document.body.dataset.view === 'search')), 'adding with + leaves you in the search, for the next one');

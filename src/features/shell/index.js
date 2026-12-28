@@ -101,7 +101,7 @@ $('#navStart').onclick = () => emit('start:open');
 function drawMini() {
   if (!S.room) return;
   const m = nowPlaying();
-  paintCover($('#miniCover'), m || { title: S.room.name });
+  paintCover($('#miniCover'), m || { title: S.room.name, art: '/icons/icon-192.png' });
   setText($('#miniTitle'), m ? m.title : S.room.name);
   setText($('#miniBy'), needsTap() ? 'Tap play to listen' : local.stopped ? 'Paused for you' : !m && waiting() ? `Starts ${until(S.room.plan.at - serverNow())}` : !m ? 'Pick a song to start' : !isPlaying() ? 'Paused' : m.author || S.room.name);
   const playing = isPlaying() && !local.stopped && !needsTap();

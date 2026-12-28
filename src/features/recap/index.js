@@ -45,11 +45,11 @@ async function draw(r) {
   try { await document.fonts.load('800 120px Archivo'); } catch { /* system font */ }
   const who = [...new Map((S.room?.users || []).map(u => [u.pid, u])).values()].sort((a, b) => (b.pid === S.myPid) - (a.pid === S.myPid)).slice(0, 7), n = who.length;
   const [own, mark, ...lights] = await Promise.all([picture(r.topSong && ([S.room.media, ...(S.room.history || []), ...S.room.queue].find(m => m?.title === r.topSong.title)?.artBig || r.topSong.art)), picture('/icons/mark.webp'), ...who.map(u => picture(`/stage/bar-${lookOf(u) + 1}.webp`))]);
-  const art = own || letters(r.topSong || { title: r.room }), aw = art.naturalWidth || art.width, ah = art.naturalHeight || art.height, k = W / Math.min(aw, ah);
+  const top = r.topSong || { title: r.room }, art = own || letters(top), aw = art.naturalWidth || art.width, ah = art.naturalHeight || art.height, k = W / Math.min(aw, ah);
   x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.imageSmoothingQuality = 'high';
   // The cover fills the top and melts into its own light, as it did in the room.
   x.fillStyle = '#080a16'; x.fillRect(0, 0, W, H);
-  x.globalAlpha = 0.66; x.drawImage(soften(art, 24, 48, 4), -W * 0.1, -H * 0.05, W * 1.2, H * 1.1); x.globalAlpha = 1;
+  x.globalAlpha = 0.66; x.drawImage(soften(own || letters(top, true), 24, 48, 4), -W * 0.1, -H * 0.05, W * 1.2, H * 1.1); x.globalAlpha = 1;
   const deep = x.createLinearGradient(0, 0, 0, H); deep.addColorStop(0, 'rgb(8 10 22 / .1)'); deep.addColorStop(0.62, 'rgb(8 10 22 / .74)'); deep.addColorStop(1, 'rgb(8 10 22 / .92)');
   x.fillStyle = deep; x.fillRect(0, 0, W, H);
   const cover = document.createElement('canvas'); cover.width = cover.height = W;

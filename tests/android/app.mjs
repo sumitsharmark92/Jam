@@ -438,7 +438,9 @@ await part('The site inside the app', async () => {
     const spot = J((s, w) => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && (!w || x.textContent.trim() === w)); if (!e) return null; e.scrollIntoView({ block: 'nearest' });
       for (let p = e; p; p = p.parentElement) if (p.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)) return null; // still sliding in: half a row lower at first
       const r = e.getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; });
-    const place = () => until(() => page.run(spot, selector, words), { what: `${words || selector} on the page, standing still`, timeout: 25000 });
+    // When it never stands still, the page says what moves there.
+    const unrest = J(s => { const e = document.querySelector(s), out = []; if (!e?.offsetParent) return `not on the page: ${document.body.className}`; for (let p = e; p; p = p.parentElement) for (const a of p.getAnimations()) out.push(`${p.tagName}#${p.id}.${p.className} ${a.transitionProperty || a.animationName || Object.keys(a.effect.getKeyframes()[0] || {})} ${a.playState}${a.pending ? ' waiting' : ''} ${Math.round(a.currentTime)}/${a.effect.getTiming().duration}`); return out.join(' | '); });
+    const place = () => until(() => page.run(spot, selector, words), { what: `${words || selector} on the page, standing still`, timeout: 25000 }).catch(async e => { throw new Error(`${e.message}: ${(await page.run(unrest, selector)).slice(0, 700)}`); });
     await place(); await wait(1200); // something else may come and push it away
     web ||= (await look()).find(n => n.kind === 'android.webkit.WebView').box; // (once is enough: while music plays, some phones take a minute to say)
     const at = await place();
@@ -534,8 +536,10 @@ await part('The site inside the app', async () => {
     await wait(800); await shot(`the-rooms-video-${pause}`);
     await icon(); await page.until(J(() => !document.hidden), 'the page', 15000); await wait(1500);
     if (first) await shot('back-with-the-small-window');
+    await page.run(J(() => { window.__taps = []; for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'click']) addEventListener(k, e => window.__taps.push(`${k} ${Math.round(e.clientX)},${Math.round(e.clientY)} ${e.target.id || e.target.className || e.target.tagName}`), true); }));
     await finger('#noticeActions button');
-    await closed('the window going'); small.close();
+    await closed('the window going').catch(async e => { throw new Error(`${e.message}: ${await page.run(J(() => JSON.stringify({ taps: window.__taps.slice(-6), stopped: window.__jam.local.stopped, window: sessionStorage.getItem('jam:window'), hidden: document.hidden, button: document.querySelector('#noticeActions button')?.getBoundingClientRect().toJSON(), page: [innerWidth, innerHeight, devicePixelRatio] }))).catch(x => x.message)} ${JSON.stringify(web)}`); });
+    small.close();
     check(await page.run(J(() => !window.__jam.local.stopped)), '“Join back in” closes the window, and she’s back with the room');
     await wait(1500);
   }
