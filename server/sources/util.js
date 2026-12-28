@@ -6,7 +6,7 @@ import { count, timing } from '../log.js';
 import { whoAsks } from '../visitors.js';
 
 export const APP = 'OneMeet';
-const UA = `${APP}/${config.version} (group listening web app)`;
+export const UA = `${APP}/${config.version} (group listening web app)`;
 const LARGEST = 5e6; // bytes in one answer. The longest list of songs is a tenth of that
 const STEPS = 4;     // how often a service may send us on to another address
 

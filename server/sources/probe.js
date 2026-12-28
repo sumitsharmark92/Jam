@@ -4,6 +4,7 @@
 import dns from 'node:dns';
 import https from 'node:https';
 import { BlockList, isIP } from 'node:net';
+import { UA } from './util.js';
 
 const closed = new BlockList(); // everything that isn't a public address: private networks, this machine, a host's own services, test and spare ranges
 for (const [ip, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24],
@@ -18,7 +19,7 @@ export function isPublic(ip) {
 }
 
 const STEPS = 6, PATIENCE = 8000;
-/** One step: { status, headers }. The connection goes to the very address that was checked, so a name that changes in between is no way round it. */
+/** One step: { status, headers }. It says who's asking: some stations turn away (401) whoever doesn't. The connection goes to the very address that was checked, so a name that changes in between is no way round it. */
 const step = (url, { get, mayGo }) => new Promise((ok, no) => {
   const { hostname, protocol } = new URL(url), literal = hostname.replace(/^\[|\]$/g, '');
   const secret = () => new Error('leads into a private network');
@@ -29,7 +30,7 @@ const step = (url, { get, mayGo }) => new Promise((ok, no) => {
     if (!list.every(a => mayGo(a.address))) return done(secret());
     if (options.all) done(null, list); else done(null, list[0].address, list[0].family);
   });
-  const req = get(url, { lookup, agent: false, headers: { origin: 'https://onemeet.example', range: 'bytes=0-1' }, signal: AbortSignal.timeout(PATIENCE) }, res => { ok({ status: res.statusCode, headers: res.headers }); res.destroy(); });
+  const req = get(url, { lookup, agent: false, headers: { origin: 'https://onemeet.example', range: 'bytes=0-1', accept: '*/*', 'user-agent': UA }, signal: AbortSignal.timeout(PATIENCE) }, res => { ok({ status: res.statusCode, headers: res.headers }); res.destroy(); });
   req.on('error', no);
 });
 /** Follows the address: { ok, loadsEarly, steps, ms }. (Tests knock on this machine, over http.) */

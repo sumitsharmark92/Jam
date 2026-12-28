@@ -60,18 +60,19 @@ test('an old answer now is better than a new one later', async () => {
   mock.timers.tick(26 * 3600 * 1000);
   await assert.rejects(get(), /down/, 'but not for days');
 });
-test('addresses inside a private network aren’t knocked at', async () => {
+test('addresses inside a private network aren’t knocked at', async t => {
   for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '224.0.0.1', '255.255.255.255', '::1', '::', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '64:ff9b::7f00:1', '2002:7f00:1::', 'nonsense']) assert.equal(isPublic(ip), false, ip);
   for (const ip of ['8.8.8.8', '1.1.1.1', '2606:4700::1111']) assert.equal(isPublic(ip), true, ip);
   let knocked = 0;
-  const server = http.createServer((req, res) => { knocked++; if (req.url === '/away') { res.writeHead(302, { location: 'http://10.0.0.1/' }); return res.end(); } res.writeHead(200, { 'access-control-allow-origin': '*' }); res.end('la'); });
+  const server = http.createServer((req, res) => { knocked++; if (!req.headers['user-agent']) { res.writeHead(401); return res.end(); } if (req.url === '/away') { res.writeHead(302, { location: 'http://10.0.0.1/' }); return res.end(); } res.writeHead(200, { 'access-control-allow-origin': '*' }); res.end('la'); });
+  t.after(() => server.close());
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const here = `http://localhost:${server.address().port}`;
   for (const url of [here, here.replace('localhost', '127.0.0.1'), here.replace('localhost', '2130706433')]) assert.match((await probe(url, { get: http.get })).error, /private/, url);
   assert.equal(knocked, 0);
   assert.match((await probe('http://example.com/')).error, /https/);
   const mayGo = ip => ip === '127.0.0.1' || ip === '::1';
+  assert.equal((await probe(here, { get: http.get, mayGo })).ok, true, 'and it says who’s asking');
   assert.equal((await probe(here, { get: http.get, mayGo })).loadsEarly, true);
   assert.match((await probe(`${here}/away`, { get: http.get, mayGo })).error, /private/, 'nor when it’s sent there');
-  server.close();
 });
