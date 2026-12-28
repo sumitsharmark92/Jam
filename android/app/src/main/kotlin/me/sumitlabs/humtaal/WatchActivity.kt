@@ -11,7 +11,6 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.util.Log
 import android.util.Rational
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -35,7 +34,6 @@ import java.lang.ref.WeakReference
 class WatchActivity : Activity() {
     private var web: WebView? = null
     private var onScreen = false // large or small
-    private var inFront = false  // large
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -43,6 +41,8 @@ class WatchActivity : Activity() {
         val video = Video.of(intent.data)
         before?.finish() // never two of them
         if (video == null) return finish() // "close", or a link that makes no sense
+        // Opened by the room, it lies on the room's page. Android 14 can't make it small from there (a black corner), so it moves out.
+        if (!isTaskRoot) { startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)); return finish() }
         // Android shows pages with a part of its own, which can be missing, switched off, or just being updated.
         web = runCatching { player() }.getOrNull()
         if (web == null) { Toast.makeText(this, R.string.watch_cant, Toast.LENGTH_LONG).show(); return finish() }
@@ -65,9 +65,9 @@ class WatchActivity : Activity() {
         val video = Video.of(intent.data) ?: return finish()
         show(video)
     }
+    /** Nothing of it stays in the list of open apps. */
+    override fun finish() = if (isTaskRoot) finishAndRemoveTask() else super.finish()
     override fun onStart() { super.onStart(); onScreen = true; web?.onResume(); web?.evaluateJavascript("window.oneBack&&oneBack()", null) }
-    override fun onResume() { super.onResume(); inFront = true }
-    override fun onPause() { inFront = false; look(web?.width ?: 0, 3); super.onPause() }
     override fun onStop() {
         onScreen = false
         web?.evaluateJavascript("window.oneRest&&oneRest()", null)
@@ -91,22 +91,9 @@ class WatchActivity : Activity() {
         r.top = r.centerY() - tall / 2
         r.bottom = r.top + tall
     }
-    private fun shape(wide: Int = 16, tall: Int = 9) = PictureInPictureParams.Builder().setAspectRatio(Rational(wide, tall)).setSourceRectHint(place()).apply {
+    private fun shape() = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setSourceRectHint(place()).apply {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(true).setSeamlessResizeEnabled(false)
     }.build()
-    /**
-     * Android 14 can lose its way when the next app opens while the window is still getting small: the window is small then, but
-     * what's in it isn't, and a black corner is all there is to see. Asked for a slightly different shape, it does it again.
-     */
-    private fun look(before: Int, tries: Int) {
-        window.decorView.postDelayed({
-            if (tries > 0 && !inFront && onScreen && !isFinishing && canShrink() && web?.width == before) {
-                Log.i("OneMeet", "The window hasn't become small. Asking again")
-                runCatching { if (tries % 2 == 1) setPictureInPictureParams(shape(178, 100)) else setPictureInPictureParams(shape()) }
-                look(before, tries - 1)
-            }
-        }, 1200)
-    }
     /** Home, or another app. Newer versions of Android do this by themselves, but not always when somebody is quick. */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
