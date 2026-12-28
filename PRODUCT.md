@@ -1,6 +1,6 @@
 # OneMeet: what we’re making and why
 
-25 December 2026
+28 December 2026
 
 ## What OneMeet is
 
@@ -23,7 +23,7 @@ It comes in two forms: a **website** and an **Android app** for the Play Store. 
    Database: user IDs, chats and songs, kept for one year
 ```
 
-The name joins *hum* (we, together) and *taal* (beat).
+Until December 2026 it was called Humtaal, from *hum* (we, together) and *taal* (beat).
 
 ## What it’s for
 
@@ -44,12 +44,12 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | --- | --- | --- |
 | Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked | Live |
 | Music | Independent songs from Audius, live radio, links, your own files, and YouTube videos with the screen on | Live |
-| The look | Every room is a small concert: the song on a big screen, light in its colours, friends in the front row, flames and confetti for everyone at once | Live |
-| Everyone brings a light | A colour for each person: their beam on Home, their edge of light in the room. Where the lights meet it's white | Live |
+| The look | The song's cover fills the room and lights it. Everybody is a bar of light that dances to the beat; together they make the M of the sign. Flames and confetti for everyone at once | Built, not online yet (8.0.0) |
+| Easy from the first tap | Your name, one button, and you're in a room. Every key has its word, everything rare is under *More*, and each song says whether it plays in the background | Built, not online yet (8.0.0) |
 | Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | Live |
 | Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |
 | Music while YouTube can't play | Other songs on this phone until you're back from another app | Live |
-| A video over other apps | In the Android app, the room's menu takes its YouTube video along in a small window | Built, not online yet (7.6.0) |
+| A video over other apps | In the Android app, the room's menu takes its YouTube video along in a small window | Built, not online yet (8.0.0) |
 | Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | Live |
 | The way to Spotify's app | A playlist or song opens in Spotify's own app, for yourself and outside the room. In a room, playing here comes first | Live |
 | YouTube only when asked | Playlists don't go to YouTube by themselves; a pasted link plays at once | Live |

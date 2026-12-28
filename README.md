@@ -1,10 +1,10 @@
 # OneMeet
 
-Listen together: the same song at the same second on every phone, even with the phone locked. Every room is a small concert: the song hangs on the big screen, its cover lights the hall, and your friends stand in the front row.
+Listen together: the same song at the same second on every phone, even with the phone locked. The song's cover fills the room and lights it, and everybody in it is a bar of light that dances to the beat.
 
 **Live at [sumit-labs.me](https://sumit-labs.me)**
 
-<img src="public/screens/room.jpg" width="300" alt="A room on a phone: the song on a big screen, friends in the front row, the buttons below">
+<img src="public/screens/room.jpg" width="300" alt="A room on a phone: the song’s cover, friends as bars of light, the buttons below">
 
 **[An Android app](android/README.md)** shows the site full screen and can share your phone's whole screen, live for the room.
 
@@ -29,12 +29,12 @@ Listen together: the same song at the same second on every phone, even with the 
 - **Never silent.** YouTube has to stop when you switch apps. Then other songs play on your phone until you're back, and the video goes on where the room is. In the Android app you can take the video along in a small window instead (in the room's menu)
 - **Call people back.** Start a room and send a notification to those who were in your rooms before: one tap and they're in. Only for people who want that
 - **Reels together.** Shorts by topic, and any reel you share from Instagram: everyone sees the same one, and one swipe moves the whole room
-- **Reactions that move the hall.** Flames, confetti, phone lights: everybody sees them at the same moment, and they come back at that second of the song
+- **Reactions that light up the room.** Flames, confetti, phone lights: everybody sees them at the same moment, and they come back at that second of the song
 - **Group picks:** songs chosen from what everyone in the room likes, with "Mix us" to queue a whole set
 - **Planned parties:** pick a day and time, friends say they're coming, and the music starts by itself
 - **Loud mode:** phones lying in one room play as one big speaker, and the sound can walk around them
 - **Radio shows:** talk over the music while everyone listens; listeners can ask to speak
-- **Dance floor:** everyone down in the crowd, moving to the song's own beat. Good on a TV
+- **Dance floor:** everybody's light, large, moving to the song's own beat. Good on a TV
 - **Films you all have:** each person picks their own copy, and they play in step, with chat over the picture
 - **Your screen, live:** share it from a laptop's browser, or your phone's whole screen with its sound from the Android app
 - Chat, voice, Guess the Song, a big-screen party view, and a recap at the end

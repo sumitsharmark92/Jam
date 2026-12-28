@@ -186,7 +186,7 @@ export const inviteHandler = route('invite', { fields: object({ code: orNothing(
   const title = soon ? `${room ? `${room.name}: ` : 'You’re invited: '}${when}` : room ? `Join “${room.name}” on OneMeet` : 'You’re invited to OneMeet';
   const desc = soon ? `${room?.host ? `${room.host} is throwing a listening party.` : 'A listening party on OneMeet.'} Say you’re coming and add songs. It starts by itself, for everyone at once.`
     : room?.now ? `Playing now: ${room.now.title}${room.now.author ? ` by ${room.now.author}` : ''}. Tap to listen together, in sync.` : 'Listen together, in sync. Lock your phone and it keeps playing.';
-  const image = /^https:/.test(room?.now?.art || '') ? room.now.art.split('#')[0] : `${origin}/og.jpg?2`;
+  const image = /^https:/.test(room?.now?.art || '') ? room.now.art.split('#')[0] : `${origin}/og.jpg?3`;
   const extra = ['loud', 'guest'].filter(k => q[k]).map(k => `&${k}=1`).join(''); // "Add a phone", "Scan to add songs"
   const rest = party ? `&${new URLSearchParams(party)}` : '';
   const target = code.length === 6 ? `/?room=${code}${rest}${extra}` : '/';

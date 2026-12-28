@@ -6,7 +6,7 @@ const many = (one, more) => v => { const n = Array.isArray(v) ? v.length : Objec
 export const GROUPS = ['You', 'Music', 'Friends and rooms', 'Settings', 'Small reminders', 'Only until you close this tab'];
 export const KEYS = {
   'jam:name': ['You', 'Your name', 'So that nobody asks you again. Friends in a room see it.'],
-  'jam:face': ['You', 'Your colour and figure', 'How friends see you in the front row.'],
+  'jam:face': ['You', 'Your colour and figure', 'How friends see you in a room.'],
   'jam:cid': ['You', 'Your random number', 'Made up by this browser once. A room knows you by it after a lost signal, and a host stays the host. It works like a key, so don’t show it to anybody.', () => 'Hidden', 'secret'],
   'jam:session': ['You', 'Google sign-in', 'Keeps you signed in.', () => 'Hidden', 'secret'],
   'jam:profile': ['You', 'Google name and picture', 'What Google told us when you signed in.', v => v?.name || ''],
@@ -27,7 +27,6 @@ export const KEYS = {
   'jam:pocket': ['Settings', 'Only music that plays in the background', 'For rooms you start.', onOff],
   'jam:notify': ['Settings', 'Tell me when I’m mentioned', '', onOff], 'jam:calls': ['Settings', 'Call me when they jam again', '', onOff],
   'jam:pushkey': ['Settings', 'Which server may send notifications', 'Its public key.'],
-  'jam:gl': ['Settings', 'How the hall is drawn', 'Whether this device’s graphics chip is fast enough.'],
   'jam:callask': ['Small reminders', 'You were asked about calls', 'So that it’s asked only once.', () => 'Yes'],
   'jam:ythint': ['Small reminders', 'You’ve read the note about YouTube', 'So that it doesn’t come back.', () => 'Yes'],
   'jam:swipehint': ['Small reminders', 'You know how to swipe to the next song', 'So that the hint doesn’t come back.', () => 'Yes'],

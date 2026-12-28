@@ -1,6 +1,7 @@
 // OneMeet front end. Loads the base styles, the shared pieces, then every feature (see features/registry.js).
 import './ui/base.css';
 import { installErrorReporting } from './utils/report.js';
+import { store } from './utils/storage.js';
 import { emit } from './core/bus.js';
 import { startViews } from './core/views.js';
 import './core/config.js';
@@ -8,6 +9,7 @@ import './engine/index.js';
 import './features/registry.js';
 
 installErrorReporting();
+store.del('jam:gl'); // whether the graphics chip was fast enough: nothing needs one since 8.0
 startViews();
 emit('app:ready');
 document.querySelector('#stuck')?.remove();

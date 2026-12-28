@@ -28,9 +28,9 @@ src/                 the website
   engine/            playing music: audio, video, early loading, own files, lock screen
   features/          one folder per feature, each with its code, styles and HTML
   offline/           the live server's room code, packed for a phone (jam without internet)
-  ui/                shared pieces: colours and type (base.css), menus, covers, figures, the front row, the pass
+  ui/                shared pieces: colours and type (base.css), menus, covers and their light (glow.js), people as bars of light (bars.js)
   utils/             small helpers without any interface
-shared/              the timeline maths, how rooms are packed, and the word filter, for server and browser
+shared/              the timeline maths, how rooms are packed, the eight lights, and the word filter, for server and browser
 server/              the live server
   rooms/             what happens in rooms: playback, queue, chat, people, game, plans, shows
   friends.js         who is online among friends. Keeps nothing
@@ -46,19 +46,25 @@ build.mjs            src/ and public/ into dist/
 tests/               see "Check it" in the README
 ```
 
-## The hall
+## The look: everybody is a bar of light
 
-A room looks like a small concert. Three layers make it, and none of them knows the others' insides:
+The song's cover fills the room and lights it. In front of it stand the people, each a bar of light in glass, high at the sides and low in the middle, so together they make the M of OneMeet's sign. They dance to the song's beat, and everybody's the same way at the same moment.
 
-1. **The page** (`features/room`, `features/stage`) decides where the big screen and the front row stand, with ordinary CSS in "hall units" (`features/scene/scene.css`). It works without anything else.
-2. **The light** (`features/scene/index.js`) measures where the page put them and moves the hall behind it there. It knows the song's beat (`bpm` from Audius) and the shared clock, so everybody's lights move together. Without a known beat they drift slowly.
-3. **The drawing** (`features/scene/gl.js`) is one small shader on the graphics chip: haze, beams, crowd, flames, spotlight, all from one photo. Where there's no graphics chip, or somebody asked for less motion, the same photo stands there as a picture in the song's two colours. The chip has to earn its place: it draws the first picture unseen, and only when that's finished does it replace the plain one. A chip that can't keep up, even with fewer pixels, gives way to the plain picture, and the device remembers that for a month.
+It's made of ordinary page parts, pictures and CSS. Nothing needs a graphics chip, so a cheap phone and a television show the same room.
 
-Whatever measures the page waits for the next picture (`utils/frame.js`), so a message from the server makes the browser work out the layout once, not five times. And when somebody comes in, the room is drawn first and the player starts right after: a phone that's busy drawing starts its sound late.
+1. **The light** (`ui/glow.js`). A cover is fetched once. Two small, soft copies of it are made by drawing it shifted over itself, and after that the browser only stretches and moves them. How dark the ground under the words is follows from the cover's own brightness. A song without a cover gets its first letters, large, in a light of its own.
+2. **The bars** (`ui/bars.js`). Each of the eight lights is one picture (`public/stage/bar-1.webp` to `bar-8.webp`) with a dark figure in it. A bar is that picture, moved up and down behind its glass. One movement of eight beats runs by itself in the browser and is tied to the room's clock, so it needs no script while it runs. The same bars stand on Home, on the invitation, on a television and on the dance floor, and in a game they are the score.
+3. **What hangs where** (`features/scene/index.js`). It knows which cover hangs in the room, on the television or on the dance floor, and what flies through the air after a reaction: flames, confetti, hearts, phone lights. That's one small canvas, and it's gone again when the last spark is.
 
-The hall draws only while somebody looks, half as often when the music is paused, and with fewer pixels on a phone that can't keep up. A YouTube video lies above all of it, and nothing may ever lie over the video.
+Rules it follows:
 
-Black, white, and otherwise only the colours of the music: `--a` and `--b` are the two lights the cover throws (`ui/light.js`), and text never takes them. People are one of eight figures. The choice travels as a coloured heart, which servers and databases from before already understood.
+- **Only `transform` and `opacity` move.** Both cost next to nothing. Whatever measures the page waits for the next picture (`utils/frame.js`), so a message from the server makes the browser work out the layout once, not five times.
+- **Nothing ever lies over a YouTube video.** With a video the bars stand below it.
+- **Few keys, each with its word.** The room has the keys people use all the time; everything else is one step away under *More*, with a line that says what it does.
+- **Words stand on a dark ground** (`tests/browser/screens.mjs` measures the contrast at nine sizes), and every gesture has a button that does the same.
+- **Less motion** (the phone's setting or OneMeet's own) stops the dancing and the effects.
+
+The choice of a light travels as a coloured heart, which servers and databases from before already understood (`shared/looks.js`). The server knows it too, so an invitation can show the bars of who's inside, without their names.
 
 ## Reels together
 
