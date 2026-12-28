@@ -1,13 +1,13 @@
 /* OneMeet's design system: colour, type, spacing and the shared pieces. Loaded before any feature.
-   A dark hall with one bright thing in it: the song. Everything here is black and white; colour only ever comes from the
-   music. --h and --c are the hue and strength of the cover that's playing, --a and --b the two lights it throws into the
-   room (left and right). Text and buttons never take those colours, so they stay readable with every song.
-   Outside a room, --me is your own light (the colour you picked) and --with the friend's across from it. */
+   Ink-blue night, white keys, and light that only ever comes from people and music. People are bars of light in glass, like
+   the bars in OneMeet's own sign (ui/bars.js). Songs light the room with their cover (ui/glow.js): --h and --c are the hue and
+   strength of the cover that's playing, --a and --b its two lights. Text and buttons never take those colours, so they stay
+   readable with every song. Outside a room, --me is your own light (the colour you picked) and --with a friend's across from it. */
 @import './fonts.css';
-@property --h { syntax: '<number>'; inherits: true; initial-value: 78; }
-@property --c { syntax: '<number>'; inherits: true; initial-value: 0.14; }
-@property --a { syntax: '<color>'; inherits: true; initial-value: #ff9a3d; }
-@property --b { syntax: '<color>'; inherits: true; initial-value: #6d7bff; }
+@property --h { syntax: '<number>'; inherits: true; initial-value: 262; }
+@property --c { syntax: '<number>'; inherits: true; initial-value: 0.13; }
+@property --a { syntax: '<color>'; inherits: true; initial-value: #6f8dff; }
+@property --b { syntax: '<color>'; inherits: true; initial-value: #c25cff; }
 /* Lengths worked out where they're set, not where they're used: units of a hall and of a pass (features/scene, ui/pass.css). */
 @property --me { syntax: '<color>'; inherits: true; initial-value: #ff2fb0; }
 @property --with { syntax: '<color>'; inherits: true; initial-value: #3d74ff; }
@@ -17,19 +17,20 @@
 @property --pt { syntax: '<length>'; inherits: true; initial-value: 1px; }
 
 :root {
-  --h: 78; --c: .14; --a: #ff9a3d; --b: #6d7bff;
-  --bg: #000;
-  --surface: #0d0d11;       /* sheets, dialogs */
-  --surface-2: #18181d;     /* what lies on them */
-  --surface-3: #26262d;     /* what can be pressed */
-  --glass: rgb(8 8 11 / .72); /* over the stage */
+  --h: 262; --c: .13; --a: #6f8dff; --b: #c25cff;
+  --bg: #080a16;            /* the night everything stands in */
+  --surface: #12152a;       /* sheets, dialogs */
+  --surface-2: #1a1e34;     /* what lies on them */
+  --surface-3: #272c46;     /* what can be pressed */
+  --well: #05060f;          /* behind a video or a film */
+  --glass: rgb(8 10 22 / .72); /* over a picture */
   --edge: rgb(255 255 255 / .1); --edge-strong: rgb(255 255 255 / .26);
   --rim: inset 0 0 0 1px rgb(255 255 255 / .09), inset 0 1px 0 rgb(255 255 255 / .13); /* light catching an edge */
-  --accent: #fff; --accent-strong: #dcdce2; --accent-soft: rgb(255 255 255 / .15);
-  --ink: #000;              /* text on the accent */
+  --accent: #fff; --accent-strong: #dcdfee; --accent-soft: rgb(255 255 255 / .15);
+  --ink: #070914;           /* text on the accent */
   --light: oklch(84% calc(var(--c) * 1.02) var(--h)); /* the song's colour, light enough for words and small signs */
   --light-soft: oklch(84% calc(var(--c) * 1.02) var(--h) / .16);
-  --text: #fff; --muted: #b4b4bc; --quiet: #9a9aa4;
+  --text: #fff; --muted: #b9bdd0; --quiet: #9aa0b8;
   --good: #3ee07f; --warn: #ffc24a; --danger: #ff8078; --live: #ff3b30;
   --fs-xs: .8rem; --fs-sm: .9rem; --fs-md: 1rem; --fs-lg: 1.125rem; --fs-xl: 1.6rem;
   --r-s: 14px; --r-m: 20px; --r-l: 32px; --r-pill: 99px;
@@ -85,9 +86,10 @@ img { display: block; }
 body[data-account="out"] [data-for="member"], body:not([data-account="out"]) [data-for="visitor"] { display: none !important; }
 body:not([data-account]) .start { visibility: hidden; }
 
-/* Names and titles, in the wide cut. */
-h1, h2, h3, .poster { font-stretch: 116%; font-weight: 720; letter-spacing: -.025em; line-height: 1.06; }
+/* Names and titles: large, heavy and close. */
+h1, h2, h3, .poster { font-stretch: 102%; font-weight: 780; letter-spacing: -.028em; line-height: 1.06; }
 .poster { text-wrap: balance; overflow-wrap: break-word; }
+.page-title { font-size: clamp(2.1rem, 5vw, 2.8rem); font-weight: 800; letter-spacing: -.035em; min-height: 48px; display: flex; align-items: center; }
 /* LED lettering, dot by dot. */
 .led { font-family: var(--led); font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
@@ -162,7 +164,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 .chips { display: flex; gap: .5rem; flex-wrap: wrap; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
 .chips.scroll::-webkit-scrollbar { display: none; }
-.chip { min-height: 42px; padding: 0 1.1rem; border-radius: 21px; background: rgb(255 255 255 / .11); color: var(--text); font-weight: 650; font-size: var(--fs-sm); white-space: nowrap; flex: none; transition: background .2s, color .2s, transform .3s var(--ease); }
+.chip { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; padding: 0 1.15rem; border-radius: 22px; background: rgb(255 255 255 / .11); color: var(--text); font-weight: 650; font-size: var(--fs-sm); white-space: nowrap; flex: none; transition: background .2s, color .2s, transform .3s var(--ease); }
 .chip:active { transform: scale(.96); }
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--ink); }
 @media (hover: hover) { .chip:hover:not([aria-pressed="true"]) { background: rgb(255 255 255 / .2); } }
@@ -186,14 +188,16 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 
 /* ---------- song rows ---------- */
 .songs { display: grid; grid-template-columns: minmax(0, 1fr); }
-.song { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: .1rem .85rem; align-items: center; min-height: 70px; padding: .4rem .3rem .4rem .4rem; border-radius: var(--r-m); position: relative; }
-.song .cover { width: 56px; grid-row: 1; }
+.song { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: .1rem .85rem; align-items: center; min-height: 74px; padding: .4rem 0 .4rem .4rem; margin-left: -.4rem; border-radius: 22px; position: relative; }
+.song .cover { width: 58px; grid-row: 1; }
 .song .hit { position: absolute; inset: 0; border-radius: inherit; }
 .song .what { min-width: 0; display: grid; gap: .05rem; }
-.song b { font-weight: 650; font-size: 1.05rem; line-height: 1.22; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.song b { font-weight: 680; font-size: 1.06rem; line-height: 1.22; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .song .sub { display: flex; align-items: center; gap: .5rem; font-size: var(--fs-sm); color: var(--muted); min-width: 0; }
 .song .sub > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song .acts { display: flex; align-items: center; position: relative; z-index: 1; }
+.song .add { background: rgb(255 255 255 / .12); } .song .add.on { background: var(--good); color: var(--ink); } body:not(.in-room) .song .add { display: none; } /* outside a room a tap on the song itself starts one */
+@media (max-width: 899px) { .song .time { display: none; } }
 .song.on b { color: var(--light); }
 .tag { display: inline-flex; align-items: center; gap: .25rem; flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 .tag .i { width: 14px; height: 14px; }
@@ -224,6 +228,13 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 :is(#partyCards .room-card, .hist-room)::after { content: ''; position: absolute; right: 50px; top: 12px; bottom: 12px; border-left: 2px dashed rgb(255 255 255 / .24); }
 :is(#partyCards .room-card, .hist-room)::before { content: ''; position: absolute; right: 14px; top: 18px; bottom: 18px; width: 24px; background: repeating-linear-gradient(180deg, rgb(255 255 255 / .6) 0 2px, transparent 2px 5px, rgb(255 255 255 / .6) 5px 6px, transparent 6px 9px, rgb(255 255 255 / .6) 9px 12px, transparent 12px 14px); }
 
+/* Tiles: something to do together, lit from below in a colour of its own, like the bars of light. */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { --tile: #2f6bff; position: relative; width: 100%; height: 100%; min-height: 112px; display: flex; flex-direction: column; justify-content: flex-end; padding: 46px 12px 12px 14px; border-radius: 24px; overflow: hidden; background: radial-gradient(130% 90% at 50% 118%, color-mix(in srgb, var(--tile) 78%, transparent), color-mix(in srgb, var(--tile) 26%, transparent) 52%, transparent 82%), var(--surface-2); line-height: 1.2; transition: transform .3s var(--ease); }
+.tile .i { position: absolute; left: 14px; top: 13px; width: 26px; height: 26px; } .tile b { font-weight: 720; font-size: 1.02rem; } .tile span { font-size: .86rem; font-weight: 550; color: rgb(255 255 255 / .9); margin-top: 2px; }
+.tile:active { transform: scale(.97); } .tile:disabled { opacity: .5; }
+@media (hover: hover) { .tile:hover { background-color: var(--surface-3); } }
+
 /* ---------- waiting and empty ---------- */
 .skeleton { background: var(--surface-2); border-radius: var(--r-s); }
 /* The list breathes as one, and only while something is on its way: hundreds of separate little breaths kept phones busy. */
@@ -234,7 +245,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 .empty { display: grid; justify-items: start; gap: .5rem; padding: 1.5rem 0; color: var(--muted); max-width: 44ch; }
 .empty b { color: var(--text); font-size: var(--fs-lg); }
 
-/* ---------- dialogs: centred on a laptop, a sheet from the bottom on a phone. Their upper edge catches the light of the stage ---------- */
+/* ---------- dialogs: centred on a laptop, a sheet from the bottom on a phone. Their upper edge catches the song's light ---------- */
 dialog { border: 0; padding: 0; color: var(--text); background: radial-gradient(70% 130px at 18% 0, color-mix(in srgb, var(--a) 26%, transparent), transparent), radial-gradient(70% 130px at 84% 0, color-mix(in srgb, var(--b) 22%, transparent), transparent), var(--surface); border-radius: var(--r-l); width: min(540px, calc(100vw - 2rem)); max-height: min(88dvh, 860px); box-shadow: 0 40px 90px rgb(0 0 0 / .8), var(--rim); overflow: hidden; }
 dialog[open] { display: flex; flex-direction: column; animation: rise .4s var(--ease); }
 dialog::backdrop { background: rgb(0 0 0 / .66); animation: fade .25s; }
@@ -255,13 +266,13 @@ dialog::backdrop { background: rgb(0 0 0 / .66); animation: fade .25s; }
 @keyframes slideUp { from { transform: translateY(100%); } }
 
 /* ---------- menu, toast, confetti ---------- */
-.menu { position: fixed; z-index: 1200; min-width: 220px; max-width: min(320px, 92vw); max-height: calc(100dvh - 24px); overflow-y: auto; padding: .45rem; border-radius: 24px; background: #1c1c22; box-shadow: var(--pop); display: grid; animation: rise .16s var(--ease); }
+.menu { position: fixed; z-index: 1200; min-width: 220px; max-width: min(320px, 92vw); max-height: calc(100dvh - 24px); overflow-y: auto; padding: .45rem; border-radius: 24px; background: var(--surface-2); box-shadow: var(--pop); display: grid; animation: rise .16s var(--ease); }
 .menu button { display: flex; align-items: center; gap: .75rem; min-height: 48px; padding: .4rem .9rem; border-radius: 17px; font-weight: 600; }
 .menu button .i { width: 20px; height: 20px; color: var(--muted); }
 .menu button:hover, .menu button:focus-visible { background: var(--surface-3); outline: none; }
 .menu .danger, .menu .danger .i { color: var(--danger); }
 .menu hr { border: 0; border-top: 1px solid var(--edge); margin: .3rem .5rem; width: auto; }
-.toast { position: fixed; left: 50%; bottom: calc(var(--toast-b, 24px) + var(--safe-b)); z-index: 2000; display: flex; align-items: center; gap: .9rem; width: max-content; max-width: min(94vw, 520px); padding: .85rem 1.3rem; border-radius: 26px; background: #fff; color: #000; font-weight: 600; line-height: 1.3; box-shadow: 0 10px 30px rgb(0 0 0 / .4); opacity: 0; transform: translate(-50%, 14px); pointer-events: none; transition: opacity .18s, transform .22s var(--ease); }
+.toast { position: fixed; left: 50%; bottom: calc(var(--toast-b, 24px) + var(--safe-b)); z-index: 2000; display: flex; align-items: center; gap: .9rem; width: max-content; max-width: min(94vw, 520px); padding: .85rem 1.3rem; border-radius: 26px; background: #fff; color: var(--ink); font-weight: 600; line-height: 1.3; box-shadow: 0 10px 30px rgb(0 0 0 / .4); opacity: 0; transform: translate(-50%, 14px); pointer-events: none; transition: opacity .18s, transform .22s var(--ease); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); } .toast.show:has(button) { pointer-events: auto; } /* a message without a button never stands in the way of a tap */
 .toast button { font-weight: 750; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; min-height: 28px; }
 .confetti { position: fixed; inset: 0; z-index: 1900; pointer-events: none; overflow: hidden; }

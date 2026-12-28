@@ -12,18 +12,14 @@ import { loadMe, mayJoin } from '../../core/account.js';
 import { forgetClock, serverNow, syncClock } from '../../core/clock.js';
 import { currentView, go } from '../../core/views.js';
 import { toast } from '../../ui/toast.js';
-import { openMenu } from '../../ui/menu.js';
 import { tint } from '../../ui/art.js';
 import { clientId, session as tabSession, rememberRoom } from '../../utils/storage.js';
 import { resetChanged } from '../../utils/changed.js';
 import { afterPicture } from '../../utils/frame.js';
 import { positionAt } from '../../../shared/timeline.js';
 import { unpack } from '../../../shared/parcel.js';
-import { nowPlaying, whereAmI, position, stopForMe } from '../../engine/index.js';
-import { inOneMeetApp, keepYouTubeOnScreen } from '../../engine/background.js';
+import { nowPlaying, whereAmI } from '../../engine/index.js';
 import { linkFor, partyParams } from '../party/store.js';
-import { endShow, startShow } from '../show/index.js';
-import { canReport } from '../safety/index.js';
 
 const HOME_TITLE = document.title;
 const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach OneMeet. Check your connection and try again.' };
@@ -219,30 +215,3 @@ setInterval(() => { if (S.room && !document.hidden) emit('tick'); }, 250);
 // ---------- the room's own bar ----------
 $('#roomDown').onclick = () => go('home');
 $('#roomId').onclick = () => emit('tab:show', 'people');
-const myScreen = () => !!S.room.sharerId && (S.room.sharerId === socket.id || S.room.sharer?.pid === S.myPid); // from here, or from a phone of mine
-$('#roomMenuBtn').onclick = e => openMenu(e.currentTarget, [
-  { label: S.isCtl ? 'Room settings' : 'Settings', icon: 'gear', run: () => emit('settings:open') },
-  { label: 'Listening options', icon: 'device', run: () => emit('listening:open') },
-  S.isCtl && (S.room.show ? { label: 'End the show', icon: 'mic', run: endShow } : { label: 'Go on air', icon: 'mic', run: startShow }),
-  S.isCtl && !S.offline && !$('#inviteCall').hidden && { label: 'Call people back', icon: 'bell', run: () => emit('call:open') },
-  (S.isCtl || S.room.loud) && { label: 'Loud mode', icon: 'volume', run: () => emit('loud:open') },
-  { label: 'Dance floor', icon: 'dance', run: () => emit('floor:open') },
-  { label: 'Big screen', icon: 'big', run: () => emit('big:toggle') },
-  can('add') && { label: 'Watch a film together', icon: 'film', run: () => emit('film:open') },
-  { label: myScreen() ? 'Stop sharing your screen' : 'Share your screen', icon: 'screen', run: () => emit('screen:press') },
-  { label: 'Room recap', icon: 'recap', run: () => emit('recap:open') },
-  canReport() && S.role !== 'owner' && { label: 'Report this room', icon: 'flag', run: () => emit('report:open', { kind: 'room', name: S.room.name }) },
-  inOneMeetApp() && nowPlaying()?.type === 'youtube' && nowPlaying()?.videoId && {
-    label: 'Keep this video if I switch apps',
-    icon: 'screen',
-    run: () => {
-      const item = nowPlaying();
-      if (!item?.videoId) return;
-      const at = position();
-      stopForMe('me');
-      keepYouTubeOnScreen(item.videoId, at);
-    },
-  },
-  '-',
-  { label: 'Leave room', icon: 'leave', run: askToLeave, danger: true },
-], { label: 'Room options' });

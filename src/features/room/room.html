@@ -1,19 +1,19 @@
 <section class="room" id="roomView" data-panel-view="room" aria-labelledby="nowTitle" hidden>
   <header class="room-bar">
-    <button type="button" class="icon glass" id="roomDown" aria-label="Back to browsing, keep listening"><svg class="i"><use href="#i-down"/></svg></button>
+    <button type="button" class="icon" id="roomDown" aria-label="Back to browsing, keep listening"><svg class="i"><use href="#i-down"/></svg></button>
     <button type="button" class="room-id" id="roomId">
       <b class="cut" id="roomName"></b>
       <span class="cut" id="roomPeople"></span>
       <b class="cut in-sheet" id="barTitle"></b><span class="cut in-sheet" id="barBy"></span>
     </button>
-    <button type="button" class="btn small glass" id="inviteBtn"><svg class="i s"><use href="#i-invite"/></svg>Invite</button>
-    <button type="button" class="icon glass" id="roomMenuBtn" aria-label="Room options" aria-haspopup="menu"><svg class="i"><use href="#i-dots"/></svg></button>
+    <button type="button" class="btn wide-only" id="shareSongBtn"><svg class="i s"><use href="#i-plus"/></svg>Add song</button>
+    <button type="button" class="btn primary" id="inviteBtn"><svg class="i s"><use href="#i-invite"/></svg>Invite</button>
+    <button type="button" class="bar-play" id="barPlay" aria-label="Play"><svg class="i fill"><use href="#i-play"/></svg></button>
   </header>
 
   <div class="now" id="now">
-    <!-- The hall: the big screen, and friends in front of it. The light behind it is features/scene. -->
+    <!-- The cover fills the top, and friends stand in front of it as bars of light. What shines behind it all is features/scene. -->
     <div class="hall" id="hall">
-      <i class="hall-unit" aria-hidden="true"></i>
       <!-- @include features/stage/stage.html -->
       <!-- @include features/row/row.html -->
     </div>
@@ -26,4 +26,5 @@
       <!-- @include features/reactions/foot.html -->
     </div>
   </div>
+  <!-- @include features/room/dock.html -->
 </section>

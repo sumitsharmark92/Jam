@@ -62,10 +62,8 @@ $('#gForm').addEventListener('submit', async e => {
 
 function draw() {
   const g = S.room.game, status = g?.status || null, live = !!g && status !== 'loading', over = status === 'over', starter = can('games');
-  $('#gameSetup').hidden = live;
+  if (live) $('#gameSetup').hidden = $('#moreBox').hidden = true; else if (!$('#gameLive').hidden) $('#moreBox').hidden = false;
   $('#gameLive').hidden = !live;
-  $('#gameHostSetup').hidden = !starter;
-  $('#gameGuestSetup').hidden = starter;
   if (status === 'loading') { $('#gameStart').disabled = true; setText($('#gameStart'), 'Finding songs…'); } else if (!g) { $('#gameStart').disabled = false; setText($('#gameStart'), 'Start the game'); }
   $('#playDot').hidden = !live || over;
   if (!live) { last = status; return; }

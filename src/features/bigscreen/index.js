@@ -5,16 +5,16 @@ import { $, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, people } from '../../core/state.js';
 import { go } from '../../core/views.js';
-import { paintCover, cover } from '../../ui/art.js';
-import { seats } from '../../ui/seats.js';
+import { cover } from '../../ui/art.js';
+import { bars } from '../../ui/bars.js';
 import { pidBlocked } from '../safety/index.js';
 import { changed } from '../../utils/changed.js';
-import { nowPlaying, position } from '../../engine/index.js';
+import { isPlaying, nowPlaying, position } from '../../engine/index.js';
 import { inviteLink, qr } from '../invite/index.js';
 
 const big = $('#big');
 let open = false, lock = null;
-const row = seats($('#bigFaces'), { says: $('#bigSays'), most: () => 14 });
+const row = bars($('#bigFaces'), { says: $('#bigSays'), most: () => 14, widest: () => Math.max(92, innerHeight * 0.12) });
 async function toggle(show = !open) {
   if (show === open || (show && !S.roomCode)) return;
   open = show;
@@ -37,7 +37,6 @@ async function toggle(show = !open) {
 function draw() {
   if (!open || !S.room) return;
   const m = nowPlaying();
-  paintCover($('#bigCover'), m || { title: S.room.name }, { big: true, lazy: false });
   setText($('#bigTitle'), m ? m.title : S.room.name);
   setText($('#bigBy'), m ? m.author : 'Scan the code and add the first song');
   if (changed('big-faces', [people().map(u => [u.pid, u.face, u.name, u.status]), innerWidth, innerHeight, open])) row.draw(people().sort((a, b) => a.joined - b.joined));
@@ -47,7 +46,7 @@ function draw() {
 on('big:toggle', () => toggle());
 on('render', draw);
 on('engine:change', draw);
-on('tick', () => { if (open) { const m = nowPlaying(); $('#bigLine').style.setProperty('--p', m?.duration ? Math.min(1, position() / m.duration).toFixed(4) : m?.live ? 1 : 0); } });
+on('tick', () => { if (open && S.room) { const m = nowPlaying(), b = m?.bpm; row.move({ bpm: b >= 60 && b <= 200 ? (b > 150 ? b / 2 : b) : 0, at: position(), going: !!m && isPlaying() }); $('#bigLine').style.setProperty('--p', m?.duration ? Math.min(1, position() / m.duration).toFixed(4) : m?.live ? 1 : 0); } });
 on('chat:message', ({ m, history }) => { if (!open || m.system || history || pidBlocked(m.pid)) return; row.over(m.pid, `${m.name}: ${m.text}`, 7000); row.hop(m.pid); });
 on('react:seen', ({ pid, emoji, big: moves }) => { if (!open) return; row.hop(pid); if (!moves) row.pop(pid, emoji); });
 on('room:left', () => toggle(false));

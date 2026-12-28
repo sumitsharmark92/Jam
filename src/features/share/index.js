@@ -1,7 +1,7 @@
 // Screen sharing: straight from a laptop, or from a phone with the Android app, to each viewer (WebRTC).
 // Never starts by itself: a note about privacy first, then the browser's own picker. On a phone the app does both (see
 // android/): this page only gets it a ticket, and from then on the app is in the room by itself (server/rooms/screen.js).
-// Listens: render, room:entered, room:rejoined, room:left, screen:press (the same as the button, from the room's menu)
+// Listens: render, room:entered, room:rejoined, room:left, screen:press (the same as the button, from other pages)
 import './share.css';
 import { $, btn, confirmDialog, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -64,10 +64,9 @@ function hide() { win?.box.remove(); win = null; place(); }
 const canCapture = !!navigator.mediaDevices?.getDisplayMedia;
 function draw() {
   const on_ = !!mine || myPhone(), other = S.room?.sharerId && S.room.sharerId !== socket.id && !on_;
-  const b = $('#shareBtn');
-  setText(b, on_ ? 'Stop sharing' : 'Share');
-  b.disabled = !!other;
-  setText($('#shareText'), other ? `${sharer()} is sharing right now.` : mine ? 'Everyone in the room can see your screen.' : on_ ? 'Everyone in the room can see your phone’s screen.' : isAndroid && !canCapture ? 'Show your phone’s screen, live.' : 'Show a tab, a window or your whole screen, live.');
+  $('#shareBtn').disabled = !!other;
+  setText($('#shareTitle'), on_ ? 'Stop sharing your screen' : 'Share your screen');
+  setText($('#shareText'), other ? `${sharer()} is sharing now` : on_ ? 'Everyone sees it now' : 'Everyone sees it live');
 }
 on('render', draw);
 let placedFor = '';

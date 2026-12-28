@@ -1,58 +1,58 @@
-/* What hangs on the big screen, and the deck under the hall. Where the screen is: .wall in features/scene/scene.css. */
-.stage { z-index: 2; }
-.stage-cover { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 4px; }
-.stage-cover img { object-fit: contain; } .hall[data-hall="wide"] .stage-cover:not(.party-clock) { left: 50%; right: auto; width: auto; aspect-ratio: 1; transform: translateX(-50%); }
-/* The live light draws the cover itself, lamp by lamp. The page's own one stays for when it can't. */
-.lit:not(.plain-wall) .stage-cover:not(.party-clock) { opacity: 0; }
-.wall-code { display: grid; place-content: center; justify-items: center; gap: .6cqw; width: 100%; height: 100%; background: radial-gradient(circle, #1a1a1e 30%, transparent 42%) 0 0 / 4px 4px, #060607; color: #ffb33a; font-weight: 650; font-size: max(4.4cqw, .8rem); } .wall-code .led { font-size: 15cqw; line-height: 1; color: #fff; text-shadow: 0 0 .4em rgb(255 255 255 / .4); } .hall[data-hall="wide"] .stage-cover.blank { left: 0 !important; width: 100% !important; aspect-ratio: auto !important; transform: none !important; } .hall[data-hall="wide"] .wall-code { font-size: 2.6cqw; } .hall[data-hall="wide"] .wall-code .led { font-size: 11cqw; }
-.wall-hit { position: absolute; inset: 0; width: 100%; border-radius: 6px; touch-action: pan-y; } .wall-hit[hidden] { display: none; }
-.wall-tip { position: absolute; z-index: 5; left: 50%; top: calc(var(--top) + 284 * var(--u)); transform: translate(-50%, 8px); width: max-content; max-width: 94cqw; padding: .5rem 1.05rem; border-radius: 20px; background: rgb(0 0 0 / .8); box-shadow: var(--rim); font-size: var(--fs-sm); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .35s, transform .5s var(--ease); }
-.hall[data-hall="wide"] .wall-tip { top: calc(var(--top) + 246 * var(--u)); }
-.wall-tip.on { opacity: 1; transform: translate(-50%, 0); }
-
-/* A video fills the hall's width. The place is measured so that friends still stand in front of it, never over it. */
-.yt, #fileVideo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; background: #000; border-radius: 6px; }
-.yt iframe, .yt > div { display: block; width: 100%; height: 100%; border: 0; }
-.room.video .stage { width: min(100cqw, (100cqh - 34px) * 16 / 9); aspect-ratio: 16 / 9; top: 0; } .hall[data-hall="wide"] .room.video .stage, .room.video .hall[data-hall="wide"] .stage { width: min(96cqw, (100cqh - 122 * var(--u)) * 16 / 9); }
-@media (max-width: 899px) { .room.video .stage { width: 100cqw; } .room.video :is(.yt, #fileVideo) { border-radius: 0; } }
-
-.now-text { display: flex; align-items: center; gap: .5rem; min-width: 0; }
-/* As large as the space allows, but never so large that the longest word has to break. */
-.now-text h1 { font-size: clamp(1.25rem, calc(var(--scale, 1) * min(7.6cqw, 1.95rem, calc((100cqw - 108px) / (var(--longest, 8) * .66)))), 1.95rem); overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .08em; text-wrap: balance; }
-.now-by { margin-top: .12rem; color: var(--muted); font-size: 1rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; } .now-by:has(.btn) { display: block; margin: .5rem 0 .2rem; }
-.now-by a { color: inherit; text-decoration: none; } .now-by a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.now-tag { display: flex; flex-wrap: wrap; gap: .1rem .9rem; max-height: 1.35em; overflow: hidden; margin-top: .1rem; font-size: var(--fs-sm); color: var(--quiet); line-height: 1.35; } .now-tag:empty { display: none; }
-.now-tag span { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; } .now-tag .i { width: 15px; height: 15px; }
-#likeBtn { width: 50px; height: 50px; margin-right: -.4rem; } #likeBtn .i { width: 29px; height: 29px; transition: transform .45s var(--ease); }
-#likeBtn[aria-pressed="true"] { color: #ff3b57; } #likeBtn[aria-pressed="true"] .i { fill: currentColor; transform: scale(1.12); }
-.notice { display: flex; align-items: center; gap: .7rem; min-height: 52px; padding: .35rem .45rem .35rem 1.1rem; border-radius: 26px; background: #1c1c22; box-shadow: var(--rim); font-size: var(--fs-sm); line-height: 1.3; font-weight: 600; } .notice .btn.small { min-height: 42px; }
-@media (max-width: 520px) { .notice:has(.btn + .btn) { flex-wrap: wrap; gap: .35rem .7rem; padding: .6rem .5rem .5rem; } .notice:has(.btn + .btn) > :first-child { flex: 1 0 100%; padding: 0 .6rem; } .notice:has(.btn + .btn) .btn { padding-inline: .9rem; } }
-@media (max-width: 520px) and (max-height: 600px) { .notice:has(.btn + .btn) { gap: .1rem; padding: .4rem .3rem .15rem; line-height: 1.2; } .notice:has(.btn + .btn) .btn { min-height: 40px; } }
-
-.controls { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
-.key { position: relative; flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .11); box-shadow: var(--rim); transition: transform .3s var(--ease), background .25s, color .25s, opacity .2s; }
-.key .i { width: 26px; height: 26px; } .key:active { transform: scale(.92); } .key:disabled { opacity: .4; transform: none; }
-.key[aria-pressed="true"] { background: #fff; color: #000; }
-.play { width: 74px; height: 74px; background: #fff; color: #000; box-shadow: none; } .play .i { width: 36px; height: 36px; }
-.on-key { position: absolute; right: -3px; top: -4px; min-width: 21px; padding: 0 .34rem; border-radius: 11px; background: #fff; color: #000; font-size: .8rem; font-weight: 750; line-height: 21px; text-align: center; } .on-key:empty { display: none; } .on-key.one { font-size: .74rem; }
-.pip { position: absolute; right: 10px; top: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--light); }
-@media (hover: hover) { .key:hover:not(:disabled, .play, [aria-pressed="true"]) { background: rgb(255 255 255 / .2); } .play:hover:not(:disabled) { background: var(--accent-strong); } }
-.volume { display: none; }
-@media (max-width: 359px) { .key { width: 50px; height: 50px; } .play { width: 66px; height: 66px; } }
-@media (max-width: 899px) and (max-height: 700px) { .now-tag { display: none; } .key { width: 50px; height: 50px; } .play { width: 62px; height: 62px; } .play .i { width: 31px; height: 31px; } }
-@media (max-width: 899px) and (max-height: 600px) { .room.video .now-by { display: none; } .room.video .now-text h1 { -webkit-line-clamp: 1; } }
-@media (min-width: 900px) {
-  .now-text h1 { font-size: clamp(1.3rem, calc(var(--scale, 1) * 1.7rem), 1.7rem); } .room.video .now-text h1 { -webkit-line-clamp: 2; }
-  .now-text .grow { flex: 0 1 auto; }
-  .controls { justify-content: center; gap: .8rem; } .key { width: 50px; height: 50px; } .play { width: 62px; height: 62px; } .play .i { width: 32px; height: 32px; }
-  .volume { position: relative; display: flex; align-items: center; width: 150px; } .volume[hidden] { display: none; }
+/* The song: its cover or its video, its name, and the keys. */
+.stage { position: absolute; inset: 0; } .stage-cover[hidden] { display: none; }
+.wall-hit { position: absolute; inset: 0; width: 100%; touch-action: pan-y; } .wall-hit[hidden] { display: none; } .wall-hit:focus-visible { outline-offset: -6px; }
+/* The whole cover, for whoever wants to see all of it: one tap on it, and it's remembered. */
+.hall.whole .hung .pic > * { top: calc(var(--safe-t) + 74px); width: auto; height: auto; aspect-ratio: 1; width: min(100cqw - 40px, 100cqh - 74px - var(--safe-t) - min(24cqh, 118px)); border-radius: 26px; -webkit-mask: none; mask: none; box-shadow: 0 18px 50px rgb(0 0 0 / .45); } .hall.whole .hung .pic > .edge { opacity: 0; }
+/* On a wide stage the cover is a square in the middle that melts on all four sides into its own light. */
+@container hall (min-aspect-ratio: 11 / 10) {
+  .hung .pic > * { width: 100cqh; height: 100cqh; -webkit-mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent), linear-gradient(#000 56%, transparent 96%); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent) intersect, linear-gradient(#000 56%, transparent 96%); }
+  .hung .pic > .edge { width: 118cqw; height: 104cqh; -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
 }
-/* Little room beside the song's name: the slider comes out of the speaker when you point at it. */
-@container now (max-width: 760px) { .volume { width: auto; } .volume input { position: absolute; right: 100%; width: 0; padding: 0; height: 46px; border-radius: 23px; background: #26262c; opacity: 0; transition: width .3s var(--ease), opacity .2s; } .volume:is(:hover, :focus-within) input { width: 168px; padding: 0 16px; opacity: 1; z-index: 2; } }
-/* A phone on its side: the video beside the buttons, as large as both allow. No room for heads there. */
-@media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) { .room.video .hall { flex: 1 1 58%; } .room.video .now-info { flex: 1 1 42%; } .room.video .stage { width: min(100cqw, 100cqh * 16 / 9); } .room.video :is(.row-of, .says) { display: none; } }
-/* A word under every key, so nobody has to guess. */
-[data-word]::after { content: attr(data-word) / ''; position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); font-size: .76rem; font-weight: 620; line-height: 1.2; color: #dcdce2; white-space: nowrap; }  .controls { padding-bottom: 1.25rem; } .sheet [data-word]::after { display: none; }
+.wall-tip { position: absolute; z-index: 5; left: 50%; top: calc(84px + var(--safe-t)); transform: translate(-50%, -8px); width: max-content; max-width: 90cqw; padding: .6rem 1.1rem; border-radius: 22px; background: rgb(8 8 18 / .82); font-size: .95rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .35s, transform .5s var(--ease); }
+.wall-tip.on { opacity: 1; transform: translate(-50%, 0); }
+/* Nothing on yet: the way in for everybody else, large enough to read out loud. */
+.door { position: absolute; inset: calc(76px + var(--safe-t)) 0 auto; height: max(90px, 36cqh); display: grid; align-content: center; justify-items: center; gap: 4px; text-align: center; pointer-events: none; } .door[hidden] { display: none; }
+.door span { font-size: 1.05rem; font-weight: 620; } .door b { font-size: min(15.5cqw, 20cqh, 112px); line-height: 1; font-weight: 820; font-stretch: 112%; letter-spacing: -.01em; }
+
+/* A video fills the width. Nothing ever lies over it. */
+.yt, #fileVideo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; background: var(--well); }
+.yt iframe, .yt > div { display: block; width: 100%; height: 100%; border: 0; }
+.room.video .stage { inset: 0 auto auto 50%; transform: translateX(-50%); width: 100cqw; aspect-ratio: 16 / 9; z-index: 2; }
+@media (min-width: 900px) { .room.video .stage { width: min(100cqw - 60px, (100cqh - min(26cqh, 190px)) * 16 / 9); } .room.video :is(.yt, #fileVideo) { border-radius: 14px; } }
+@media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) { .room.video .stage { width: min(100cqw, 100cqh * 16 / 9); inset: 50% auto auto 50%; transform: translate(-50%, -50%); } }
+
+.now-text { display: flex; align-items: center; gap: 8px; min-width: 0; --title: 38; --lines: 2; }
+.now-text h1 { font-size: 38px; font-weight: 800; font-stretch: 108%; line-height: 1.05; letter-spacing: -.03em; padding-bottom: .1em; text-wrap: wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: var(--lines); -webkit-box-orient: vertical; overflow: hidden; }
+.now-by { color: rgb(255 255 255 / .86); font-size: 1.06rem; font-weight: 550; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; } .now-by:has(.btn) { display: block; margin: 10px 0 4px; }
+.now-by a { color: inherit; text-decoration: none; } .now-by a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.now-tag { display: flex; flex-wrap: wrap; gap: 0 14px; max-height: 1.45em; overflow: hidden; margin-top: 3px; font-size: .9rem; font-weight: 550; color: rgb(255 255 255 / .78); line-height: 1.45; } .now-tag:empty { display: none; }
+.now-tag span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .now-tag .i { width: 15px; height: 15px; stroke-width: 2; }
+#likeBtn { width: 50px; height: 50px; margin-right: -10px; } #likeBtn .i { width: 29px; height: 29px; transition: transform .45s var(--ease); }
+#likeBtn[aria-pressed="true"] { color: #ff4d80; } #likeBtn[aria-pressed="true"] .i { fill: currentColor; transform: scale(1.12); }
+
+/* One short message at a time, with what to do about it. */
+.notice { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 7px 6px 18px; border-radius: 26px; background: rgb(255 255 255 / .16); font-size: .95rem; line-height: 1.28; font-weight: 600; } .notice[hidden] { display: none; } .notice .row { gap: 6px; } .notice .row:empty { display: none; } .notice .btn.small { min-height: 42px; }
+@media (max-width: 520px) { .notice:has(.btn + .btn) { flex-wrap: wrap; gap: 6px 10px; padding: 12px 8px 8px; } .notice:has(.btn + .btn) > :first-child { flex: 1 0 100%; padding: 0 10px; } }
 /* The browser held the sound back: one large way to where everybody is. */
-.notice.jump { background: color-mix(in srgb, var(--a) 40%, #141418); animation: jump-in .5s var(--ease); } .notice.jump .btn { min-height: 48px; font-size: 1rem; } @keyframes jump-in { from { transform: translateY(24px); opacity: 0; } }
-@media (max-width: 899px) and (max-height: 600px) { .notice.jump { min-height: 46px; padding-block: .2rem; } .notice.jump .btn { min-height: 42px; } .now-info:has(.notice.jump:not([hidden])) :is(.now-by, .now-tag) { display: none; } .now-info:has(.notice.jump:not([hidden])) h1 { -webkit-line-clamp: 1; } }
+.notice.jump { background: #fff; color: var(--ink); animation: jump-in .5s var(--ease); } .notice.jump .btn { min-height: 48px; background: var(--ink); color: #fff; } @keyframes jump-in { from { transform: translateY(24px); opacity: 0; } }
+
+/* Five keys, always in the same places, each with its word: play stays in the middle, whoever you are here. */
+.controls { position: relative; display: grid; grid-template-columns: 1fr 1fr 1.25fr 1fr 1fr; justify-items: center; align-items: center; margin: 8px -8px 0; padding-bottom: 22px; --key: 56px; --play: 78px; }
+#reactBtn { grid-column: 1; } #prevBtn { grid-column: 2; } #playBtn { grid-column: 3; } #nextBtn { grid-column: 4; } #talkBtn { grid-column: 5; } .controls > .key { grid-row: 1; }
+.key { position: relative; width: var(--key); height: var(--key); border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .14); transition: transform .3s var(--ease), background .25s, color .25s, opacity .2s; }
+.key .i { width: 26px; height: 26px; } .key:active { transform: scale(.92); } .key:disabled { opacity: .45; transform: none; }
+.key[aria-pressed="true"], .key[aria-expanded="true"] { background: #fff; color: var(--ink); }
+.play { width: var(--play); height: var(--play); background: #fff; color: var(--ink); } .play .i { width: 38px; height: 38px; }
+[data-word]::after { content: attr(data-word) / ''; position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: .82rem; font-weight: 650; line-height: 1.2; color: #fff; white-space: nowrap; }
+.on-key { position: absolute; right: -4px; top: -4px; min-width: 21px; padding: 0 .34rem; border-radius: 11px; background: #fff; color: var(--ink); font-size: .8rem; font-weight: 750; line-height: 21px; text-align: center; box-shadow: 0 0 0 2.5px rgb(8 10 22 / .8); } .on-key:empty { display: none; } .on-key.one { right: 2px; top: 2px; min-width: 17px; padding: 0 .2rem; font-size: .7rem; line-height: 17px; }
+.pip { position: absolute; right: 10px; top: 10px; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+@media (hover: hover) { .key:hover:not(:disabled, .play, [aria-pressed="true"], [aria-expanded="true"]) { background: rgb(255 255 255 / .24); } .play:hover:not(:disabled) { background: var(--accent-strong); } }
+@media (max-width: 899px) and (max-height: 759px) { .now-tag { display: none; } .now-text { --title: 32; } .controls { --key: 52px; --play: 68px; margin-top: 4px; } .play .i { width: 33px; height: 33px; } }
+@media (max-width: 899px) and (max-height: 640px) { .now-text { --title: 27; } .now-by { font-size: 1rem; } .controls { --key: 48px; --play: 60px; margin-top: 0; padding-bottom: 20px; } .play .i { width: 30px; height: 30px; } .key .i { width: 24px; height: 24px; } [data-word]::after { top: calc(100% + 3px); font-size: .78rem; } .notice { min-height: 46px; padding-block: 3px; } .notice .btn.small, .notice.jump .btn { min-height: 40px; } .room.video .now-text, .now-info:has(.notice:not([hidden])) .now-text { --lines: 1; } .now-info:has(.notice:not([hidden])) .now-by { display: none; } }
+@media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) { .now-text { --title: 28; --lines: 1; } }
+@media (min-width: 900px) {
+  .now-text { --title: 34; } .now-text .grow { flex: 0 1 auto; }
+  .controls { width: 430px; margin: 4px 0 0; --key: 52px; --play: 70px; }
+  .now-foot { display: flex; align-items: center; gap: 4px; } .volume { display: flex; align-items: center; width: 150px; } .volume[hidden] { display: none; }
+}
+@container now (max-width: 640px) { .volume input { display: none; } .volume { width: auto; } }

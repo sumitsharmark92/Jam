@@ -1,38 +1,39 @@
-/* The dance floor: the same hall, and you're down in the crowd. Everybody moves on the song's own beat, walks where they
-   tap and shows off with a move. Only transforms and opacity move, so a phone can keep a full floor dancing. */
-.floor { position: fixed; inset: 0; z-index: 110; background: #000; display: flex; overflow: hidden; overflow: clip; }
+/* The dance floor: the bars of light step down from their row. Everybody moves on the song's own beat, walks where they tap
+   and shows off with a move. Only transforms and opacity move, so a phone can keep a full floor dancing. */
+.floor { position: fixed; inset: 0; z-index: 110; background: var(--bg); display: flex; overflow: hidden; overflow: clip; }
 .floor[hidden] { display: none; }
-.floor .hall > * { --u: min(100cqw / 373, (100cqh - 330px) / 372); --top: calc(92px + var(--safe-t)); } .floor .hall[data-hall="wide"] > * { --u: min(100cqw / 640, (100cqh - 330px) / 372); --top: 96px; }
-.floor-people { position: absolute; left: 0; right: 0; top: calc(var(--top) + 366 * var(--u)); bottom: calc(92px + var(--safe-b)); container-type: size; cursor: pointer; }
+.floor .hall { z-index: 1; }
+.floor-people { position: absolute; z-index: 2; inset: 40cqh 0 calc(96px + var(--safe-b)); container-type: size; cursor: pointer; }
 
-.dancer { --size: calc(118 * var(--u)); --depth: calc(.62 + var(--y) * .0052); position: absolute; left: 0; top: 0; width: var(--size); height: var(--size); margin: calc(var(--size) * -.94) 0 0 calc(var(--size) / -2); transform-origin: 50% 100%; transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * 1cqh)) scale(var(--depth)); transition: transform 1s var(--ease); pointer-events: none; }
-.dancer::before { content: ''; position: absolute; left: 50%; bottom: 4%; width: 118%; height: 104%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, var(--fc), transparent); opacity: 0; transition: opacity .4s; }
-.fig { position: relative; display: block; height: 100%; transform-origin: 50% 100%; animation: bounce var(--beat) var(--sync, 0s) ease-in-out infinite; }
-.fig img { width: 100%; height: 100%; display: block; -webkit-mask: linear-gradient(#000 74%, transparent 98%); mask: linear-gradient(#000 74%, transparent 98%); }
-.dancer .who { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: max-content; max-width: 8em; text-align: center; padding: .05em .6em .1em; border-radius: 1em; font-size: calc(.84rem / var(--depth)); font-weight: 680; background: rgb(0 0 0 / .72); }
-.dancer.me .who { background: #fff; color: #000; }
+.dancer { --size: clamp(48px, 15cqw, 92px); --depth: calc(.66 + var(--y) * .0046); position: absolute; left: 0; top: 0; width: var(--size); height: calc(var(--size) * 2.1); margin: calc(var(--size) * -2.06) 0 0 calc(var(--size) / -2); transform-origin: 50% 100%; transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * 1cqh)) scale(var(--depth)); transition: transform 1s var(--ease); pointer-events: none; }
+.dancer::before { content: ''; position: absolute; left: -45%; right: -45%; top: 96%; height: calc(var(--size) * .5); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--fc) 80%, #fff), color-mix(in srgb, var(--fc) 36%, transparent) 40%, transparent); opacity: .55; } /* its light on the floor */
+.dancer.dj::after { content: ''; position: absolute; left: -75%; right: -75%; bottom: 82%; height: 62cqh; background: linear-gradient(to top, color-mix(in srgb, var(--fc) 55%, #fff), var(--fc) 60%); -webkit-mask: url(/stage/shine.webp) 0 0 / 100% 100%; mask: url(/stage/shine.webp) 0 0 / 100% 100%; opacity: .9; }
+.fig { position: relative; display: block; height: 100%; border-radius: 999px; box-shadow: 0 0 calc(var(--size) * .34) calc(var(--size) * .03) var(--fc), 0 0 calc(var(--size) * 1.1) calc(var(--size) * .04) color-mix(in srgb, var(--fc) 45%, transparent); transform-origin: 50% 100%; animation: bounce var(--beat) var(--sync, 0s) ease-in-out infinite; }
+.fig i { position: absolute; left: 0; right: 0; background: var(--p) 0 0 / 100% auto no-repeat; } .fig i:first-child { top: 0; bottom: calc(var(--size) * .5833 - 1px); } .fig i + i { bottom: 0; height: calc(var(--size) * .5833); background-position: 0 100%; }
+.fig b { position: absolute; left: 1px; right: 1px; top: calc(var(--size) - 1px); text-align: center; font-weight: 750; font-size: max(12px, calc(var(--size) * .24)); font-stretch: var(--st, 100%); line-height: 1.2; color: #0a0810; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dancer.away { opacity: .4; }
 .way1 .fig { animation-name: groove; animation-duration: calc(var(--beat) * 2); } .way2 .fig { animation-name: sway; animation-duration: calc(var(--beat) * 2); }
-@keyframes bounce { 0%, 100% { transform: none; } 50% { transform: translateY(-6%) scaleY(1.02); } }
-@keyframes groove { 0%, 50%, 100% { transform: translateY(0) rotate(-3deg); } 25%, 75% { transform: translateY(-5%) rotate(3deg); } }
-@keyframes sway { 0%, 100% { transform: translateX(-4%) rotate(-2deg); } 25%, 75% { transform: translateY(-4%); } 50% { transform: translateX(4%) rotate(2deg); } }
-/* Whose song it is stands closest to the stage, in the light. */
-.dancer.dj { transform: translate(50cqw, 2cqh) scale(.84); z-index: 1 !important; } .dancer.dj::before { opacity: .5; }
+@keyframes bounce { 0%, 100% { transform: none; } 50% { transform: translateY(-7%); } }
+@keyframes groove { 0%, 50%, 100% { transform: rotate(-5deg); } 25%, 75% { transform: translateY(-5%) rotate(5deg); } }
+@keyframes sway { 0%, 100% { transform: translateX(-9%) rotate(-3deg); } 25%, 75% { transform: translateY(-5%); } 50% { transform: translateX(9%) rotate(3deg); } }
+/* Whose song it is stands in the middle and shines up. */
+.dancer.dj { transform: translate(50cqw, 26cqh) scale(.92); }
 
 /* Moves */
-.dancer:is(.jump, .spin, .wave, .clap, .arms)::before { opacity: .55; }
 .dancer.jump .fig { animation: leap .55s 2 cubic-bezier(.3, 0, .4, 1); } .dancer.spin .fig { animation: spin .65s 2 linear; } .dancer.wave .fig { animation: rock .45s 4 ease-in-out; } .dancer.clap .fig { animation: clap .4s 4 ease-out; }
-.dancer.arms .fig { animation: groove .5s 5 ease-in-out; } .dancer.arms::after { content: ''; position: absolute; left: 50%; top: -22%; width: 34%; aspect-ratio: 1; margin-left: -17%; border-radius: 50%; background: radial-gradient(circle, #fff 12%, rgb(220 235 255 / .6) 22%, transparent 68%); animation: light-wave .9s 3 ease-in-out; }
-@keyframes leap { 0%, 100% { transform: scaleY(.94); } 45% { transform: translateY(-38%) scaleY(1.04); } } @keyframes spin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
-@keyframes rock { 0%, 100% { transform: rotate(-11deg); } 50% { transform: rotate(11deg); } } @keyframes clap { 0%, 100% { transform: none; } 30% { transform: scale(1.1); } } @keyframes light-wave { 0%, 100% { transform: translateX(-60%); } 50% { transform: translateX(60%); } }
-.dancer .line { position: absolute; left: 50%; bottom: 100%; width: max-content; max-width: 14em; transform: translateX(-50%); padding: .5em .85em .55em; border-radius: 1.2em; background: rgb(0 0 0 / .84); box-shadow: inset 0 0 0 1.5px var(--fc); font-size: calc(.98rem / var(--depth)); line-height: 1.25; z-index: 2; animation: said .3s var(--ease); }
-.dancer .pop { position: absolute; left: 50%; bottom: 92%; font-size: 2rem; margin-left: -1.1rem; animation: pop-up 1.6s var(--ease) forwards; }
+.dancer.arms .fig { animation: stretch .5s 5 ease-in-out; }
+.dancer:is(.jump, .spin, .wave, .clap, .arms)::before { opacity: 1; }
+@keyframes leap { 0%, 100% { transform: scaleY(.92); } 45% { transform: translateY(-46%) scaleY(1.05); } } @keyframes spin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+@keyframes rock { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } } @keyframes clap { 0%, 100% { transform: none; } 30% { transform: scale(1.12, .94); } } @keyframes stretch { 0%, 100% { transform: none; } 50% { transform: scaleY(1.22); } }
+.dancer .line { position: absolute; left: 50%; bottom: calc(100% + 12px); width: max-content; max-width: 14em; margin: 0; height: auto; transform: translateX(-50%); padding: .5em .95em .55em; border-radius: 1.25em; background: color-mix(in srgb, var(--fc) 24%, #fff); color: #0a0810; font-size: calc(1rem / var(--depth)); font-weight: 600; line-height: 1.25; z-index: 2; animation: said .3s var(--ease); }
+.dancer .pop { position: absolute; left: 50%; bottom: 100%; font-size: 2.1rem; margin-left: -1.2rem; animation: pop-up 1.6s var(--ease) forwards; }
 @keyframes said { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
 
-.floor-top { position: absolute; z-index: 3; inset: 0 0 auto; display: flex; align-items: flex-start; gap: 1rem; padding: calc(.9rem + var(--safe-t)) 1.1rem 0; text-shadow: 0 1px 12px #000, 0 0 4px #000; } .floor-top h2 { font-size: clamp(1.35rem, 4.4vmin, 3rem); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .08em; } .floor-top p { color: #e9e9ee; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
-.floor-moves { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(1.1rem + var(--safe-b)); display: flex; justify-content: center; gap: .5rem; padding: 0 .8rem; } .floor-moves .btn { background: #26262c; min-height: 52px; }
+.floor-top { position: absolute; z-index: 3; inset: 0 0 auto; display: flex; align-items: flex-start; gap: 1rem; padding: calc(16px + var(--safe-t)) 16px 46px 20px; background: linear-gradient(rgb(0 0 0 / .62), rgb(0 0 0 / .34) 56%, transparent); pointer-events: none; } .floor-top > * { pointer-events: auto; } .floor-top .icon { background: rgb(0 0 0 / .5); }
+.floor-top h2 { font-size: clamp(1.5rem, 4.6vmin, 3rem); font-weight: 800; font-stretch: 100%; letter-spacing: -.03em; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .1em; } .floor-top p { font-weight: 550; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.floor-moves { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(1.1rem + var(--safe-b)); display: flex; justify-content: center; gap: .5rem; padding: 0 .8rem; } .floor-moves .btn { background: var(--surface-3); min-height: 54px; }
 .floor-join { display: none; }
-@media (min-width: 900px) { .floor-join { position: absolute; z-index: 3; right: 1.8rem; bottom: 1.5rem; display: flex; flex-direction: row-reverse; gap: 1rem; align-items: center; text-align: right; } .floor-join .qr { width: 118px; padding: 8px; } .floor-join > span { display: grid; } .floor-join .led { font-size: 2.1rem; line-height: 1.1; } }
+@media (min-width: 900px) { .floor-people { inset: 46cqh 4cqw 110px; } .floor-join { position: absolute; z-index: 3; right: 1.8rem; bottom: 1.5rem; display: flex; flex-direction: row-reverse; gap: 1rem; align-items: center; text-align: right; } .floor-join .qr { width: 118px; padding: 8px; } .floor-join > span { display: grid; } .floor-join .num { font-size: 2.1rem; font-weight: 800; line-height: 1.1; } }
 @media (max-width: 899px) { .floor-top h2 { -webkit-line-clamp: 2; } .floor-moves { gap: .35rem; padding: 0 .7rem; } .floor-moves .btn { flex: 1 1 auto; padding: 0 .2rem; min-width: 0; font-size: var(--fs-sm); } }
 /* The music is paused, or someone asked for less motion: people stand. */
 .floor.still .fig { animation-play-state: paused; }

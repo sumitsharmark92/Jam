@@ -117,15 +117,31 @@ export async function connect(wsUrl) {
       for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
       await wait(120);
     },
-    /** Opens a section of the room the way people do: from the keys in the deck on a phone, from the tabs on a laptop. */
+    /** Opens a section of the room the way people do: from the bar at the bottom of a phone, from the tabs on a laptop. */
     async tab(name) {
       const closed = await page.run(() => innerWidth < 900 && document.body.dataset.view === 'room' && !document.body.classList.contains('sheet'));
       if (closed) {
-        const way = { chat: '#chatBtn', queue: '#queueBtn', people: '#roomId', play: '#wallBtn' }[name];
-        await page.tap(await page.run(s => !!document.querySelector(s)?.offsetParent, way) ? way : '#roomId');
+        await page.tap({ chat: '#chatBtn', queue: '#queueBtn', people: '#peopleBtn', play: '#roomMenuBtn' }[name]);
         await page.until(() => document.body.classList.contains('sheet'), 'the sheet');
       }
       if (!closed || await page.run(n => document.querySelector(`#tab-${n}`).getAttribute('aria-selected') !== 'true', name)) await page.tap(`#tab-${name}`);
+    },
+    /** Opens "More" and presses what's called `label` there: a tile, a row, or the settings at the top. */
+    async more(label) {
+      await page.tab('play');
+      if (await page.run(() => document.querySelector('#gameSetup').offsetParent !== null)) await page.tap('#gameBack');
+      const way = await page.run(t => {
+        const all = [...document.querySelectorAll('#moreBox button')], b = all.find(x => (x.querySelector('b') || x).textContent.trim() === t);
+        all.forEach(x => x.removeAttribute('data-wanted')); b?.setAttribute('data-wanted', '');
+        return b ? '' : all.map(x => (x.querySelector('b') || x).textContent.trim()).join(', ');
+      }, label);
+      if (way) throw new Error(`"${label}" isn’t under More. There is: ${way}`);
+      await page.tap('#moreBox [data-wanted]');
+    },
+    /** Throws a reaction, from the tray above the keys. */
+    async react(emoji) {
+      if (await page.run(() => document.querySelector('#reacts').hidden)) await page.tap('#reactBtn');
+      await page.tap(`#reacts [data-e="${emoji}"]`);
     },
     async type(selector, text) {
       await page.painted();

@@ -1,9 +1,8 @@
 <dialog id="accountDialog" class="join account" aria-labelledby="accTitle">
-  <div class="doors" aria-hidden="true"><i></i><i></i><b></b></div>
   <div class="join-body">
     <button type="button" class="icon join-x" id="accClose" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     <div class="join-text">
-      <h2 class="poster" id="accTitle" tabindex="-1">Make your account</h2>
+      <h2 id="accTitle" tabindex="-1">Make your account</h2>
       <p id="accLine"></p>
     </div>
     <form id="accForm" class="join-form" novalidate>
@@ -25,7 +24,7 @@
       <div class="acc-more"><button type="button" class="btn" id="accSwitch">I have an account</button><button type="button" class="link" id="accForgot" hidden>Forgot your password?</button></div>
     </form>
     <div id="accKeep" class="join-form" hidden>
-      <output class="acc-code poster num" id="accRecovery" aria-label="Your recovery code"></output>
+      <output class="acc-code num" id="accRecovery" aria-label="Your recovery code"></output>
       <div class="row"><button type="button" class="btn grow" id="accCopy"><svg class="i"><use href="#i-copy"/></svg>Copy</button><button type="button" class="btn grow" id="accSave"><svg class="i"><use href="#i-download"/></svg>Save as a file</button></div>
       <button type="button" class="btn primary big" id="accDone">Done</button>
     </div>

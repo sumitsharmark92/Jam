@@ -44,9 +44,10 @@ on('sheet:change', () => emit('tab:change', tab));
 // ---------- the sheet: pull it down to close it, pull the deck up to open it ----------
 const side = $('#side');
 let drag = null, pulled = 0;
-const hold = (up, where) => where.addEventListener('pointerdown', e => { if (phone.matches && e.isPrimary && !(up && e.target.closest('input, .quick'))) drag = { y: e.clientY, x: e.clientX, at: e.timeStamp, moved: 0, up, target: e.target }; });
+const hold = (up, where) => where.addEventListener('pointerdown', e => { if (phone.matches && e.isPrimary && !(up && e.target.closest('input, .reacts'))) drag = { y: e.clientY, x: e.clientX, at: e.timeStamp, moved: 0, up, target: e.target }; });
 hold(false, $('#sideTop'));
 hold(true, $('.now-info'));
+hold(true, $('#dock'));
 window.addEventListener('pointermove', e => {
   if (!drag || !e.isPrimary) return;
   drag.moved = e.clientY - drag.y;

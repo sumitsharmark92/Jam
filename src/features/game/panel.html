@@ -1,10 +1,14 @@
 <div class="panel" id="panel-play" role="tabpanel" aria-labelledby="tab-play" tabindex="-1" hidden>
-  <div class="on-screen" id="onScreen">
-    <!-- @include features/share/panel.html -->
-    <ul class="tiles" id="screenTiles" aria-label="More for the big screen"></ul>
+  <div class="more-box" id="moreBox">
+    <button type="button" class="btn wide" id="moreSettings"><svg class="i s"><use href="#i-gear"/></svg><span>Settings</span></button>
+    <ul class="tiles" id="moreTiles" aria-label="Do something together">
+      <!-- @include features/share/tile.html -->
+    </ul>
+    <ul id="moreRows" aria-label="More for this room"></ul>
   </div>
-  <div id="gameSetup" class="g-setup">
-    <div><h2 class="poster">Guess the Song</h2><p class="muted">Everyone hears the same mystery clip. Faster answers and streaks score more.</p></div>
+  <div id="gameSetup" class="g-setup" hidden>
+    <button type="button" class="btn quiet g-back" id="gameBack"><svg class="i s"><use href="#i-back"/></svg>More</button>
+    <div><h2 class="poster">Guess the song</h2><p class="muted">Everyone hears the same mystery clip. Faster answers and streaks score more.</p></div>
     <div id="gameHostSetup" class="g-setup">
       <div class="field"><span>Songs from</span><div class="chips" id="gameChips" role="group" aria-label="Songs from">
         <button type="button" class="chip" data-q="Trending" aria-pressed="true">Trending</button>
@@ -24,7 +28,6 @@
       <button type="button" class="btn primary big wide" id="gameStart">Start the game</button>
       <p class="muted small-note">“This room” uses songs you’ve played and queued, your own files included. YouTube can’t be used, because its videos have to stay visible.</p>
     </div>
-    <p id="gameGuestSetup" class="muted" hidden>The host can start a game here.</p>
   </div>
   <div id="gameLive" class="g-setup" hidden>
     <div class="row"><h2 class="grow poster" id="gameLiveTitle"></h2><button type="button" class="btn small" id="gameStop">End game</button></div>

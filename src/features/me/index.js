@@ -7,7 +7,7 @@ import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { ask } from '../../core/socket.js';
 import { configReady } from '../../core/config.js';
-import { colourOf, FACES, face, faceName, lookOf, portraitOf } from '../../ui/faces.js';
+import { colourOf, FACES, face, faceName, lookOf } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
 import { clientId, store } from '../../utils/storage.js';
 import { clearSongs } from '../library/files-db.js';
@@ -31,23 +31,26 @@ export function setMe({ name, face: f }) {
   });
   emit('me:change');
 }
-const portrait = u => { const i = el('img'); i.src = portraitOf(u); i.alt = ''; return i; };
 function preview() {
   const { photo } = S.profile || {};
-  $('#mePreview').replaceChildren(photo && !picked ? face({ name: S.profile.name, photo, pid: S.myPid }, 96) : portrait({ face: picked, pid: S.myPid }));
+  $('#mePreview').hidden = !photo || !!picked;
+  if (photo && !picked) $('#mePreview').replaceChildren(face({ name: S.profile.name, photo, pid: S.myPid }, 72));
   document.querySelectorAll('#faceGrid button').forEach(b => { const on_ = b.dataset.face === picked; b.setAttribute('aria-checked', String(on_)); b.tabIndex = on_ || (!FACES.includes(picked) && b.dataset.face === FACES[0]) ? 0 : -1; });
 }
 $('#faceGrid').append(...FACES.map(f => {
   const b = btn('', '', () => { picked = f; preview(); }, { aria: faceName(f) });
   b.dataset.face = f;
   b.setAttribute('role', 'radio');
-  b.append(portrait({ face: f }));
+  b.style.setProperty('--fc', colourOf({ face: f }));
+  b.style.backgroundImage = `url(/stage/bar-${lookOf({ face: f }) + 1}.webp)`;
   return b;
 }));
-/** Everybody has a figure from the start, the same one everywhere, until they pick another. */
+/** Everybody has a light from the start, the same one everywhere, until they pick another. */
 if (!FACES.includes(S.myFace) && !S.profile?.photo) { S.myFace = FACES[lookOf(S.myFace ? { face: S.myFace } : { pid: clientId })]; store.set('jam:face', S.myFace); }
-/** The page glows in your colour, and a little in the one across from it: the friend who isn't here yet. */
-const glow = () => { const i = lookOf({ face: S.myFace, pid: S.myPid || clientId }); document.documentElement.style.setProperty('--me', colourOf({ face: FACES[i] })); document.documentElement.style.setProperty('--with', colourOf({ face: FACES[[5, 4, 5, 7, 7, 0, 5, 4][i]] })); };
+/** The night around the page takes a little of your colour, and of a friend's across from it. Red, orange and white would only
+ *  make it brown, so there it's violet and blue. */
+const LAMPS = [['#ff2fb0', '#3d74ff'], ['#1fc58a', '#3d74ff'], ['#8f4dff', '#3d74ff'], ['#8f4dff', '#1fcbff'], ['#a05cff', '#1fcbff'], ['#3d74ff', '#c04dff'], ['#5b6cff', '#1fcbff'], ['#1fcbff', '#a05cff']];
+const glow = () => { const [me, with_] = LAMPS[lookOf({ face: S.myFace, pid: S.myPid || clientId })]; document.documentElement.style.setProperty('--me', me); document.documentElement.style.setProperty('--with', with_); };
 glow();
 on('me:change', glow);
 $('#faceGrid').addEventListener('keydown', e => {

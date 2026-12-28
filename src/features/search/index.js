@@ -21,14 +21,20 @@ let kind = 'all', timer, tubeTimer, latest = '';
 // ---------- before you type: recent searches, languages, moods, genres ----------
 const recent = () => store.json('jam:searches', []);
 const remember = q => { if (q && !looksLikeLink(q)) store.set('jam:searches', JSON.stringify([q, ...recent().filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 6))); };
-const AMBER = '#ffae1a', GREEN = '#4dff5e', RED = '#ff5a45';
-const SIGNS = [['Hindi', 'हिन्दी', 'hi', AMBER], ['Punjabi', 'ਪੰਜਾਬੀ', 'pa', GREEN], ['Tamil', 'தமிழ்', 'ta', RED], ['Telugu', 'తెలుగు', 'te', AMBER], ['Bengali', 'বাংলা', 'bn', GREEN], ['Marathi', 'मराठी', 'mr', RED], ['Malayalam', 'മലയാളം', 'ml', AMBER], ['Kannada', 'ಕನ್ನಡ', 'kn', GREEN], ['Gujarati', 'ગુજરાતી', 'gu', RED], ['English', 'English', 'en', AMBER]];
+const LANGUAGES = [['Hindi', 'हिन्दी', 'hi', '#ff7a1c'], ['Punjabi', 'ਪੰਜਾਬੀ', 'pa', '#22c55e'], ['Tamil', 'தமிழ்', 'ta', '#ff2fb0'], ['Telugu', 'తెలుగు', 'te', '#1fb6ff'], ['Bengali', 'বাংলা', 'bn', '#8f5cff'], ['Marathi', 'मराठी', 'mr', '#ff3b46'], ['Malayalam', 'മലയാളം', 'ml', '#17b890'], ['Kannada', 'ಕನ್ನಡ', 'kn', '#ffb01f'], ['Gujarati', 'ગુજરાતી', 'gu', '#3d74ff'], ['English', 'English', 'en', '#cfd3e6']];
 const MOODS = [['Party', 'mood:party', 'party'], ['Chill', 'mood:chill', 'rain'], ['Romance', 'mood:romance', 'late'], ['Focus', 'mood:focus', 'morning'], ['Heartbreak', 'mood:sad', 'night']];
-const GENRES = [['Trending', 'trending'], ['Desi', 'desi'], ['Lo-fi', 'genre:lofi'], ['Hip-hop', 'genre:hiphop'], ['Electronic', 'genre:electronic'], ['House', 'genre:house'], ['Pop', 'genre:pop'], ['Rock', 'genre:rock'], ['R&B and soul', 'genre:rnb'], ['Ambient', 'genre:ambient'], ['Jazz', 'genre:jazz'], ['Acoustic', 'genre:acoustic'], ['Techno', 'genre:techno'], ['World', 'genre:world']];
-function sign([name, text, lang, colour]) {
+const GENRES = [['Trending', 'trending'], ['Desi', 'desi'], ['Lo-fi', 'genre:lofi'], ['Hip-hop', 'genre:hiphop'], ['Pop', 'genre:pop'], ['Rock', 'genre:rock'], ['Electronic', 'genre:electronic'], ['House', 'genre:house'], ['R&B and soul', 'genre:rnb'], ['Ambient', 'genre:ambient'], ['Jazz', 'genre:jazz'], ['Acoustic', 'genre:acoustic'], ['Techno', 'genre:techno'], ['World', 'genre:world']];
+const FEW = 6; // the rest come out with a tap on "More"
+function language([name, text, lang, colour]) {
   const b = btn('sign', '', () => openShelf(name, `radio:${name.toLowerCase()}`), { aria: name === text ? `${name} radio` : `${text}, ${name} radio` }), t = el('b', null, text);
-  t.lang = lang; b.dataset.t = text; b.style.setProperty('--led-colour', colour); b.append(t);
+  t.lang = lang; b.style.setProperty('--tile', colour); b.append(t); if (name !== text) b.append(el('span', null, name));
   return b;
+}
+function kinds() {
+  const chips = GENRES.map(([name, shelf]) => btn('chip', name, () => openShelf(name, shelf))), box = el('div', 'chips', ...chips.slice(0, FEW));
+  const more = btn('chip', 'More', () => { more.replaceWith(...chips.slice(FEW)); chips[FEW].focus({ preventScroll: true }); }, { icon: 'down', small: true });
+  box.append(more);
+  return box;
 }
 function mood([name, shelf, pic]) { const b = btn('mood', '', () => openShelf(name, shelf)); b.append(el('b', null, name)); b.style.backgroundImage = `url(/stage/mood-${pic}.webp)`; return b; }
 function drawStart() {
@@ -41,8 +47,8 @@ function drawStart() {
       return li;
     })))] : []),
     el('div', null, el('h2', null, 'Moods'), el('div', 'strip moods', ...MOODS.map(mood))),
-    el('div', null, el('h2', null, 'Kinds of music'), el('div', 'chips', ...GENRES.map(([name, shelf]) => btn('chip', name, () => openShelf(name, shelf))))),
-    el('div', null, el('h2', null, 'Radio in your language'), el('div', 'signs', ...SIGNS.map(sign))),
+    el('div', null, el('h2', null, 'Kinds of music'), kinds()),
+    el('div', null, el('h2', null, 'Radio in your language'), el('div', 'signs', ...LANGUAGES.map(language))),
   );
 }
 async function openShelf(name, shelf) {
@@ -58,7 +64,7 @@ async function openShelf(name, shelf) {
     const r = await (await fetch(`/api/browse?shelf=${encodeURIComponent(shelf)}`)).json();
     if (latest !== shelf) return;
     if (!r.ok) throw new Error(r.error);
-    show(r.items.length ? section(title, songList(r.items, { playAll: group !== 'radio' })) : empty('Nothing on this shelf today', 'Try another one.'));
+    show(r.items.length ? section(title, LOCKED(), songList(r.items, { playAll: group !== 'radio' })) : empty('Nothing on this shelf today', 'Try another one.'));
   } catch { if (latest === shelf) show(empty('That didn’t load', 'Check your connection.', btn('btn small', 'Try again', () => openShelf(name, shelf)))); }
 }
 
@@ -67,6 +73,8 @@ async function openShelf(name, shelf) {
 // until you stop typing, and its answers are kept for a week for everybody.
 const show = (...nodes) => out.replaceChildren(...nodes.filter(Boolean));
 const section = (title, ...body) => el('section', null, el('h2', null, title), ...body);
+/** Said once for the whole list: does it go on when the phone is locked? */
+const LOCKED = () => el('p', 'plays', icon('lock', 's'), 'Keeps playing with your phone locked'), SCREEN = () => el('p', 'plays needs-screen', icon('eye', 's'), 'Needs the screen on');
 const empty = (title, text, action) => el('div', 'empty', el('b', null, title), el('p', null, text), action || null);
 const watchLink = q => { const a = el('a', 'btn small', icon('youtube', 's'), 'Find it on YouTube'); a.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
 const tubeOn = () => !!S.config.sources.youtube;
@@ -78,14 +86,14 @@ let now = { q: '', main: null, tube: null }; // each: null (not asked), 'busy', 
 function youtube() {
   const { q, tube } = now;
   if (tube === 'busy') return section('YouTube', el('p', 'looking', el('span', 'spinner'), 'Looking on YouTube…'));
-  if (Array.isArray(tube?.videos) && tube.videos.length) return section('YouTube', songList(kind === 'all' ? tube.videos.slice(0, 10) : tube.videos, {}));
+  if (Array.isArray(tube?.videos) && tube.videos.length) return section('YouTube', SCREEN(), songList(kind === 'all' ? tube.videos.slice(0, 10) : tube.videos, {}));
   if (!tube && tubeOn()) return null;
   const used = tubeOn() && (tube === 'failed' || tube?.down?.includes('videos'));
   return section('YouTube', el('div', 'linkcard', el('p', 'muted', !tubeOn() ? 'Copy a video’s link on YouTube and paste it here to add it.' : used ? 'YouTube’s free searches are used up for today. You can still add any video: copy its link on YouTube and paste it here.' : `YouTube has nothing for “${q}”.`), !tubeOn() || used ? watchLink(q) : null));
 }
 function draw() {
   const { q, main } = now, parts = [], r = typeof main === 'object' && main || {};
-  const add = (title, list, rows) => { if (list?.length) parts.push(section(title, songList(rows ? list.slice(0, rows) : list, {}))); };
+  const add = (title, list, rows) => { if (list?.length) parts.push(section(title, LOCKED(), songList(rows ? list.slice(0, rows) : list, {}))); };
   if (kind === 'videos') return show(youtube() || skeletonRows(8));
   if (main === 'busy') return show(skeletonRows(8));
   const first = sure(q, r.songs), tube = kind === 'all' ? youtube() : null;

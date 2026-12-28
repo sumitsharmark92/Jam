@@ -2,12 +2,12 @@
 // Listens: render, engine:change, engine:failed, tick, file:progress, tab:show
 import './stage.css';
 import { $, btn, el, icon, setIcon, setText } from '../../ui/dom.js';
+import { fitTitle } from '../../ui/fit.js';
 import { peel } from '../scene/index.js';
 import { on, emit } from '../../core/bus.js';
 import { S, can, gameRunning, people, waiting } from '../../core/state.js';
 import { ask, reply } from '../../core/socket.js';
 import { go } from '../../core/views.js';
-import { paintCover } from '../../ui/art.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
 import { awayOn } from '../../engine/away.js';
@@ -17,6 +17,7 @@ import { ownFile } from '../../utils/media.js';
 import { getCopy } from '../../engine/copies.js';
 import { canSetVolume, failed, goLive, isPlaying, listening, local, needsTap, nowPlaying, pressNext, pressPlay, pressPrevious, setVolume, toggleMute } from '../../engine/index.js';
 import { fileProgress, getFile } from '../../engine/files.js';
+import { react } from '../reactions/index.js';
 import { showTab } from '../shell/index.js';
 import { isLiked, toggleLike } from '../library/store.js';
 
@@ -34,11 +35,10 @@ function drawStage(m) {
   $('#fileVideo').hidden = type !== 'video' || (m.src === 'copy' && !getCopy(m.ref));
   $('#stageCover').hidden = type !== 'audio' || screen || waiting();
   $('#gameStage').hidden = type !== 'game' || screen;
-  $('#stageCover').classList.toggle('blank', !m);
-  $('#wallBtn').hidden = type !== 'audio' || screen || waiting();
-  if (type !== 'audio') return;
-  if (m) paintCover($('#stageCover'), m, { big: true, lazy: false });
-  else $('#stageCover').replaceChildren(el('span', 'wall-code', el('span', null, 'Friends, come in'), el('b', 'led', S.offline ? 'Hello' : S.roomCode))); // nothing on yet: the way in for everybody else
+  $('#wallBtn').hidden = type !== 'audio' || screen || waiting() || !m;
+  $('#door').hidden = type !== 'audio' || screen || waiting() || !!m || !S.room; // nothing on yet: the way in for everybody else
+  setText($('#doorWord'), S.offline ? 'Music from this phone' : 'Room code');
+  setText($('#doorCode'), S.offline ? '' : S.roomCode);
 }
 
 function drawTag(m) {
@@ -81,11 +81,9 @@ function draw() {
   const m = nowPlaying(), game = gameRunning();
   drawStage(m);
   const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : waiting() ? S.room.name : 'Pick the first song';
-  setText($('#nowTitle'), title);
+  if (changed('title', title)) { setText($('#nowTitle'), title); fitTitle($('#nowTitle')); }
   setText($('#barTitle'), title);
   setText($('#barBy'), m && !m.hidden ? m.author || S.room.name : S.room.name);
-  $('#nowTitle').style.setProperty('--longest', Math.max(...title.split(/[\s-]+/).map(w => w.length), 5));
-  $('#nowTitle').style.setProperty('--scale', title.length > 26 ? Math.max(0.5, Math.sqrt(26 / title.length)).toFixed(2) : 1); // long titles get smaller letters, not more lines
   const by = $('#nowBy');
   if (changed('by', [m?.id, m?.author, m?.hidden, !!m, waiting(), S.room.hostName])) {
     if (!m && waiting()) by.replaceChildren(S.role === 'owner' ? 'Your party' : `Hosted by ${S.room.hostName || 'a friend'}`);
@@ -96,9 +94,11 @@ function draw() {
   drawNotice(m);
 
   const playing = isPlaying() && !local.stopped && !needsTap();
-  setIcon($('#playBtn'), playing ? 'pause' : 'play');
-  $('#playBtn').setAttribute('aria-label', playing ? (can('play') ? 'Pause for everyone' : 'Pause just for me') : 'Play');
-  $('#playBtn').disabled = !m || (game && S.isCtl && !local.stopped);
+  for (const b of [$('#playBtn'), $('#barPlay')]) {
+    setIcon(b, playing ? 'pause' : 'play');
+    b.setAttribute('aria-label', playing ? (can('play') ? 'Pause for everyone' : 'Pause just for me') : 'Play');
+    b.disabled = !m || (game && S.isCtl && !local.stopped);
+  }
   $('#prevBtn').disabled = !m || game;
   $('#nextBtn').disabled = !m || game || (!can('play') && !can('skip'));
   const votes = S.room.skip?.votes || 0;
@@ -144,7 +144,7 @@ on('render', reportStatus);
 document.addEventListener('visibilitychange', () => setTimeout(reportStatus, 400));
 
 // ---------- buttons ----------
-$('#playBtn').onclick = pressPlay;
+$('#playBtn').onclick = $('#barPlay').onclick = pressPlay;
 $('#prevBtn').onclick = () => pressPrevious().then(reply);
 $('#nextBtn').onclick = async () => { const r = await pressNext(); if (!r?.ok) return reply(r); if (!can('play')) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); };
 $('#repeatBtn').onclick = () => {
@@ -152,18 +152,25 @@ $('#repeatBtn').onclick = () => {
   ask('room:settings', { repeat: next }).then(r => (r.ok ? toast({ off: 'Repeat is off', all: 'Repeating the whole queue', one: 'Repeating this song' }[next]) : reply(r)));
 };
 $('#optionsBtn').onclick = () => emit('listening:open');
-$('#shareSongBtn').onclick = () => (S.offline ? emit('files:pick') : go('search'));
+$('#shareSongBtn').onclick = $('#addBtn').onclick = () => (S.offline ? emit('files:pick') : go('search'));
 $('#chatBtn').onclick = () => showTab('chat');
 $('#queueBtn').onclick = () => showTab('queue');
+$('#peopleBtn').onclick = () => showTab('people');
+$('#roomMenuBtn').onclick = () => showTab('play');
 $('#likeBtn').onclick = () => { const m = nowPlaying(); if (m) toast(toggleLike({ ...m, art: m.art }) ? 'Saved to your liked songs' : 'Removed from liked songs'); };
 $('#volumeBox').hidden = !canSetVolume;
 $('#volume').oninput = e => setVolume(e.target.value / 100);
 $('#muteBtn').onclick = toggleMute;
 on('player:toggle', pressPlay);
 
-// ---------- the big screen under your finger: swipe for the next song, tap for what else can hang there ----------
+// ---------- the cover under your finger: swipe for the next song, tap to see all of it, two taps for a heart ----------
 const wall = $('#wallBtn');
-let grip = null;
+let grip = null, once = 0;
+function whole(yes) {
+  $('#hall').classList.toggle('whole', yes);
+  wall.setAttribute('aria-label', yes ? 'Fill the top with the cover' : 'Show the whole cover');
+}
+whole(store.get('jam:cover') === 'whole');
 wall.addEventListener('pointerdown', e => {
   if (!e.isPrimary) return;
   grip = { x: e.clientX, by: 0, w: wall.clientWidth, peel: null };
@@ -184,8 +191,16 @@ const letGo = async e => {
 };
 wall.addEventListener('pointerup', letGo);
 wall.addEventListener('pointercancel', letGo);
-wall.addEventListener('click', () => { if (wall.dataset.swiped) { wall.dataset.swiped = ''; return; } showTab('play'); });
+wall.addEventListener('click', () => {
+  if (wall.dataset.swiped) { wall.dataset.swiped = ''; return; }
+  if (once) { clearTimeout(once); once = 0; return react('❤️'); }
+  once = setTimeout(() => { once = 0; const yes = !$('#hall').classList.contains('whole'); store.set('jam:cover', yes ? 'whole' : 'full'); whole(yes); }, 260);
+});
 let tip;
-/** A line under the big screen that goes by itself. */
+/** A line over the cover that goes by itself. */
 function hint(text, ms = 4500) { setText($('#wallTip'), text); $('#wallTip').classList.add('on'); clearTimeout(tip); tip = setTimeout(() => $('#wallTip').classList.remove('on'), ms); }
-on('room:entered', () => { if (store.get('jam:swipehint') === '1') return; setTimeout(() => { if (can('play') && !wall.hidden && nowPlaying() && wall.offsetParent) { store.set('jam:swipehint', '1'); hint('Swipe the big screen for the next song'); } }, 6000); });
+on('room:entered', () => { if (store.get('jam:swipehint') === '1') return; setTimeout(() => { if (can('play') && !wall.hidden && nowPlaying() && wall.offsetParent) { store.set('jam:swipehint', '1'); hint('Swipe the cover for the next song'); } }, 6000); });
+
+// The song's name is measured, so it has to be measured again when its place changes.
+new ResizeObserver(() => fitTitle($('#nowTitle'))).observe($('.now-text'));
+document.fonts?.ready.then(() => fitTitle($('#nowTitle')));

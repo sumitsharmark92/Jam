@@ -32,13 +32,15 @@ export function paintCover(c, item, { big = false, small = false, lazy = true } 
 const known = new Map(); // picture address -> { h, c, a, b }: its hue and strength, and the two lights it throws
 const byHue = (h, c, next = 45) => ({ h, c, a: fromHue(0.72, 0.17, h), b: fromHue(0.7, 0.17, h + next) });
 const THEMES = { marigold: byHue(78, 0.14, -32), rose: byHue(5, 0.15, -40), ocean: byHue(228, 0.12, -40), forest: byHue(155, 0.13, 40) };
-const HOUSE = { h: 78, c: 0.14, a: '#ff9a3d', b: '#6d7bff' }; // when nothing plays
+const HOUSE = { h: 262, c: 0.13, a: '#6f8dff', b: '#c25cff' }; // when nothing plays
+/** The two lights of a room's own colour, or null for 'auto'. */
+export const themeLight = theme => THEMES[theme] && [THEMES[theme].a, THEMES[theme].b, THEMES[theme].a];
 /** The light of something without a picture: always the same for the same name. */
 export const ownLight = item => byHue(hueOf(item?.author || item?.title || ''), 0.12);
 let asked = '';
 function apply({ h, c, a, b }) {
   const css = document.documentElement.style; // the colours in base.css are worked out there
-  const now = Number(css.getPropertyValue('--h')) || 78;
+  const now = Number(css.getPropertyValue('--h')) || 262;
   // Turn the short way round the colour wheel.
   let to = h;
   while (to - now > 180) to -= 360;
@@ -54,7 +56,7 @@ export function coloursOf(src) {
   return new Promise(done => {
     const img = new Image(), end = v => { known.set(src, v); done(v); };
     img.crossOrigin = 'anonymous';
-    img.onload = () => { try { const [h, c] = dominant(img) || [78, 0.02], [a, b] = lamps(lightOf(img)); end({ h, c, a, b }); } catch { end(null); } };
+    img.onload = () => { try { const [h, c] = dominant(img) || [262, 0.02], [a, b] = lamps(lightOf(img)); end({ h, c, a, b }); } catch { end(null); } };
     loadPicture(img, src, () => end(null));
   });
 }
@@ -68,7 +70,7 @@ export function tint(item, theme = 'auto') {
   asked = src;
   coloursOf(src).then(v => { if (asked === src) apply(v || ownLight(item)); });
 }
-/** Lights a card with what's playing there: the same two lamps as in the room (see .hall in ui/hall.css). */
+/** Lights a card with the two lights of what's playing there. */
 export function lightUp(node, item) {
   const set = v => { node.style.setProperty('--a', v.a); node.style.setProperty('--b', v.b); };
   set(known.get(item?.art) || ownLight(item));

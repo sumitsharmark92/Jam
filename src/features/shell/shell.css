@@ -1,51 +1,51 @@
-/* The frame: navigation, the main view, the side panel and the mini player. The hall (features/scene) lies behind all of it. */
+/* The frame: navigation, the main view, the side panel and the mini player. The room's light (features/scene) lies behind it. */
 .app {
   position: relative; z-index: 1; height: 100dvh; display: grid; grid-template-columns: 232px minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "nav view side" "nav mini side";
 }
-/* Outside the room the page is lit by two lamps: yours from the left, a friend's from the right. */
-body:not([data-view="room"]) .app { background: radial-gradient(74% 62% at 0 -6%, color-mix(in oklab, var(--me) 42%, transparent), transparent), radial-gradient(66% 54% at 100% -8%, color-mix(in oklab, var(--with) 30%, transparent), transparent); }
+/* Outside the room the night is lit a little by two lights: yours from the left, a friend's from the right. */
+body:not([data-view="room"]) .app { background: radial-gradient(80% 46% at 0 -8%, color-mix(in oklab, var(--me) 34%, transparent), transparent), radial-gradient(70% 40% at 100% -10%, color-mix(in oklab, var(--with) 24%, transparent), transparent); }
 body:not(.in-room) dialog:not(#joinDialog) { --a: var(--me); --b: var(--with); }
 .nav { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 1.7rem 1rem 1.1rem; min-height: 0; }
 .view { grid-area: view; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; outline: none; position: relative; --gutter: clamp(1.1rem, 3vw, 2.5rem); }
 .view > section { padding: 1.8rem var(--gutter) 3rem; }
-.side { grid-area: side; width: 384px; min-height: 0; margin: 14px 14px 14px 0; display: flex; flex-direction: column; border-radius: var(--r-l); background: rgb(13 13 17 / .9); box-shadow: var(--rim); overflow: hidden; }
+.side { grid-area: side; width: 384px; min-height: 0; margin: 14px 14px 14px 0; display: flex; flex-direction: column; border-radius: var(--r-l); background: color-mix(in srgb, var(--surface) 86%, transparent); box-shadow: var(--rim); overflow: hidden; }
 .mini { grid-area: mini; }
 
 .mark { font-stretch: 122%; font-weight: 780; font-size: 1.62rem; letter-spacing: -.045em; color: var(--text); text-decoration: none; padding: 0 .5rem 1.4rem; line-height: 1; display: flex; align-items: center; gap: .55rem; }
 .nav-item { display: flex; align-items: center; gap: .9rem; min-height: 50px; padding: 0 1rem; border-radius: 25px; color: var(--muted); font-weight: 650; transition: color .2s, background .2s; }
 .nav-item[aria-current="page"] { color: var(--text); background: rgb(255 255 255 / .12); }
 .nav-item[aria-current="page"] .i { stroke-width: 2.2; }
-.nav-plus { order: -1; display: flex; align-items: center; gap: .7rem; min-height: 52px; padding: 0 1.1rem 0 .9rem; margin-bottom: .7rem; border-radius: 26px; background: #fff; color: #000; font-weight: 680; transition: transform .3s var(--ease), background .2s; } .nav-plus:active { transform: scale(.95); } .mark { order: -2; }
+.nav-plus { order: -1; display: flex; align-items: center; gap: .7rem; min-height: 52px; padding: 0 1.1rem 0 .9rem; margin-bottom: .7rem; border-radius: 26px; background: #fff; color: var(--ink); font-weight: 680; transition: transform .3s var(--ease), background .2s; } .nav-plus i { display: grid; } .nav-plus:active { transform: scale(.95); } .mark { order: -2; }
 .nav-rooms { margin-top: 1.4rem; min-height: 0; overflow-y: auto; }
 .nav-rooms h2 { font-size: var(--fs-sm); font-weight: 650; font-stretch: 100%; letter-spacing: 0; color: var(--quiet); padding: 0 1rem .4rem; }
 .nav-rooms li button { width: 100%; min-height: 42px; padding: 0 1rem; border-radius: 21px; color: var(--muted); display: block; font-weight: 600; }
 .nav-me { margin-top: auto; display: flex; align-items: center; gap: .8rem; min-height: 56px; padding: .4rem .7rem; border-radius: 28px; font-weight: 650; }
 @media (hover: hover) { .nav-item:hover, .nav-me:hover, .nav-rooms li button:hover { color: var(--text); background: rgb(255 255 255 / .08); } .nav-plus:hover { background: var(--accent-strong); } }
-/* In the room the stage shines behind the navigation. */
-@media (min-width: 900px) { body[data-view="room"] .nav { background: linear-gradient(90deg, rgb(0 0 0 / .72) 60%, transparent); } }
+/* In the room the song's light shines behind the navigation. */
+@media (min-width: 900px) { body[data-view="room"] .nav { background: linear-gradient(90deg, rgb(6 8 18 / .58) 62%, transparent); } }
 
 /* ---------- side panel ---------- */
 .side-top { flex: none; padding: .8rem .8rem 0; }
 .grab { display: none; }
 .tabs { display: flex; gap: .15rem; padding: 4px; border-radius: 26px; background: rgb(255 255 255 / .08); }
 .tabs button { position: relative; flex: 1 1 auto; min-height: 42px; padding: 0 .5rem; font-weight: 650; font-size: .95rem; color: var(--muted); text-align: center; border-radius: 21px; white-space: nowrap; transition: background .2s, color .2s; }
-.tabs button[aria-selected="true"] { color: #000; background: #fff; }
+.tabs button[aria-selected="true"] { color: var(--ink); background: #fff; }
 .count { margin-left: .35rem; font-size: var(--fs-xs); font-weight: 700; opacity: .8; font-variant-numeric: tabular-nums; }
 .count:empty { display: none; }
-.count.new { opacity: 1; color: #000; background: #fff; padding: .06rem .42rem; border-radius: 9px; } [aria-selected="true"] .count.new { color: #fff; background: #000; }
+.count.new { opacity: 1; color: var(--ink); background: #fff; padding: .06rem .42rem; border-radius: 9px; } [aria-selected="true"] .count.new { color: #fff; background: var(--ink); }
 .dot { display: inline-block; width: 8px; height: 8px; margin-left: .4rem; border-radius: 50%; background: var(--live); }
 .side-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; }
 
 /* ---------- mini player: the way back into the room ---------- */
-.mini { position: relative; display: flex; align-items: center; gap: .3rem; margin: 0 14px 14px 0; padding: 7px .7rem 7px 7px; border-radius: 26px; background: linear-gradient(90deg, color-mix(in srgb, var(--a) 34%, #101014), color-mix(in srgb, var(--b) 26%, #101014)); box-shadow: var(--rim); min-width: 0; overflow: hidden; }
+.mini { position: relative; display: flex; align-items: center; gap: .3rem; margin: 0 14px 14px 0; padding: 7px .7rem 7px 7px; border-radius: 26px; background: linear-gradient(90deg, color-mix(in srgb, var(--a) 34%, var(--surface-2)), color-mix(in srgb, var(--b) 26%, var(--surface-2))); box-shadow: var(--rim); min-width: 0; overflow: hidden; }
 .mini-progress { position: absolute; inset: auto 22px 0; height: 3px; border-radius: 2px; background: rgb(255 255 255 / .16); overflow: hidden; }
 .mini-progress i { display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(0); background: #fff; }
 .mini-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: .8rem; min-height: 50px; border-radius: 19px; }
 .mini-open .cover { width: 50px; border-radius: 17px; }
-.mini-open .grow { display: grid; } .mini-open b { font-weight: 680; font-size: 1.04rem; line-height: 1.25; } .mini-open .grow span { font-size: var(--fs-sm); color: #e2e2e8; line-height: 1.25; }
-.mini-faces { display: flex; padding: 0 .4rem 0 .6rem; } .mini-faces .face { margin-left: -8px; box-shadow: 0 0 0 2px #121216; }
+.mini-open .grow { display: grid; } .mini-open b { font-weight: 680; font-size: 1.04rem; line-height: 1.25; } .mini-open .grow span { font-size: var(--fs-sm); color: #e2e4f0; line-height: 1.25; }
+.mini-faces { display: flex; padding: 0 .4rem 0 .6rem; } .mini-faces .face { margin-left: -8px; box-shadow: 0 0 0 2px var(--surface-2); }
 body[data-view="room"] .mini, body:not(.in-room) .mini { display: none; }
 
 @media (min-width: 900px) and (max-width: 1199px) {
@@ -58,27 +58,27 @@ body[data-view="room"] .mini, body:not(.in-room) .mini { display: none; }
   .side { width: 340px; }
 }
 
-/* ---------- phones: a bar that floats over the page, with the plus in its middle ---------- */
+/* ---------- phones: a bar at the bottom, in the same place and shape as the room's own (features/room/room.css) ---------- */
 @media (max-width: 899px) {
   .app { display: block; }
   .view { height: 100dvh; --under: calc(100px + var(--safe-b)); scroll-padding-block: 80px var(--under); } .in-room .view { --under: calc(172px + var(--safe-b)); }
   .view > section { padding-top: calc(1.1rem + var(--safe-t)); padding-bottom: var(--under); }
-  .app::after { content: ''; position: fixed; z-index: 18; inset: auto 0 0; height: calc(var(--fade, 132px) + var(--safe-b)); background: linear-gradient(transparent, rgb(0 0 0 / .9) 52%, #000); pointer-events: none; } .in-room .app::after { --fade: 206px; }
-  .nav { position: fixed; z-index: 20; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); height: 68px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; gap: 0; padding: 0 6px; border-radius: 34px; background: rgb(24 24 29 / .97); box-shadow: var(--rim), 0 12px 30px rgb(0 0 0 / .6); }
+  .app::after { content: ''; position: fixed; z-index: 18; inset: auto 0 0; height: calc(var(--fade, 118px) + var(--safe-b)); background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 90%, transparent) 42%, var(--bg) 68%); pointer-events: none; } .in-room .app::after { --fade: 196px; }
+  .nav { position: fixed; z-index: 20; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr 1.12fr 1fr 1fr; align-items: end; gap: 0; padding: 10px 6px calc(10px + var(--safe-b)); }
   .mark, .nav-rooms { display: none; }
-  .nav-item, .nav-me { flex-direction: column; justify-content: center; gap: 2px; width: 100%; min-height: 58px; padding: 0; margin: 0; font-size: var(--fs-xs); line-height: 1.15; color: var(--muted); background: none !important; border-radius: 26px; text-align: center; }
-  .nav-item[aria-current="page"] { color: #fff; }
-  .nav-me .face { width: 26px; height: 26px; } #navName { flex: none; max-width: 64px; }
-  .nav-plus { order: 0; justify-self: center; width: 52px; height: 52px; min-height: 0; margin: 0; padding: 0; justify-content: center; border-radius: 50%; } .nav-plus span { display: none; } .nav-plus .i { width: 27px; height: 27px; stroke-width: 2.2; }
-  .mini { position: fixed; z-index: 19; left: 12px; right: 12px; bottom: calc(88px + var(--safe-b)); margin: 0; border-radius: 24px; box-shadow: var(--rim), 0 12px 30px rgb(0 0 0 / .6); }
+  .nav-item, .nav-me, .nav-plus { order: 0; flex-direction: column; justify-content: flex-end; gap: 3px; width: 100%; height: auto; min-height: 54px; padding: 4px 0; margin: 0; font-size: .8rem; font-weight: 650; line-height: 1.25; color: var(--muted); background: none !important; border-radius: 18px; text-align: center; white-space: nowrap; }
+  .nav-item[aria-current="page"], .nav-plus { color: #fff; } .nav-item[aria-current="page"] .i { fill: rgb(255 255 255 / .22); }
+  .nav-me .face { width: 24px; height: 24px; } #navName { flex: none; max-width: 64px; }
+  .nav-plus i { width: 60px; height: 46px; border-radius: 23px; background: #fff; color: var(--ink); place-items: center; } .nav-plus .i { stroke-width: 2.2; }
+  .mini { position: fixed; z-index: 19; left: 12px; right: 12px; bottom: calc(86px + var(--safe-b)); margin: 0; border-radius: 24px; box-shadow: var(--rim), 0 12px 30px rgb(0 0 0 / .5); }
   .mini-faces { display: none; }
-  body { --toast-b: 96px; } body.in-room { --toast-b: 164px; } body[data-view="room"] { --toast-b: 212px; } body.sheet { --toast-b: 88px; } /* over the song's name, never over the keys or a video */
+  body { --toast-b: 90px; } body.in-room { --toast-b: 160px; } body[data-view="room"] { --toast-b: 252px; } body.sheet { --toast-b: 88px; } /* over the song's name, never over the keys or a video */
   body[data-view="room"] :is(.nav, .app::after), body[data-view="room"] .app::after { display: none; }
 
   /* The side panel becomes a sheet that comes up from below. A small stage stays in view above it. */
   body { --sheet-top: clamp(150px, 27dvh, 236px); }
   body:has(.panel :is(input, textarea):focus) { --sheet-top: calc(64px + var(--safe-t)); } /* the keyboard is up: words need the room */
-  .side { position: fixed; inset: auto 0 0; z-index: 40; width: auto; margin: 0; height: calc(var(--vvh, 100dvh) - var(--sheet-top)); border-radius: var(--r-l) var(--r-l) 0 0; background: radial-gradient(75% 130px at 20% 0, color-mix(in srgb, var(--a) 26%, transparent), transparent), radial-gradient(75% 130px at 82% 0, color-mix(in srgb, var(--b) 22%, transparent), transparent), var(--surface); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 -20px 50px rgb(0 0 0 / .6); transform: translateY(calc(102% + var(--drag, 0px))); visibility: hidden; transition: transform .5s var(--ease), visibility 0s .5s, height .3s var(--ease); }
+  .side { position: fixed; inset: auto 0 0; z-index: 40; width: auto; margin: 0; height: calc(var(--vvh, 100dvh) - var(--sheet-top)); border-radius: var(--r-l) var(--r-l) 0 0; background: radial-gradient(75% 130px at 20% 0, color-mix(in srgb, var(--a) 26%, transparent), transparent), radial-gradient(75% 130px at 82% 0, color-mix(in srgb, var(--b) 22%, transparent), transparent), var(--surface); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 -20px 50px rgb(3 4 12 / .6); transform: translateY(calc(102% + var(--drag, 0px))); visibility: hidden; transition: transform .5s var(--ease), visibility 0s .5s, height .3s var(--ease); }
   .side.dragging { transition: none; }
   body:has(.room.video) { --sheet-top: calc(56.25vw + 66px + var(--safe-t)); } /* a video stays in full view above the sheet */
   .sheet .side, .side.dragging { visibility: visible; } .sheet .side { transform: translateY(var(--drag, 0px)); transition: transform .5s var(--ease), visibility 0s, height .3s var(--ease); } .sheet .side.dragging { transition: none; }
@@ -86,4 +86,5 @@ body[data-view="room"] .mini, body:not(.in-room) .mini { display: none; }
   .side-top { padding: 0 .8rem .3rem; cursor: grab; touch-action: none; }
   .grab { display: grid; place-items: center; width: 100%; height: 30px; } .grab i { width: 44px; height: 5px; border-radius: 3px; background: rgb(255 255 255 / .45); }
 }
-@media (max-width: 359px) { .tabs button { padding: 0 .3rem; font-size: .88rem; } .nav-me, .nav-item { font-size: .74rem; } }
+@media (max-width: 899px) and (max-height: 759px) { body[data-view="room"] { --toast-b: 228px; } }
+@media (max-width: 359px) { .tabs button { padding: 0 .3rem; font-size: .88rem; } .nav-me, .nav-item, .nav-plus { font-size: .76rem; } }

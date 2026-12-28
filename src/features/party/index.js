@@ -42,7 +42,6 @@ function open({ move = false } = {}) {
   dialog.showModal();
 }
 on('party:plan', open);
-$('#planBtn').onclick = () => open();
 $('#partyAt').addEventListener('input', () => pick(new Date($('#partyAt').value).getTime() || Date.now()));
 $('#partyForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -116,10 +115,10 @@ $('#partyMore').onclick = e => openMenu(e.currentTarget, [
 ], { label: 'Party options' });
 
 // ---------- Home ----------
-/** The day on an LED sign: weekday, date, month. */
+/** The day of a party: weekday, date, month. */
 export function dateSign(at) {
-  const d = new Date(at), part = o => d.toLocaleDateString([], o).toUpperCase();
-  return [el('span', 'led', part({ weekday: 'short' })), el('b', 'led', String(d.getDate())), el('span', 'led', part({ month: 'short' }))];
+  const d = new Date(at), part = o => d.toLocaleDateString([], o);
+  return [el('span', null, part({ weekday: 'short' })), el('b', null, String(d.getDate())), el('span', null, part({ month: 'short' }))];
 }
 function shelf() {
   if (currentView() !== 'home') return;

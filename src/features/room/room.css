@@ -1,65 +1,71 @@
-/* The room: the hall fills the page (features/scene lies behind it), the deck with the song and its keys stands below.
-   Phone first: everything on one screen, and a sheet comes up from below for chat, songs and people. */
-.view > section.room { position: relative; z-index: 1; height: 100%; min-height: 0; padding: calc(.55rem + var(--safe-t)) 0 calc(.75rem + var(--safe-b)); display: flex; flex-direction: column; overflow: hidden; overflow: clip; }
-.glass, .btn.glass { background: var(--glass); box-shadow: var(--rim); }
-.room-bar { position: relative; z-index: 4; flex: none; display: flex; align-items: center; gap: .5rem; padding: 0 .7rem; }
-.room-id { flex: 1; min-width: 0; display: grid; min-height: 46px; align-content: center; padding-left: .3rem; text-shadow: 0 1px 12px #000, 0 0 4px #000; }
-.room-id b { font-weight: 680; font-size: 1.08rem; line-height: 1.2; } .room-id span { font-size: var(--fs-sm); color: #e9e9ee; line-height: 1.25; }
-.room-id .in-sheet { display: none; }
+/* The room. Phone first, and all of it on one screen: the song's cover fills the top, friends stand in front of it as bars of
+   light, then the song's name, how far it is, five large keys and a bar with everything else. Nothing hides by itself. */
+.view > section.room { position: relative; z-index: 1; height: 100%; min-height: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; overflow: clip; --edge-x: 20px; }
 .now { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; container: now / inline-size; }
-.now-info { position: relative; z-index: 3; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; padding: .3rem 1.2rem 0; }
+.now-info { position: relative; z-index: 3; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); padding: 24px var(--edge-x) 0; }
+.now-info > :is(.on-air, .notice) { margin-bottom: 14px; }
 .phone-only, .wide-only { } @media (min-width: 900px) { .phone-only { display: none !important; } } @media (max-width: 899px) { .wide-only { display: none !important; } }
 
-/* A video needs its whole place, and nothing may lie over it. If a small phone runs out of space, the room scrolls. */
+/* Whose room it is, over the cover. The shade behind it follows the picture: a bright sky needs more of it (scene/index.js). */
+.room-bar { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: calc(10px + var(--safe-t)) 14px 40px 8px; background: linear-gradient(rgb(0 0 0 / var(--veil, .5)), rgb(0 0 0 / calc(var(--veil, .5) * .56)) 56%, transparent); pointer-events: none; }
+.room-bar > * { pointer-events: auto; } .room-bar .icon { width: 48px; height: 48px; }
+.room-id { flex: 1; min-width: 0; display: grid; min-height: 48px; align-content: center; }
+.room-id b { font-weight: 720; font-size: 1.06rem; line-height: 1.2; } .room-id span { font-size: .9rem; font-weight: 550; line-height: 1.3; }
+.room-id .in-sheet { display: none; }
+.bar-play { display: none; width: 48px; height: 48px; flex: none; border-radius: 50%; background: #fff; color: var(--ink); place-items: center; } .bar-play .i { width: 25px; height: 25px; }
+
+/* The bar at the bottom: what's next, what friends write, one large way to add a song, who's here, and the rest. */
+.dock { flex: none; position: relative; z-index: 3; display: grid; grid-template-columns: 1fr 1fr 1.12fr 1fr 1fr; align-items: end; padding: 10px 6px calc(10px + var(--safe-b)); }
+.dock button { position: relative; display: grid; justify-items: center; gap: 3px; min-height: 54px; align-content: end; padding: 4px 0; font-size: .8rem; font-weight: 650; line-height: 1.25; border-radius: 18px; white-space: nowrap; }
+.dock em { position: absolute; left: 50%; top: -1px; margin-left: 6px; min-width: 19px; padding: 0 5px; border-radius: 10px; background: #fff; color: var(--ink); font-style: normal; font-weight: 750; font-size: .75rem; line-height: 19px; text-align: center; } .dock em:empty { display: none; }
+.dock .add span { width: 60px; height: 46px; border-radius: 23px; background: #fff; color: var(--ink); display: grid; place-items: center; transition: transform .3s var(--ease); } .dock .add:active span { transform: scale(.94); } .dock .add .i { stroke-width: 2.2; }
+.dock button:active > .i { transform: scale(.9); }
+
 @media (max-width: 899px) {
+  /* A video keeps its whole place, and nothing may lie over it: the bar stands above it, friends below. On a small phone the room scrolls. */
   .view > section.room.video { overflow: hidden auto; }
-  .room.video .hall { flex: 1 0 calc(56.25vw + 40px); }
+  .room.video .room-bar { position: relative; flex: none; padding-bottom: 8px; background: none; }
+  .room.video .now { flex: 1 0 auto; } .room.video .hall { flex: 1 0 calc(56.25vw + 6px); } .room.video .now-info { padding-top: 16px; }
+  .room.video .hall :is(.row-of, .says) { top: calc(56.25cqw + 10px); }
 
-  /* Words first: while you write, the stage and your friends stay, the keys wait. */
-  .room:has(#sayInput:focus) :is(.line, .controls, .now-tag) { display: none; }
-
-  /* The sheet is up: a small stage stays in view above it, with the song's name and the play button. */
-  .sheet .room .hall { flex: none; height: calc(var(--sheet-top) - 62px - var(--safe-t)); }
-  .sheet .room:not(.video) .hall > * { --u: min(100cqw / 373, 100cqh / 292); --top: calc(4 * var(--u)); }
-  .sheet :is(.row-of, .says, .wall-tip) { opacity: 0; pointer-events: none; visibility: hidden; }
-  .sheet .now-info { position: absolute; right: calc(.7rem + 46px + .5rem); top: -46px; padding: 0; display: block; }
-  .sheet .now-info > :not(.controls, .now-text), .sheet .controls > :not(.play), .sheet :is(#inviteBtn, #likeBtn) { display: none; }
-  .sheet .now-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* still the page's heading */
-  .sheet .room .play { width: 46px; height: 46px; } .sheet .room .play .i { width: 25px; height: 25px; }
-  .sheet .room-bar { padding-right: calc(.7rem + 46px + .5rem + 46px); pointer-events: none; } .sheet .room-bar > * { pointer-events: auto; } /* the play button stands in its gap */ .sheet #roomMenuBtn { position: absolute; right: .7rem; }
+  /* The sheet lies over the lower part. Above it stay the cover or the video, the song's name and one play button. */
+  .sheet .room :is(.row-of, .says, .now-info, .dock, .wall-tip, .door) { visibility: hidden; }
+  .sheet .room-bar #inviteBtn { display: none; } .sheet .bar-play { display: grid; }
   .sheet .room-id > :not(.in-sheet) { display: none; } .sheet .room-id .in-sheet { display: block; }
 }
-@media (max-width: 359px) { .room-bar #inviteBtn { width: 46px; min-height: 46px; padding: 0; gap: 0; font-size: 0; } .room-bar #inviteBtn .i { width: 24px; height: 24px; } }
-/* A phone on its side: the stage left, everything else right. */
+@media (max-width: 899px) and (max-height: 759px) { .now-info { padding-top: 18px; } .dock { padding-block: 6px calc(6px + var(--safe-b)); } }
+@media (max-width: 899px) and (max-height: 640px) { .now-info { padding-top: 14px; } .now-info > :is(.on-air, .notice) { margin-bottom: 8px; } .dock .add span { height: 38px; } .dock { padding-block: 2px calc(4px + var(--safe-b)); } }
+@media (max-width: 359px) { .view > section.room { --edge-x: 16px; } .room-bar { gap: 0; padding-inline: 4px 10px; } .room-bar #inviteBtn { padding: 0 .9rem 0 .75rem; } .dock button { font-size: .76rem; } }
+/* A phone on its side: the cover and friends on the left, the song and its keys on the right. */
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) {
-  .room .now { flex-direction: row; } .room .hall { flex: 1 1 46%; } .room .now-info { flex: 1 1 54%; align-content: center; }
+  .room .now { flex-direction: row; } .room .hall { flex: 1 1 48%; } .room .now-info { flex: 1 1 52%; align-content: end; padding-top: calc(58px + var(--safe-t)); padding-bottom: 6px; }
+  .dock { padding-block: 0 calc(4px + var(--safe-b)); } .dock button { grid-auto-flow: column; align-items: center; align-content: center; gap: 8px; min-height: 46px; } .dock em { left: 0; margin-left: calc(50% - 20px); } .dock .add span { width: 46px; height: 34px; }
+  .view > section.room.video { overflow: hidden; } .room.video .room-bar { position: absolute; left: 48%; } .room.video .now { min-height: 0; flex: 1; } .room.video .hall { flex: 1 1 48%; } .room.video .hall :is(.row-of, .says) { display: none; }
 }
 
-/* Laptop: the stage is wide, the chat stands beside it, the deck is one or two rows. */
+/* Laptop: the same room, larger. The song's colours shine behind the whole window; chat, songs and people stand beside it. */
 @media (min-width: 900px) {
-  .view > section.room { padding: 1.3rem 0 1.3rem; }
-  .room-bar { padding: 0 1.6rem; } .room-bar .icon.glass, .room-bar .btn { min-height: 48px; height: 48px; } .room-bar .icon.glass { width: 48px; } .room-bar #inviteBtn { padding: 0 1.3rem; font-size: 1rem; }
-  .room-id b { font-size: 1.5rem; font-stretch: 116%; font-weight: 720; letter-spacing: -.02em; } .room-id span { font-size: 1rem; }
-  .now-info { padding: .5rem 1.8rem 0; gap: 0 1.6rem; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .now-info > * { grid-column: 1 / -1; margin-top: .4rem; } .now-info > .on-air { grid-row: 1; } .now-info > .notice { grid-row: 2; } .now-info > :is(.on-air, .notice) { justify-self: start; max-width: 760px; }
-  .now-info > .now-text { grid-column: 1; grid-row: 3; } .now-info > .now-foot { grid-column: 2; grid-row: 3; } .now-info > .party { grid-row: 4; } .now-info > .line { grid-row: 5; margin-top: 0; } .now-info > .controls { grid-row: 6; margin-top: 0; }
-  .say { display: none; }
-  .room.video .hall { flex-basis: 0; }
+  .room-bar { padding: 18px 26px 60px 18px; gap: 10px; } .room-bar .btn { min-height: 48px; padding-inline: 1.15rem 1.35rem; }
+  .room-id b { font-size: 1.4rem; font-stretch: 108%; letter-spacing: -.02em; } .room-id span { font-size: 1rem; }
+  .now-info { padding: 20px 30px 26px; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: center; }
+  .now-info > * { grid-column: 1 / -1; } .now-info > .on-air { grid-row: 1; } .now-info > .notice { grid-row: 2; } .now-info > :is(.on-air, .notice) { justify-self: start; max-width: 760px; }
+  .now-info > .now-text { grid-column: 1; grid-row: 3; } .now-info > .now-foot { grid-column: 2; grid-row: 3; } .now-info > .party { grid-row: 4; } .now-info > .line { grid-row: 5; } .now-info > .controls { grid-row: 6; justify-self: center; }
+  .room.video .room-bar { position: relative; flex: none; padding-bottom: 14px; background: none; }
 }
 @container now (min-width: 1000px) {
-  .now-info { grid-template-columns: minmax(0, 1fr) minmax(400px, 480px) minmax(0, 1fr); }
-  .now-info > .now-text { grid-row: 5 / span 2; align-self: center; } .now-info > .controls { grid-column: 2; grid-row: 5; } .now-info > .line { grid-column: 2; grid-row: 6; margin-top: -.3rem; } .now-info > .now-foot { grid-column: 3; grid-row: 5 / span 2; justify-self: end; }
+  .now-info { grid-template-columns: minmax(0, 1fr) minmax(400px, 500px) minmax(0, 1fr); }
+  .now-info > .now-text { grid-row: 5 / span 2; align-self: center; } .now-info > .line { grid-column: 2; grid-row: 5; } .now-info > .controls { grid-column: 2; grid-row: 6; } .now-info > .now-foot { grid-column: 3; grid-row: 5 / span 2; justify-self: end; }
 }
 
 /* YouTube keeps playing in view while you browse: a small window above the page. */
 body.watching:not([data-view="room"]) .room { display: block !important; }
-body.watching:not([data-view="room"]) .view > section.room { position: fixed; z-index: 30; right: 1.4rem; bottom: 104px; width: 372px; min-height: 0; height: auto; padding: 8px; border-radius: var(--r-m); background: #000; box-shadow: var(--pop); }
-body.watching:not([data-view="room"]) :is(.room > :not(.now), .now > :not(.hall), .hall > :not(.stage)) { display: none; }
+body.watching:not([data-view="room"]) .view > section.room { position: fixed; z-index: 30; right: 1.4rem; bottom: 104px; width: 372px; min-height: 0; height: auto; padding: 8px; border-radius: var(--r-m); background: var(--well); box-shadow: var(--pop); }
+body.watching:not([data-view="room"]) :is(.room > :not(.now), .now > :not(.hall), .hall > :not(.stage)) { display: none !important; }
 body.watching:not([data-view="room"]) :is(.now, .hall) { display: block; container-type: normal; }
 body.watching:not([data-view="room"]) .stage { position: static; transform: none; width: 100% !important; aspect-ratio: 16 / 9; }
 @media (min-width: 900px) { body.watching:not([data-view="room"]) .view > section.room { right: 424px; } }
 @media (min-width: 900px) and (max-width: 1199px) { body.watching:not([data-view="room"]) .view > section.room { right: 372px; } }
 @media (max-width: 899px) {
-  body.watching:not([data-view="room"]) .view > section.room { inset: 0 0 auto; width: 100%; padding: var(--safe-t) 0 0; border-radius: 0; box-shadow: none; background: #000; }
+  body.watching:not([data-view="room"]) .view > section.room { inset: 0 0 auto; width: 100%; padding: var(--safe-t) 0 0; border-radius: 0; box-shadow: none; background: var(--well); }
   body.watching:not([data-view="room"]) .view { padding-top: calc(56.25vw + var(--safe-t)); }
 }

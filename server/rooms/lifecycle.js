@@ -10,6 +10,7 @@ import { LEAD_RESUME_MS } from '../../shared/timeline.js';
 import {
   rooms, net, AMONG_FRIENDS, PERMS, THEMES, EMPTY_KEEP_MS, agree, allUsers, canControl, defaultName, exclusive, forget, freshStats, gameOn, getRoom, moment, newCode, newRoom, peopleIn, refresh, roleOf, touch,
 } from './model.js';
+import { HEARTS, lookOf } from '../../shared/looks.js';
 import { HOST_GRACE_MS, broadcast, outsideView, systemMsg, wholeRoom } from './state.js';
 import { arm, makeItem, settle, topUp } from './playback.js';
 import { endGame, ensureClock } from './game.js';
@@ -367,7 +368,9 @@ export async function preview(code, party = null) {
   const users = rooms.has(code) ? await allUsers(r) : await store.getPresence(code).catch(() => []) || [];
   const view = outsideView(r, peopleIn(users)), art = view.now && r.media.art;
   if (art && !view.now.art) view.now.art = (await findCovers(r, [art]))[art] || '';
-  return { ...view, locked: !!r.settings.locked, full: peopleIn(users) >= (r.settings.capacity || 50), game: gameOn(r) };
+  // How it looks in there: the colours people have picked, and not who they are.
+  const lights = [...new Map(users.map(u => [u.clientId, HEARTS[lookOf(u)]])).values()].slice(0, 4);
+  return { ...view, lights, locked: !!r.settings.locked, full: peopleIn(users) >= (r.settings.capacity || 50), game: gameOn(r) };
 }
 
 /** Ends a room for everyone in it. */

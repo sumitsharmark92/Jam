@@ -1,25 +1,25 @@
+/* Search: one large field, then things to tap. Results say once per list whether they play with the phone locked. */
 .search { display: grid; gap: 1rem; align-content: start; grid-template-columns: minmax(0, 1fr); max-width: 1040px; }
-.search-title { font-size: clamp(2rem, 5vw, 2.7rem); min-height: 48px; display: flex; align-items: center; }
 .search-box { position: sticky; top: .5rem; z-index: 5; display: flex; align-items: center; }
-.search-box > .i { position: absolute; left: 1.15rem; color: var(--text); pointer-events: none; }
-.search-box input { min-height: 58px !important; padding: 0 3.4rem !important; font-size: 1.08rem !important; background: #1f1f25 !important; border-radius: 29px !important; box-shadow: var(--rim), 0 10px 30px rgb(0 0 0 / .5); }
+.search-box > .i { position: absolute; left: 1.2rem; color: var(--text); pointer-events: none; }
+.search-box input { min-height: 60px !important; padding: 0 3.6rem !important; font-size: 1.12rem !important; font-weight: 600; background: color-mix(in srgb, var(--surface-3) 88%, #fff) !important; border-radius: 30px !important; box-shadow: var(--rim), 0 10px 30px rgb(4 5 14 / .55); } .search-box input::placeholder { color: #d5d8e6; }
 .search-box input::-webkit-search-cancel-button { display: none; }
-.search-box .icon { position: absolute; right: .4rem; }
-.results { display: grid; gap: 1.7rem; grid-template-columns: minmax(0, 1fr); } .results:empty { display: none; }
-.results h2, .search-start h2 { font-size: 1.3rem; margin-bottom: .6rem; } .results section h2 { margin-bottom: .3rem; }
-.search-start { display: grid; gap: 1.8rem; grid-template-columns: minmax(0, 1fr); }
+.search-box .icon { position: absolute; right: .45rem; }
+.results { display: grid; gap: 1.9rem; grid-template-columns: minmax(0, 1fr); } .results:empty { display: none; }
+.results h2, .search-start h2 { font-size: 1.35rem; } .search-start h2 { margin-bottom: .75rem; }
+.plays { display: flex; align-items: center; gap: .45rem; margin: .25rem 0 .35rem; font-size: var(--fs-sm); font-weight: 600; color: var(--good); } .plays.needs-screen { color: var(--warn); } .plays .i { width: 17px; height: 17px; }
+.plays ~ .songs .tag:is(.lock, .needs-screen) { display: none; } /* it has just been said */
+.search-start { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); }
 
-/* Radio by language: LED signs over ten doors, each in its own script. */
-.signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: .6rem; }
-.sign { position: relative; height: 70px; border-radius: 14px; overflow: hidden; background: #0a0a0c; box-shadow: inset 0 0 0 1.5px #303036, inset 0 0 18px #000; color: var(--led-colour); display: grid; place-items: center; transition: transform .3s var(--ease), box-shadow .2s; } .sign:active { transform: scale(.96); }
-.sign::before { content: ''; position: absolute; inset: 4px; border-radius: 10px; background: radial-gradient(circle, #1d1d21 34%, transparent 46%) 0 0 / 3px 3px; }
-.sign b { position: relative; font: 800 1.95rem/70px Anek, Archivo, sans-serif; padding: 0 8px; white-space: nowrap; -webkit-mask: radial-gradient(circle at 50%, #000 46%, transparent 62%) 0 0 / 3px 3px; mask: radial-gradient(circle at 50%, #000 46%, transparent 62%) 0 0 / 3px 3px; }
-.sign::after { content: attr(data-t); position: absolute; inset: 0; display: grid; place-items: center; font: 800 1.95rem/70px Anek, Archivo, sans-serif; filter: blur(9px); opacity: .5; pointer-events: none; }
-@media (hover: hover) { .sign:hover { box-shadow: inset 0 0 0 1.5px var(--led-colour), inset 0 0 18px #000; } }
+/* Radio by language: each in its own script, on glass that's lit from below. */
+.signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.sign { position: relative; height: 92px; border-radius: 24px; overflow: hidden; display: grid; align-content: center; justify-items: center; gap: .1rem; background: radial-gradient(130% 90% at 50% 118%, color-mix(in srgb, var(--tile) 78%, transparent), color-mix(in srgb, var(--tile) 26%, transparent) 52%, transparent 82%), var(--surface-2); transition: transform .3s var(--ease); } .sign:active { transform: scale(.96); }
+.sign b { font: 750 1.7rem/1.35 Anek, Archivo, sans-serif; padding: 0 8px; white-space: nowrap; } .sign span { font-size: .86rem; font-weight: 600; color: rgb(255 255 255 / .9); }
+@media (hover: hover) { .sign:hover { background-color: var(--surface-3); } }
 
 .moods { --card: 158px; }
-.mood { position: relative; width: 100%; height: 112px; border-radius: 24px; overflow: hidden; scroll-snap-align: start; background: #18181d center / cover; transition: transform .3s var(--ease); } .mood:active { transform: scale(.97); }
-.mood::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .05) 25%, rgb(0 0 0 / .8)); box-shadow: var(--rim); border-radius: inherit; } .mood b { position: absolute; z-index: 1; left: .95rem; bottom: .75rem; font-weight: 700; font-size: 1.1rem; }
-.recent-q { display: flex; align-items: center; min-height: 52px; } .recent-q button:first-child { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: .9rem; font-weight: 600; } .recent-q .i { color: var(--muted); }
-.linkcard { display: grid; gap: .8rem; padding: 1.2rem; border-radius: 26px; background: var(--surface-2); justify-items: start; line-height: 1.38; } .linkcard b { font-size: 1.1rem; } .linkcard .cut { max-width: 100%; }
+.mood { position: relative; width: 100%; height: 124px; border-radius: 26px; overflow: hidden; scroll-snap-align: start; background: var(--surface-2) center / cover; transition: transform .3s var(--ease); } .mood:active { transform: scale(.97); }
+.mood::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(8 10 22 / .05) 25%, rgb(8 10 22 / .84)); box-shadow: var(--rim); border-radius: inherit; } .mood b { position: absolute; z-index: 1; left: 1rem; bottom: .8rem; font-weight: 750; font-size: 1.15rem; }
+.recent-q { display: flex; align-items: center; min-height: 54px; } .recent-q button:first-child { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; gap: .9rem; font-weight: 600; font-size: 1.05rem; } .recent-q .i { color: var(--muted); }
+.linkcard { display: grid; gap: .8rem; padding: 1.3rem; border-radius: 28px; background: var(--surface-2); justify-items: start; line-height: 1.38; } .linkcard b { font-size: 1.15rem; } .linkcard .cut { max-width: 100%; }
 .looking { display: flex; align-items: center; gap: .7rem; min-height: 56px; color: var(--muted); font-weight: 600; }

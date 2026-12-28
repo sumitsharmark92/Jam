@@ -129,4 +129,3 @@ dialog.addEventListener('close', () => { link?.cancel(); link = null; closeCamer
 
 function open() { setText($('#offlineTitle'), 'Jam without internet'); step('intro'); dialog.showModal(); }
 on('offline:open', open);
-$('#offlineBtn').onclick = open;

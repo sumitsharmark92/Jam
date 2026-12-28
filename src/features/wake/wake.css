@@ -1,5 +1,5 @@
 /* A quiet pill at the top while the live server wakes up. */
-.wake { position: fixed; z-index: 1950; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(94vw, 460px); display: flex; align-items: center; gap: .8rem; padding: .5rem .55rem .5rem 1.1rem; border-radius: 30px; background: #1c1c22; box-shadow: var(--pop); animation: wake-in .5s var(--ease); }
+.wake { position: fixed; z-index: 1950; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(94vw, 460px); display: flex; align-items: center; gap: .8rem; padding: .5rem .55rem .5rem 1.1rem; border-radius: 30px; background: var(--surface-2); box-shadow: var(--pop); animation: wake-in .5s var(--ease); }
 .wake[hidden] { display: none; }
 .wake .grow { display: grid; } .wake b { font-weight: 680; line-height: 1.25; } .wake .grow span { font-size: var(--fs-sm); color: var(--muted); line-height: 1.3; }
 .wake-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 14px var(--warn); animation: wake-dot 1.6s ease-in-out infinite; }

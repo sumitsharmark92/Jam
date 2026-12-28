@@ -1,16 +1,16 @@
-// Home: start or join a room, rooms you know, open rooms, and shelves of music that starts with one tap.
-// Listens: app:ready, view:change, room:entered, room:left, room:error, me:change, start:open, render, engine:change
+// Home: say who you are, start or join a room, rooms you know, open rooms, and shelves of music that starts with one tap.
+// Listens: app:ready, view:change, room:entered, room:left, room:error, me:change, friends:seen, start:open, render
 import './home.css';
 import { $, btn, dialogSetup, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S, people } from '../../core/state.js';
+import { S } from '../../core/state.js';
 import { configReady } from '../../core/config.js';
 import { mayJoin } from '../../core/account.js';
 import { socket } from '../../core/socket.js';
 import { currentView, go } from '../../core/views.js';
-import { hallPic } from '../../ui/hall-pic.js';
-import { nowPlaying } from '../../engine/index.js';
-import { colourOf, face, faceName, FACES, figureOf, lookOf } from '../../ui/faces.js';
+import { cover, lightUp } from '../../ui/art.js';
+import { bars } from '../../ui/bars.js';
+import { colourOf, face, faceName, FACES, lookOf } from '../../ui/faces.js';
 import { recentRooms, setRecentRooms, store } from '../../utils/storage.js';
 import { isAndroid, roomCodeIn } from '../../utils/links.js';
 import { inApp } from '../../utils/android.js';
@@ -28,7 +28,7 @@ const say = text => { $('#homeError').textContent = text; };
 const nameless = () => !S.myName && !S.profile && mayJoin();
 const takeName = () => { const v = $('#nameInput').value.trim(); if (v && v !== S.myName && !$('#nameFirst').hidden) setMe({ name: v }); };
 // Once typed, the field stays until they go somewhere: a page that moves makes the finger miss the button.
-const drawName = () => { $('#nameFirst').hidden = $('#lightPick').hidden = !nameless() && !(currentView() === 'home' && !S.room && !$('#nameFirst').hidden && $('#nameInput').value.trim() === S.myName); };
+const drawName = () => { $('#nameFirst').hidden = !nameless() && !(currentView() === 'home' && !S.room && !$('#nameFirst').hidden && $('#nameInput').value.trim() === S.myName); };
 $('#nameInput').addEventListener('change', takeName);
 $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') { takeName(); $('#startBtn').focus(); } });
 const POCKET = 'jam:pocket', pocket = () => store.get(POCKET) === '1';
@@ -60,10 +60,10 @@ const start = dialogSetup($('#startDialog'));
 codeField($('#codeForm'), $('#codeInput'), say);
 codeField($('#startCode'), $('#startCodeInput'), text => { $('#startError').textContent = text; });
 const WAYS = [
-  ['room', 'Start a room', 'Friends walk in with your link', startRoom],
-  ['calendar', 'Plan a party', 'Everybody gets a pass and a countdown', () => emit('party:plan')],
+  ['room', 'Start a room', 'Then send friends the link', startRoom],
+  ['calendar', 'Plan a party', 'Everybody sees the countdown', () => emit('party:plan')],
   ['drop', 'Bring your playlists', 'From Spotify or any list of songs', () => emit('bring:open')],
-  ['radio', 'No internet', 'Jam over a phone’s hotspot', () => $('#offlineBtn').click()],
+  ['radio', 'No internet', 'Listen over a phone’s hotspot', () => emit('offline:open')],
 ];
 $('#ways').append(...WAYS.map(([ic, name, line, run]) => el('li', 'way', el('span', 'badge', icon(ic)), el('span', 'grow', el('b', null, name), el('span', null, line)), btn('hit', '', () => { start.close(); run(); }, { aria: name }))));
 on('start:open', () => { $('#startError').textContent = ''; $('#startCodeInput').value = ''; start.showModal(); });
@@ -141,10 +141,11 @@ function drawYours() {
 // ---------- rooms ----------
 let shown = []; // the rooms that are drawn right now
 const inside = new Map(); // code -> what we last heard about that room
-/** A room as a small hall in the colours of what plays there. */
+/** A room as the cover of what plays there, melting into its own light. */
 function posterCard({ code, name, line, now, live, mine = false }) {
-  const li = el('li', 'poster-card');
-  li.append(hallPic(now || { title: name, author: name }), live ? el('span', 'led on-now', 'LIVE') : '', el('span', 'what', el('b', null, name), el('span', 'cut', line)), btn('hit', '', () => emit('join:open', code), { aria: `Go to ${name}` }));
+  const li = el('li', 'poster-card', cover(now || { title: name, author: name }, { big: true }), live ? el('span', 'on-now', 'Live') : '', el('span', 'what', el('b', null, name), el('span', 'cut', line)), btn('hit', '', () => emit('join:open', code), { aria: `Go to ${name}` }));
+  li.dataset.code = code;
+  lightUp(li, now || { title: name, author: name });
   if (mine) li.append(btn('icon poster-x', '', () => forget(code), { icon: 'x', aria: `Take ${name} off this list` }));
   return li;
 }
@@ -184,76 +185,67 @@ function drawLive() {
   });
 }
 
-// ---------- tonight's bill: your room, or the fullest one you could walk into, or what OneMeet is ----------
+// ---------- a room somebody is in right now ----------
 function drawBill() {
   if (currentView() !== 'home') return;
-  const box = $('#tonight'), wide = matchMedia('(min-width: 900px)').matches, m = S.room && nowPlaying();
-  const best = S.room ? { code: S.roomCode, name: S.room.name, now: m && !m.hidden ? m : null, people: people().length, faces: people() } : [...inside.values(), ...open].filter(p => p.people > 0 && p.now).sort((a, b) => !!b.mine - !!a.mine || b.people - a.people)[0];
+  const box = $('#tonight'), best = !S.room && [...inside.values(), ...open].filter(p => p.people > 0 && p.now).sort((a, b) => !!b.mine - !!a.mine || b.people - a.people)[0];
   box.hidden = !best;
   $('#hero').hidden = !!best;
-  if (!best) return hero();
-  if (!changed('bill', [best.code, best.name, best.now?.title, best.now?.art, best.people, !!S.room, wide, best.faces?.map(f => [f.pid, f.face])])) return;
-  const text = best.now ? `${best.now.title}${best.now.author ? `, ${best.now.author}` : ''}` : 'Pick the first song', n = best.people;
-  const who = S.room ? (n === 1 ? 'Just you so far' : `You and ${n - 1} ${n === 2 ? 'friend' : 'friends'}`) : `${n} listening`;
-  box.replaceChildren(hallPic(best.now || { title: best.name, author: best.name }, { wide, big: true }), el('span', 'led on-now', 'LIVE'),
-    el('div', 'bill-text', el('h2', 'poster', best.name), el('div', 'who', best.faces ? el('span', 'pack', ...best.faces.slice(0, 5).map(u => face(u, 34))) : '', el('span', 'cut', `${who}. ${text}`)), el('span', 'btn primary big', S.room ? 'Back to the room' : 'Walk in')),
-    btn('hit', '', () => (S.room ? go('room', { focus: true }) : emit('join:open', best.code)), { aria: S.room ? `Back to ${best.name}` : `Walk into ${best.name}` }));
+  // It stands large at the top: not a second time among your rooms.
+  for (const li of $('#roomCards').children) li.hidden = li.dataset.code === best?.code;
+  $('#roomsShelf').hidden = ![...$('#roomCards').children].some(li => !li.hidden);
+  hero();
+  if (!best) return;
+  if (!changed('bill', [best.code, best.name, best.now.title, best.now.art, best.people])) return;
+  box.replaceChildren(cover(best.now, { big: true, lazy: false }), el('span', 'on-now', 'Live'),
+    el('div', 'bill-text', el('h3', null, best.name), el('p', null, `${best.people} listening to ${best.now.title}`), el('span', 'btn primary big', 'Join')),
+    btn('hit', '', () => emit('join:open', best.code), { aria: `Join ${best.name}` }));
+  lightUp(box, best.now);
 }
-on('render', drawBill);
-on('engine:change', drawBill);
-matchMedia('(min-width: 900px)').addEventListener('change', drawBill);
-const self = () => ({ face: S.myFace, pid: S.myPid, name: S.myName });
-/** As large as the place allows, whatever the name and the script. */
-function fitName() {
-  const sign = $('.neon', $('#heroTitle')), wide = matchMedia('(min-width: 900px)').matches, room = $('#hero').hidden ? 0 : $('#homeView').clientWidth * (wide ? 0.5 : 1) - (wide ? 40 : 34);
-  if (!sign || room < 100) return;
-  sign.style.setProperty('--size', '100px');
-  const w = sign.scrollWidth || 1, most = wide ? Math.min(140, innerHeight * 0.17) : Math.min(innerHeight * 0.115, 104);
-  sign.style.setProperty('--size', `${Math.floor(Math.max(18, Math.min(most, (room / w) * 100)))}px`);
-}
-addEventListener('resize', fitName);
-document.fonts?.ready.then(fitName);
-/** The two lights. Yours is on once there's a name, also one that's only being typed. */
+
+// ---------- five glasses ----------
+let crowd = []; // your friends, whoever is here first
+const row = bars($('#heroBars'), {
+  widest: () => 110, share: () => 1, side: 0, spare: () => (nameless() ? 0 : 5), most: () => 5,
+  tap: p => { if (p.pid === 'me') emit('me:open'); else $('#friendsShelf').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+  invite: () => inRoom(() => emit('invite:open'))(),
+});
+/** Who hasn't said a name yet sees friends of light, and an empty glass of their own. It fills while they type. */
 function hero() {
-  const typed = $('#nameInput').value.trim(), name = (!$('#nameFirst').hidden && typed) || S.profile?.name || S.myName || '', h = new Date().getHours();
-  $('#hero').classList.toggle('on', !!name);
-  $('#heroYou').src = figureOf(self());
-  setText($('#heroName'), name || 'You');
-  const known = !nameless() && $('#nameFirst').hidden, title = $('#heroTitle');
-  // Their name goes up in lights, as large as it fits, also while it's only being typed.
-  if (changed('hero', [name, known, h])) {
-    if (!name) title.replaceChildren('Meet in the same song');
-    else {
-      const sign = el('span', 'neon', name);
-      sign.dataset.t = name;
-      title.replaceChildren(el('span', 'hi', known ? `Good ${h < 5 || h >= 17 ? 'evening' : h < 12 ? 'morning' : 'afternoon'},` : 'On stage tonight:'), ' ', sign);
-    }
-  }
-  fitName();
-  setText($('#heroText'), known ? 'Start a room and send the link to your friends.' : name ? 'Your light is on. Pick a colour, then start or join a room.' : 'Everyone hears it at the same second, each on their own phone.');
-  $('#heroChange').hidden = !known;
-  if (changed('others', lookOf(self()))) $('#heroOthers').replaceChildren(...[0, 1, 2, 3].map(k => { const i = el('img'); i.src = figureOf({ face: FACES[(lookOf(self()) + 1 + k * 2 - (k > 2 ? 5 : 0) + FACES.length) % FACES.length] }); i.alt = ''; i.decoding = 'async'; return i; }));
-  for (const b of $('#lightPick').children) { const mine = lookOf(self()) === Number(b.dataset.i); b.setAttribute('aria-checked', String(mine)); b.tabIndex = mine ? 0 : -1; }
+  const typed = $('#nameInput').value.trim(), asking = !$('#nameFirst').hidden, name = (asking && typed) || S.profile?.name || S.myName || '', h = new Date().getHours(), known = !nameless() && !asking;
+  const mine = { pid: 'me', name: name || 'You', face: S.myFace || FACES[3], status: name ? '' : 'away' }, look = lookOf(mine), others = FACES.map((f, i) => i).filter(i => i !== look);
+  const list = known ? crowd.slice(0, 4).map(f => ({ ...f, status: f.now ? '' : 'offline' })) : [0, 1, 5, 3].map((k, i) => ({ pid: `light${i}`, name: '', face: FACES[others[k]], status: '' }));
+  setText($('#heroTitle'), known ? `Good ${h < 5 || h >= 17 ? 'evening' : h < 12 ? 'morning' : 'afternoon'}, ${name}` : 'Same song,\nsame second.');
+  $('#welcome').classList.toggle('known', known);
+  $('#heroText').hidden = known || !!name;
+  $('#lightPick').hidden = known || !name;
+  for (const b of $('#lightPick').children) { const on_ = look === Number(b.dataset.i); b.setAttribute('aria-checked', String(on_)); b.tabIndex = on_ ? 0 : -1; }
+  $('#heroBars').inert = !known; // a picture, until it's your own
+  const box = $('#heroBars'), sig = [mine, list, box.clientWidth, box.clientHeight, known];
+  if (!box.clientWidth || !changed('hero', sig)) return;
+  const was = box.querySelector('.seat.me')?.classList.contains('dim');
+  row.draw([mine, ...list], 'me');
+  setText(box.querySelector('.seat.me b'), name || 'You');
+  if (was && name) row.hop('me');
+  row.move({ bpm: 84, at: performance.now() / 1000, going: true });
 }
+new ResizeObserver(() => { if (currentView() === 'home') hero(); }).observe($('#heroBars'));
 $('#nameInput').addEventListener('input', hero);
-$('#heroChange').onclick = () => emit('me:open');
+on('friends:seen', list => { crowd = list; if (currentView() === 'home') hero(); });
 // ---------- what there is to do besides listening ----------
 /** Everything in here needs a room. Whoever isn't in one gets one on the way. */
 const inRoom = run => () => (S.roomCode ? run() : emit('room:create', { then: () => setTimeout(run, 400) }));
 const THINGS = [
-  ['reels', 'Watch reels', 'One swipe moves everyone', '#ff2fb0', '#7a3dff', inRoom(() => emit('reels:open'))],
-  ['youtube', 'Watch videos', 'Paste a link, all press play', '#ff3b30', '#ff9a3d', () => { go('search'); document.querySelector('#searchKinds [data-kind="videos"]').click(); $('#searchInput').focus(); }],
-  ['game', 'Guess the song', 'Who knows it first?', '#ffb31a', '#3dff58', inRoom(() => { emit('tab:show', 'play'); $('#gameQuery')?.scrollIntoView({ block: 'center' }); })],
-  ['dance', 'Dance floor', 'Everybody down in the crowd', '#1fcbff', '#a05cff', inRoom(() => emit('floor:open'))],
-  ['screen', 'Share your screen', 'Live, for the whole room', '#3d74ff', '#1fcbff', inRoom(() => emit('screen:press'))],
-  ['volume', 'Loud mode', 'Many phones, one big speaker', '#ff6a1c', '#ff2a36', inRoom(() => emit('loud:open'))],
-  ['calendar', 'Plan a party', 'With a countdown for all', '#3dff58', '#1cc7d6', () => emit('party:plan')],
+  ['screen', 'Share your screen', 'Everyone sees it live', '#2f6bff', inRoom(() => emit('screen:press'))],
+  ['reels', 'Reels together', 'One swipe moves everyone', '#ff2fb0', inRoom(() => emit('reels:open'))],
+  ['game', 'Guess the song', 'Who knows it first?', '#31c94a', inRoom(() => emit('game:setup'))],
+  ['youtube', 'A YouTube video', 'Find one, or paste its link', '#ff3340', () => { go('search'); document.querySelector('#searchKinds [data-kind="videos"]').click(); $('#searchInput').focus(); }],
+  ['dance', 'Dance floor', 'Everybody moves to the beat', '#9a4dff', inRoom(() => emit('floor:open'))],
+  ['speaker', 'Loud mode', 'All phones as one speaker', '#cfd4e6', inRoom(() => emit('loud:open'))],
+  ['calendar', 'Plan a party', 'With a countdown for everyone', '#ff7a1c', () => emit('party:plan')],
+  ['radio', 'No internet?', 'Listen over a phone’s hotspot', '#1fcbff', () => emit('offline:open')],
 ];
-$('#things').append(...THINGS.map(([ic, name, line, a, b, run]) => {
-  const li = el('li', 'thing', el('i', 'photo'), el('i', 'tint'), icon(ic), el('span', 'what', el('b', null, name), el('span', null, line)), btn('hit', '', run, { aria: `${name}. ${line}` }));
-  li.style.setProperty('--a', a); li.style.setProperty('--b', b);
-  return li;
-}));
+$('#things').append(...THINGS.map(([ic, name, line, light, run]) => { const b = btn('tile', '', run); b.style.setProperty('--tile', light); b.append(icon(ic), el('b', null, name), el('span', null, line)); return el('li', null, b); }));
 $('#lightPick').append(...FACES.map((f, i) => { const b = btn('', '', () => setMe({ face: f }), { aria: faceName(f) }); b.setAttribute('role', 'radio'); b.dataset.i = i; b.style.setProperty('--fc', colourOf({ face: f })); return b; }));
 $('#lightPick').addEventListener('keydown', e => {
   const all = [...$('#lightPick').children], to = all.indexOf(document.activeElement) + ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key] || 0), b = all[(to + all.length) % all.length];
@@ -268,10 +260,10 @@ const drawMe = () => $('#homeMe').replaceChildren(face({ name: S.profile?.name |
 $('#homeMe').onclick = () => emit('me:open');
 on('me:change', drawMe);
 on('me:change', drawName);
-on('me:change', hero);
-function refresh() { if (currentView() !== 'home') return; hero(); drawBill(); drawRecent(); drawLive(); drawYours(); }
+on('me:change', () => { if (currentView() === 'home') hero(); });
+function refresh() { if (currentView() !== 'home') return row.move({ going: false }); drawBill(); drawRecent(); drawLive(); drawYours(); }
 on('view:change', () => { if (currentView() !== 'home') drawName(); });
-on('room:entered', () => { $('#nameFirst').hidden = $('#lightPick').hidden = !nameless(); });
+on('room:entered', () => { $('#nameFirst').hidden = !nameless(); });
 on('view:change', refresh);
 on('room:left', refresh);
 on('rooms:known', refresh);
@@ -288,5 +280,6 @@ if (isAndroid && !inApp()) configReady.then(({ androidApp }) => { if (androidApp
 
 on('app:ready', () => { drawMe(); drawShelves(); refresh(); });
 drawName();
+on('render', drawBill);
 on('account:gone', () => toast('No more passwords: your name is enough now. Your songs and playlists are still on this phone.', { ms: 9000 }));
 hero();

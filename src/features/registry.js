@@ -35,7 +35,7 @@ import './voice/index.js';
 import './show/index.js';
 import './game/index.js';
 import './share/index.js';
-import './screen/index.js';
+import './more/index.js';
 import './loud/index.js';
 import './film/index.js';
 import './offline/index.js';

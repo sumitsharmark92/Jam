@@ -1,6 +1,6 @@
 // Friends: see what they're listening to right now, and join them or ask to.
 // You become friends in a room (People, then "Add as a friend"), and both have to say yes.
-// Listens: app:ready, view:change, room:entered, room:left, render, engine:change, me:change, friends:change
+// Sends: friends:seen (who they are, and what each is doing now). Listens: app:ready, view:change, room:entered, room:left, render, engine:change, me:change, friends:change
 import './friends.css';
 import { $, btn, confirmDialog, el } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -176,6 +176,7 @@ function draw() {
   if (currentView() !== 'home') return;
   const list = friends().map(f => ({ ...f, now: doing(f) })).sort((a, b) => !!b.now - !!a.now || !!b.now?.song - !!a.now?.song);
   $('#friendsShelf').hidden = !list.length;
+  emit('friends:seen', list);
   const sig = JSON.stringify([list, S.roomCode, [...asked].map(([k, t]) => [k, Date.now() - t < 30000]), S.room?.users.map(u => u.pid)]);
   if (sig === drawn) return;
   drawn = sig;

@@ -4,7 +4,7 @@
 .pin.past { opacity: 1; }
 .pin b { display: block; font-weight: 400; transform-origin: 50% 100%; }
 .pin .face { width: 18px !important; height: 18px !important; box-shadow: none !important; }
-.remark { position: absolute; inset: 0 3.2rem; display: flex; align-items: center; justify-content: center; font-weight: 650; color: var(--text); background: #000; animation: remark .25s var(--ease); }
+.remark { position: absolute; inset: 0 3.2rem; display: flex; align-items: center; justify-content: center; font-weight: 650; color: var(--text); background: var(--well); animation: remark .25s var(--ease); }
 .remark[hidden] { display: none; }
 .line-foot:has(.remark:not([hidden])) .sync { visibility: hidden; }
 @keyframes remark { from { opacity: 0; transform: translateY(6px); } }

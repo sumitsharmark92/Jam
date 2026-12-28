@@ -1,45 +1,54 @@
+/* Home. A new visitor sees one thing to do: type a name, and an empty glass fills with light. Everything else waits below. */
 .home { display: grid; gap: 1.7rem; grid-template-columns: minmax(0, 1fr); align-content: start; }
-.home-top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
-.home-top h1 { font-size: clamp(2rem, 5vw, 2.7rem); }
-.home-me { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; } .home-me .face { box-shadow: 0 0 0 2px rgb(255 255 255 / .75); }
-@media (min-width: 900px) { .home-me { display: none; } .home { gap: 2.2rem; } }
+.home-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+/* The logo: its picture brings its own glow (the ring is 83% of it), the lettering is traced from the original. */
+.home-mark { display: flex; align-items: center; gap: .5rem; line-height: 1; } .logo { width: 50px; height: 50px; margin: -8px -3px -8px -5px; flex: none; } .word { width: auto; height: 21px; flex: none; }
+.home-me { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; } .home-me .face { box-shadow: 0 0 0 2px rgb(255 255 255 / .75); } .home:has(#nameFirst:not([hidden])) .home-me { visibility: hidden; }
 
-/* The bill: a window on the hall that matters tonight. */
-.bill { position: relative; display: flex; align-items: flex-end; min-height: clamp(270px, 48dvh, 430px); border-radius: 34px; overflow: hidden; overflow: clip; background: #000; box-shadow: var(--rim); isolation: isolate; }
-.bill::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: var(--rim); background: linear-gradient(transparent 34%, rgb(0 0 0 / .84) 70%, #000 96%); pointer-events: none; }
-.bill-text { position: relative; z-index: 2; width: 100%; display: grid; gap: .55rem; padding: 1.2rem; }
-.bill h2 { font-size: clamp(1.9rem, 8.2vw, 3.6rem); max-width: 13ch; text-shadow: 0 2px 24px rgb(0 0 0 / .6); } #tonight h2 { max-width: none; font-size: clamp(1.8rem, 7.6vw, 3.2rem); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-bottom: .06em; }
-.bill p { max-width: 46ch; color: #dedee4; line-height: 1.38; }
-.bill .btn { justify-self: stretch; margin-top: .35rem; pointer-events: none; }
-.bill .who { display: flex; align-items: center; gap: .7rem; min-width: 0; color: #ededf2; } .bill .who .pack { display: flex; flex: none; } .bill .who .face { box-shadow: 0 0 0 2px #000; } .bill .who .face + .face { margin-left: -9px; }
-.bill .on-now { position: absolute; z-index: 2; left: 1rem; top: 1rem; }
-.bill .hit { position: absolute; inset: 0; z-index: 3; border-radius: inherit; }
-.on-now { display: inline-flex; align-items: center; gap: .5rem; min-height: 32px; padding: 0 .85rem; border-radius: 16px; background: rgb(0 0 0 / .72); font-size: 1.12rem; line-height: 1; } .on-now::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--live); box-shadow: 0 0 10px var(--live); }
-.bill .hall-pic { transition: transform .8s var(--ease); } @media (hover: hover) { #tonight:hover .hall-pic { transform: scale(1.02); } }
-@media (min-width: 900px) { .bill { min-height: clamp(320px, 46dvh, 440px); } .bill-text { padding: 1.8rem; } .bill .btn { justify-self: start; padding: 0 2rem; } }
+.welcome { display: grid; grid-template-columns: minmax(0, 1fr); } .in-room .welcome { display: none; }
+.welcome h2 { font-size: clamp(2.35rem, 11.6vw, 3.1rem); font-stretch: 100%; font-weight: 800; letter-spacing: -.035em; line-height: 1; white-space: pre-line; overflow-wrap: break-word; }
+.welcome.known h2 { font-size: clamp(1.8rem, 8.2vw, 2.4rem); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .12em; }
+.welcome p { margin-top: .65rem; font-size: 1.08rem; font-weight: 550; line-height: 1.35; max-width: 32ch; }
+/* The row of glasses. Their light falls on what stands below. */
+.hero { position: relative; height: clamp(104px, 100dvh - 604px, 320px); margin-top: 14px; } .hero[hidden] { display: none; }
+.welcome.known .hero { height: clamp(112px, 100dvh - 590px, 240px); margin-top: 18px; }
+.hero .spill { height: calc(var(--w) * 1.5px); opacity: .5; }
+
+.start { position: relative; z-index: 1; display: grid; gap: .65rem; margin-top: 18px; grid-template-columns: minmax(0, 1fr); }
+.name-first { display: grid; gap: .45rem; } .name-first[hidden] { display: none; } .name-first small { color: var(--text); font-size: var(--fs-sm); text-align: center; }
+.name-first input { min-height: 60px !important; border-radius: 30px !important; padding: 0 1.5rem !important; font-size: 1.2rem !important; font-weight: 680; background: color-mix(in srgb, var(--bg) 62%, rgb(255 255 255 / .5)) !important; border-color: rgb(255 255 255 / .34) !important; } .name-first input::placeholder { color: #d5d8e6; font-weight: 600; }
+.start .btn.big { min-height: 60px; border-radius: 30px; }
+.start .error { min-height: 0; } .error:empty { display: none; }
+.code { display: flex; flex-wrap: wrap; gap: .4rem; position: relative; }
+.code input { min-height: 56px !important; border-radius: 28px !important; padding: 0 5.6rem 0 1.5rem !important; } .code input:not(:placeholder-shown) { letter-spacing: .06em; font-weight: 700; }
+.code .btn { position: absolute; right: 5px; top: 5px; }
+/* Your light: the bar takes the colour as you tap it. It stands where the line of text was, so nothing jumps. */
+.light-pick { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); max-width: 420px; height: 46px; margin: .5rem -.4rem 0; } .light-pick[hidden] { display: none; }
+.light-pick button { display: grid; place-items: center; height: 46px; border-radius: 23px; } .light-pick button::before { content: ''; width: 27px; height: 27px; border-radius: 50%; background: radial-gradient(circle at 50% 42%, #fff, var(--fc) 46%); transition: transform .3s var(--ease), box-shadow .2s; } .light-pick [aria-checked="true"]::before { transform: scale(1.06); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5.5px #fff, 0 0 26px var(--fc); }
+@media (max-width: 899px) and (max-height: 700px) { .welcome h2 { font-size: 2.1rem; } .welcome p { margin-top: .4rem; font-size: 1rem; } .hero { margin-top: 8px; } .start { gap: .5rem; margin-top: 12px; } .name-first input, .start .btn.big { min-height: 54px !important; } }
+@media (max-width: 899px) and (max-height: 600px) { .home { gap: .6rem; } .welcome :is(#heroText, .light-pick), .name-first small { display: none; } .hero { height: 122px; } .code input { min-height: 50px !important; } .code .btn { top: 2px; } }
+
+/* A room somebody is in: the cover of what plays there, melting into its own light, and one way in. */
+.bill, .poster-card { position: relative; overflow: hidden; overflow: clip; isolation: isolate; background: var(--bg); }
+:is(.bill, .poster-card) .cover { position: absolute; inset: 0; width: 100%; height: auto; aspect-ratio: 1; border-radius: 0; } .poster-card .cover { height: 100%; aspect-ratio: auto; }
+:is(.bill, .poster-card)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(transparent 26%, color-mix(in srgb, var(--bg) 88%, var(--a)) 76%, color-mix(in srgb, var(--bg) 80%, var(--b))); box-shadow: var(--rim); pointer-events: none; }
+.bill { min-height: clamp(280px, 44dvh, 420px); margin-top: 16px; display: flex; align-items: flex-end; border-radius: 32px; } .bill[hidden] { display: none; }
+.bill .cover { bottom: auto; }
+.bill-text { position: relative; z-index: 2; width: 100%; display: grid; gap: .3rem; padding: 1.2rem; } .bill-text h3 { font-size: clamp(1.8rem, 8vw, 2.6rem); font-stretch: 100%; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-bottom: .08em; } .bill-text p { margin: 0; font-size: 1rem; }
+.bill .btn { margin-top: .7rem; pointer-events: none; }
+.bill .hit, .poster-card .hit { position: absolute; inset: 0; z-index: 3; border-radius: inherit; }
+.on-now { position: absolute; z-index: 2; left: 1rem; top: 1rem; display: inline-flex; align-items: center; gap: .45rem; min-height: 32px; padding: 0 .85rem; border-radius: 16px; background: rgb(8 10 22 / .78); font-size: .95rem; font-weight: 700; } .on-now::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--live); }
+.posters { --card: 158px; }
+.poster-card { height: 196px; border-radius: 24px; scroll-snap-align: start; transition: transform .3s var(--ease); } .poster-card:active { transform: scale(.97); }
+.poster-card .what { position: absolute; z-index: 1; left: .9rem; right: .7rem; bottom: .8rem; display: grid; gap: .1rem; } .poster-card b { font-weight: 700; font-size: 1.06rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } .poster-card .what span { font-size: var(--fs-sm); color: #e2e4f0; line-height: 1.25; }
+.poster-card .on-now { left: .6rem; top: .6rem; min-height: 26px; padding: 0 .65rem; font-size: .84rem; }
+.poster-x { position: absolute; z-index: 4; top: .35rem; right: .35rem; width: 44px; height: 44px; } .poster-x .i { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: rgb(8 10 22 / .72); }
 
 #shelves { min-height: 100dvh; } /* the footer waits below until the shelves have loaded */
-.in-room #start, .in-room #hero { display: none; }
-.start { display: grid; grid-template-columns: auto auto minmax(0, 320px); gap: .7rem; align-items: center; justify-content: start; }
-.name-first { grid-column: 1 / -1; display: grid; gap: .4rem; max-width: 520px; } .name-first[hidden] { display: none; } .name-first span { font-weight: 700; } .name-first input { min-height: 58px; border-radius: 29px; padding: 0 1.4rem; font-size: 1.15rem; font-weight: 650; } .name-first small { color: var(--muted); }
-.start .link { grid-column: 1 / -1; justify-self: start; min-height: 40px; }
-.start .error { grid-column: 1 / -1; min-height: 0; } .error:empty { display: none; }
-.code { display: flex; flex-wrap: wrap; gap: .4rem; position: relative; }
-.code input { min-height: 56px !important; border-radius: 28px !important; padding: 0 5.6rem 0 1.4rem !important; } .code input:not(:placeholder-shown) { letter-spacing: .06em; font-weight: 700; }
-.code .btn { position: absolute; right: 5px; top: 5px; }
-@media (max-width: 899px) { .start { grid-template-columns: 1fr 1fr; } .start > :is([data-for="visitor"], .code, .name-first) { grid-column: 1 / -1; } .start .btn.big { padding: 0 .6rem; font-size: 1.03rem; } }
-@media (max-width: 339px) { .start { grid-template-columns: minmax(0, 1fr); } }
-
 .shelves { display: grid; gap: 1.9rem; grid-template-columns: minmax(0, 1fr); }
-/* Rooms as posters: a small hall each, in the colours of what plays there. */
-.posters { --card: 158px; }
-.poster-card { position: relative; height: 196px; border-radius: 24px; overflow: hidden; overflow: clip; scroll-snap-align: start; background: #000; isolation: isolate; transition: transform .3s var(--ease); } .poster-card:active { transform: scale(.97); }
-.poster-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(transparent 34%, rgb(0 0 0 / .8) 72%, #000); box-shadow: var(--rim); }
-.poster-card .hall-pic { --span: 372; --wt: 22; }
-.poster-card .what { position: absolute; z-index: 1; left: .85rem; right: .7rem; bottom: .8rem; display: grid; gap: .1rem; } .poster-card b { font-weight: 700; font-size: 1.06rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } .poster-card .what span { font-size: var(--fs-sm); color: #dadae0; line-height: 1.25; }
-.poster-card .on-now { position: absolute; z-index: 1; left: .6rem; top: .6rem; min-height: 26px; padding: 0 .65rem; font-size: .95rem; }
-.poster-card .hit { position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
-@media (min-width: 900px) { .posters { --card: 196px; } .poster-card { height: 232px; } }
+.stations { --card: 132px; }
+.things { --card: 158px; } .things li { scroll-snap-align: start; } .things .tile { min-height: 128px; }
+.in-room #doShelf { display: none; } /* there it's all under "More" */
 
 /* Friends and parties: rows. A party is a ticket with its corner to tear off. */
 .room-cards { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
@@ -47,87 +56,21 @@
 .room-card .cover { width: 62px; border-radius: 17px; } .room-card .grow { display: grid; gap: .05rem; } .room-card b { font-weight: 680; font-size: 1.06rem; } .room-card .grow span { font-size: var(--fs-sm); color: var(--muted); }
 .room-card .hit { position: absolute; inset: 0; border-radius: inherit; }
 @media (hover: hover) { .room-card:hover { background: var(--surface-3); } }
-.stations { --card: 132px; }
 
 .ways { display: grid; gap: .5rem; }
 .way { position: relative; display: flex; align-items: center; gap: 1rem; min-height: 72px; padding: .5rem .9rem .5rem .6rem; border-radius: 24px; background: rgb(255 255 255 / .08); transition: background .2s, transform .3s var(--ease); } .way:active { transform: scale(.98); }
-.way .badge { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 17px; background: rgb(255 255 255 / .12); } .way:first-child .badge { background: #fff; color: #000; }
+.way .badge { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 17px; background: rgb(255 255 255 / .12); } .way:first-child .badge { background: #fff; color: var(--ink); }
 .way .grow { display: grid; } .way b { font-weight: 680; font-size: 1.08rem; } .way .grow span { color: var(--muted); font-size: var(--fs-sm); line-height: 1.3; }
 .way .hit { position: absolute; inset: 0; border-radius: inherit; }
 @media (hover: hover) { .way:hover { background: rgb(255 255 255 / .14); } }
+.pocket { padding: .5rem .2rem; }
 .home-foot { display: grid; gap: .5rem; justify-items: start; font-size: var(--fs-sm); padding-top: .6rem; } .home-foot a { color: var(--muted); } .home-foot a.btn { color: var(--text); } .home-foot p a + a { margin-left: .8rem; }
-.poster-x { position: absolute; z-index: 3; top: .35rem; right: .35rem; width: 44px; height: 44px; } .poster-x .i { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: rgb(0 0 0 / .62); }
 
-/* Two lights that meet. Each beam is a picture of light only, so it takes any colour. (Drawn after a picture made with Figma.) */
-.home-mark { display: flex; align-items: center; gap: .5rem; font-size: 1.5rem !important; font-stretch: 112%; font-weight: 760; letter-spacing: -.045em; line-height: 1; } /* The logo: its picture brings its own glow (the ring is 83% of it), the lettering is traced from the original. */ .logo { width: 50px; height: 50px; margin: -8px -3px -8px -5px; flex: none; } .word { width: auto; height: 21px; flex: none; }
-.meet { position: relative; display: grid; justify-items: center; text-align: center; margin: calc(-1 * (1.1rem + 48px + 1.7rem)) calc(-1 * var(--gutter)) 0; padding: calc(1.1rem + 48px + 1.2rem) var(--gutter) 0; min-height: var(--mh); --mh: clamp(300px, 49dvh, 520px); overflow: hidden; overflow: clip; }
-.home-top { position: relative; z-index: 2; } .home:has(#nameFirst:not([hidden])) .home-me { visibility: hidden; }
-.lights { position: absolute; inset: 0; isolation: isolate; container-type: size; --lw: max(100cqw, 66cqh); }
-.lights > i { position: absolute; left: 50%; bottom: 0; width: min(100cqw, 640px); height: 100%; margin-left: calc(min(100cqw, 640px) / -2); mix-blend-mode: screen; }
-.beam::before, .pool::before { content: ''; position: absolute; inset: 0; background: var(--lc); -webkit-mask: url(/stage/beam.webp) 0 100% / 100% 129%; mask: url(/stage/beam.webp) 0 100% / 100% 129%; -webkit-mask-position: 0 0; mask-position: 0 0; }
-.beam { transition: opacity .9s var(--ease); } .beam.mine { --lc: var(--me); opacity: .13; } .beam.theirs { --lc: var(--with); transform: scaleX(-1); opacity: .8; }
-.pool { transition: opacity .9s var(--ease), filter .9s; opacity: .42; } .pool::before { --lc: #fff; -webkit-mask-image: url(/stage/pool.webp); mask-image: url(/stage/pool.webp); }
-.on .beam.mine { opacity: 1; } .on .pool { opacity: 1; }
-.you { position: absolute; left: 50%; bottom: 0; width: clamp(150px, 34cqh, 200px); transform: translateX(-50%); display: grid; justify-items: center; } .you img { width: 100%; opacity: .25; transition: opacity .7s; -webkit-mask: linear-gradient(#000 62%, transparent 96%); mask: linear-gradient(#000 62%, transparent 96%); } .on .you img { opacity: 1; }
-.you b { position: absolute; bottom: 8%; max-width: 190px; font-size: var(--fs-sm); font-weight: 700; text-shadow: 0 1px 8px #000, 0 0 3px #000; }
-.meet-text { position: relative; z-index: 1; max-width: 300px; } .meet h2 { font-size: clamp(1.75rem, 7.4vw, 2.3rem); text-shadow: 0 2px 24px rgb(0 0 0 / .7); } .meet p { margin: .6rem auto 0; max-width: 27ch; color: #dedee4; line-height: 1.36; }
-.light-pick { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); max-width: 520px; margin: -.2rem -.2rem .1rem; } .light-pick[hidden] { display: none; }
-.light-pick button { display: grid; place-items: center; min-height: 46px; border-radius: 23px; } .light-pick button::before { content: ''; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 50% 42%, #fff, var(--fc) 46%); box-shadow: 0 0 16px color-mix(in srgb, var(--fc), transparent 45%); transition: transform .3s var(--ease), box-shadow .2s; } .light-pick [aria-checked="true"]::before { transform: scale(1.08); box-shadow: 0 0 0 3px #000, 0 0 0 5.5px #fff, 0 0 26px var(--fc); }
-@media (max-width: 899px) { .home { gap: 1.2rem; } .start { gap: .6rem; } #startBtn { grid-column: 1 / -1; order: 1; } .start .code { order: 2; } #planBtn, .start .link { order: 3; grid-column: auto !important; } .start .link { justify-self: center; min-height: 56px; } .start .error { order: 4; } .home-foot, .shelf, .shelves { margin-top: .4rem; } }
-@media (max-width: 899px) and (max-height: 700px) { .meet { --mh: 262px; padding-top: calc(1.1rem + 48px + .3rem); } .meet p { display: none; } .meet h2 { font-size: 1.5rem; } .you { width: 118px; } }
-@media (max-width: 899px) and (max-height: 600px) { .meet { --mh: 212px; } .meet h2 { font-size: 1.3rem; } .you { width: 88px; } .home { gap: .7rem; } .name-first small { display: none; } .name-first input { min-height: 50px; } }
+/* Laptop: the words and the way in on the left, the glasses large on the right. */
 @media (min-width: 900px) {
-  .home-top { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); } /* the name stands beside the page already; this stays its heading */
-  .home:has(#hero:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .home:has(#hero:not([hidden])) > * { grid-column: 1 / -1; }
-  .meet { --mh: clamp(600px, 78dvh, 740px); grid-row: 1; justify-items: start; align-content: start; text-align: left; margin: -1.8rem calc(-1 * var(--gutter)) 0; padding: 2.6rem var(--gutter) 0; }
-  .meet h2 { font-size: clamp(2.5rem, 4.6vw, 4.2rem); } .meet p { margin: .8rem 0 0; max-width: 34ch; font-size: 1.1rem; } .meet-text { max-width: 46%; }
-  .lights { left: 46%; -webkit-mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent); } .lights > i { width: min(100cqw, 84cqh); margin-left: calc(min(100cqw, 84cqh) / -2); } .you { width: clamp(180px, 36cqh, 240px); }
-  .home:has(#hero:not([hidden])) .start { position: relative; z-index: 1; grid-column: 1; grid-row: 1; align-self: end; padding-bottom: 1.4rem; grid-template-columns: auto auto minmax(0, 1fr); } .home:has(#hero:not([hidden])) .start .code { grid-column: 1 / -1; max-width: 420px; } .light-pick { max-width: 420px; } .name-first { max-width: 420px; }
-  .home:has(#nameFirst[hidden]) .meet { padding-top: clamp(2.6rem, 17dvh, 10rem); }
+  .home { gap: 2.4rem; } .home-top { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); } /* the name stands beside the page already; this stays its heading */
+  .welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: clamp(2rem, 5vw, 5rem); align-items: start; min-height: min(78dvh, 720px); }
+  .welcome-text { grid-column: 1; grid-row: 1; padding-top: clamp(1rem, 12dvh, 8rem); } .start { grid-column: 1; grid-row: 2; max-width: 460px; margin-top: 1.8rem; } .hero, .welcome.known .hero, .bill { grid-column: 2; grid-row: 1 / -1; align-self: end; margin: 0 0 70px; height: clamp(320px, 56dvh, 500px); } .bill { height: clamp(360px, 62dvh, 560px); }
+  .welcome h2 { font-size: clamp(3rem, 5.4vw, 5.2rem); } .welcome.known h2 { font-size: clamp(2.6rem, 4.4vw, 4rem); } .welcome p { font-size: 1.2rem; } .light-pick { margin-top: 1rem; }
+  .posters { --card: 196px; } .poster-card { height: 232px; } .things { --card: 190px; }
 }
-.meet h2 { white-space: pre-line; }
-.pocket { padding: .5rem .2rem; } .start .pocket { grid-column: 1 / -1; max-width: 520px; } @media (max-width: 899px) { .start .pocket { order: 2; } }
-
-/* ---------- a name in lights ---------- */
-.meet h2 .hi { display: block; font-size: clamp(1.05rem, 4.6vw, 1.35rem); font-weight: 620; font-stretch: 100%; letter-spacing: -.01em; color: #eceaf2; }
-.neon { --size: 72px; position: relative; display: block; width: max-content; max-width: none; margin-inline: auto !important; margin: .1em 0 .04em; font-size: var(--size); font-stretch: 118%; font-weight: 860; line-height: .98; letter-spacing: -.02em; white-space: nowrap; text-transform: uppercase; color: #fff; text-shadow: none; animation: strike 1s steps(1) both; }
-/* Lamp by lamp, in every script; behind it the glow of the person's own colour. */
-.neon { -webkit-text-fill-color: transparent; background: radial-gradient(circle, #fff 44%, color-mix(in srgb, var(--me), #fff 30%) 58%, color-mix(in srgb, var(--me), transparent 62%) 66%) 0 0 / calc(var(--size) / 17) calc(var(--size) / 17); -webkit-background-clip: text; background-clip: text; }
-.neon::after { content: attr(data-t); position: absolute; inset: 0; z-index: -1; -webkit-text-fill-color: var(--me); color: var(--me); filter: blur(calc(var(--size) / 7)); opacity: .95; pointer-events: none; }
-@keyframes strike { 0% { opacity: .1; } 12% { opacity: 1; } 18% { opacity: .2; } 34% { opacity: 1; } 40% { opacity: .45; } 48%, 100% { opacity: 1; } }
-.meet-text { max-width: none; isolation: isolate; } .meet h2:not(:has(.neon)) { max-width: 300px; margin-inline: auto; }
-.meet .link { position: relative; z-index: 2; min-height: 44px; font-size: var(--fs-sm); color: #eceaf2; }
-/* The two lamps look around, slowly. */
-.beam::before { transform-origin: 4.5% 3%; } .on .beam::before { animation: sway 9s ease-in-out infinite alternate; } .on .beam.theirs::before { animation-duration: 12s; animation-delay: -4s; }
-@keyframes sway { from { transform: rotate(-2.4deg); } to { transform: rotate(2.6deg); } }
-/* Whoever is with you: they stand at the edge of the light. */
-.others img { position: absolute; bottom: -2%; width: clamp(92px, 21cqh, 128px); opacity: .8; -webkit-mask: linear-gradient(#000 58%, transparent 94%); mask: linear-gradient(#000 58%, transparent 94%); }
-.others img:nth-child(1) { left: calc(50% - 168px); } .others img:nth-child(2) { right: calc(50% - 168px); transform: scaleX(-1); } .others img:nth-child(3) { left: calc(50% - 244px); opacity: .5; } .others img:nth-child(4) { right: calc(50% - 244px); opacity: .5; transform: scaleX(-1); }
-@media (max-width: 899px) and (max-height: 700px) { .others img { width: 76px; } .others img:nth-child(1) { left: calc(50% - 122px); } .others img:nth-child(2) { right: calc(50% - 122px); } .others img:nth-child(3), .others img:nth-child(4) { display: none; } .meet .hi { font-size: 1rem !important; } }
-@media (max-width: 899px) and (max-height: 600px) { .others { display: none; } #heroChange { display: none; } }
-@media (min-width: 900px) { .neon { margin-inline: 0 !important; } .meet h2:not(:has(.neon)) { max-width: none; margin: 0; } .meet h2 .hi { font-size: 1.5rem; } .meet-text { max-width: 62%; } .others img { width: clamp(120px, 24cqh, 170px); } .others img:nth-child(1) { left: calc(50% - 226px); } .others img:nth-child(2) { right: calc(50% - 226px); } .others img:nth-child(3) { left: calc(50% - 330px); } .others img:nth-child(4) { right: calc(50% - 330px); } }
-
-/* ---------- things to do: posters lit in two colours ---------- */
-.things { --card: 168px; } .thing { position: relative; height: 214px; border-radius: 26px; overflow: hidden; overflow: clip; scroll-snap-align: start; background: #000; isolation: isolate; transition: transform .3s var(--ease); } .thing:active { transform: scale(.96); }
-.thing .photo { position: absolute; inset: -38% -45% auto; height: 150%; background: url(/stage/stage.webp) 50% 0 / 100% auto no-repeat; } .thing .tint { position: absolute; inset: 0; mix-blend-mode: multiply; background: linear-gradient(105deg, var(--a) 22%, var(--b) 78%); }
-.thing::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(transparent 40%, rgb(0 0 0 / .86) 82%); box-shadow: var(--rim); }
-.thing > .i { position: absolute; z-index: 1; left: 50%; top: 36%; width: 74px; height: 74px; margin: -37px 0 0 -37px; stroke-width: 1.5; color: #fff; filter: drop-shadow(0 0 14px var(--a)) drop-shadow(0 0 34px var(--b)); transition: transform .4s var(--ease); }
-.thing .what { position: absolute; z-index: 1; left: .95rem; right: .8rem; bottom: .85rem; display: grid; gap: .1rem; } .thing b { font-size: 1.14rem; font-weight: 720; font-stretch: 108%; line-height: 1.12; } .thing .what span { font-size: var(--fs-sm); line-height: 1.25; color: #e2e2ea; }
-.thing .hit { position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
-@media (hover: hover) { .thing:hover > .i { transform: scale(1.14) rotate(-4deg); } }
-@media (min-width: 900px) { .things { --card: 200px; } .thing { height: 246px; } }
-@media (max-width: 899px) { .home:has(#nameFirst[hidden]) #heroText { display: none; } #heroChange { margin-top: .1rem; } }
-
-/* Laptop: the words, the way in below them, and the light behind both. Rows of one grid, so nothing can lie over anything, however
-   large the name or low the window is. */
-@media (min-width: 900px) {
-  .meet:not([hidden]) { display: contents; }
-  .home:has(#hero:not([hidden])) { grid-template-rows: auto auto; row-gap: 0; }
-  .home:has(#hero:not([hidden])) > :not(.home-top, .meet, .start) { margin-top: 2.2rem; }
-  .meet .lights { position: relative; inset: auto; left: auto; grid-column: 1 / -1; grid-row: 1 / span 2; --lh: clamp(560px, 76dvh, 720px); min-height: var(--lh); margin: -1.8rem calc(-1 * var(--gutter)) 0 40%; container-type: normal; overflow: hidden; overflow: clip; } /* (measured by its own height: Chrome counts 0 for a container whose parent has no box) */
-  .meet .lights > i { width: min(100%, calc(var(--lh) * .86)); margin-left: 0; translate: -50% 0; } .meet .you { width: clamp(180px, calc(var(--lh) * .34), 240px); } .meet .others img { width: clamp(120px, calc(var(--lh) * .23), 165px); }
-  .meet .meet-text { position: relative; z-index: 1; grid-column: 1 / -1; grid-row: 1; justify-self: start; width: 60%; max-width: none; padding-top: clamp(1rem, 7dvh, 4.5rem); padding-bottom: 1.6rem; text-align: left; }
-  .home:has(#nameFirst[hidden]) #heroText { display: none; }
-  .home:has(#hero:not([hidden])) .start { grid-row: 2; align-self: start; padding-bottom: 1.4rem; }
-}
-@media (min-width: 900px) { .start .pocket { max-width: 420px; } }

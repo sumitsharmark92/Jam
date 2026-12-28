@@ -189,7 +189,7 @@ function submit() {
   needName('Friends will see this name in the chat.', () => { sendChat(text); input.value = ''; grow(); $('#emojiPop').hidden = true; input.focus(); });
 }
 $('#chatForm').addEventListener('submit', e => { e.preventDefault(); submit(); });
-on('chat:say', text => needName('Friends will see this name in the chat.', () => sendChat(text))); // from the bar under the stage
+on('chat:say', text => needName('Friends will see this name in the chat.', () => sendChat(text))); // written somewhere else: while reels are on
 // Enter sends, Shift+Enter adds a line (and nothing happens while an input method is composing).
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
 let typed = 0;
@@ -258,7 +258,6 @@ on('room:rejoined', catchUp);
 on('room:synced', r => { catchUp(r); for (const id of r.unsaid || []) takeOut({ id }); });
 on('render', () => {
   const ok = S.isCtl || S.room.settings.perms?.chat !== 'hosts' || (S.room.game?.status === 'round' && S.room.game.mode === 'type');
-  input.disabled = $('#sayInput').disabled = !ok;
-  $('#sayInput').placeholder = ok ? 'Say something' : 'Only hosts can chat';
+  input.disabled = !ok;
   input.placeholder = ok ? (S.room.game?.status === 'round' && S.room.game.mode === 'type' ? 'Type your guess' : 'Message') : 'Only hosts can chat here';
 });

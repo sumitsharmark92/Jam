@@ -4,40 +4,35 @@
     <button type="button" class="home-me" id="homeMe" aria-label="Your name and picture" aria-haspopup="dialog"></button>
   </header>
 
-  <!-- Two lights that meet: yours on the left, your friends' on the right. Yours comes on while you type your name. -->
-  <div class="meet" id="hero">
-    <div class="lights" aria-hidden="true"><i class="beam theirs"></i><i class="beam mine"></i><i class="pool"></i><span class="others" id="heroOthers"></span><span class="you"><img id="heroYou" alt="" decoding="async"><b class="cut" id="heroName"></b></span></div>
-    <div class="meet-text">
-      <h2 class="poster" id="heroTitle">Meet in the same song</h2>
-      <p id="heroText">Everyone hears it at the same second, each on their own phone.</p>
-      <button type="button" class="link" id="heroChange" hidden>Change name or colour</button>
+  <!-- Five glasses, like the bars in the sign. Yours fills with light while you type your name; friends stand in the others. -->
+  <div class="welcome" id="welcome">
+    <div class="welcome-text">
+      <h2 id="heroTitle">Same song, same second.</h2>
+      <p id="heroText">Play music with friends, each on their own phone.</p>
+      <div class="light-pick" id="lightPick" role="radiogroup" aria-label="The colour of your light" hidden></div>
+    </div>
+    <div class="hero" id="hero"><div class="row-of" id="heroBars"></div></div>
+    <!-- A room somebody is in right now: a friend's or an open one. -->
+    <div class="bill" id="tonight" hidden></div>
+    <div class="start" id="start">
+      <label class="name-first" id="nameFirst" hidden><span class="sr">Your name</span><input id="nameInput" maxlength="24" placeholder="Type your name" autocomplete="nickname" enterkeyhint="done"><small>Any name works. No sign-up, no password.</small></label>
+      <button type="button" class="btn primary big" id="startBtn" data-for="member"><svg class="i"><use href="#i-plus"/></svg>Start a room</button>
+      <button type="button" class="btn primary big" id="signUpBtn" data-for="visitor">Create your account</button>
+      <button type="button" class="btn big" id="signInBtn" data-for="visitor">Sign in</button>
+      <form id="codeForm" class="code" autocomplete="off">
+        <label class="sr" for="codeInput">Room code or invite link</label>
+        <input id="codeInput" placeholder="Got a room code?" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="200">
+        <button class="btn" id="codeBtn">Join</button>
+      </form>
+      <p class="error" id="homeError" role="alert"></p>
     </div>
   </div>
-  <!-- What's on: your room, a friend's or an open one. -->
-  <div class="bill" id="tonight" hidden></div>
 
-  <div class="start" id="start">
-    <label class="name-first" id="nameFirst" hidden><span>Your name</span><input id="nameInput" maxlength="24" placeholder="What friends call you" autocomplete="nickname" enterkeyhint="done"><small>Any name works. No sign-up, no password.</small></label>
-    <div class="light-pick" id="lightPick" role="radiogroup" aria-label="The colour of your light" hidden></div>
-    <button type="button" class="btn primary big" id="startBtn" data-for="member"><svg class="i"><use href="#i-plus"/></svg>Start a room</button>
-    <button type="button" class="btn big" id="planBtn" data-for="member"><svg class="i"><use href="#i-calendar"/></svg>Plan for later</button>
-    <button type="button" class="btn primary big" id="signUpBtn" data-for="visitor">Create your account</button>
-    <button type="button" class="btn big" id="signInBtn" data-for="visitor">Sign in</button>
-    <form id="codeForm" class="code" autocomplete="off">
-      <label class="sr" for="codeInput">Room code or invite link</label>
-      <input id="codeInput" placeholder="Got a room code?" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="200">
-      <button class="btn" id="codeBtn">Join</button>
-    </form>
-    <label class="switch pocket"><b>Only music that plays in the background</b><small>Leaves out YouTube, so nothing stops when somebody locks their phone.</small><input type="checkbox"></label>
-    <button type="button" class="link" id="offlineBtn">No internet? Jam over a hotspot</button>
-    <p class="error" id="homeError" role="alert"></p>
-  </div>
-
-  <div class="shelf" id="doShelf"><div class="shelf-head"><h2>Do it together</h2></div><ul class="strip things" id="things"></ul></div>
+  <div class="shelf" id="roomsShelf" hidden><div class="shelf-head"><h2 id="roomsTitle">Your rooms</h2></div><ul class="strip posters" id="roomCards"></ul></div>
   <div class="shelf" id="friendsShelf" hidden><div class="shelf-head"><h2>Friends</h2></div><ul class="room-cards" id="friendCards"></ul></div>
   <div class="shelf" id="partyShelf" hidden><div class="shelf-head"><h2>Your parties</h2></div><ul class="room-cards" id="partyCards"></ul></div>
-  <div class="shelf" id="roomsShelf" hidden><div class="shelf-head"><h2 id="roomsTitle">Your rooms</h2></div><ul class="strip posters" id="roomCards"></ul></div>
   <div class="shelf" id="liveShelf" hidden><div class="shelf-head"><h2>Open to everyone</h2></div><ul class="strip posters" id="liveCards"></ul></div>
+  <div class="shelf" id="doShelf"><div class="shelf-head"><h2>Do it together</h2></div><ul class="strip things" id="things"></ul></div>
   <div id="shelves" class="shelves"></div>
 
   <footer class="home-foot">

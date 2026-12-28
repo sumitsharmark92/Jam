@@ -1,5 +1,5 @@
-// The dance floor: the hall fills the screen and everyone is down in the crowd, dancing to the song's own tempo. Whoever's
-// song is on stands before the stage. Tap the floor to walk, tap a move to show off; chat and reactions appear over your head.
+// The dance floor: everybody's bar of light steps out of the row and dances to the song's own tempo. Whoever's song is on
+// stands in the middle and shines up. Tap the floor to walk, tap a move to show off; chat and reactions appear over you.
 // Works on a phone, and on a TV with friends' phones as the remote. Never drawn over a YouTube video.
 // Sends: hall:move. Listens: floor:open, render, engine:change, chat:message, react:seen, room:left
 import './floor.css';
@@ -7,11 +7,9 @@ import { $, btn, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, people } from '../../core/state.js';
 import { socket } from '../../core/socket.js';
-import { paintCover } from '../../ui/art.js';
 import { toast } from '../../ui/toast.js';
-import { isPlaying, nowPlaying } from '../../engine/index.js';
-import { colourOf } from '../../ui/faces.js';
-import { spotlight } from '../scene/index.js';
+import { isPlaying, nowPlaying, position } from '../../engine/index.js';
+import { changed } from '../../utils/changed.js';
 import { inviteLink, qr } from '../invite/index.js';
 import { dancer, spot } from './dancer.js';
 
@@ -36,7 +34,7 @@ async function show(yes = !open) {
   if (!yes) {
     lock?.release().catch(() => {}); lock = null;
     if (document.fullscreenElement === view) document.exitFullscreen().catch(() => {});
-    crowd.replaceChildren(); figures.clear(); seats.clear(); spotlight(null);
+    crowd.replaceChildren(); figures.clear(); seats.clear();
     return;
   }
   if (S.isCtl && matchMedia('(min-width: 900px)').matches) view.requestFullscreen?.().catch(() => {});
@@ -60,16 +58,16 @@ function draw() {
   const m = nowPlaying();
   if (m?.type === 'youtube') return show(false);
   const all = people(), list = [...all.filter(u => u.pid === S.myPid), ...all.filter(u => u.pid !== S.myPid)].slice(0, MAX), dj = m && !m.auto && !m.hidden ? m.byPid : '';
-  setText($('#floorTitle'), m ? (m.hidden ? 'Guess the Song' : m.title) : S.room.name);
-  setText($('#floorBy'), [m && !m.hidden ? m.author : '', all.length > MAX ? `${all.length - MAX} more at the bar` : ''].filter(Boolean).join('. '));
-  paintCover($('#floorCover'), m && !m.hidden ? m : { title: S.room.name }, { big: true, lazy: false });
+  setText($('#floorTitle'), m ? (m.hidden ? 'Guess the song' : m.title) : S.room.name);
+  setText($('#floorBy'), [m && !m.hidden ? m.author : '', all.length > MAX ? `${all.length - MAX} more here` : ''].filter(Boolean).join('. '));
   view.classList.toggle('still', !isPlaying());
+  beat(m);
   for (const [pid, d] of figures) if (!list.some(u => u.pid === pid)) { d.remove(); figures.delete(pid); seats.delete(pid); }
   for (const u of [...list].sort((a, b) => a.joined - b.joined)) {
     const sig = `${u.name}|${u.face}|${u.photo}`;
     let d = figures.get(u.pid);
     if (!d || d.dataset.sig !== sig) {
-      const fresh = dancer(u);
+      const fresh = dancer(u, u.pid === S.myPid);
       fresh.dataset.sig = sig;
       if (d) d.replaceWith(fresh); else crowd.append(fresh);
       figures.set(u.pid, d = fresh);
@@ -79,8 +77,13 @@ function draw() {
     d.classList.toggle('dj', u.pid === dj);
     stand(d, places.get(u.pid) || spot(seat(u.pid)));
   }
-  const star = list.find(u => u.pid === dj);
-  spotlight(star ? figures.get(dj) : null, star && colourOf(star));
+}
+/** Everyone's floor moves on the same beat of the song. Set only when it changes, or the dancing would start anew. */
+function beat(m) {
+  if (!changed('floor-beat', [m?.id, isPlaying(), S.room.at, open])) return;
+  const bpm = m?.bpm >= 60 && m.bpm <= 200 ? (m.bpm > 150 ? m.bpm / 2 : m.bpm) : 84, one = 60 / bpm;
+  view.style.setProperty('--beat', `${one.toFixed(3)}s`);
+  view.style.setProperty('--sync', `${(-(position() % (one * 4))).toFixed(3)}s`);
 }
 function stand(d, { x, y }) {
   d.style.setProperty('--x', x);
