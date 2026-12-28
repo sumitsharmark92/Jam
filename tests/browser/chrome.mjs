@@ -103,7 +103,7 @@ export async function connect(wsUrl) {
       const at = await until(async () => {
         const p = await page.run(async s => {
           await Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise(r => setTimeout(r, 200))]); // a busy computer draws late: look at two pictures, not twice at the same one
-          const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && !x.disabled);
+          const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && !x.disabled && getComputedStyle(x).pointerEvents !== 'none');
           if (!e) return null;
           e.scrollIntoView({ block: 'nearest', inline: 'center' });
           const r = e.getBoundingClientRect();

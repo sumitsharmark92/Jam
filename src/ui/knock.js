@@ -11,9 +11,10 @@ document.body.append(box);
 export function knock({ who, text, yes = 'Yes', no = 'Not now', ms = 30000, onYes = () => {} }) {
   const turn = last.then(() => new Promise(done => {
     const end = answer => { clearTimeout(timer); card.remove(); done(answer); };
-    const card = el('div', 'knock', face(who, 40), el('p', 'grow', el('b', null, who.name), ` ${text}`),
+    const card = el('div', 'knock fresh', face(who, 40), el('p', 'grow', el('b', null, who.name), ` ${text}`),
       el('span', 'row', btn('btn small quiet', no, () => end('no')), btn('btn small primary', yes, () => { onYes(); end('yes'); })));
     const timer = setTimeout(() => end('late'), ms);
+    setTimeout(() => card.classList.remove('fresh'), 450); // it came up under a finger that was after something else: that tap isn't a yes
     (([...document.querySelectorAll('dialog[open]')].pop()) || box).append(card);
   }));
   last = turn.catch(() => {});

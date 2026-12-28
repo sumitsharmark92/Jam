@@ -785,6 +785,7 @@ await section('Friends', async () => {
   await pick(host, 'Priya', 'Add as a friend');
   await phone.until(J(() => document.querySelector('.knock')?.textContent.includes('Asha wants to be friends')), 'the question');
   if (process.env.SHOTS) await phone.shot(`${process.env.SHOTS}/friends-knock.png`);
+  if (await phone.run(J(() => document.body.dataset.view === 'room' && !document.body.classList.contains('sheet')))) check(await phone.run(J(() => [...document.querySelectorAll('#controls > .key')].every(k => { const r = k.getBoundingClientRect(); return k.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }))), 'the question leaves the song’s keys free');
   await phone.tap('.knock .primary');
   await host.until(J(() => document.querySelector('#toast').textContent === 'You and Priya are friends now'), 'the yes');
   check(await stranger.run(J(() => !JSON.parse(localStorage.getItem('jam:friends') || '[]').length)), 'two people become friends when both say yes; nobody else is involved');
