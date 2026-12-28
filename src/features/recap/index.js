@@ -1,8 +1,10 @@
-// Room recap: the ticket of the night, a picture to share. Also shown when you leave a room.
+// Room recap: the poster of the night, a picture to share. Also shown when you leave a room.
 // Listens: recap:open, leave:request (answers it). Sends: room:leave
 import './recap.css';
 import { $, dialogSetup, el } from '../../ui/dom.js';
-import { figureOf } from '../../ui/faces.js';
+import { highOf, slotOf } from '../../ui/bars.js';
+import { colourOf, lookOf } from '../../ui/faces.js';
+import { letters, soften } from '../../ui/glow.js';
 import { S } from '../../core/state.js';
 import { on, emit } from '../../core/bus.js';
 import { ask, reply } from '../../core/socket.js';
@@ -34,59 +36,50 @@ function wrap(x, text, maxW, maxLines) {
   return lines;
 }
 
-/** One of the app's own colours, as the page shows it right now. */
-const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const picture = src => new Promise(done => { if (!src) return done(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); loadPicture(i, src, () => done(null)); setTimeout(() => done(null), 8000); });
 
-/** The ticket of the night: the hall in the colours of its song, who was there, and a stub with the numbers. */
+/** The poster of the night: its song's cover, everybody who was there as a bar of light, and the numbers. */
 async function draw(r) {
-  const c = $('#recapCanvas'), x = c.getContext('2d'), W = c.width, H = c.height, L = 72, CUT = 812;
-  const set = (weight, size, stretch = 'semi-expanded') => { x.font = `${weight} ${size}px ${FONT}`; x.fontStretch = stretch; x.letterSpacing = stretch === 'normal' ? '0px' : `${(-size * 0.028).toFixed(1)}px`; };
-  try { await document.fonts.load('740 120px Archivo'); } catch { /* system font */ }
-  const who = [...new Map((S.room?.users || []).map(u => [u.pid, u])).values()].slice(0, 7);
-  const [art, hall, ...figures] = await Promise.all([picture(r.topSong?.art), picture('/stage/stage.webp'), ...who.map(u => picture(figureOf(u)))]);
-  x.globalCompositeOperation = 'source-over'; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
-  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-  // The hall, lit from both sides
-  if (hall) {
-    const k = 1.1; // the photo's own screen lies behind the cover
-    x.drawImage(hall, W / 2 - 511.5 * k, 66 - 382 * k, 1024 * k, 1536 * k);
-    x.globalCompositeOperation = 'multiply';
-    const g = x.createLinearGradient(W * 0.2, 0, W * 0.8, 0); g.addColorStop(0, css('--a')); g.addColorStop(1, css('--b'));
-    x.fillStyle = g; x.fillRect(0, 0, W, CUT);
-    x.globalCompositeOperation = 'source-over';
-  }
-  const size = 470, left = (W - size) / 2;
-  if (art) x.drawImage(art, left, 66, size, size); else { const g = x.createLinearGradient(left, 66, left + size, 66 + size); g.addColorStop(0, css('--a')); g.addColorStop(1, css('--b')); x.fillStyle = g; x.fillRect(left, 66, size, size); set(760, 200); x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText((cleanTitle(r.topSong?.title || r.room)[0] || 'H').toUpperCase(), W / 2, 66 + size / 2 + 72); x.textAlign = 'left'; }
-  const dark = x.createLinearGradient(0, CUT - 170, 0, CUT); dark.addColorStop(0, 'rgba(0,0,0,0)'); dark.addColorStop(1, '#000');
-  x.fillStyle = dark; x.fillRect(0, CUT - 170, W, 170);
-  const gap = Math.min(150, (W - 260) / Math.max(1, figures.length));
-  figures.forEach((f, i) => { if (f) x.drawImage(f, W / 2 + (i - (figures.length - 1) / 2) * gap - 130, CUT - 262 - (i % 2 ? 34 : 0), 260, 260); });
-  const fade = x.createLinearGradient(0, CUT - 70, 0, CUT); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, '#17171b');
-  x.fillStyle = fade; x.fillRect(0, CUT - 70, W, 70);
-  // The stub
-  x.fillStyle = '#17171b'; x.fillRect(0, CUT, W, H - CUT);
-  x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 4; x.setLineDash([16, 14]); x.beginPath(); x.moveTo(44, CUT); x.lineTo(W - 44, CUT); x.stroke(); x.setLineDash([]);
-  x.fillStyle = '#000'; for (const hx of [0, W]) { x.beginPath(); x.arc(hx, CUT, 30, 0, 7); x.fill(); }
-  const soft = 'rgba(255,255,255,.72)';
-  set(740, 82); x.fillStyle = '#fff';
-  const [name] = wrap(x, r.room, W - L * 2, 1);
-  x.fillText(name, L, CUT + 116);
-  set(560, 33, 'normal'); x.fillStyle = soft;
-  x.fillText(wrap(x, [new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), r.topSong && `most played: ${cleanTitle(r.topSong.title)}`].filter(Boolean).join(', '), W - L * 2, 1)[0], L, CUT + 168);
-  const stats = [[r.minutes, r.minutes === 1 ? 'minute' : 'minutes'], [r.songs, r.songs === 1 ? 'song' : 'songs'], [r.people, r.people === 1 ? 'person' : 'people'], [r.messages, r.messages === 1 ? 'message' : 'messages']], col = (W - L * 2) / 4;
-  stats.forEach(([n, label], i) => { set(740, String(n).length > 3 ? 62 : 84); x.fillStyle = '#fff'; x.fillText(String(n), L + i * col, CUT + 290); set(560, 31, 'normal'); x.fillStyle = soft; x.fillText(label, L + i * col, CUT + 332); });
-  const extras = [r.moment && `Best moment: ${fmt(r.moment.at)} of ${cleanTitle(r.moment.title)} ${r.moment.emoji}`, [r.topDj && `Top DJ: ${r.topDj}`, r.champion && `Guess the Song: ${r.champion}`, r.reactionCount && `${r.topReaction || ''} ${r.reactionCount} reactions`].filter(Boolean).join(',  ')].filter(Boolean);
-  set(600, 31, 'normal'); x.fillStyle = '#fff';
-  extras.forEach((t, i) => x.fillText(wrap(x, t, W - L * 2, 1)[0], L, CUT + 382 + i * 40));
-  // Foil and barcode
-  const y = H - 96, foil = x.createLinearGradient(0, y, W, H);
-  ['#7ff5ff', '#a99bff', '#ff9ad5', '#ffe9a3', '#9dffcf', '#8fc7ff', '#d9a6ff'].forEach((v, i) => foil.addColorStop(i / 6, v));
-  x.fillStyle = foil; x.fillRect(0, y, W, 96);
-  set(800, 44, 'expanded'); x.fillStyle = '#000'; x.fillText('OneMeet', L, y + 63);
-  const w = x.measureText('OneMeet').width;
-  set(620, 29, 'normal'); x.fillText(location.host, L + w + 26, y + 60);
-  for (let i = 0, bx = W - L - 210; i < 44; i++) { const t = 2 + ((i * 7) % 5); if (i % 2 === 0) x.fillRect(bx, y + 22, t, 52); bx += t; if (bx > W - L) break; }
+  const c = $('#recapCanvas'), x = c.getContext('2d'), W = c.width, H = c.height, L = 64, FLOOR = 812, wide = W - L * 2;
+  const set = (weight, size, stretch = 'normal') => { x.font = `${weight} ${size}px ${FONT}`; x.fontStretch = stretch; x.letterSpacing = stretch === 'normal' ? '0px' : `${(-size * 0.03).toFixed(1)}px`; };
+  try { await document.fonts.load('800 120px Archivo'); } catch { /* system font */ }
+  const who = [...new Map((S.room?.users || []).map(u => [u.pid, u])).values()].sort((a, b) => (b.pid === S.myPid) - (a.pid === S.myPid)).slice(0, 7), n = who.length;
+  const [own, mark, ...lights] = await Promise.all([picture(r.topSong && ([S.room.media, ...(S.room.history || []), ...S.room.queue].find(m => m?.title === r.topSong.title)?.artBig || r.topSong.art)), picture('/icons/mark.webp'), ...who.map(u => picture(`/stage/bar-${lookOf(u) + 1}.webp`))]);
+  const art = own || letters(r.topSong || { title: r.room }), aw = art.naturalWidth || art.width, ah = art.naturalHeight || art.height, k = W / Math.min(aw, ah);
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.imageSmoothingQuality = 'high';
+  // The cover fills the top and melts into its own light, as it did in the room.
+  x.fillStyle = '#080a16'; x.fillRect(0, 0, W, H);
+  x.globalAlpha = 0.66; x.drawImage(soften(art, 24, 48, 4), -W * 0.1, -H * 0.05, W * 1.2, H * 1.1); x.globalAlpha = 1;
+  const deep = x.createLinearGradient(0, 0, 0, H); deep.addColorStop(0, 'rgb(8 10 22 / .1)'); deep.addColorStop(0.62, 'rgb(8 10 22 / .74)'); deep.addColorStop(1, 'rgb(8 10 22 / .92)');
+  x.fillStyle = deep; x.fillRect(0, 0, W, H);
+  const cover = document.createElement('canvas'); cover.width = cover.height = W;
+  const y = cover.getContext('2d'), melt = y.createLinearGradient(0, 0, 0, W); melt.addColorStop(0.5, '#000'); melt.addColorStop(0.94, 'transparent');
+  y.imageSmoothingQuality = 'high'; y.drawImage(art, (W - aw * k) / 2, (W - ah * k) / 2, aw * k, ah * k); y.globalCompositeOperation = 'destination-in'; y.fillStyle = melt; y.fillRect(0, 0, W, W);
+  x.drawImage(cover, 0, 0);
+  // Everybody's light, high at the sides and low in the middle
+  const w = Math.min(140, wide / (n + 0.18 * (n - 1))), gap = w * 0.18, x0 = (W - (n * w + (n - 1) * gap)) / 2, foot = w * 0.5833;
+  who.forEach((u, i) => {
+    const at = slotOf(i, n), high = Math.max(w * 1.98, Math.min(470, w * 4.05) * highOf(at, n)), left = x0 + at * (w + gap), top = FLOOR - high, light = lights[i];
+    const spill = x.createRadialGradient(left + w / 2, FLOOR, 0, left + w / 2, FLOOR, w * 1.1); spill.addColorStop(0, colourOf(u)); spill.addColorStop(1, 'transparent');
+    x.globalAlpha = 0.55; x.fillStyle = spill; x.fillRect(left - w, FLOOR - 6, w * 3, w * 1.2); x.globalAlpha = 1;
+    x.save(); x.shadowColor = colourOf(u); x.shadowBlur = w * 0.7; x.fillStyle = colourOf(u); x.beginPath(); x.roundRect(left + 2, top + 2, w - 4, high - 4, w / 2); x.fill(); x.restore();
+    if (light) { x.drawImage(light, 0, 0, 192, ((high - foot) / w) * 192, left, top, w, high - foot + 1); x.drawImage(light, 0, 848, 192, 112, left, FLOOR - foot, w, foot); }
+    x.textAlign = 'center'; x.fillStyle = '#0a0810'; set(750, w * 0.235, 'semi-condensed'); x.fillText(wrap(x, u.name.split(/\s+/)[0], w - 14, 1)[0], left + w / 2, top + w * 1.2); x.textAlign = 'left';
+  });
+  // Whose room, when, and the numbers
+  let size = 104;
+  set(800, size, 'semi-expanded'); while (size > 58 && x.measureText(r.room).width > wide) set(800, size -= 4, 'semi-expanded');
+  x.fillStyle = '#fff'; x.fillText(wrap(x, r.room, wide, 1)[0], L - 3, 962);
+  set(600, 34); x.fillStyle = 'rgb(255 255 255 / .88)';
+  x.fillText(wrap(x, [new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), r.topSong && `most played: ${cleanTitle(r.topSong.title)}`].filter(Boolean).join(', '), wide, 1)[0], L, 1014);
+  const stats = [[r.minutes, r.minutes === 1 ? 'minute' : 'minutes'], [r.songs, r.songs === 1 ? 'song' : 'songs'], [r.people, r.people === 1 ? 'friend' : 'friends'], [r.messages, r.messages === 1 ? 'message' : 'messages']], col = wide / 4;
+  stats.forEach(([v, label], i) => { set(800, String(v).length > 3 ? 64 : 84, 'semi-expanded'); x.fillStyle = '#fff'; x.fillText(String(v), L + i * col, 1124); set(600, 32); x.fillStyle = 'rgb(255 255 255 / .88)'; x.fillText(label, L + i * col, 1164); });
+  const extras = [r.moment && `Best moment: ${fmt(r.moment.at)} of ${cleanTitle(r.moment.title)} ${r.moment.emoji}`, [r.topDj && `Most songs by ${r.topDj}`, r.champion && `Guess the song: ${r.champion}`, r.reactionCount && `${r.topReaction || ''} ${r.reactionCount} reactions`].filter(Boolean).join(',  ')].filter(Boolean);
+  set(620, 32); x.fillStyle = '#fff';
+  extras.forEach((t, i) => x.fillText(wrap(x, t, wide, 1)[0], L, 1218 + i * 42));
+  if (mark) x.drawImage(mark, L - 6, H - 74, 58, 58);
+  set(780, 38, 'semi-expanded'); x.fillText('OneMeet', L + 62, H - 32);
+  set(600, 30); x.textAlign = 'right'; x.fillStyle = 'rgb(255 255 255 / .88)'; x.fillText(location.host, W - L, H - 32); x.textAlign = 'left';
 }
 
 async function open({ leaving = false } = {}) {
@@ -103,7 +96,7 @@ on('leave:request', () => { open({ leaving: true }); return true; });
 
 $('#recapLeave').onclick = () => { dialog.close(); emit('room:leave'); };
 const blob = () => new Promise(res => $('#recapCanvas').toBlob(res, 'image/png'));
-const fileName = () => `humtaal-${data?.code || 'recap'}.png`;
+const fileName = () => `onemeet-${data?.code || 'recap'}.png`;
 async function download() {
   const a = el('a');
   a.href = URL.createObjectURL(await blob()); a.download = fileName();

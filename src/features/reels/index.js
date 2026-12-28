@@ -5,12 +5,14 @@
 import './reels.css';
 import { $, btn, el, setText } from '../../ui/dom.js';
 import { emit, on } from '../../core/bus.js';
-import { S, can } from '../../core/state.js';
+import { S, can, people } from '../../core/state.js';
 import { ask, socket } from '../../core/socket.js';
 import { serverNow } from '../../core/clock.js';
 import { toast } from '../../ui/toast.js';
 import { nameColor } from '../../ui/faces.js';
-import { floatReaction } from '../../ui/effects.js';
+import { loneBar } from '../../ui/bars.js';
+import { calm, floatReaction } from '../../ui/effects.js';
+import { changed } from '../../utils/changed.js';
 import { local } from '../../engine/index.js';
 import { loadApi } from '../../engine/video.js';
 import { reelLink } from '../../utils/links.js';
@@ -37,8 +39,25 @@ function draw() {
   $('#reelNext').disabled = !x.next && !x.topic;
   setText($('#reelNext').lastChild, x.next?.by ? `Next: from ${x.next.by}` : 'Next reel');
   setText($('#reelTitle'), r.title || 'A reel');
+  company();
   setText($('#reelBy'), [r.by && `Shared by ${r.by}`, r.author, r.src === 'instagram' && 'Instagram lets everyone press play themselves'].filter(Boolean).join('. '));
   if (r.id !== shown) turn(r);
+}
+/** Everybody who watches stands beside the reel, as their bar of light: half of them on each side. */
+const sides = ['left', 'right'].map(c => el('ul', `reels-side ${c}`));
+sides.forEach((ul, k) => ul.setAttribute('aria-label', k ? 'Also watching' : 'Watching with you'));
+frame.append(el('div', 'reels-sides', ...sides));
+function company() {
+  const all = people().sort((a, b) => (b.pid === S.myPid) - (a.pid === S.myPid));
+  if (!changed('reels-company', [S.myPid, all.map(u => [u.pid, u.name, u.face])])) return;
+  sides.forEach((ul, k) => {
+    ul.replaceChildren(...all.filter((_, i) => i % 2 === k).slice(0, 4).map(u => {
+      const li = loneBar(u, el('b', null, u.pid === S.myPid ? 'You' : u.name.split(/\s+/)[0]));
+      li.dataset.pid = u.pid;
+      return li;
+    }));
+    ul.hidden = !ul.children.length;
+  });
 }
 function show(yes) {
   open = yes;
@@ -184,7 +203,16 @@ document.addEventListener('keydown', e => {
 
 // ---------- together ----------
 $('#reelsReacts').append(...['❤️', '😂', '🔥', '😮'].map(e => btn('', e, () => socket.emit('react', { emoji: e, at: null }), { aria: `React with ${e}` })));
-on('react:seen', ({ pid, name, emoji }) => { if (open) floatReaction($('#reelsFloats'), emoji, pid === S.myPid ? 'You' : name); });
+/** A reaction rises from whoever sent it. When there's no room for bars beside the reel, it rises in the panel with their name. */
+on('react:seen', ({ pid, name, emoji }) => {
+  if (!open) return;
+  const li = sides.flatMap(ul => [...ul.children]).find(x => x.dataset.pid === pid);
+  if (!li?.offsetParent) return floatReaction($('#reelsFloats'), emoji, pid === S.myPid ? 'You' : name);
+  const e = el('span', 'pop', emoji);
+  li.append(e);
+  setTimeout(() => e.remove(), 1700);
+  if (!calm()) li.animate([{ transform: 'none' }, { transform: 'translateY(-14px)', offset: 0.3 }, { transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.2, .9, .25, 1)' });
+});
 let quiet = 0;
 on('chat:message', ({ m, history }) => {
   if (!open || history || (m.system && m.kind !== 'join') || pidBlocked(m.pid)) return;

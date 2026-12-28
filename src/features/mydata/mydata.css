@@ -1,4 +1,4 @@
-.mydata { width: min(96vw, 640px); }
+@media (min-width: 900px) { .mydata { width: 640px; } }
 .data-list { display: grid; gap: 1.3rem; } .data-list section { display: grid; gap: 2px; } .data-list h3 { font-size: 1.1rem; margin-bottom: .4rem; } .data-list section > div { display: grid; gap: 2px; }
 .data-row { background: rgb(255 255 255 / .07); } .data-list :is(section, section > div) > .data-row:first-of-type { border-radius: 20px 20px 0 0; } .data-list :is(section, section > div) > .data-row:last-of-type { border-radius: 0 0 20px 20px; } .data-list :is(section, section > div) > .data-row:only-of-type { border-radius: 20px; }
 .data-row summary { display: flex; align-items: center; gap: .8rem; min-height: 58px; padding: .5rem 1rem; cursor: pointer; list-style: none; } .data-row summary::-webkit-details-marker { display: none; }

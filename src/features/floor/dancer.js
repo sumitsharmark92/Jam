@@ -11,5 +11,10 @@ export function dancer(u, mine) {
   d.dataset.pid = u.pid;
   return d;
 }
-/** Where the nth person stands until they pick a spot: spread evenly, however many come. */
-export const spot = n => ({ x: 9 + ((0.2 + n * 0.7548776662) % 1) * 82, y: 30 + ((0.55 + n * 0.569840291) % 1) * 66 });
+/** Where the nth person stands until they pick a spot: nobody before anybody else, and the middle at the back stays free for
+ *  whoever's song is on. A large floor (wide, in px) brings a few people closer together. From the 16th on they fill the gaps. */
+const SPOTS = [[50, 97], [23, 80], [77, 80], [11, 38], [89, 38], [36, 61], [64, 61], [8, 98], [92, 98], [35, 100], [65, 100], [7, 62], [93, 62], [32, 26], [68, 26], [50, 66]];
+export const spot = (n, wide = 0) => {
+  const [x, y] = SPOTS[n] || [9 + ((0.2 + n * 0.7548776662) % 1) * 82, 30 + ((0.55 + n * 0.569840291) % 1) * 66];
+  return { x: 50 + (x - 50) * Math.max(0.5, Math.min(1, 760 / (wide || 1))), y };
+};

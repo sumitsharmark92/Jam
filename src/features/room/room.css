@@ -39,7 +39,7 @@
 /* A phone on its side: the cover and friends on the left, the song and its keys on the right. */
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) {
   .room .now { flex-direction: row; } .room .hall { flex: 1 1 48%; } .room .now-info { flex: 1 1 52%; align-content: end; padding-top: calc(58px + var(--safe-t)); padding-bottom: 6px; }
-  .dock { padding-block: 0 calc(4px + var(--safe-b)); } .dock button { grid-auto-flow: column; align-items: center; align-content: center; gap: 8px; min-height: 46px; } .dock em { left: 0; margin-left: calc(50% - 20px); } .dock .add span { width: 46px; height: 34px; }
+  .dock { padding-block: 0 calc(4px + var(--safe-b)); } .dock button { grid-auto-flow: column; justify-content: center; align-items: center; align-content: center; gap: 8px; min-height: 46px; } .dock em { left: 0; margin-left: calc(50% - 20px); } .dock .add span { width: 46px; height: 34px; }
   .view > section.room.video { overflow: hidden; } .room.video .room-bar { position: absolute; left: 48%; } .room.video .now { min-height: 0; flex: 1; } .room.video .hall { flex: 1 1 48%; } .room.video .hall :is(.row-of, .says) { display: none; }
 }
 
@@ -51,6 +51,7 @@
   .now-info > * { grid-column: 1 / -1; } .now-info > .on-air { grid-row: 1; } .now-info > .notice { grid-row: 2; } .now-info > :is(.on-air, .notice) { justify-self: start; max-width: 760px; }
   .now-info > .now-text { grid-column: 1; grid-row: 3; } .now-info > .now-foot { grid-column: 2; grid-row: 3; } .now-info > .party { grid-row: 4; } .now-info > .line { grid-row: 5; } .now-info > .controls { grid-row: 6; justify-self: center; }
   .room.video .room-bar { position: relative; flex: none; padding-bottom: 14px; background: none; }
+  .room.video .hall :is(.row-of, .says) { top: calc(100cqh - min(26cqh, 190px) + 10px); }
 }
 @container now (min-width: 1000px) {
   .now-info { grid-template-columns: minmax(0, 1fr) minmax(400px, 500px) minmax(0, 1fr); }

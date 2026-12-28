@@ -1,6 +1,6 @@
 // The "More" tab: everything a room can do besides playing songs. What friends do together comes first, on large tiles that
 // say what they are; the rest follows as a list. On a phone it's the last button of the bar at the bottom.
-// Listens: render, engine:change, game:setup (opens the page that sets up a game), tab:change, room:left
+// Listens: render, engine:change, video:keep, game:setup (opens the page that sets up a game), tab:change, room:left
 import './more.css';
 import { $, btn, el, icon } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -23,7 +23,7 @@ function tiles() {
   const boss = S.isCtl, live = S.room.show;
   return [
     can('skip') && !S.offline && ['reels', 'Reels together', 'One swipe moves everyone', '#ff2fb0', away(() => emit('reels:open'))],
-    can('games') && ['game', 'Guess the song', 'Who knows it first?', '#2df04a', () => emit('game:setup')],
+    can('games') && !S.room.game && ['game', 'Guess the song', 'Who knows it first?', '#2df04a', () => emit('game:setup')],
     can('add') && ['film', 'Watch a film together', 'Everyone plays their own copy', '#ff7a10', () => emit('film:open')],
     can('add') && !S.offline && ['youtube', 'A YouTube video', 'Find one, or paste its link', '#ff2a36', () => { go('search'); $('#searchKinds [data-kind="videos"]').click(); $('#searchInput').focus({ preventScroll: true }); }],
     ['dance', 'Dance floor', 'Everybody moves to the beat', '#9a52ff', away(() => emit('floor:open'))],
@@ -60,6 +60,7 @@ function draw() {
 }
 on('render', draw);
 on('engine:change', draw);
+on('video:keep', keepVideo);
 $('#moreSettings').onclick = () => emit('settings:open');
 
 // ---------- one step further: setting up a game ----------
@@ -67,7 +68,7 @@ function page(game) {
   $('#moreBox').hidden = game;
   $('#gameSetup').hidden = !game;
 }
-on('game:setup', () => { showTab('play'); if (S.room?.game && S.room.game.status !== 'over') return; page(true); $('#panel-play').scrollTop = 0; $('#gameBack').focus({ preventScroll: true }); });
+on('game:setup', () => { showTab('play'); if (S.room?.game) return; page(true); $('#panel-play').scrollTop = 0; $('#gameBack').focus({ preventScroll: true }); });
 $('#gameBack').onclick = () => { page(false); $('#panel-play').scrollTop = 0; };
-on('tab:change', name => { if (name !== 'play' || (phone.matches && !document.body.classList.contains('sheet'))) page(false); });
+on('tab:change', name => { if (name === 'play' && $('#gameSetup').hidden) $('#panel-play').scrollTop = 0; if (name !== 'play' || (phone.matches && !document.body.classList.contains('sheet'))) page(false); });
 on('room:left', () => page(false));

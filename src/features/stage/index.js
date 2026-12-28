@@ -1,5 +1,5 @@
 // The stage: the cover, video or game, the song's name, and the buttons under it.
-// Listens: render, engine:change, engine:failed, tick, file:progress, tab:show
+// Sends: video:keep. Listens: render, engine:change, engine:failed, tick, file:progress, tab:show
 import './stage.css';
 import { $, btn, el, icon, setIcon, setText } from '../../ui/dom.js';
 import { fitTitle } from '../../ui/fit.js';
@@ -10,7 +10,7 @@ import { ask, reply } from '../../core/socket.js';
 import { go } from '../../core/views.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
-import { awayOn } from '../../engine/away.js';
+import { inOneMeetApp } from '../../engine/background.js';
 import { isPhone } from '../../utils/links.js';
 import { store } from '../../utils/storage.js';
 import { ownFile } from '../../utils/media.js';
@@ -33,7 +33,7 @@ function drawStage(m) {
   document.body.classList.toggle('watching', type === 'youtube');
   $('#ytHolder').hidden = type !== 'youtube';
   $('#fileVideo').hidden = type !== 'video' || (m.src === 'copy' && !getCopy(m.ref));
-  $('#stageCover').hidden = type !== 'audio' || screen || waiting();
+  $('#stageCover').hidden = !(type === 'audio' || (type === 'game' && S.room.game?.status === 'reveal')) || screen || waiting(); // a round is over: there's the song
   $('#gameStage').hidden = type !== 'game' || screen;
   $('#wallBtn').hidden = type !== 'audio' || screen || waiting() || !m;
   $('#door').hidden = type !== 'audio' || screen || waiting() || !!m || !S.room; // nothing on yet: the way in for everybody else
@@ -64,7 +64,8 @@ function notice(m) {
   if (failed()) return n(failMessage || 'This song can’t play here.', can('play') ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
   if (m.src === 'file' && !getFile(m.ref)) return n(`Getting this song from ${m.by || 'a friend'}… ${Math.round(fileProgress(m.ref) * 100)}%`);
   if (!isPlaying() && !can('play')) return n('The host paused the music.');
-  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n(awayOn() ? 'YouTube stops when you switch apps. Other music plays then.' : 'YouTube stops when you switch apps.', can('play') ? btn('btn small', 'Find one that plays on', () => emit('search:songs', m)) : null, btn('btn small', 'Got it', () => { store.set('jam:ythint', '1'); draw(); }));
+  // The one thing people have to know about YouTube, once: and in the app, the way round it.
+  if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n('YouTube stops when you switch apps.', inOneMeetApp() && m.videoId ? btn('btn small', 'Small window', () => emit('video:keep')) : can('play') ? btn('btn small', 'Find another', () => emit('search:songs', m)) : null, btn('icon', '', () => { store.set('jam:ythint', '1'); draw(); }, { icon: 'x', aria: 'Got it' }));
   return null;
 }
 function drawNotice(m) {

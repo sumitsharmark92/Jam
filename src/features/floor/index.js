@@ -75,7 +75,7 @@ function draw() {
     d.classList.toggle('me', u.pid === S.myPid);
     d.classList.toggle('away', ['away', 'offline'].includes(u.status));
     d.classList.toggle('dj', u.pid === dj);
-    stand(d, places.get(u.pid) || spot(seat(u.pid)));
+    stand(d, places.get(u.pid) || spot(seat(u.pid), crowd.clientWidth));
   }
 }
 /** Everyone's floor moves on the same beat of the song. Set only when it changes, or the dancing would start anew. */

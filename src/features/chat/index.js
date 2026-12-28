@@ -25,7 +25,8 @@ const outbox = [];         // messages to send, in order
 const visible = () => panelVisible('chat');
 function drawUnread() { const c = $('#chatCount'); c.textContent = unread ? String(Math.min(unread, 99)) : ''; c.classList.toggle('new', unread > 0); $('#chatKey').textContent = c.textContent; $('#chatBtn').setAttribute('aria-label', unread ? `Chat, ${unread} new` : 'Chat'); }
 const bottom = (force = false) => { if (force || box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight; };
-const seen = () => { if (visible()) { unread = 0; drawUnread(); bottom(true); } };
+let told = null; // takes the message about a mention away: once the chat is open, it stands there anyway
+const seen = () => { if (visible()) { unread = 0; drawUnread(); bottom(true); told?.(); told = null; } };
 on('tab:change', seen);
 document.addEventListener('visibilitychange', seen);
 
@@ -145,7 +146,7 @@ function notify(m) {
   const text = m.text.slice(0, 80);
   if (document.hidden && store.get('jam:notify') === '1' && window.Notification?.permission === 'granted') {
     navigator.serviceWorker?.ready.then(r => r.showNotification(`${m.name} in ${S.room.name}`, { body: text, tag: 'mention', icon: '/icons/icon-192.png', data: { url: `/?room=${S.roomCode}` } })).catch(() => {});
-  } else if (!document.hidden) toast(`${m.name}: ${text}`, { action: { label: 'Reply', run: () => { showTab('chat'); startReply(m); } } });
+  } else if (!document.hidden) told = toast(`${m.name}: ${text}`, { action: { label: 'Reply', run: () => { showTab('chat'); startReply(m); } } });
 }
 
 // ---------- sending ----------

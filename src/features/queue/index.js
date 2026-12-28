@@ -7,6 +7,7 @@ import { S, can, gameRunning } from '../../core/state.js';
 import { ask, reply } from '../../core/socket.js';
 import { go } from '../../core/views.js';
 import { cover } from '../../ui/art.js';
+import { nameColor } from '../../ui/faces.js';
 import { openMenu } from '../../ui/menu.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
@@ -17,10 +18,16 @@ import { addSongs, following, songMenu, stopFollowing } from '../songs/index.js'
 
 const say = (event, payload, done) => ask(event, payload).then(r => { reply(r); if (r?.ok && done) done(r); });
 
+/** Who added it, in the colour of their light. */
+function by(q, who) {
+  const u = S.room.users.find(x => x.pid === q.byPid) || { pid: q.byPid, name: q.by }, b = el('span', 'from', el('span', 'sr', 'added by '), who);
+  b.style.setProperty('--fc', nameColor(u));
+  return b;
+}
 function row(q, acts, { hit } = {}) {
   const mine = q.byPid && q.byPid === S.myPid;
   const who = q.auto ? '' : q.by ? (mine ? 'You' : q.by) : '';
-  const li = el('li', 'song q', cover(q, { small: true }), el('span', 'what', el('b', null, q.title), el('span', 'sub', el('span', null, [q.author, who && `added by ${who === 'You' ? 'you' : who}`].filter(Boolean).join(', ')), q.live ? el('span', 'tag live', 'Live') : q.duration ? el('span', 'num', fmt(q.duration)) : null, playsLocked(q) ? null : el('span', 'tag', icon('eye'), 'Screen on'))), el('span', 'acts', ...acts));
+  const li = el('li', 'song q', cover(q, { small: true }), el('span', 'what', el('b', null, q.title), el('span', 'sub', q.author ? el('span', null, q.author) : null, who ? by(q, who) : null, q.live ? el('span', 'tag live', 'Live') : q.duration ? el('span', 'num', fmt(q.duration)) : null, playsLocked(q) ? null : el('span', 'tag', icon('eye'), 'Screen on'))), el('span', 'acts', ...acts));
   li.dataset.id = q.id;
   if (hit) li.insertBefore(btn('hit', '', hit.run, { aria: hit.aria }), li.lastChild);
   return li;

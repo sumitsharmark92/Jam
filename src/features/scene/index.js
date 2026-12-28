@@ -53,7 +53,7 @@ function fit() {
 async function hangUp() {
   const box = hall();
   if (!box || !S.room) return;
-  const m = nowPlaying(), place = placeIn(box), dark = !m || m.hidden || gameRunning() || (waiting() && !m), theme = S.room.theme !== 'auto' && themeLight(S.room.theme);
+  const m = nowPlaying(), place = placeIn(box), dark = !m || m.hidden || (gameRunning() && S.room.game.status !== 'reveal') || (waiting() && !m), theme = S.room.theme !== 'auto' && themeLight(S.room.theme);
   const plain = dark || (box.id === 'hall' && (m.type === 'youtube' || m.type === 'video' || body.classList.contains('screening')));
   if (theme) shine(`theme|${S.room.theme}`, lampLight(theme)); else if (dark) { const c = [...new Set(people().map(colourOf))]; shine(`people|${c}`, lampLight(c)); }
   const g = plain ? (place.show(null), dark ? null : await glowOf(m)) : await place.show(m);

@@ -43,6 +43,7 @@ function show(label, stream, local = false) {
   if (!win) {
     const video = el('video'), text = el('span', 'grow cut');
     video.autoplay = true; video.playsInline = true;
+    video.onresize = () => { if (video.videoHeight) document.documentElement.style.setProperty('--screen', (video.videoWidth / video.videoHeight).toFixed(4)); };
     const sound = btn('btn small', 'Turn on sound', () => { video.muted = false; video.play(); sound.hidden = true; });
     const wide = btn('icon', '', () => { if (document.fullscreenElement) document.exitFullscreen(); else if (box.requestFullscreen) box.requestFullscreen().catch(() => {}); else video.webkitEnterFullscreen?.(); }, { icon: 'big', aria: 'Shared screen, full size' });
     const box = el('section', 'screen', video, el('div', 'row', text, sound, wide));

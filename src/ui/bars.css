@@ -24,6 +24,7 @@
 .seat .ray { left: calc(var(--w) * -.75px); right: calc(var(--w) * -.75px); bottom: calc(var(--high) * 1px - var(--w) * .35px); height: calc(var(--full) * 1.35px); background: linear-gradient(to top, color-mix(in srgb, var(--fc) 55%, #fff), var(--fc) 60%); -webkit-mask: url(/stage/shine.webp) 0 0 / 100% 100%; mask: url(/stage/shine.webp) 0 0 / 100% 100%; opacity: 0; transition: opacity .35s; }
 .seat.talks .ray { opacity: .95; } .seat.talks .halo { opacity: 1; } .seat.talks { z-index: 3; }
 .seat-sign { left: 50%; bottom: calc(var(--w) * .14px); width: 24px; height: 24px; margin-left: -12px; display: grid; place-items: center; border-radius: 50%; background: rgb(8 8 18 / .82); color: #fff; } .seat-sign .i { width: 14px; height: 14px; }
+.seat-note { left: 0; right: 0; bottom: calc(var(--w) * .1px); text-align: center; font-weight: 800; font-size: calc(var(--w) * .36px); line-height: 1.1; letter-spacing: -.03em; color: #0a0810; } .seat.dim .seat-note { color: #fff; } .seat:has(.seat-note) .seat-sign { bottom: calc(var(--high) * 1px + 6px); }
 :is(.seat, .spare):focus-visible { outline-offset: 4px; }
 .seat:active .light { transform: scale(.97); } .spare:active .glass { background-color: rgb(255 255 255 / .16); }
 @media (hover: hover) { .seat:hover .halo { opacity: 1; } .spare:hover .glass { background-color: rgb(255 255 255 / .12); } }
@@ -37,3 +38,5 @@
 .says .pop { position: absolute; left: var(--x, 50%); bottom: var(--up, 0); width: 3rem; margin-left: -1.5rem; text-align: center; font-size: 2.1rem; line-height: 1.15; animation: pop-up 1.7s var(--ease) forwards; }
 @keyframes say-in { from { opacity: 0; transform: translateY(16px) scale(.92); } }
 @keyframes pop-up { 0% { opacity: 0; transform: scale(.4); } 16% { opacity: 1; transform: scale(1.2) translateY(-10px); } 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(-96px); } }
+/* One bar by itself */
+.lone { --w: 38px; position: relative; width: var(--w); height: calc(var(--w) * 2.15); border-radius: calc(var(--w) / 2); background: var(--p) 0 0 / 100% auto no-repeat, var(--fc); box-shadow: 0 0 calc(var(--w) * .3) var(--fc); }

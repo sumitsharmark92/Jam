@@ -1,4 +1,9 @@
 <div class="panel" id="panel-play" role="tabpanel" aria-labelledby="tab-play" tabindex="-1" hidden>
+  <div id="gameLive" class="g-setup" hidden>
+    <div class="row"><h2 class="grow poster" id="gameLiveTitle"></h2><button type="button" class="btn small" id="gameStop">End game</button></div>
+    <ol class="scores" id="scores"></ol>
+    <div id="gameOver" class="g-setup" hidden><p id="gameSummary" class="muted"></p><div class="row"><button type="button" class="btn primary" id="gameAgain">Play again</button><button type="button" class="btn quiet" id="gameClose">Done</button></div></div>
+  </div>
   <div class="more-box" id="moreBox">
     <button type="button" class="btn wide" id="moreSettings"><svg class="i s"><use href="#i-gear"/></svg><span>Settings</span></button>
     <ul class="tiles" id="moreTiles" aria-label="Do something together">
@@ -8,7 +13,7 @@
   </div>
   <div id="gameSetup" class="g-setup" hidden>
     <button type="button" class="btn quiet g-back" id="gameBack"><svg class="i s"><use href="#i-back"/></svg>More</button>
-    <div><h2 class="poster">Guess the song</h2><p class="muted">Everyone hears the same mystery clip. Faster answers and streaks score more.</p></div>
+    <div><h2 class="poster">Guess the song</h2><p class="muted">Everyone hears the same mystery clip. The faster you answer, the more your bar grows.</p></div>
     <div id="gameHostSetup" class="g-setup">
       <div class="field"><span>Songs from</span><div class="chips" id="gameChips" role="group" aria-label="Songs from">
         <button type="button" class="chip" data-q="Trending" aria-pressed="true">Trending</button>
@@ -19,19 +24,16 @@
         <button type="button" class="chip" data-q="Lo-fi" aria-pressed="false">Lo-fi</button>
       </div></div>
       <label class="field"><span>Or any artist</span><input id="gameQuery" maxlength="60" placeholder="Type a name"></label>
+      <button type="button" class="btn primary big wide" id="gameStart">Start the game</button>
+      <details class="g-rules"><summary>Change the rules<svg class="i s"><use href="#i-down"/></svg></summary><div class="g-setup">
       <div class="field"><span>How to answer</span><div class="seg" id="gameMode"><button type="button" data-v="tap" aria-pressed="true">Tap one of four</button><button type="button" data-v="type" aria-pressed="false">Type it</button></div></div>
       <div class="g-opts">
         <label class="field"><span>Rounds</span><select id="gameRounds"><option>5</option><option>8</option><option>12</option></select></label>
         <label class="field"><span>Seconds each</span><select id="gameSeconds"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
         <label class="field" id="gameClueBox" hidden><span>Clue</span><select id="gameDifficulty"><option value="easy">Early</option><option value="normal" selected>Late</option><option value="hard">None</option></select></label>
       </div>
-      <button type="button" class="btn primary big wide" id="gameStart">Start the game</button>
       <p class="muted small-note">“This room” uses songs you’ve played and queued, your own files included. YouTube can’t be used, because its videos have to stay visible.</p>
+      </div></details>
     </div>
-  </div>
-  <div id="gameLive" class="g-setup" hidden>
-    <div class="row"><h2 class="grow poster" id="gameLiveTitle"></h2><button type="button" class="btn small" id="gameStop">End game</button></div>
-    <ol class="scores" id="scores"></ol>
-    <div id="gameOver" class="g-setup" hidden><p id="gameSummary" class="muted"></p><div class="row"><button type="button" class="btn primary" id="gameAgain">Play again</button><button type="button" class="btn quiet" id="gameClose">Done</button></div></div>
   </div>
 </div>

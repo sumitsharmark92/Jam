@@ -1,15 +1,15 @@
-// Guess the Song. Tap one of four answers, or type the song or artist. The clip plays for everyone at once.
+// Guess the song. Tap one of four answers, or type the song or artist. The clip plays for everyone at once, and everybody's bar
+// of light in the room grows with their points (features/row).
 // Listens: render, tick, chat:message, room:entering
 import './game.css';
-import { $, $$, btn, confirmDialog, el, setText } from '../../ui/dom.js';
+import { $, $$, btn, confirmDialog, el, icon, setText } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
 import { S, can } from '../../core/state.js';
 import { ask, reply } from '../../core/socket.js';
 import { serverNow } from '../../core/clock.js';
 import { closeSheet, go, phone } from '../../core/views.js';
-import { paintCover } from '../../ui/art.js';
 import { face } from '../../ui/faces.js';
-import { celebrate } from '../../ui/effects.js';
+import { calm, celebrate } from '../../ui/effects.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
 import { showTab } from '../shell/index.js';
@@ -45,8 +45,9 @@ function drawChoices(g) {
   if (!show) return $('#gChoices').replaceChildren();
   if (!changed('choices', [g.round, g.status, picked, g.correct])) return;
   $('#gChoices').replaceChildren(...g.choices.map((c, i) => {
-    const b = btn(`${picked === i ? 'picked ' : ''}${g.correct === i ? 'right' : g.correct !== null && picked === i ? 'wrong' : ''}`, '', () => answer(i));
+    const right = g.correct === i, wrong = g.correct !== null && picked === i && !right, b = btn(`${picked === i ? 'picked ' : ''}${right ? 'right' : wrong ? 'wrong' : ''}`, '', () => answer(i));
     b.append(el('b', null, c.title), el('span', 'cut', c.author));
+    if (right || wrong) b.append(el('i', 'mark', icon(right ? 'check' : 'x')));
     b.disabled = picked !== null || g.status !== 'round';
     return b;
   }));
@@ -62,10 +63,11 @@ $('#gForm').addEventListener('submit', async e => {
 
 function draw() {
   const g = S.room.game, status = g?.status || null, live = !!g && status !== 'loading', over = status === 'over', starter = can('games');
-  if (live) $('#gameSetup').hidden = $('#moreBox').hidden = true; else if (!$('#gameLive').hidden) $('#moreBox').hidden = false;
+  if (live && !$('#gameSetup').hidden) { $('#gameSetup').hidden = true; $('#moreBox').hidden = false; } // set up and running: the score stands over the rest
   $('#gameLive').hidden = !live;
   if (status === 'loading') { $('#gameStart').disabled = true; setText($('#gameStart'), 'Finding songs…'); } else if (!g) { $('#gameStart').disabled = false; setText($('#gameStart'), 'Start the game'); }
   $('#playDot').hidden = !live || over;
+  if (status === 'loading') { setText($('#gRound'), 'Guess the song'); setText($('#gLabel'), 'Finding songs…'); $('#gClock').hidden = true; $('#gAnswer').hidden = $('#gHint').hidden = $('#gForm').hidden = true; $('#gChoices').replaceChildren(); setText($('#gSay'), ''); }
   if (!live) { last = status; return; }
 
   const fresh = status === 'round' && (last !== 'round' || round !== g.round);
@@ -82,7 +84,6 @@ function draw() {
   $('#gForm').hidden = g.mode !== 'type' || status !== 'round' || g.guessed.includes(S.myPid);
   drawChoices(g);
   if (reveal && g.answer) {
-    paintCover($('#gCover'), g.answer, { lazy: false });
     setText($('#gTitle'), g.answer.title);
     setText($('#gBy'), g.answer.author);
     const names = g.scores.filter(s => g.guessed.includes(s.pid)).map(s => (s.pid === S.myPid ? 'you' : s.name));
@@ -110,9 +111,10 @@ on('render', draw);
 on('tick', () => {
   const g = S.room?.game;
   if (g?.status !== 'round' || !g.endsAt) return;
-  const now = serverNow(), left = Math.max(0, Math.min(g.seconds, (g.endsAt - now) / 1000));
-  setText($('#gCount'), String(Math.ceil(left)));
-  $('#gBar').style.strokeDashoffset = String(1 - left / g.seconds);
+  const left = Math.max(0, Math.min(g.seconds, (g.endsAt - serverNow()) / 1000)), whole = String(Math.ceil(left)), count = $('#gCount');
+  if (left > 0 && left <= 5 && count.textContent !== whole && !calm()) count.animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .9, .25, 1)' });
+  setText(count, whole);
+  $('#gBar').style.transform = `scaleX(${(left / g.seconds).toFixed(3)})`;
 });
 on('chat:message', ({ m }) => { if (S.room?.game?.mode === 'type' && S.room.game.status === 'round' && m.system && m.kind === 'win') setText($('#gSay'), m.text); });
 on('room:entering', () => { last = null; picked = null; });
