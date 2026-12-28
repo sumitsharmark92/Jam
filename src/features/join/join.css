@@ -3,6 +3,7 @@ dialog.join { width: 100vw; height: 100dvh; max-width: none; max-height: none; m
 dialog.join[open] { animation: fade .3s; } dialog.join.still[open] { animation: none; }
 /* Before the program is here, an invitation already looks like one (src/early.js). */
 .early.invited #joinDialog { display: flex; flex-direction: column; position: fixed; z-index: 90; inset: 0; } .early.invited .app { visibility: hidden; } .early.invited:is(.known, .accounts) .name-first { display: none; } .early.invited.known:not(.accounts) #joinAs { display: flex !important; } .early #joinAsName::before { content: var(--name); }
+#joinCover img { transition: opacity .5s; } #joinCover .coming { opacity: 0; transition: none; }
 .join .glasses { inset: 0 14px 10px; --widest: 88px; --part: .56; --side: 6px; } .join[data-quiet] .glasses { --part: .86; }
 #joinLight { position: absolute; inset: 0; overflow: hidden; }
 /* Built up from the bottom: the button stays under your thumb while the picture above it loads. */

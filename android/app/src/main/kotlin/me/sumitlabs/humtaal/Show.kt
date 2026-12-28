@@ -112,6 +112,7 @@ class Show(private val context: Context, private val consent: Intent, private va
     private fun end(why: String) {
         if (over) return
         over = true
+        Log.i("OneMeet", "over: $why")
         runCatching { caster?.stop() }.onFailure { Log.w("OneMeet", "stopping", it) } // whatever happens, the rest has to happen as well
         runCatching { networks.unregisterNetworkCallback(moved) }
         live.close()

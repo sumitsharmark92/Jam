@@ -93,22 +93,32 @@ export function lampLight(colours) {
  *   await place.show(item)   the next one comes in from the side; gives its light (see glowOf), or null when another one came first
  *   place.show(null)         takes the cover away
  *   place.peel(item)         a finger pulls the next one in: { to(0…1), back() }, or null when that's not possible now
+ * An invite link's page brings its cover along (server/invite.js). That one stays, and only gets its soft copy.
  */
 export function hanger(box) {
-  let hung = null, wanted = '', peeled = null; // hung: { key, node }
+  const came = box.querySelector('.pic'); // before this program was here
+  let hung = came && { key: '', node: came }, wanted = '', peeled = null; // hung: { key, node }
   const ease = 'cubic-bezier(.2, .9, .25, 1)', still = () => calm() || document.hidden || !box.offsetParent;
-  const put = (key, g) => { const node = el('span', 'pic', copyOf(g.edge), copyOf(g.picture)); node.firstChild.className = 'edge'; box.append(node); return { key, node }; };
+  const softly = g => { const edge = copyOf(g.edge); edge.className = 'edge'; return edge; };
+  // The picture itself, not a copy: some browsers and some covers would load that all over again.
+  const put = (key, g) => { const node = el('span', 'pic', softly(g), g.picture.isConnected ? copyOf(g.picture) : g.picture); box.append(node); return { key, node }; };
   const slide = (node, from, to, ms, end) => { const a = node.animate([from, to], { duration: ms, easing: ease, fill: 'forwards' }); a.onfinish = () => { a.cancel(); end?.(); }; };
   const away = ({ node }, from, to, ms) => (still() ? node.remove() : slide(node, from, to, ms, () => node.remove()));
   const at = x => ({ transform: `translateX(${x}%)`, opacity: 1 });
   return {
     get hanging() { return hung?.key || ''; },
+    get empty() { return !hung; },
     async show(item) {
       const key = item ? glowKey(item) : '';
       wanted = key;
       if (!item) { if (hung) away(hung, at(0), { ...at(0), opacity: 0 }, 300); hung = null; return null; }
       const g = await glowOf(item);
       if (wanted !== key) return null;
+      if (hung && !hung.key && hung.node.firstChild.complete && hung.node.firstChild.naturalWidth && hung.node.firstChild.src === key.split('#')[0]) {
+        const edge = softly(g);
+        hung.key = key; hung.node.prepend(edge);
+        if (!still()) edge.animate([{ opacity: 0 }, {}], 500);
+      }
       if (hung?.key === key) return g;
       const old = hung, pulled = peeled?.key === key && peeled.next ? peeled : null;
       peeled?.next?.node !== pulled?.next?.node && peeled?.next?.node.remove();

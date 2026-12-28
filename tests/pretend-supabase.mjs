@@ -182,8 +182,10 @@ function people({ url, key }) {
     const session = await sessionOf(name, options);
     return `try { localStorage.getItem('jam:account') || localStorage.setItem('jam:account', ${JSON.stringify(JSON.stringify(session))}); } catch {}`;
   }
+  /** Another one: the page knows from its first line where accounts live, because online the build writes that into it (build.mjs). */
+  const written = `new MutationObserver((_, o) => { const m = document.querySelector('meta[name="jam-accounts"]'); if (m) { m.content = ${JSON.stringify(`${url} ${key}`)}; o.disconnect(); } }).observe(document, { childList: true, subtree: true });`;
   return {
-    post, sessionOf, signedIn,
+    post, sessionOf, signedIn, written,
     env: { SIGN_IN: 'on', SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key, SUPABASE_RECORD_KEY: LIVE_KEY },
     signup: (username, password = `${username.toLowerCase()}-pass-1`, more = {}) => post('/functions/v1/account', { action: 'signup', username, password, agree: true, ...more }),
     recover: (username, code, password) => post('/functions/v1/account', { action: 'recover', username, code, password }),

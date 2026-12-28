@@ -76,6 +76,8 @@ img { display: block; }
 .row { display: flex; align-items: center; gap: .5rem; }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
+/* The rest of the page is still on its way (src/early.js). */
+.unread body > * { visibility: hidden !important; }
 /* On a site with accounts: what only members or only visitors see. Nothing flickers while that's being worked out. */
 body[data-account="out"] [data-for="member"], body:not([data-account="out"]) [data-for="visitor"] { display: none !important; }
 .accounts body:not([data-account]) .start { visibility: hidden; }

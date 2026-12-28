@@ -38,7 +38,7 @@ const everyone = [];
 /** With accounts: a new one per section, so nobody brings songs or rooms along from an earlier test. */
 let part = 0;
 const idOf = name => `${(name || 'Guest').replace(/[^A-Za-z0-9]/g, '').slice(0, 14)}${part}`;
-const join = async (name, opts = {}) => { const p = await chrome.person(opts.url || BASE, { name, ...opts, before: `${opts.before || ''};${accounts ? await accounts.signedIn(name || 'Guest', { face: opts.face, id: idOf(name) }) : ''}` }); p.name = name; everyone.push(p); return p; };
+const join = async (name, opts = {}) => { const p = await chrome.person(opts.url || BASE, { name, ...opts, before: `${opts.before || ''};${accounts ? accounts.written + await accounts.signedIn(name || 'Guest', { face: opts.face, id: idOf(name) }) : ''}` }); p.name = name; everyone.push(p); return p; };
 /** Somebody on a slow line: the page is there, and Chrome holds the program back until `go()`. */
 const slowly = async (name, url, opts = {}) => {
   const p = await join(name, { phone: true, ...opts, url: 'about:blank' });
@@ -307,6 +307,11 @@ await section('A friend’s invite', async () => {
 
 await section('The first seconds, before the program is there', async () => {
   const there = J(list => list.filter(q => { const e = document.querySelector(q), r = e?.getBoundingClientRect(), s = e && getComputedStyle(e); return !(r?.width > 0 && s.visibility === 'visible'); }));
+  const omar = await join('', { phone: true, url: 'about:blank' }), styles = await omar.hold(/\/assets\/app\..*\.css$/);
+  await omar.send('Page.navigate', { url: BASE });
+  await omar.until(J(() => document.querySelector('body > link')), 'the page');
+  check(await omar.run(J(() => getComputedStyle(document.body).backgroundColor === 'rgb(8, 10, 22)' && !document.querySelector('#hero'))), 'the page is dark while its styles are on their way, and shows nothing unfinished');
+  await styles(); await omar.until(J(() => window.__jam && !document.body.style.background), 'the page');
   if (!accounts) {
     const zoya = await slowly('', BASE);
     const missing = await zoya.run(there, ['#hero .glasses i', '#nameInput', '#startBtn', '#codeInput']);
@@ -326,7 +331,8 @@ await section('The first seconds, before the program is there', async () => {
   });
   const kabir = await slowly('', `${BASE}/r/${c}`, { height: 780 }), first = await kabir.run(at);
   check(first.words[0] === 'Asha invited you to' && first.words[1] === 'Asha’s room' && first.words[2].startsWith('Playing Neon Autorickshaw by Delhi Static. 1 person is listening.') && first.words[3] === 'Join', 'an invite link says whose room it is and what’s playing, in the first picture', first.words.join(' | '));
-  await kabir.until(J(() => document.querySelector('#joinCover img')?.naturalWidth > 0), 'the cover');
+  await kabir.until(J(() => document.querySelector('#joinCover img')?.naturalWidth > 0 && getComputedStyle(document.querySelector('#joinCover img')).opacity === '1'), 'the cover');
+  await kabir.run(J(() => { window.__cover = document.querySelector('#joinCover img'); }));
   check(await kabir.run(J(x => location.pathname + location.search === `/?room=${x}`, c), c), 'with the song’s cover, and an address that a refresh can use');
   if (!accounts) await kabir.type('#joinNameInput', 'Kabir');
   await kabir.go();
@@ -334,7 +340,7 @@ await section('The first seconds, before the program is there', async () => {
   await wait(1200);
   const then = await kabir.run(at), moved = Math.max(...first.places.flatMap((b, i) => b.map((v, k) => (i > 1 && k !== 0 && k !== 2 ? 0 : Math.abs(v - then.places[i][k]))))); // (a glass that fills with light grows)
   check(then.places.length === 7 && moved <= 2 && then.words.join() === first.words.join(), 'then the lights come on, and nothing moves or says something else', `${moved.toFixed(1)} px`);
-  check(await kabir.run(J(() => document.querySelectorAll('#joinCover .pic').length)) === 1, 'the cover is there once');
+  check(await kabir.run(J(() => { const all = [...document.querySelectorAll('#joinCover .pic img')]; return all.length === 1 && all[0] === window.__cover; })), 'the cover stays the very same picture, so it never goes away in between');
   await kabir.tap('#joinGo'); await playing(kabir);
   check(accounts || await host.run(J(() => window.__jam.S.room.users.some(u => u.name === 'Kabir'))), 'the name typed in the meantime is still there');
   const meera = await slowly('Meera', `${BASE}/r/${c}`);

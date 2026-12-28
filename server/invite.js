@@ -34,7 +34,7 @@ export function write(page, { code, head, room, guest = false, cover = '', now =
     if (coming) show('joinIn');
   } else {
     put('joinLine', esc(line));
-    if (cover) put('joinCover', `<span class="pic"><img src="${esc(cover)}" alt="" draggable="false"></span>`);
+    if (cover) put('joinCover', `<span class="pic"><img src="${esc(cover)}" alt="" fetchpriority="high" draggable="false"></span>`);
   }
   return page;
 }

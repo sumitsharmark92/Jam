@@ -27,7 +27,6 @@ const dialog = dialogSetup($('#joinDialog'));
 const place = hanger($('#joinCover')), row = bars($('#joinBars'), { widest: () => 88, share: () => (bare ? 0.86 : 0.56), side: 6, spare: () => 5, most: () => 5 });
 let inside = []; // the colours of up to four people in there
 let bare = false; // nothing plays in there: the bars have the whole place, and the light is theirs
-let first = $('#joinCover').firstElementChild; // the cover that came with the page (server/invite.js), until this program hangs up its own
 /** Your glass is empty until there's a name. Then it lights up, and a tap on it changes your colour. */
 function drawMe() {
   const name = $('#joinNameField').hidden ? S.profile?.name || S.myName || '' : $('#joinNameInput').value.trim(), was = $('.seat.me', dialog)?.classList.contains('dim');
@@ -50,7 +49,6 @@ $('#joinRename').onclick = () => { askName(true); $('#joinNameInput').value = S.
 async function hang(what) {
   const shown = await place.show(what), g = what ? shown : lampLight(inside.map(face => colourOf({ face })));
   if (!g) return;
-  first?.remove(); first = null;
   const wash = el('div', 'wash', copyOf(g.wash));
   wash.style.setProperty('--deep', Math.max(0.6, g.deep).toFixed(2));
   wash.style.setProperty('--floor', `${Math.round($('#joinHall').getBoundingClientRect().bottom)}px`);
@@ -102,9 +100,8 @@ async function openInvite(c) {
     setText($('#joinHost'), `Room ${c}`);
     setText($('#joinName'), 'You’re invited');
     setText($('#joinLine'), ' ');
-    first?.remove(); first = null;
   }
-  if (!first) hang(null);
+  if (!written || place.empty) hang(null);
   drawMe();
   if (!dialog.open) dialog.showModal();
   row.move({ bpm: 84, at: performance.now() / 1000, going: true });
@@ -169,7 +166,7 @@ $('#joinWait').onclick = goIn;
 
 on('join:open', openInvite);
 on('account:change', () => { askName(!S.myName); drawMe(); });
-dialog.addEventListener('close', () => { dialog.classList.remove('still'); row.move({ going: false }); if (!S.roomCode) { tint(null); if (location.search.includes('room=') && !S.roomCode) history.replaceState(history.state, '', '/'); } });
+dialog.addEventListener('close', () => { dialog.classList.remove('still'); place.show(null); row.move({ going: false }); if (!S.roomCode) { tint(null); if (location.search.includes('room=') && !S.roomCode) history.replaceState(history.state, '', '/'); } });
 
 function nameOk() {
   if (accountsOn()) return true; // the account has a name
@@ -197,7 +194,7 @@ on('room:error', ({ message, reason, code: c }) => {
   problem(reason, message);
 });
 on('room:entered', () => {
-  if (dialog.open) { dialog.close(); setTimeout(() => effect('doors'), 200); } // the same cover hangs in the room: it only gets brighter
+  if (dialog.open) { dialog.close(); place.show(null); setTimeout(() => effect('doors'), 200); } // the same cover hangs in the room now: it only gets brighter
   if (!guest) return;
   guest = false; // only for the room it was scanned for
   setRemote(true, { keep: false });

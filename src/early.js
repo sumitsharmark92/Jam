@@ -9,6 +9,7 @@ import { dayParts, starts } from './features/party/when.js';
   const root = document.documentElement, get = (where, key) => { try { return window[where].getItem(key); } catch { return null; } }; // (some private windows refuse)
   const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   const name = get('localStorage', 'jam:name'), back = !!name && code.length === 6 && get('sessionStorage', 'jam:in') === code;
+  document.body.removeAttribute('style'); // the styles are here, so the page has a ground of its own (see index.html)
   root.classList.add('early');
   root.classList.toggle('accounts', !!document.querySelector('meta[name="jam-accounts"]').content);
   root.classList.toggle('known', !!name);
@@ -16,10 +17,13 @@ import { dayParts, starts } from './features/party/when.js';
   root.classList.toggle('back', back); // a refresh inside a room: it leads straight back in
   root.classList.toggle('invited', code.length === 6 && !back);
 
-  // The whole page has been read, and the program hasn't started yet: a party's day and hour, in this phone's own time zone.
+  // Half a page would jump when its other half comes. So it's shown as soon as all of it has been read.
+  root.classList.add('unread');
   document.addEventListener('readystatechange', () => {
-    const at = Number(document.querySelector('#joinDialog').dataset.at);
-    if (!at) return;
+    root.classList.remove('unread');
+    const cover = document.querySelector('#joinCover img'), at = Number(document.querySelector('#joinDialog').dataset.at);
+    if (cover && !cover.complete) { cover.classList.add('coming'); cover.onload = () => cover.classList.remove('coming'); } // it comes in as a whole, or not at all
+    if (!at) return; // a party's day and hour, in this phone's own time zone:
     dayParts(at).forEach((text, i) => { document.querySelector('#joinDate').children[i].textContent = text; });
     document.querySelector('#joinLine').textContent = starts(at);
   }, { once: true });
