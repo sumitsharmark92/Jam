@@ -71,6 +71,7 @@ export function copyOf(node) {
   return sheet(node.width, node.height, x => x.drawImage(node, 0, 0));
 }
 
+const clear = c => (c[0] === '#' ? `${c}00` : c.replace(')', ' / 0)')); // the same colour, see-through
 /** A room where nothing plays shines in its people's own colours, one soft lamp for each. */
 export function lampLight(colours) {
   const list = colours.length ? colours.slice(0, 8) : ['#2f6bff', '#ff2fb0'], n = Math.max(2, list.length);
@@ -79,7 +80,7 @@ export function lampLight(colours) {
     x.globalAlpha = Math.max(0.5, 0.95 - n * 0.05);
     for (let i = 0; i < n; i++) {
       const c = list[i % list.length], cx = ((i + 0.5) / n) * w, cy = h * [0.12, 0.42, 0.24, 0.5][i % 4], g = x.createRadialGradient(cx, cy, 0, cx, cy, 15);
-      g.addColorStop(0, c); g.addColorStop(1, `${c}00`); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      g.addColorStop(0, c); g.addColorStop(1, clear(c)); x.fillStyle = g; x.fillRect(0, 0, w, h);
     }
   });
   return { wash: soften(wash, 24, 48, 3), deep: 0.5, veil: 0, top: '' };

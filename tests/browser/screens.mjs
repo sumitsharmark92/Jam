@@ -105,7 +105,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   // Nothing on Home lies over anything else: with no name, one that's being typed, and one that's known, short and long.
   const apart = async what => {
     const over = await p.run(() => {
-      const list = ['#heroTitle', '#heroText', '#heroChange', '#nameFirst', '#lightPick', '#startBtn', '#codeForm', '#start .pocket', '#planBtn', '#offlineBtn'].map(s => [s, document.querySelector(s)]).filter(([, e]) => e?.offsetParent).map(([s, e]) => [s, e.getBoundingClientRect()]);
+      const list = ['#heroTitle', '#heroText', '#lightPick', '#heroBars .seat', '#nameFirst', '#startBtn', '#codeForm'].map(s => [s, document.querySelector(s)]).filter(([, e]) => e?.offsetParent).map(([s, e]) => [s, e.getBoundingClientRect()]);
       return list.flatMap(([a, r], i) => list.slice(i + 1).filter(([, q]) => r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1).map(([b]) => `${a} and ${b}`));
     });
     check(!over.length, `${size} home, nothing lies over anything, ${what}`, over.join('; '));
@@ -128,6 +128,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await wait(1200);
   await audit(p, `${size} room`, { phone });
   if (w === 390 || w === 1440) await checkAxe(p, `${size} room`);
+  await p.tap('#reactBtn'); await wait(400); await audit(p, `${size} reactions`, { phone }); await p.tap('#reactBtn'); await wait(200);
   for (const tab of ['chat', 'queue', 'people', 'play']) {
     await p.tab(tab); await wait(500);
     await audit(p, `${size} ${tab}`, { phone });
@@ -171,7 +172,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   if (w === 390) await checkAxe(p, `${size} on air`);
   await host.ask('show:end'); await wait(200);
   // The dance floor, with a crowd.
-  await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Dance floor').click());
+  await p.more('Dance floor');
   await p.until(() => document.querySelectorAll('.dancer').length > 6, 'the dance floor'); await wait(1200);
   await audit(p, `${size} dance floor`, { phone });
   if (w === 390 || w === 1440) await checkAxe(p, `${size} dance floor`);
@@ -180,7 +181,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await audit(p, `${size} listening options`, { phone });
   if (w === 390) await checkAxe(p, `${size} listening options`);
   await p.run(() => document.querySelector('#listenDialog').close());
-  await p.quit();
+  check(!p.errors.length, `${w}, no errors on the page`, p.errors.join(' | ').slice(0, 400)); await p.quit();
   // A party: the invite, saying yes, the shelf on Home, and the waiting room.
   const g = await chrome.person(partyLink, { name: '', phone, width: w, height: h });
   await g.until(() => !document.querySelector('#joinDate').hidden, 'the party invite'); await wait(500);
@@ -204,7 +205,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await g.until(() => document.body.classList.contains('waiting'), 'the waiting room'); await wait(700);
   await audit(g, `${size} waiting room`, { phone });
   if (w === 390 || w === 1440) await checkAxe(g, `${size} waiting room`);
-  await g.quit();
+  check(!g.errors.length, `${w}, no errors at the party`, g.errors.join(' | ').slice(0, 400)); await g.quit();
 }
 // Host-only screens, twice small and once large.
 for (const [w, h] of [[320, 568], [360, 740], [1440, 900]].filter(([w]) => wanted(w))) {
@@ -212,9 +213,12 @@ for (const [w, h] of [[320, 568], [360, 740], [1440, 900]].filter(([w]) => wante
   const p = await chrome.person(BASE, { name: 'Sumit', face: '💗', phone, width: w, height: h });
   await p.tap('#startBtn'); await p.until(() => window.__jam.S.roomCode, 'a room'); await wait(500);
   await audit(p, `${w} empty room`, { phone });
-  await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')][0].click()); await wait(500);
+  await p.more('Room settings'); await wait(500);
   await audit(p, `${w} settings`, { phone }); await checkAxe(p, `${w} settings`);
   await p.run(() => document.querySelector('#settingsDialog').close());
+  await p.more('Guess the song'); await wait(400); await audit(p, `${w} setting up a game`, { phone }); await checkAxe(p, `${w} setting up a game`);
+  await p.more('Watch a film together'); await wait(400); await audit(p, `${w} a film`, { phone }); await checkAxe(p, `${w} a film`);
+  await p.run(() => { document.querySelector('#filmDialog').close(); if (document.body.classList.contains('sheet')) history.back(); }); await wait(500);
   await p.tap('#inviteBtn'); await wait(400); await audit(p, `${w} invite dialog`, { phone }); await checkAxe(p, `${w} invite dialog`);
   await p.run(() => document.querySelector('#inviteDialog').close());
   await p.tap('#inviteBtn'); await p.tap('#inviteCall'); await wait(500); await audit(p, `${w} call people back`, { phone }); await checkAxe(p, `${w} call people back`);
@@ -229,26 +233,28 @@ for (const [w, h] of [[320, 568], [360, 740], [1440, 900]].filter(([w]) => wante
   await p.run(() => new Promise(r => window.__jam.socket.emit('reels:start', { topic: 'funny' }, r))); await p.until(() => window.__jam.reels()?.playing, 'a reel'); await wait(400);
   await audit(p, `${w} reels`, { phone }); await checkAxe(p, `${w} reels`);
   await p.tap('#reelsClose'); await wait(500);
-  await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent === 'Loud mode').click());
+  await p.more('Loud mode');
   await p.until(() => !document.querySelector('#loudView').hidden, 'loud mode'); await wait(500);
   await audit(p, `${w} loud mode`, { phone }); await checkAxe(p, `${w} loud mode`);
   await p.tap('#loudAdd'); await wait(300); await audit(p, `${w} loud mode, add a phone`, { phone });
   await p.tap('#loudClose'); await wait(300);
   // Planning a party, and its host's waiting room.
-  await p.tap('#roomMenuBtn'); await p.run(() => [...document.querySelectorAll('.menu button')].at(-1).click()); await wait(500);
-  if (await p.run(() => document.querySelector('#recapDialog').open)) await p.tap('#recapLeave');
+  await p.more('Leave room'); await wait(500);
+  if (await p.run(() => document.querySelector('#recapDialog').open)) { await audit(p, `${w} recap`, { phone }); await checkAxe(p, `${w} recap`); await p.tap('#recapLeave'); }
   await p.until(() => !window.__jam.S.roomCode, 'having left');
-  await p.tap('#offlineBtn'); await wait(500);
+  await p.tap('#navStart'); await wait(500); await audit(p, `${w} ways to start`, { phone }); await checkAxe(p, `${w} ways to start`);
+  await p.run(() => document.querySelector('#startDialog').close()); await wait(200);
+  await p.start('No internet'); await wait(500);
   await audit(p, `${w} jam without internet`, { phone }); await checkAxe(p, `${w} jam without internet`);
   await p.run(() => document.querySelector('#offlineDialog').close()); await wait(200);
-  await p.tap('#planBtn'); await wait(500);
+  await p.start('Plan a party'); await wait(500);
   await audit(p, `${w} plan a party`, { phone }); await checkAxe(p, `${w} plan a party`);
   await p.type('#partyName', 'Saturday on the terrace with cousins'); await p.tap('#partyGo');
   await p.until(() => document.querySelector('#inviteDialog').open, 'the invite'); await wait(400);
   await audit(p, `${w} party invite dialog`, { phone });
   await p.run(() => document.querySelector('#inviteDialog').close()); await wait(500);
   await audit(p, `${w} my party`, { phone });
-  await p.quit();
+  check(!p.errors.length, `${w}, no errors on the page`, p.errors.join(' | ').slice(0, 400)); await p.quit();
 }
 const page = await chrome.person(`${BASE}/privacy`, { phone: true });
 await audit(page, 'privacy page', { phone: true }); await checkAxe(page, 'privacy page');

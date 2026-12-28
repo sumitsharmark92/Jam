@@ -138,6 +138,12 @@ export async function connect(wsUrl) {
       if (way) throw new Error(`"${label}" isn’t under More. There is: ${way}`);
       await page.tap('#moreBox [data-wanted]');
     },
+    /** The plus in the bar below: ways to start or join. Presses the one called `label`. */
+    async start(label) {
+      await page.tap('#navStart');
+      await page.until(() => document.querySelector('#startDialog').open, 'the ways to start');
+      await page.tap(`#ways .hit[aria-label="${label}"]`);
+    },
     /** Throws a reaction, from the tray above the keys. */
     async react(emoji) {
       if (await page.run(() => document.querySelector('#reacts').hidden)) await page.tap('#reactBtn');

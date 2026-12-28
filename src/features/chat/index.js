@@ -1,7 +1,7 @@
 // Chat: messages never get lost (they wait in an outbox and retry), replies, @mentions, links, typing.
 // Sends: chat:message ({ m, history }). Listens: room:joining, room:entering, room:entered, room:rejoined, room:synced, tab:change, render
 import './chat.css';
-import { $, btn, confirmDialog, el } from '../../ui/dom.js';
+import { $, btn, confirmDialog, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, can } from '../../core/state.js';
 import { ask, reply, socket } from '../../core/socket.js';
@@ -23,7 +23,7 @@ const waiting = new Map(); // cid -> bubble waiting for the server
 const outbox = [];         // messages to send, in order
 
 const visible = () => panelVisible('chat');
-function drawUnread() { const c = $('#chatCount'); c.textContent = unread ? String(Math.min(unread, 99)) : ''; c.classList.toggle('new', unread > 0); $('#chatKey').textContent = c.textContent; $('#chatBtn').setAttribute('aria-label', unread ? `Chat, ${unread} new` : 'Chat'); }
+function drawUnread() { const c = $('#chatCount'); c.textContent = unread ? String(Math.min(unread, 99)) : ''; c.classList.toggle('new', unread > 0); $('#chatKey').textContent = c.textContent; setText($('#chatSay'), unread ? `, ${unread} new` : ''); }
 const bottom = (force = false) => { if (force || box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight; };
 let told = null; // takes the message about a mention away: once the chat is open, it stands there anyway
 const seen = () => { if (visible()) { unread = 0; drawUnread(); bottom(true); told?.(); told = null; } };

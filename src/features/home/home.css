@@ -1,5 +1,5 @@
 /* Home. A new visitor sees one thing to do: type a name, and an empty glass fills with light. Everything else waits below. */
-.home { display: grid; gap: 1.7rem; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.home { overflow-x: clip; display: grid; gap: 1.7rem; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .home-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
 /* The logo: its picture brings its own glow (the ring is 83% of it), the lettering is traced from the original. */
 .home-mark { display: flex; align-items: center; gap: .5rem; line-height: 1; } .logo { width: 50px; height: 50px; margin: -8px -3px -8px -5px; flex: none; } .word { width: auto; height: 21px; flex: none; }

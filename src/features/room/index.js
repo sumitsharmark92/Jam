@@ -63,7 +63,7 @@ async function catchUp() {
 function mergeEarly() { const list = early || []; early = null; for (const m of list) if (S.room && m.code === S.roomCode) merge(m); }
 function draw() {
   const r = S.room, n = people().length;
-  setText($('#roomName'), r.name);
+  setText($('#roomName'), r.name); setText($('#roomHead'), r.name);
   setText($('#roomPeople'), n === 1 ? 'Just you so far' : `${n} ${waiting() ? 'here' : 'listening'}`);
   document.body.classList.toggle('is-host', S.isCtl);
   // Parts marked for hosts, for whoever may play music, for guests or the owner in any feature's HTML.

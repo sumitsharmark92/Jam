@@ -37,7 +37,7 @@ function rows() {
   const m = nowPlaying();
   return [
     ['device', 'Listening options', 'Sleep timer, sound, this phone as a remote', () => emit('listening:open')],
-    inOneMeetApp() && m?.type === 'youtube' && m.videoId && ['screen', 'Keep this video if I switch apps', 'In a small window', keepVideo],
+    inOneMeetApp() && m?.type === 'youtube' && m.videoId && ['screen', 'Keep this video if I switch apps', 'In a small window', away(keepVideo)],
     ['recap', 'Room recap', 'What you played and who brought it', () => emit('recap:open')],
     canReport() && S.role !== 'owner' && ['flag', 'Report this room', '', () => emit('report:open', { kind: 'room', name: S.room.name })],
     ['leave', 'Leave room', '', askToLeave, true],

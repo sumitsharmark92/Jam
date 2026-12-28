@@ -1,1 +1,2 @@
+#recapDialog .row { flex-wrap: wrap; }
 #recapCanvas { width: 100%; max-width: 380px; height: auto; border-radius: 26px; justify-self: center; }

@@ -1,7 +1,7 @@
 // Up next: votes, drag to reorder (finger or mouse), approvals, autoplay picks and what's been played.
 // Listens: render, engine:change
 import './queue.css';
-import { $, btn, confirmDialog, el, icon } from '../../ui/dom.js';
+import { $, btn, confirmDialog, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, can, gameRunning } from '../../core/state.js';
 import { ask, reply } from '../../core/socket.js';
@@ -57,7 +57,7 @@ function draw() {
   const cur = nowPlaying()?.id;
   const queue = r.queue.filter(q => q.id !== cur), auto = r.auto.filter(q => q.id !== cur);
   $('#queueCount').textContent = $('#queueKey').textContent = queue.length || '';
-  $('#queueBtn').setAttribute('aria-label', queue.length ? `Songs up next, ${queue.length}` : 'Songs up next');
+  setText($('#queueSay'), queue.length ? `, ${queue.length} up next` : '');
   const rest = following();
   $('#follow').hidden = !rest;
   if (rest) $('#followText').textContent = rest === 1 ? 'One more song of your list follows' : `${rest} more songs of your list follow`;

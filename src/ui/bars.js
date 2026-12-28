@@ -4,6 +4,7 @@
 //   row.draw(people, me)      everyone, in order; empty glasses for whoever may still come
 //   row.over(pid, text)       words over somebody's bar        row.pop(pid, '😂')   an emoji that rises from it
 //   row.hop(pid)              the bar jumps and flashes         row.talk(pids)       who speaks: their bar rises and shines up
+//   you: p => …               the word in your own bar
 //   rise, note, sign: p => …  in a game: how high somebody's bar stands (0…1), the number in it, and an icon at its foot
 //   row.move({ bpm, at, going })   the bars dance to the song, everybody's the same way
 import './bars.css';
@@ -26,13 +27,15 @@ export function loneBar(u, ...inside) {
   return li;
 }
 
-export function bars(box, { says = null, more = null, most = () => 7, spare = () => 0, tap = null, invite = null, widest = () => 92, share = () => 0.5, side = 18, rise = () => null, note = () => '', sign = () => '' } = {}) {
+export function bars(box, { says = null, more = null, most = () => 7, spare = () => 0, tap = null, invite = null, widest = () => 92, share = () => 0.5, side = 18, rise = () => null, note = () => '', sign = () => '', you = () => 'You' } = {}) {
   const all = new Map(); // pid -> { node, who, x, w, h, dance }
   let talking = [], people = [], me = '', beat = { bpm: 84, at: 0, going: false, from: 0 };
 
+  const quiet = (cls, ...inside) => { const e = el('span', cls, ...inside); e.setAttribute('aria-hidden', 'true'); return e; }; // the bar's own words say it all
   const make = p => {
     const node = el(tap ? 'button' : 'span', 'seat', el('i', 'ray'), el('i', 'spill'), el('i', 'halo'), el('i', 'glass'),
-      el('span', 'light', el('span', 'tube', el('span', 'lift', el('span', 'dance', el('i', 'lit'), el('b')))), el('i', 'foot lit')), el('b', 'who'));
+      el('span', 'light', el('span', 'tube', el('span', 'lift', el('span', 'dance', el('i', 'lit'), el('b')))), el('i', 'foot lit')), el('b', 'who'), tap ? el('span', 'sr') : null);
+    node.querySelectorAll('.light, .who').forEach(x => x.setAttribute('aria-hidden', 'true'));
     if (tap) { node.type = 'button'; node.addEventListener('click', () => tap(all.get(p.pid)?.who || p, node)); }
     node.dataset.pid = p.pid;
     return node;
@@ -62,7 +65,7 @@ export function bars(box, { says = null, more = null, most = () => 7, spare = ()
       let s = all.get(p.pid);
       const fresh = !s;
       if (fresh) { all.set(p.pid, s = { node: make(p) }); box.append(s.node); }
-      const { node } = s, name = p.pid === me ? 'You' : p.name, short = [...name].length < 9 ? name : name.split(/\s+/)[0], was = s.x;
+      const { node } = s, name = p.pid === me ? you(p) : p.name, short = [...name].length < 9 ? name : name.split(/\s+/)[0], was = s.x;
       const own = rise(p), points = note(p);
       let h = own == null ? Math.max(low, tall(i)) : low + Math.max(0, full - low) * own;
       if (own != null) { /* a game says how high they stand, whatever else they do */ } else if (dim) h = Math.max(low, h * 0.72); else if (talks) h = Math.max(h, Math.min(H * 0.78, w * 4.4, h + full * 0.2));
@@ -71,9 +74,9 @@ export function bars(box, { says = null, more = null, most = () => 7, spare = ()
       node.className = `seat ${p.status || ''}${dim ? ' dim' : ''}${p.pid === me ? ' me' : ''}${talks ? ' talks' : ''}`;
       node.querySelectorAll('b').forEach(b => setText(b, short));
       const mark = sign(p) || (own != null ? '' : p.status === 'pocket' ? 'lock' : p.status === 'stopped' ? 'pause' : '');
-      if ((node.dataset.sign || '') !== mark) { node.dataset.sign = mark; node.querySelector('.seat-sign')?.remove(); if (mark) node.append(el('span', 'seat-sign', icon(mark, mark === 'pause' ? 'fill' : ''))); }
-      if ((node.dataset.note || '') !== points) { node.dataset.note = points; node.querySelector('.seat-note')?.remove(); if (points) node.append(el('span', 'seat-note num', points)); }
-      if (tap) node.setAttribute('aria-label', `${name}${{ pocket: ', listening with the phone locked', stopped: ', paused for themselves', away: ', away', muted: ', sound off' }[p.status] || ''}${points ? `, ${points} points` : ''}`);
+      if ((node.dataset.sign || '') !== mark) { node.dataset.sign = mark; node.querySelector('.seat-sign')?.remove(); if (mark) node.append(quiet('seat-sign', icon(mark, mark === 'pause' ? 'fill' : ''))); }
+      if ((node.dataset.note || '') !== points) { node.dataset.note = points; node.querySelector('.seat-note')?.remove(); if (points) node.append(quiet('seat-note num', points)); }
+      if (tap) setText(node.querySelector('.sr'), `${name}${{ pocket: ', listening with the phone locked', stopped: ', paused for themselves', away: ', away', muted: ', sound off' }[p.status] || ''}${points ? `, ${points} points` : ''}`);
       if (!calm() && !document.hidden) {
         if (fresh) fill(s, first ? k * 80 : 0);
         else if (was !== s.x) node.animate([{ transform: `translateX(${was - s.x}px)` }, { transform: 'none' }], { duration: 500, easing: EASE });
@@ -107,21 +110,20 @@ export function bars(box, { says = null, more = null, most = () => 7, spare = ()
       s.dance?.cancel(); s.sig = sig;
       const seed = (i * 7 + 3) % 11, frames = Array.from({ length: BEATS * 2 + 1 }, (_, j) => { const k = j % (BEATS * 2), up = k % 2 ? 0 : STEPS[(k / 2 + seed) % 8] * amp; return { transform: `translateY(${(-up).toFixed(1)}px)`, easing: k % 2 ? 'cubic-bezier(.2, .8, .3, 1)' : 'cubic-bezier(.4, 0, .7, 1)' }; });
       s.dance = s.node.querySelector('.dance').animate(frames, { duration: (BEATS * 60000) / beat.bpm, iterations: Infinity });
-      s.dance.currentTime = now();
-      if (!beat.going) s.dance.pause();
+      keep(s);
     }
   }
+  /** By the clock, not by when this phone gets round to drawing: a busy phone would be steps behind the others. */
+  const keep = ({ dance: d }) => { if (beat.going) d.startTime = performance.now() - now(); else { d.pause(); d.currentTime = now(); } };
   const now = () => { const t = beat.at * 1000 + (beat.going ? performance.now() - beat.from : 0), round = (BEATS * 60000) / beat.bpm; return ((t % round) + round) % round; };
   function move({ bpm = 0, at = 0, going = false }) {
     const next = { bpm: bpm || 84, known: !!bpm, at, going, from: performance.now() }, other = next.bpm !== beat.bpm || next.known !== beat.known, turned = next.going !== beat.going;
     const off = Math.abs(((beat.at * 1000 + (beat.going ? next.from - beat.from : 0)) - at * 1000));
-    if (!other && !turned && off < 90) return; // still in step
+    if (!other && !turned && off < 60) return; // still in step
     beat = next;
     for (const s of all.values()) {
       if (other || !s.dance) dance(s);
-      if (!s.dance) continue;
-      s.dance.currentTime = now();
-      if (going) s.dance.play(); else s.dance.pause();
+      if (s.dance) keep(s);
     }
   }
 

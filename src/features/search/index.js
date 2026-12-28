@@ -26,8 +26,8 @@ const MOODS = [['Party', 'mood:party', 'party'], ['Chill', 'mood:chill', 'rain']
 const GENRES = [['Trending', 'trending'], ['Desi', 'desi'], ['Lo-fi', 'genre:lofi'], ['Hip-hop', 'genre:hiphop'], ['Pop', 'genre:pop'], ['Rock', 'genre:rock'], ['Electronic', 'genre:electronic'], ['House', 'genre:house'], ['R&B and soul', 'genre:rnb'], ['Ambient', 'genre:ambient'], ['Jazz', 'genre:jazz'], ['Acoustic', 'genre:acoustic'], ['Techno', 'genre:techno'], ['World', 'genre:world']];
 const FEW = 6; // the rest come out with a tap on "More"
 function language([name, text, lang, colour]) {
-  const b = btn('sign', '', () => openShelf(name, `radio:${name.toLowerCase()}`), { aria: name === text ? `${name} radio` : `${text}, ${name} radio` }), t = el('b', null, text);
-  t.lang = lang; b.style.setProperty('--tile', colour); b.append(t); if (name !== text) b.append(el('span', null, name));
+  const b = btn('sign', '', () => openShelf(name, `radio:${name.toLowerCase()}`)), t = el('b', null, text);
+  t.lang = lang; b.style.setProperty('--tile', colour); b.append(t); if (name !== text) b.append(' ', el('span', null, name)); b.append(el('span', 'sr', ' radio'));
   return b;
 }
 function kinds() {

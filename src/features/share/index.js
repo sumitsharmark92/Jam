@@ -67,7 +67,7 @@ function draw() {
   const on_ = !!mine || myPhone(), other = S.room?.sharerId && S.room.sharerId !== socket.id && !on_;
   $('#shareBtn').disabled = !!other;
   setText($('#shareTitle'), on_ ? 'Stop sharing your screen' : 'Share your screen');
-  setText($('#shareText'), other ? `${sharer()} is sharing now` : on_ ? 'Everyone sees it now' : 'Everyone sees it live');
+  setText($('#shareText'), other ? `${sharer()} is sharing now` : myPhone() ? 'Everyone sees your phone now' : on_ ? 'Everyone sees it now' : 'Everyone sees it live');
 }
 on('render', draw);
 let placedFor = '';

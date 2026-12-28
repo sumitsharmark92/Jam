@@ -206,7 +206,7 @@ function drawBill() {
 // ---------- five glasses ----------
 let crowd = []; // your friends, whoever is here first
 const row = bars($('#heroBars'), {
-  widest: () => 110, share: () => 1, side: 0, spare: () => (nameless() ? 0 : 5), most: () => 5,
+  widest: () => 110, share: () => 1, side: 0, you: p => p.name, spare: () => (nameless() ? 0 : 5), most: () => 5,
   tap: p => { if (p.pid === 'me') emit('me:open'); else $('#friendsShelf').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
   invite: () => inRoom(() => emit('invite:open'))(),
 });
@@ -225,7 +225,6 @@ function hero() {
   if (!box.clientWidth || !changed('hero', sig)) return;
   const was = box.querySelector('.seat.me')?.classList.contains('dim');
   row.draw([mine, ...list], 'me');
-  setText(box.querySelector('.seat.me b'), name || 'You');
   if (was && name) row.hop('me');
   row.move({ bpm: 84, at: performance.now() / 1000, going: true });
 }

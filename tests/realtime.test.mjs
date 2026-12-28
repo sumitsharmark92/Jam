@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { startFakeMusic, DURATIONS } from './fake-music.mjs';
 import { person, startServer, until, wait } from './helpers.mjs';
+import { HEARTS } from '../shared/looks.js';
 import { positionAt } from '../shared/timeline.js';
 
 const fake = i => ({ src: 'audius', ref: `fake${i}` });
@@ -46,6 +47,16 @@ describe('rooms', () => {
     assert.equal((await c.ask('room:peek', { code: 'ZZZZZZ' })).exists, false);
     assert.equal((await c.join('ZZZZZZ')).reason, 'not_found');
     assert.equal((await c.join('??')).reason, 'bad_code');
+  });
+  test('an invite shows the colours of up to four people inside, and nothing else about them', async () => {
+    const crowd = ['Asha', 'Bilal', 'Chris', 'Dev', 'Esha'].map((n, i) => who(n, `lights-${i}`)), [a] = crowd;
+    const { state } = await a.create({ face: '💗' });
+    for (const p of crowd.slice(1)) assert.ok((await p.join(state.code)).ok);
+    const peek = await who('Zoya').ask('room:peek', { code: state.code });
+    assert.equal(peek.people, 5);
+    assert.ok(Array.isArray(peek.lights) && peek.lights.length === 4 && peek.lights.every(l => HEARTS.includes(l)), JSON.stringify(peek.lights));
+    assert.ok(peek.lights.includes('💗'), 'the colour somebody chose');
+    assert.ok(!/Bilal|Chris|Dev|Esha|lights-/.test(JSON.stringify(peek)), 'no names of guests, no ids');
   });
   test('locked, full and banned rooms turn people away', async () => {
     const a = who('Asha'), b = who('Bilal'), c = who('Chris');
