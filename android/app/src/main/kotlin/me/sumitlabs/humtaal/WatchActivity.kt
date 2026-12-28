@@ -41,8 +41,6 @@ class WatchActivity : Activity() {
         val video = Video.of(intent.data)
         before?.finish() // never two of them
         if (video == null) return finish() // "close", or a link that makes no sense
-        // Opened by the room, it lies on the room's page. Android 14 can't make it small from there (a black corner), so it moves out.
-        if (!isTaskRoot) { startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)); return finish() }
         // Android shows pages with a part of its own, which can be missing, switched off, or just being updated.
         web = runCatching { player() }.getOrNull()
         if (web == null) { Toast.makeText(this, R.string.watch_cant, Toast.LENGTH_LONG).show(); return finish() }

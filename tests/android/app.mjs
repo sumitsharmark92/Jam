@@ -341,7 +341,8 @@ const windows = async () => {
 };
 const openWindow = async (video = '') => {
   if (video) await shell(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://watch?${video}'`);
-  const w = await connect((await until(async () => (await windows())[0], { what: 'the window', timeout: 30000 })).webSocketDebuggerUrl);
+  const page = await until(async () => (await windows())[0], { what: 'the window', timeout: 30000 }).catch(async e => { await why(null); throw e; });
+  const w = await connect(page.webSocketDebuggerUrl);
   w.name = 'the window';
   await w.send('Runtime.enable');
   await w.until(J(() => window.__yt && window.__yt.getPlayerState() === 1), 'the video in it', 30000);
@@ -352,7 +353,7 @@ const isSmall = async w => { const x = await inWindow(w); return x.part < 0.75 &
 /** What Android did with the window, when it isn't as it should be. */
 const why = async w => {
   console.log(await lately());
-  console.log(`     the window: ${JSON.stringify(await Promise.race([inWindow(w).catch(e => e.message), wait(4000).then(() => 'doesn’t answer')]))}`);
+  if (w) console.log(`     the window: ${JSON.stringify(await Promise.race([inWindow(w).catch(e => e.message), wait(4000).then(() => 'doesn’t answer')]))}`);
   console.log((await adb('logcat', '-d', '-b', 'events', '-v', 'time', '-t', '600').catch(() => '')).split('\n').filter(l => /WatchActivity|StageActivity|HomeActivity/.test(l)).slice(-30).map(l => `     ${l.slice(6, 230)}`).join('\n'));
   console.log((await shell('dumpsys activity activities')).split('\n').filter(l => /WatchActivity|mode=pinned|state=|mVisible/i.test(l)).slice(0, 30).map(l => `     ${l.trim().slice(0, 220)}`).join('\n'));
 };

@@ -81,9 +81,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Opened by the room's menu: its YouTube video in a window that comes along when you go to another app. -->
+        <!-- Opened by the room's menu: its YouTube video in a window that comes along when you go to another app. taskAffinity gives it a
+             place of its own in Android's stack: lying on the room's page, it stayed black when Android 14 made it small. -->
         <activity
             android:name=".WatchActivity"
+            android:taskAffinity="me.sumitlabs.humtaal.watch"
             android:exported="true"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
