@@ -58,9 +58,9 @@ class LogicTest {
     }
 
     @Test fun `only a video and a time come out of a link to the small window`() {
-        assertEquals(Video("dQw4w9WgXcQ", 61.5, 800), Video.of("dQw4w9WgXcQ", "61.5", "9200", 10_000))
-        assertEquals("a clock that makes no sense counts for nothing", Video("dQw4w9WgXcQ", 0.0, 0), Video.of("dQw4w9WgXcQ", "NaN", "99999", 10_000))
-        assertEquals(Video("dQw4w9WgXcQ", 0.0, 0), Video.of("dQw4w9WgXcQ", "-5", "x", 10_000))
+        assertEquals(Video("dQw4w9WgXcQ", 61.5, 9_200), Video.of("dQw4w9WgXcQ", "61.5", "9200", 10_000))
+        assertEquals("a clock that makes no sense counts for nothing", Video("dQw4w9WgXcQ", 0.0, 10_000), Video.of("dQw4w9WgXcQ", "NaN", "99999", 10_000))
+        assertEquals(Video("dQw4w9WgXcQ", 0.0, 10_000), Video.of("dQw4w9WgXcQ", "-5", "x", 10_000))
         for (bad in listOf(null, "", "short", "dQw4w9WgXcQ1", "';alert(1);'", "dQw4w9WgXc'", "dQw4w9WgXc\n")) assertEquals(null, Video.of(bad, "1", null, 10_000))
     }
 

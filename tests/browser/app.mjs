@@ -345,6 +345,10 @@ await section('The cover and everybody’s light', async () => {
   const steps = p => p.run(J(() => { const at = window.__jam.position() * 1000; return [...document.querySelectorAll('#row .dance')].map(d => d.getAnimations()[0]).filter(a => a?.playState === 'running').map(a => { const round = a.effect.getTiming().duration, off = Math.abs((performance.now() - a.startTime) % round - at % round); return { round, off: Math.round(Math.min(off, round - off)) }; }); }));
   const danced = (await Promise.all([host, phone, laptop].map(steps))).flat();
   check(danced.length === 9 && danced.every(d => Math.abs(d.round - (8 * 60000) / 104) < 1 && d.off < 80), 'they dance to the song’s own beat, on every phone the same step', `${danced.map(d => d.off).join(', ')} ms off`);
+  // Whatever moves all the time costs battery for as long as the music plays.
+  const large = p => p.run(J(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect.getTiming().iterations === Infinity).map(a => a.effect.target).filter(t => { const r = t.getBoundingClientRect(); return r.width * r.height > (innerWidth * innerHeight) / 5; }).map(t => t.className || t.tagName).join()));
+  const heavy = (await Promise.all([phone, laptop].map(large))).filter(Boolean).join();
+  check(!heavy, 'nothing large moves all the time: a phone has to draw only the lights', heavy);
   await host.tap('#playBtn');
   await phone.until(J(() => ![...document.querySelectorAll('#row .dance')].some(d => d.getAnimations()[0]?.playState === 'running')), 'the bars standing still');
   await host.tap('#playBtn'); await playing(phone);

@@ -530,8 +530,8 @@ await part('The site inside the app', async () => {
     const apart = async () => { const [a, b] = await Promise.all([small.run(J(() => window.__yt.getCurrentTime())), zoya.run(J(() => window.__yt.getCurrentTime()))]), long = 25.4; return ((a - b + 1.5 * long) % long + long) % long - long / 2; }; // (the room begins it again and again)
     if (first) {
       let far = 99;
-      await until(async () => Math.abs(far = await apart()) < 2, { what: 'the window catching up', timeout: 10000 }).catch(() => {});
-      check(Math.abs(far) < 2, 'the room’s menu opens the window, where the room is in the video', `${far.toFixed(1)} s from Zoya`);
+      await until(async () => Math.abs(far = await apart()) < 1, { what: 'the window catching up', timeout: 10000 }).catch(() => {});
+      check(Math.abs(far) < 1, 'the room’s menu opens the window, where the room is in the video', `${far.toFixed(1)} s from Zoya`);
       check((await page.run(J(() => window.__jam.local.stopped))) === 'me', 'and the page itself is quiet');
     }
     await shell('input keyevent HOME'); await wait(pause); await stage(GREEN);

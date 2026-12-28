@@ -20,11 +20,12 @@ The owner asked for a better and easier look, worked out from research. In a roo
 | A video | nothing lies over it, not the friends, not their words |
 | Long titles, nine sizes from 320 to 1440 pixels wide | nothing cut off, nothing spills sideways, everything large enough for a finger, all text readable |
 | Movement switched off on the phone | the bars stand still, and the page doesn't move in secret either |
-| A weak phone opens a room's video in the small window 3 seconds late (Android app) | the window catches up with the room once, to within a tenth of a second |
 
 **A slow phone**, that is Chrome with the processor slowed down four times and six people in the room: 60 pictures a second with music, with flames, with the chat open. The next song's name is there after 0.09 seconds. The concert hall from before needed the graphics chip; the new room is ordinary page, and a test looks that it never asks for one.
 
 Found on the way and mended: a friend's question covered the play keys on phones; with accounts on, a visitor was asked for a name and an account at once; choosing a room colour ended in an error; for whoever has movement switched off, every new song started over 6,000 tiny changes, now a handful; songs without a cover could come out olive or brown.
+
+Two more came to light at the very end. **A room's video in the small window was 1.6 to 3 seconds behind the room, on every phone.** The app told the window's page how long ago the tap was, but the page only starts after Android has got it ready, and that time was missing. Now it's told the moment itself, and after a slow start of the video it catches up once. **The soft light behind a room drifted by half a dot a second.** Nobody saw it, and a phone had to draw the whole screen anew for it sixty times a second. It stands still now, and all that stands still lies in one layer under the dancing lights. Drawing a room takes 17% of one processor core instead of 40%, measured here on a computer without a graphics chip (7.5.1: 10%).
 
 **Not tested:** real phones. How the new look feels under a thumb, in the sun, or on an iPhone, only people can say.
 

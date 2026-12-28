@@ -3,6 +3,9 @@
 .row-of { position: absolute; z-index: 2; inset: 0; pointer-events: none; } .row-of.none > * { display: none; }
 .seat, .spare { position: absolute; bottom: 0; left: calc(var(--x) * 1px); width: calc(var(--w) * 1px); height: calc(var(--full) * 1px); --fh: calc(var(--f) * 1px); pointer-events: auto; border-radius: 999px; user-select: none; -webkit-user-select: none; }
 :is(.seat, .spare) > * { position: absolute; pointer-events: none; }
+/* All that stands still lies in one layer under everybody's dancing light. In the order of the page, the phone would have to put
+   a large layer of its own between any two friends, for every picture it draws. */
+.seat :is(.ray, .spill, .halo, .glass) { z-index: -2; } .seat .foot { z-index: -1; }
 .seat .tube { position: absolute; left: 0; right: 0; top: -60px; bottom: calc(var(--fh) - 1px); overflow: hidden; }
 .seat .lift { position: absolute; inset: 60px 0 0; transform: translateY(calc((var(--full) - var(--high)) * 1px)); transition: transform .7s var(--ease); }
 .seat .dance { position: absolute; inset: 0 0 -60px; }

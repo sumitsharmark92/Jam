@@ -133,7 +133,7 @@ class WatchActivity : Activity() {
         p{position:absolute;left:24px;right:24px;top:50%;margin:calc(28.125vw + 24px) 0 0;text-align:center}
         @media (orientation:landscape){p{display:none}}
         </style></head><body><div id="box"><div id="player"></div></div><p data-away="${getString(R.string.watch_away).htmlEncode()}">${getString(R.string.watch_text).htmlEncode()}</p><script>
-        var tapped=Date.now()-${video.ago},from=${video.at},player=null,ready=false,out=false,waits=false,runs=false;
+        var tapped=${video.since},from=${video.at},player=null,ready=false,out=false,waits=false,runs=false;
         function here(){return from+(Date.now()-tapped)/1000}
         function catchUp(){runs=true;if(here()-player.getCurrentTime()>1.5&&here()<player.getDuration()-3)player.seekTo(here()+.3,true)}
         function start(){player.loadVideoById({videoId:'${video.id}',startSeconds:here()})}
@@ -153,15 +153,18 @@ class WatchActivity : Activity() {
     }
 }
 
-/** What the link says: which video, how far into it, and how long ago that was. Any site can make such a link, so only this much gets through. */
-data class Video(val id: String, val at: Double, val ago: Long) {
+/**
+ * What the link says: which video, how far into it, and when that was: the moment itself, by this phone's clock, because the page
+ * that plays it starts seconds later. Any site can make such a link, so only this much gets through.
+ */
+data class Video(val id: String, val at: Double, val since: Long) {
     companion object {
         private val ID = Regex("[A-Za-z0-9_-]{11}")
         fun of(link: Uri?) = link?.takeIf { it.isHierarchical }?.let { of(it.getQueryParameter("v"), it.getQueryParameter("t"), it.getQueryParameter("now"), System.currentTimeMillis()) }
         fun of(v: String?, t: String?, said: String?, now: Long): Video? {
             if (v == null || !ID.matches(v)) return null
             val at = t?.toDoubleOrNull()?.takeIf { it in 0.0..86_400.0 } ?: 0.0
-            return Video(v, at, said?.toLongOrNull()?.let { now - it }?.takeIf { it in 0..30_000 } ?: 0)
+            return Video(v, at, said?.toLongOrNull()?.takeIf { now - it in 0..30_000 } ?: now)
         }
     }
 }
