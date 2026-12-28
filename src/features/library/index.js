@@ -38,19 +38,19 @@ function playButtons(list) {
   const inRoom = S.roomCode && !can('play');
   return el('div', 'lib-acts', btn('btn primary', inRoom ? 'Add all to queue' : 'Play', () => addSongs(list, inRoom ? 'queue' : 'now'), { icon: inRoom ? 'plus' : 'play' }), btn('btn', 'Shuffle', () => addSongs(shuffled(list), inRoom ? 'queue' : 'now'), { icon: 'shuffle' }));
 }
-/** A playlist from Spotify: the real one for yourself, or together with friends from what plays in the background here. */
+/** A playlist from Spotify: together with friends first, from what plays in the background here. Spotify's own app is the way out of the room, for yourself. */
 function spotifyButtons(p) {
   const together = playButtons(p.items);
   if (!together) return null;
-  together.firstChild.classList.remove('primary');
   setText(together.firstChild.lastChild, S.roomCode && !can('play') ? 'Add all to queue' : 'Play together here');
   const box = el('input'); box.type = 'checkbox'; box.id = 'listVideos'; box.checked = videosToo();
   box.addEventListener('change', () => setVideosToo(box.checked));
   return el('div', 'from-spotify',
-    btn('btn primary big', 'Play in Spotify', () => { inSpotify(listInSpotify(p)); if (!p.sp) toast(`Open “${p.name}” there. Connect Spotify again under “Bring your playlists”, and this button goes straight to it.`, { ms: 9000 }); }, { icon: 'play' }),
-    el('p', 'muted', 'The real songs, also with the phone locked. Only you hear them.'), together,
-    el('p', 'muted', 'Friends in the room hear these. OneMeet looks for each song on Audius, where music goes on in the background.'),
-    el('label', 'switch', el('b', null, 'Use YouTube for missing songs'), el('small', null, 'Plays the video. It stops when you leave OneMeet or lock the phone.'), box));
+    together,
+    el('p', 'muted', 'Everyone in the room hears these. OneMeet looks for each song on Audius, where music goes on in the background.'),
+    el('label', 'switch', el('b', null, 'Use YouTube for missing songs'), el('small', null, 'Plays the video. It stops when you leave OneMeet or lock the phone.'), box),
+    btn('btn', 'Leave for the Spotify app', () => { inSpotify(listInSpotify(p)); if (!p.sp) toast(`Open “${p.name}” there. Connect Spotify again under “Bring your playlists”, and this button goes straight to it.`, { ms: 9000 }); }, { icon: 'link' }),
+    el('p', 'muted', 'It plays the real songs, also with the phone locked, but outside the room. Only you hear them.'));
 }
 const empty = (title, text) => el('div', 'empty', el('b', null, title), el('p', null, text));
 

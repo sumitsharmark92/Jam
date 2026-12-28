@@ -71,18 +71,19 @@ async function bringIn(list, mode, exact = false) {
   emit('room:create', { then: start, song: track });
   return true;
 }
-/** Nothing of it plays in the background here. Spotify has the real thing, for one person; YouTube has it for all, with the screen on. */
+/** Nothing of it plays in the background here. Whoever taps a song in a room wants it in the room, so its YouTube video comes first.
+ *  Spotify's app is the other way, and says what it is: outside the room, for one person. */
 async function elsewhere(list, left, mode) {
   $('#toast').classList.remove('show');
   const one = left.length === 1 || list.length === 1, t = left[0];
   const say = await confirmDialog({
-    title: one ? `“${short(t.title)}” isn’t on Audius` : 'These songs aren’t on Audius',
-    text: one ? 'So it can’t play in the background here. Spotify plays the real song, also with the phone locked, but only for you. Its YouTube video plays for everyone in the room, with the screen on.'
-      : 'So they can’t play in the background here. Spotify plays the real songs, also with the phone locked, but only for you. Their YouTube videos play for everyone in the room, with the screen on.',
-    yes: 'Play in Spotify', other: one ? 'Play the video' : 'Play the videos',
+    title: one ? `Play the video of “${short(t.title)}”?` : 'Play the videos of these songs?',
+    text: one ? 'It plays here for everyone in the room, while the screen is on. The Spotify app plays the song with the phone locked too, but outside the room, and only you hear it.'
+      : 'They play here for everyone in the room, while the screen is on. The Spotify app plays the songs with the phone locked too, but outside the room, and only you hear them.',
+    yes: mode === 'now' ? 'Play here for everyone' : 'Add it here for everyone', other: 'Leave for the Spotify app',
   });
-  if (say === true) return inSpotify(songInSpotify(t)), false;
-  if (say !== 'other') return false;
+  if (say === 'other') return inSpotify(songInSpotify(t)), false;
+  if (!say) return false;
   if (!one) { setVideosToo(true); emit('library:change'); return addSongs(list, mode); }
   const { track, why } = await lookUp(t, { video: true });
   if (!track) { toast(`“${short(t.title)}” ${whyNot[why] || whyNot.none}.`, { ms: 7000 }); return false; }
@@ -140,7 +141,7 @@ export function songMenu(anchor, t, extra = []) {
     !ownFile(t) && { label: 'Add to a new playlist', icon: 'plus', run: () => emit('playlist:new', t) },
     ...(extra.length ? ['-', ...extra] : []),
     unknown(t) && { label: 'Search for it', icon: 'search', run: () => emit('search:for', `${t.title} ${t.author || ''}`.trim()) },
-    (t.sp || unknown(t)) && { label: 'Play in Spotify', icon: 'link', run: () => inSpotify(songInSpotify(t)) },
+    (t.sp || unknown(t)) && { label: 'Leave for the Spotify app', icon: 'link', run: () => inSpotify(songInSpotify(t)) },
     t.page && { label: 'Open the original', icon: 'link', run: () => window.open(t.page, '_blank', 'noopener') },
   ], { label: `Options for ${t.title}` });
 }

@@ -64,7 +64,7 @@ function show(lists, where) {
     box.addEventListener('change', () => { l.on = box.checked; sum(); });
     return el('li', null, el('label', null, box, el('span', 'grow', el('b', 'cut', l.liked ? 'Liked songs' : l.name), el('span', 'cut', `${count(l.songs.length)}: ${names}`))));
   }));
-  setText($('#bringWhere'), from === 'Spotify' ? 'On your own you hear the real songs in Spotify, also with the phone locked. In a room with friends, OneMeet looks for each song on Audius.' : 'OneMeet finds each song on Audius when it’s about to play.');
+  setText($('#bringWhere'), from === 'Spotify' ? 'These are the names of your songs. Spotify’s own music plays only in the Spotify app, so in a room OneMeet looks for each song on Audius, and on YouTube if you want the video.' : 'OneMeet finds each song on Audius when it’s about to play.');
   sum();
 }
 function sum() {

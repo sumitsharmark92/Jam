@@ -19,7 +19,7 @@ Listen together: the same song at the same second on every phone, even with the 
 - Thousands of radio stations through [Radio Browser](https://www.radio-browser.info), with Hindi, Punjabi, Tamil and more on the front page
 - Songs from your own phone, sent straight to your friends' phones in private rooms
 - YouTube videos, found right in the search (with the screen on, which is YouTube's rule), and direct links to audio or video files
-- **Your playlists from Spotify,** just as they are. One tap plays them in Spotify itself, for you alone. With friends, OneMeet finds each song on Audius, and on YouTube if you want the videos
+- **Your playlists from Spotify,** just as they are. OneMeet finds each song on Audius for everyone in the room, and on YouTube if you want the videos. Spotify’s own app is one tap away, for you alone
 
 **Easy to invite, and everyone runs the music.** Send the link with WhatsApp, Instagram, Telegram or any other app. Friends type any name, and they can play, pause, change songs and share their screen too. The host can keep the music to themselves; in open rooms it starts that way.
 

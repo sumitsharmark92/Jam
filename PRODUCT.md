@@ -50,7 +50,7 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |
 | Music while YouTube can't play | Other songs on this phone until you're back from another app | Live |
 | Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | Live |
-| Play in Spotify | A playlist or song opens in Spotify's own app, for yourself, also in the background | Live |
+| The way to Spotify's app | A playlist or song opens in Spotify's own app, for yourself and outside the room. In a room, playing here comes first | Live, clearer in 7.5.1 |
 | YouTube only when asked | Playlists don't go to YouTube by themselves; a pasted link plays at once | Live |
 | No waiting | A tapped song plays while the free server wakes up; the room opens around it | Live |
 | Your data, all of it | A page with every single thing that's saved, here and on the live server, each with a button to delete it | Live |

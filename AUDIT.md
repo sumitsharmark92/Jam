@@ -1,8 +1,21 @@
 # What was tested
 
-Version 7.5.0, 28 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 7.5.1, 28 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 7.5.1: a tap in a room stays in the room
+
+The main button for a Spotify song opened Spotify's app, so the song left the room and only one person heard it. The owner found that.
+
+| What happens | Result |
+|---|---|
+| A song that isn't on Audius is tapped | the main button plays its video here for everyone; *Leave for the Spotify app* comes second, and says that only you hear it there |
+| A playlist from Spotify | *Play together here* is the first and only big button |
+| *Connect Spotify* | says that it brings lists of songs, and that Spotify's own music plays only in the Spotify app |
+| `/api/sources` asks a station | with a name now: one that every listener heard answered 401 to nobody |
+
+**Not possible:** Spotify's music in the room itself. [Its rules](https://developer.spotify.com/policy) forbid apps that mix it with other services' music, copy one of Spotify's own features (its Jam) without written permission, or play one source to several people.
 
 ## New in 7.5.0: nobody can knock it over
 
