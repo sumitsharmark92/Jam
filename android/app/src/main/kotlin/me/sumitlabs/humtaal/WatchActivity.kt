@@ -67,7 +67,8 @@ class WatchActivity : Activity() {
         onScreen = false
         web?.evaluateJavascript("window.oneRest&&oneRest()", null)
         web?.onPause()
-        if (!isInPictureInPictureMode && !isChangingConfigurations) finish() // nobody sees it any more
+        // Android may still be making it small. If not, nobody sees it any more.
+        if (!isChangingConfigurations) window.decorView.postDelayed({ if (!onScreen && !isInPictureInPictureMode) finish() }, 1500)
         super.onStop()
     }
     override fun onDestroy() {
@@ -88,10 +89,10 @@ class WatchActivity : Activity() {
     private fun shape() = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setSourceRectHint(place()).apply {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(true).setSeamlessResizeEnabled(false)
     }.build()
-    /** Home, or another app. Newer versions of Android make it small by themselves. */
+    /** Home, or another app. Newer versions of Android do this by themselves, but not always when somebody is quick. */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && canShrink() && !isFinishing) enterPictureInPictureMode(shape())
+        if (canShrink() && !isFinishing && !isInPictureInPictureMode) runCatching { enterPictureInPictureMode(shape()) }
     }
     override fun onPictureInPictureModeChanged(small: Boolean, now: Configuration) {
         super.onPictureInPictureModeChanged(small, now)
