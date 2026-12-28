@@ -28,7 +28,7 @@ const say = text => { $('#homeError').textContent = text; };
 const nameless = () => !S.myName && !S.profile && mayJoin();
 const takeName = () => { const v = $('#nameInput').value.trim(); if (v && v !== S.myName && !$('#nameFirst').hidden) setMe({ name: v }); };
 // Once typed, the field stays until they go somewhere: a page that moves makes the finger miss the button.
-const drawName = () => { $('#nameFirst').hidden = !nameless() && !(currentView() === 'home' && !S.room && !$('#nameFirst').hidden && $('#nameInput').value.trim() === S.myName); };
+const drawName = () => { $('#nameFirst').hidden = !nameless() && !(currentView() === 'home' && !S.room && !$('#nameFirst').hidden && S.myName && $('#nameInput').value.trim() === S.myName); };
 $('#nameInput').addEventListener('change', takeName);
 $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') { takeName(); $('#startBtn').focus(); } });
 const POCKET = 'jam:pocket', pocket = () => store.get(POCKET) === '1';

@@ -75,7 +75,7 @@ const say = async (p, words) => { await p.run(J(t => { document.querySelector('#
 await section('Making an account', async () => {
   const p = await open('new', { url: BASE });
   await p.until(J(() => document.body.dataset.account === 'out'), 'the page to know');
-  check(await shown(p, '#signUpBtn') && await shown(p, '#signInBtn') && !(await shown(p, '#startBtn')), 'a visitor is offered an account first');
+  check(await shown(p, '#signUpBtn') && await shown(p, '#signInBtn') && !(await shown(p, '#startBtn')) && !(await shown(p, '#nameFirst')), 'a visitor is offered an account first, and nothing else');
   await shot(p, '01-home-visitor');
   await p.tap('#signUpBtn');
   await shot(p, '02-sign-up');
@@ -464,6 +464,8 @@ await section('While sign-in is out of reach', async () => {
   const p = await member('Asha');
   await p.tap('#startBtn');
   await p.until(J(() => window.__jam.S.roomCode), 'a room');
+  await say(p, 'all well so far');
+  await until(async () => (await s.api(p.token, 'history.rooms')).rooms?.length > 0, { what: 'the room to be saved' }); // something to find again later
   s.state.down = true;
   await say(p, 'still talking');
   check(true, 'a room goes on as before');

@@ -448,19 +448,21 @@ await part('The site inside the app', async () => {
   await finger('#startBtn');
   await page.until(J(() => window.__jam.S.roomCode), 'a room', 20000);
   await wait(2000); await shot('a-new-room');
-  console.log(`  --   graphics: ${await page.run(J(() => { const h = window.__jam.hall(); return `${h.chip}; ${h.lit ? `drawing, ${h.sharp} pixels a point` : 'the plain picture'}; ${localStorage.getItem('jam:gl') || 'nothing noted'}`; }))}`);
-  // A virtual phone may show a new page some seconds after the page itself is ready.
+  // Her own bar of light, in the colour that the page says it has. (A virtual phone may show a new page some seconds after the
+  // page itself is ready, and one with another graphics chip once turned all colours blue.)
+  const bar_ = await page.run(J(() => { const b = document.querySelector('#row .seat.me .glass').getBoundingClientRect(), c = getComputedStyle(document.querySelector('#row .seat.me')).getPropertyValue('--fc'), x = document.createElement('canvas').getContext('2d');
+    x.fillStyle = c; x.fillRect(0, 0, 1, 1); return { x: (b.x + b.width * 0.12) / innerWidth, y: (b.bottom - b.height * 0.3) / innerHeight, colour: [...x.getImageData(0, 0, 1, 1).data].slice(0, 3) }; }));
+  web = (await look()).find(n => n.kind === 'android.webkit.WebView').box; // where on the screen the page is
+  const wide = (await shell('wm size')).match(/(\d+)x(\d+)/), order = c => [0, 1, 2].sort((a, b) => c[b] - c[a]).join('');
   let seen = [];
-  const amber = async () => { seen = await colourAt(0.03, 0.5); return seen[0] > seen[1] && seen[1] > seen[2] && seen[2] < 90; };
-  await until(amber, { what: 'the light', timeout: 20000 }).catch(() => {});
-  const [red, green, blue] = seen;
-  check(red > green && green > blue && blue < 90, 'a new room stands in the amber light it should have', `${red}, ${green}, ${blue}`); // (blue came out at 255 once)
+  const lit = async () => { seen = await colourAt((web[0] + (web[2] - web[0]) * bar_.x) / wide[1], (web[1] + (web[3] - web[1]) * bar_.y) / wide[2]); return Math.max(...seen) > 140 && order(seen) === order(bar_.colour); };
+  check(await until(lit, { what: 'the light', timeout: 20000 }).catch(() => false), 'she stands in her new room as a bar of light, in her colour', `${seen.join(', ')} on the screen, ${bar_.colour.join(', ')} in the page`);
   await page.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake4' }, { src: 'audius', ref: 'fake9' }], mode: 'now' })));
   await page.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'music on the phone', 20000);
   const kabir = await inRoom('Kabir', await page.run(J(() => window.__jam.S.roomCode)));
   await shot('a-room-in-the-app');
   await finger('#roomMenuBtn');
-  await finger('.menu button', 'Share your screen');
+  await finger('#shareBtn');
   await sees(/^Share your screen with “Priya’s room”\?$/, 'the app’s question, opened by the page');
   await shot('asked-from-the-page');
   await tap(/^Share my screen$/);
@@ -477,11 +479,11 @@ await part('The site inside the app', async () => {
     check(await until(async () => near(await tones(kabir), 880), { what: 'the other app’s sound', timeout: 12000 }).catch(() => false), 'but the sound of the other app is');
   }
   await icon();
-  await page.until(J(() => document.querySelector('#shareBtn')?.textContent === 'Stop sharing'), 'her page knowing');
+  await page.until(J(() => document.querySelector('#shareTitle')?.textContent === 'Stop sharing your screen'), 'her page knowing');
   await wait(1200); await shot('sharing-seen-from-the-page');
   check(await page.run(J(() => !document.querySelector('.screen'))), 'her own page says that she’s sharing, and doesn’t show it to her');
-  await finger('#roomMenuBtn');
-  await finger('.menu button', 'Stop sharing your screen');
+  if (!await page.run(J(() => document.body.classList.contains('sheet')))) await finger('#roomMenuBtn');
+  await finger('#shareBtn');
   await kabir.until(J(() => !document.querySelector('.screen')), 'the end', 15000);
   await until(async () => !await sharingNow(), { what: 'the app stopping', timeout: 10000 });
   check(true, 'and “Stop sharing your screen” in the menu ends it');
@@ -520,7 +522,7 @@ await part('The site inside the app', async () => {
   for (const pause of [0, 300, 2500]) { // from there into another app: at once, or after a look at the Home screen
     const how = pause > 1000 ? 'after a moment' : `after ${pause} ms`, first = !pause;
     await finger('#roomMenuBtn'); if (first) { await wait(900); await shot('the-menu-with-a-video'); }
-    await finger('.menu button', 'Keep this video if I switch apps');
+    await finger('#moreRows button', 'Keep this video if I switch appsIn a small window');
     const small = await openWindow();
     const apart = async () => { const [a, b] = await Promise.all([small.run(J(() => window.__yt.getCurrentTime())), zoya.run(J(() => window.__yt.getCurrentTime()))]), long = 25.4; return ((a - b + 1.5 * long) % long + long) % long - long / 2; }; // (the room begins it again and again)
     if (first) {
