@@ -44,12 +44,12 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | --- | --- | --- |
 | Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked | Live |
 | Music | Independent songs from Audius, live radio, links, your own files, and YouTube videos with the screen on | Live |
-| The look | The song's cover fills the room and lights it. Everybody is a bar of light that dances to the beat; together they make the M of the sign. Flames and confetti for everyone at once | Built, not online yet (8.0.0) |
-| Easy from the first tap | Your name, one button, and you're in a room. Every key has its word, everything rare is under *More*, and each song says whether it plays in the background | Built, not online yet (8.0.0) |
+| The look | The song's cover fills the room and lights it. Everybody is a bar of light that dances to the beat; together they make the M of the sign. Flames and confetti for everyone at once | Live |
+| Easy from the first tap | Your name, one button, and you're in a room. Every key has its word, everything rare is under *More*, and each song says whether it plays in the background | Live |
 | Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | Live |
 | Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |
 | Music while YouTube can't play | Other songs on this phone until you're back from another app | Live |
-| A video over other apps | In the Android app, the room's menu takes its YouTube video along in a small window | Built, not online yet (8.0.0) |
+| A video over other apps | In the Android app, the room's menu takes its YouTube video along in a small window | Live |
 | Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | Live |
 | The way to Spotify's app | A playlist or song opens in Spotify's own app, for yourself and outside the room. In a room, playing here comes first | Live |
 | YouTube only when asked | Playlists don't go to YouTube by themselves; a pasted link plays at once | Live |
