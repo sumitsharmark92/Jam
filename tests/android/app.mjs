@@ -48,8 +48,16 @@ async function inLog(name, file) {
 const api = Number(await shell('getprop ro.build.version.sdk')), model = `Android ${(await shell('getprop ro.build.version.release')).trim()}`;
 console.log(`${model} (API ${api})`);
 const wifi = await until(async () => /ni\{[^}]{0,20}WIFI[^}]{0,90}\bCONNECTED\b/.test(await shell('dumpsys connectivity')), { what: 'Wi-Fi', timeout: 45000 }).then(() => true, () => false); // it comes a little later than the rest
-// Connected isn't yet in use: for some seconds more, everything still goes over mobile data.
-if (wifi) await until(async () => { const d = await shell('dumpsys connectivity'), id = /Active default network: (\d+)/.exec(d)?.[1]; return !id || new RegExp(`network\\{${id}\\}[^\\n]{0,300}?ni\\{[^}]{0,20}WIFI`).test(d); }, { what: 'the phone using its Wi-Fi', timeout: 30000 }).catch(e => console.log(`  --   ${e.message}`));
+/** Waits until everything goes over the Wi-Fi, three looks in a row. Connected isn't yet in use: a phone that has just started uses nothing at all or mobile data for some seconds more, and may fall back to it. */
+const useWifi = () => until(async () => {
+  for (let i = 0; i < 3; i++) {
+    if (i) await wait(700);
+    const d = await shell('dumpsys connectivity'), id = /Active default network: (\w+)/.exec(d)?.[1]; // (a number, or "none")
+    if (id && !new RegExp(`network\\{${id}\\}[^\\n]{0,300}?ni\\{[^}]{0,20}WIFI`).test(d)) return false;
+  }
+  return true;
+}, { what: 'the phone using its Wi-Fi', timeout: 45000 }).catch(e => console.log(`  --   ${e.message}`));
+if (wifi) await useWifi();
 const switches = wifi && api > 27; // (before that, a test isn't allowed to switch it off)
 const music = await startFakeMusic(4403), server = await startServer(4400, { JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '3000' });
 // The same server behind an encrypted door, as online, because invite links have to be https. Chrome is told to accept its certificate.
@@ -165,6 +173,7 @@ await part('Sharing the whole screen', async () => {
   const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);
   await asha.run(J(() => window.__jam.socket.emitWithAck('room:settings', { name: 'Film night' })));
   const ticket = await asha.run(J(async () => { const r = await window.__jam.socket.emitWithAck('screen:ticket'); sessionStorage.setItem('jam:screen', r.id); return r.ticket; })); // (what Share does; her own page needn't watch)
+  if (wifi) await useWifi();
   await openTicket(ticket);
   await sees(/^Share your screen with “Film night”\?$/, 'which room will see it');
   await sees(/^You’re there as Asha, with 1 other person\.$/, 'whose ticket it is, and how many people are there');

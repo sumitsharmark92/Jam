@@ -18,12 +18,14 @@ The owner wrote down how the homepage has to look, feel and move. Somebody new n
 | Name, code and *Join* | they're in that room, and nobody asks again. While the code is typed it says which room it is and what plays there, and the page takes the colour of that song |
 | A code that no room has, or half a code | it says so, and goes nowhere |
 | A slow line | *Start* says that the room is opening, and shows no other start page on the way |
-| Somebody who has been here before, the installed app, the Android app, an invite link, a song from another app | the app at once |
+| Somebody who has been here before, the installed app, the Android app, an invite link, a song from another app | the app at once. Rehearsed with 8.0.1 stored in the browser on the day this version replaces it: the app every time, under the same name, also before the new version is stored, and without internet |
 | Only a keyboard, no mouse | the Tab key gets to everything, the speaker in the corner too; Page Down goes from scene to scene |
 | No movement wanted (a setting of the phone) | the strongest moment of the beat, standing still |
 | Sizes from 320 to 2560 pixels wide, upright and lying | everything is inside the window, nothing lies over anything else, every key is large enough for a finger (44 points), all text is readable, and the accessibility checker finds nothing. Measured at eleven sizes, looked at in fourteen |
 
 **It's light:** 180 kB in 15 files, pictures and type included. With the processor slowed down six times the headline stands there after 0.3 seconds, and every scene needs less than 16 thousandths of a second for a picture, so it runs at full speed. Before that was measured, two of the five scenes only managed half of it: every scene drew, also those nobody could see.
+
+**Found on the way and mended:** a friend's question that comes while the phone is locked, or while another app is open, slides in when you're back. It could be answered while it still moved, so a tap meant for something else could say yes, and a real yes could miss its key. Now it counts once it stands still in front of you.
 
 **Not tested:** real phones, how the twelve seconds of music sound to an ear, and the look on a poor screen in the sun.
 
@@ -389,7 +391,7 @@ Earlier visits, with version 4, also found mistakes that no test at home had sho
 | Test | Checks | Covers |
 |---|---|---|
 | Server | 270 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event, floods, a crash. Also two server copies sharing Redis: twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told. And the watch over the real site: the owner hears once when something is wrong, in words, and once when all is well again |
-| Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
+| Locked phone | 36 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a friend's question from meanwhile, a party starting, a radio show |
 | Whole app | 388 | several people in separate browsers: the homepage and the way from there into a room, sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
 | Whole app, server 0.24 s away | 388 | the same, as if the server were on another continent. Lining up phones in loud mode needed a second try: the test's pretend microphone had lost 10 ms of sound |
 | Screens | 1989 | nine sizes from 320 to 1440 pixels wide, the homepage at two more, long titles, touch targets, readable text, accessibility (axe) |

@@ -127,7 +127,7 @@ async function browserWithADoor(port, bypass = '') {
   });
   door.on('connection', keep);
   await new Promise(r => door.listen(port, '127.0.0.1', r));
-  const chrome = await startChrome({ port: port + 1, internet: true, args: [`--proxy-server=http://127.0.0.1:${port}`, ...(bypass ? [`--proxy-bypass-list=${bypass}`] : [])] });
+  const chrome = await startChrome({ port: port + 1, internet: true, args: ['--disable-backgrounding-occluded-windows', `--proxy-server=http://127.0.0.1:${port}`, ...(bypass ? [`--proxy-bypass-list=${bypass}`] : [])] });
   return { chrome, shut: () => { door.close(); for (const s of open) s.destroy(); }, stop: () => chrome.stop() };
 }
 

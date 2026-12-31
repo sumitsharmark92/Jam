@@ -32,7 +32,8 @@ const startedAt = () => performance.timeOrigin + performance.now() - window.__ja
 const send = (p, event, payload) => p.run((e, x) => new Promise(r => window.__jam.socket.timeout(15000).emit(e, x, (err, a) => r(err ? { ok: false, error: 'no answer' } : a))), event, payload);
 
 const people = await throwawayPeople(SITE), signedIn = async (name, face) => (people ? people.before(name || 'Guest', face) : '');
-const chrome = await startChrome({ internet: true }), pages = [], open = chrome.person;
+// Each window is somebody's own phone or computer, so one never covers another. (A phone is locked here by another tab in front.)
+const chrome = await startChrome({ internet: true, args: ['--disable-backgrounding-occluded-windows'] }), pages = [], open = chrome.person;
 // "from" is when their page was opened: making an account for them first doesn't count
 chrome.person = async (url, { stranger = !url.startsWith(SITE), before = '', ...o } = {}) => { const who = stranger ? '' : await signedIn(o.name, o.face), from = Date.now(), p = await open(url, { ...o, before: `${before};${who}` }); p.from = from; pages.push(p); return p; };
 /** What each open page looks like and knows, when something went wrong. */

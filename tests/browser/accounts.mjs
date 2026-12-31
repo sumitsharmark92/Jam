@@ -428,9 +428,9 @@ await section('Deleting an account', async () => {
 await section('The check of the real site, tried on this one', async () => {
   for (const [ONLY, what] of [['accounts', 'its throwaway people come, listen, write and delete their accounts'], ['friends', 'and do things together: friends, a guest, a radio show, earbuds, the dance floor']]) {
     const run = spawn(process.execPath, ['tests/browser/live.mjs', BASE], { env: { ...process.env, ONLY } }), lines = [];
-    for (const out of [run.stdout, run.stderr]) out.on('data', d => lines.push(...`${d}`.split('\n').filter(l => /^FAIL|Error/.test(l))));
+    for (const out of [run.stdout, run.stderr]) out.on('data', d => lines.push(...`${d}`.split('\n').filter(l => /^FAIL|Error|^ +page \d/.test(l)))); // (and what every page showed at that moment)
     const [exit] = await once(run, 'exit');
-    check(exit === 0, what, lines.join(' | ').slice(0, 400));
+    check(exit === 0, what, exit === 0 ? '' : lines.join(' | ').slice(0, 2000));
   }
 });
 

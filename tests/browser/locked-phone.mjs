@@ -179,14 +179,25 @@ try {
     back.close();
   }
 
-  // ---------- unlock ----------
+  // ---------- somebody asks something meanwhile, then unlock ----------
+  const friend = person(`http://localhost:${PORT}`, 'Kabir', 'host-2'), yes = new Promise(r => friend.socket.once('friend:accepted', r));
+  await friend.join(state.code);
+  await friend.ask('friend:offer', { id: friend.room.users.find(u => u.name === 'Priya').id, key: 'ab'.repeat(16) });
+  await phone.until(() => !!document.querySelector('.knock'), 'the question');
+  await wait(2000);
+  // From the moment it's unlocked: when the key on the question is there for a finger, and how far it moved until then.
+  await phone.run(() => { window.__first = new Promise(done => document.addEventListener('visibilitychange', () => { const b = document.querySelector('.knock .primary'), from = performance.now(), y = []; const each = () => { y.push(b.getBoundingClientRect().y); if (getComputedStyle(b).pointerEvents === 'none') return requestAnimationFrame(each); done({ after: Math.round(performance.now() - from), moved: Math.round(y[0] - y.at(-1)), still: Math.abs(y.at(-1) - (y.at(-2) ?? 0)) < 1 }); }; each(); }, { once: true })); });
   await phone.show();
   await phone.until(() => !document.hidden, 'the phone being unlocked');
   await wait(1500);
   s = await phone.run(look);
   check(s.playing && Math.abs(s.drift) < 150, 'unlocking: still playing, in step', `drift ${s.drift} ms`);
+  const came = await phone.run(() => window.__first);
+  check(came.still && came.moved > 10 && came.after > 250, 'a friend’s question from meanwhile slides in now, and can’t be answered by accident before it stands still', `${came.after} ms`);
+  await phone.tap('.knock .primary');
+  check((await Promise.race([yes, wait(5000)]))?.name === 'Priya', 'then one tap on Yes counts');
   check(!phone.errors.length, 'no errors on the page', phone.errors.join(' | ').slice(0, 300));
-  host.close();
+  host.close(); friend.close();
 
   // ---------- a planned party, with the phone locked ----------
   const planner = person(`http://localhost:${PORT}`, 'Zoya', 'host-3');

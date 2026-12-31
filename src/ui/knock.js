@@ -14,7 +14,9 @@ export function knock({ who, text, yes = 'Yes', no = 'Not now', ms = 30000, onYe
     const card = el('div', 'knock fresh', face(who, 40), el('p', 'grow', el('b', null, who.name), ` ${text}`),
       el('span', 'row', btn('btn small quiet', no, () => end('no')), btn('btn small primary', yes, () => { onYes(); end('yes'); })));
     const timer = setTimeout(() => end('late'), ms);
-    setTimeout(() => card.classList.remove('fresh'), 450); // it came up under a finger that was after something else: that tap isn't a yes
+    // It came up under a finger that was after something else: that tap isn't a yes. Counted from the first picture that shows it, because
+    // behind another app or on a locked phone nothing is drawn: it slides in when you're back.
+    requestAnimationFrame(() => setTimeout(() => card.classList.remove('fresh'), 450));
     (([...document.querySelectorAll('dialog[open]')].pop()) || box).append(card);
   }));
   last = turn.catch(() => {});
