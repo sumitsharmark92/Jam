@@ -11,7 +11,7 @@ const clamp = (n, most) => Math.max(-most, Math.min(most, n));
 
 /** `box` holds the video and the row with its keys. `back` puts it into its place in the room again. */
 export function bigView({ box, video, row, open: key, back }) {
-  let on = false, chosen = null, settling = false, turned = false, zoom = 1, x = 0, y = 0, resting = 0, awake = null, locking = 0;
+  let on = false, chosen = null, settling = false, turned = false, zoom = 1, x = 0, y = 0, resting = 0, awake = null, locking = 0, held = null; // held: how the phone was held before it was turned
   const turn = btn('btn small', 'Turn', () => { chosen = !lying(); lock(); }, { icon: 'turn', small: true }), shut = btn('btn small', 'Close', () => close(), { icon: 'x', small: true });
   const tip = el('p', 'big-tip', 'Two fingers make it larger');
   turn.hidden = shut.hidden = tip.hidden = true;
@@ -39,12 +39,14 @@ export function bigView({ box, video, row, open: key, back }) {
     zoom = next;
     move();
   }
+  const turnedTo = async want => { for (let i = 0; i < 12 && landscape() !== want(); i++) await new Promise(r => setTimeout(r, 50)); };
   async function lock() {
     const mine = ++locking;
     if (isPhone && document.fullscreenElement && landscape() !== lying()) {
       settling = true;
+      held ??= landscape() ? 'landscape' : 'portrait';
       const did = await screen.orientation?.lock?.(lying() ? 'landscape' : 'portrait').then(() => true, () => false);
-      if (did) for (let i = 0; i < 12 && on && landscape() !== lying(); i++) await new Promise(r => setTimeout(r, 50));
+      if (did) await turnedTo(lying);
       if (mine !== locking) return;
       settling = false;
     }
@@ -59,7 +61,7 @@ export function bigView({ box, video, row, open: key, back }) {
 
   async function open() {
     if (on) return;
-    on = true; chosen = null; zoom = 1; x = y = 0;
+    on = true; locking++; chosen = null; zoom = 1; x = y = 0;
     document.body.append(box);
     box.classList.add('big');
     box.setAttribute('role', 'dialog');
@@ -78,6 +80,15 @@ export function bigView({ box, video, row, open: key, back }) {
     await lock();
     if (on && isPhone && !store.get('jam:zoomtip')) { store.set('jam:zoomtip', '1'); tip.hidden = false; keys(); setTimeout(() => { tip.hidden = true; }, 9000); } // (longer the first time: Android lays a card over it then)
   }
+  /** Turns the phone back to how it was held, and only then lets go: Android would leave it lying until it's moved. */
+  async function letGo() {
+    const mine = locking, way = held;
+    held = null;
+    if (way && await screen.orientation.lock(way).then(() => true, () => false)) await turnedTo(() => way === 'landscape');
+    if (mine !== locking) return; // opened again in the meantime
+    try { screen.orientation?.unlock?.(); } catch { /* it wasn't locked */ }
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
   function close({ step = true } = {}) {
     if (!on) return;
     on = false; locking++;
@@ -88,8 +99,7 @@ export function bigView({ box, video, row, open: key, back }) {
     video.style.transform = '';
     $('.app').inert = false;
     key.hidden = false; shut.hidden = turn.hidden = tip.hidden = true;
-    try { screen.orientation?.unlock?.(); } catch { /* it wasn't locked */ }
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    letGo();
     if (step && history.state?.big) history.back();
     back();
   }
