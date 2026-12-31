@@ -1,5 +1,6 @@
 // The big view of a shared screen. On a phone a wide picture is turned on its side, so it fills the glass: held upright it would be
-// no larger than in the room. Android turns the page itself, where it doesn't (an iPhone) the picture is turned here.
+// no larger than in the room. Only the picture is turned, never the phone: an iPhone
+// can't be, and Android leaves it lying when the page lets go of it again.
 // Two fingers or a double tap make it larger still, one finger moves it. The page's own box is used, never the browser's player.
 import { $, btn, el, setText } from '../../ui/dom.js';
 import { isPhone } from '../../utils/links.js';
@@ -11,8 +12,8 @@ const clamp = (n, most) => Math.max(-most, Math.min(most, n));
 
 /** `box` holds the video and the row with its keys. `back` puts it into its place in the room again. */
 export function bigView({ box, video, row, open: key, back }) {
-  let on = false, chosen = null, settling = false, turned = false, zoom = 1, x = 0, y = 0, resting = 0, awake = null, locking = 0, held = null; // held: how the phone was held before it was turned
-  const turn = btn('btn small', 'Turn', () => { chosen = !lying(); lock(); }, { icon: 'turn', small: true }), shut = btn('btn small', 'Close', () => close(), { icon: 'x', small: true });
+  let on = false, chosen = null, turned = false, zoom = 1, x = 0, y = 0, resting = 0, awake = null;
+  const turn = btn('btn small', 'Turn', () => { chosen = !lying(); zoom = 1; fit(); }, { icon: 'turn', small: true }), shut = btn('btn small', 'Close', () => close(), { icon: 'x', small: true });
   const tip = el('p', 'big-tip', 'Two fingers make it larger');
   turn.hidden = shut.hidden = tip.hidden = true;
   row.append(turn, shut);
@@ -22,7 +23,7 @@ export function bigView({ box, video, row, open: key, back }) {
   const lying = () => { const shape = video.videoWidth / video.videoHeight; return chosen ?? (shape > 1.2 ? true : shape < 0.83 ? false : null) ?? landscape(); };
   function fit() {
     if (!on) return;
-    turned = isPhone && !settling && landscape() !== lying();
+    turned = isPhone && landscape() !== lying();
     box.classList.toggle('turned', turned);
     move();
   }
@@ -39,19 +40,6 @@ export function bigView({ box, video, row, open: key, back }) {
     zoom = next;
     move();
   }
-  const turnedTo = async want => { for (let i = 0; i < 12 && landscape() !== want(); i++) await new Promise(r => setTimeout(r, 50)); };
-  async function lock() {
-    const mine = ++locking;
-    if (isPhone && document.fullscreenElement && landscape() !== lying()) {
-      settling = true;
-      held ??= landscape() ? 'landscape' : 'portrait';
-      const did = await screen.orientation?.lock?.(lying() ? 'landscape' : 'portrait').then(() => true, () => false);
-      if (did) await turnedTo(lying);
-      if (mine !== locking) return;
-      settling = false;
-    }
-    fit();
-  }
   /** The keys go after a moment, and come back with a tap. */
   function keys(show = true) {
     clearTimeout(resting);
@@ -61,7 +49,7 @@ export function bigView({ box, video, row, open: key, back }) {
 
   async function open() {
     if (on) return;
-    on = true; locking++; chosen = null; zoom = 1; x = y = 0;
+    on = true; chosen = null; zoom = 1; x = y = 0;
     document.body.append(box);
     box.classList.add('big');
     box.setAttribute('role', 'dialog');
@@ -71,27 +59,14 @@ export function bigView({ box, video, row, open: key, back }) {
     history.pushState({ ...history.state, big: true }, ''); // the phone's back button closes it
     keys();
     shut.focus({ preventScroll: true });
-    settling = isPhone;
     fit();
     navigator.wakeLock?.request('screen').then(l => { if (on) awake = l; else l.release(); }).catch(() => {});
     await root.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); // (an iPhone has none for a page: it fills the page then)
-    if (!on) return;
-    settling = false;
-    await lock();
     if (on && isPhone && !store.get('jam:zoomtip')) { store.set('jam:zoomtip', '1'); tip.hidden = false; keys(); setTimeout(() => { tip.hidden = true; }, 9000); } // (longer the first time: Android lays a card over it then)
-  }
-  /** Turns the phone back to how it was held, and only then lets go: Android would leave it lying until it's moved. */
-  async function letGo() {
-    const mine = locking, way = held;
-    held = null;
-    if (way && await screen.orientation.lock(way).then(() => true, () => false)) await turnedTo(() => way === 'landscape');
-    if (mine !== locking) return; // opened again in the meantime
-    try { screen.orientation?.unlock?.(); } catch { /* it wasn't locked */ }
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
   function close({ step = true } = {}) {
     if (!on) return;
-    on = false; locking++;
+    on = false;
     clearTimeout(resting);
     awake?.release().catch(() => {}); awake = null;
     box.classList.remove('big', 'turned', 'resting');
@@ -99,7 +74,7 @@ export function bigView({ box, video, row, open: key, back }) {
     video.style.transform = '';
     $('.app').inert = false;
     key.hidden = false; shut.hidden = turn.hidden = tip.hidden = true;
-    letGo();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (step && history.state?.big) history.back();
     back();
   }
@@ -154,7 +129,7 @@ export function bigView({ box, video, row, open: key, back }) {
     get on() { return on; },
     open, close,
     /** The shared phone was turned: the picture has another shape now. */
-    shape() { if (on) { chosen = null; zoom = 1; lock(); } },
+    shape() { if (on) { chosen = null; zoom = 1; fit(); } },
     gone(step) { close({ step }); stop.abort(); },
   };
 }

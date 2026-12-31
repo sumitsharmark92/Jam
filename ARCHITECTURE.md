@@ -138,7 +138,7 @@ When the screen locks, a phone goes back to the ordinary player, which may run i
 
 Android treats an open microphone as a phone call. Bluetooth earbuds have one link for music and one for calls, and while the call link is open the music link is parked. A song that was already playing stays on the parked link, so you'd hear your friends but no music.
 
-**The big view of a shared screen** is `src/features/share/big.js`. The box moves out of the room to the end of the page and fills it; full screen and Android's `orientation.lock` come on top where they exist, and where they don't the picture is turned with CSS. The back button closes it.
+**The big view of a shared screen** is `src/features/share/big.js`. The box moves out of the room to the end of the page and fills it; full screen comes on top where it exists. On a phone the picture is turned with CSS, not the phone with `orientation.lock`: after letting go, Android 14 and 16 left the room lying on its side. The back button closes it.
 
 `src/utils/microphone.js` avoids the call. With Bluetooth earbuds it opens the phone's own microphone with echo cancelling off, and the music keeps its full sound. When earbuds come or go during a talk, it opens the microphone the other way. A phone decides where a sound goes when that sound starts, so afterwards voices, shared screens and music start again (`afterMicrophone()` in `src/engine/index.js`). Some browsers hide the names of microphones. If OneMeet can't tell whether there are earbuds, it starts the sounds again to be safe. The same happens when someone presses pause and play, or **Start the sound again**.
 
