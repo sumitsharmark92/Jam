@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { until, wait } from '../helpers.mjs';
-import { adb, look, picture, shell } from './phone.mjs';
+import { adb, crashes, look, picture, shell } from './phone.mjs';
 
 const [apk, out = '/tmp/phone'] = process.argv.slice(2), APP = 'me.sumitlabs.humtaal';
 mkdirSync(out, { recursive: true });
@@ -56,7 +56,7 @@ console.log(`  media: ${await mean()}; sound: ${(await shell('dumpsys audio')).s
 await shell('input keyevent HOME'); await wait(6000); await shot('youtube-small');
 await wait(8000); await shot('youtube-small-later');
 console.log(`  small: sound: ${(await shell('dumpsys audio')).split('\n').filter(l => /AudioPlaybackConfiguration.*state:started/.test(l)).length} playing`);
-const broke = (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------'));
-if (broke.length) { failed++; console.log(`  FAIL something crashed: ${broke.slice(0, 12).join(' | ').slice(0, 900)}`); } else console.log('  ok   nothing crashed');
+const broke = await crashes();
+if (broke.length) { failed++; console.log(`  FAIL something crashed: ${broke.join('\n').split('\n').slice(0, 12).join(' | ').slice(0, 900)}`); } else console.log('  ok   nothing crashed');
 console.log((await adb('logcat', '-d')).split('\n').filter(l => /TWA|TrustedWeb|OriginVerif|AssetLink|digital.?asset|verif.*sumit/i.test(l)).slice(0, 25).join('\n').slice(0, 4000));
 process.exit(failed ? 1 : 0);

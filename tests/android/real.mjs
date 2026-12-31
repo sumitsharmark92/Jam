@@ -3,7 +3,7 @@
 //   node tests/android/real.mjs path/to/the.apk [folder for pictures]
 import { mkdirSync, readFileSync } from 'node:fs';
 import { until } from '../helpers.mjs';
-import { adb, look, picture, sees, shell, tap } from './phone.mjs';
+import { adb, crashes, look, picture, sees, shell, tap } from './phone.mjs';
 
 const [apk, out = '/tmp/phone'] = process.argv.slice(2), APP = 'me.sumitlabs.humtaal', gradle = readFileSync(new URL('../../android/app/build.gradle.kts', import.meta.url), 'utf8');
 const LIVE = /buildConfigField\("String", "LIVE", "\\"(https:[^\\]+)\\""\)/.exec(gradle)[1];
@@ -30,7 +30,7 @@ try {
   check(true, knows ? 'the app reaches the real live server, which refuses a made-up ticket' : 'the live server online is an older one, and the app says it can’t reach it', version);
   await tap(/^Back to the room$|^Not now$/);
 } catch (e) { failed++; console.log(`  FAIL ${e.message}`); await picture(`${out}/real-FAIL.png`).catch(() => {}); }
-const bad = (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split('\n').filter(l => l.trim() && !l.startsWith('---------'));
-check(!bad.length, 'nothing crashed', bad.slice(0, 12).join(' | ').slice(0, 900));
+const bad = await crashes();
+check(!bad.length, 'nothing crashed', bad.join('\n').split('\n').slice(0, 12).join(' | ').slice(0, 900));
 console.log(failed ? `\n${failed} failed` : '\nThe app as people get it works with the real site');
 process.exit(failed ? 1 : 0);

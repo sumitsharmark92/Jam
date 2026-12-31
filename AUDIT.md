@@ -390,7 +390,7 @@ Earlier visits, with version 4, also found mistakes that no test at home had sho
 | Server | 270 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event, floods, a crash. Also two server copies sharing Redis: twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told. And the watch over the real site: the owner hears once when something is wrong, in words, and once when all is well again |
 | Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
 | Whole app | 387 | several people in separate browsers: the homepage and the way from there into a room, sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
-| Whole app, server 0.24 s away | 345 | the same, as if the server were on another continent |
+| Whole app, server 0.24 s away | 387 | the same, as if the server were on another continent. Lining up phones in loud mode needed a second try: the test's pretend microphone had lost 10 ms of sound |
 | Screens | 1989 | nine sizes from 320 to 1440 pixels wide, the homepage at two more, long titles, touch targets, readable text, accessibility (axe) |
 
 GitHub repeats them on every push, except the one with the far server.

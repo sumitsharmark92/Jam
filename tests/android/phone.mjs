@@ -27,6 +27,9 @@ export async function sees(words, what = String(words), timeout = 20000) {
 export const tapAt = (x, y) => shell(`input tap ${Math.round(x)} ${Math.round(y)}`);
 export async function tap(words, what, timeout) { const n = await sees(words, what, timeout); await tapAt(n.x, n.y); return n; }
 export const picture = async file => { const { writeFileSync } = await import('node:fs'); writeFileSync(file, await adb('exec-out', 'screencap', '-p')); };
+/** What the phone wrote down about crashes, one text for each. `uiautomator`, which reads the screen for look(), crashes now and then too: that's no crash of anybody's app. */
+export const crashes = async () => (await adb('logcat', '-b', 'crash', '-d', '-v', 'raw').catch(() => '')).split(/(?=^FATAL EXCEPTION|^\*\*\* \*\*\*)/m)
+  .map(c => c.split('\n').filter(l => l.trim() && !l.startsWith('---------')).join('\n')).filter(c => c && !/^FATAL EXCEPTION: UiAutomation\b/.test(c));
 /** Opens the notices and folds out the one with these words, so its buttons are there. */
 export async function notice(words, button) {
   await shell('cmd statusbar expand-notifications');
