@@ -536,8 +536,10 @@ await part('The site inside the app', async () => {
   await page.until(J(() => document.querySelector('.screen.big')), 'the big view', 15000); await wait(3000); await shot('watching-it-large');
   const now_ = await page.run(long), how = await page.run(J(() => `${innerWidth} x ${innerHeight}${document.querySelector('.screen.turned') ? ', the picture turned' : ''}${document.fullscreenElement ? ', full screen' : ''}`));
   check(now_ > was * 1.6, 'a tap on a shared screen makes it as large as the phone', `${was} before, ${now_} now; ${how}`);
+  // Whenever something fills the screen for the first time, Android says so on a card, and takes the back button until "Got it".
+  const card = (await look()).find(n => /^got it$/i.test(n.text));
+  if (card) { await tapAt((card.box[0] + card.box[2]) / 2, (card.box[1] + card.box[3]) / 2); await wait(1500); await shot('large-without-the-card'); }
   await shell('input keyevent BACK');
-  for (let i = 0; i < 8; i++) { await wait(900); console.log(`  --   ${await page.run(J(() => { const v = document.querySelector('.screen video'), t = document.querySelector('.screen'); return [innerWidth, innerHeight, screen.orientation.type, document.fullscreenElement?.tagName, document.visibilityState, t?.className, t?.parentElement?.id || t?.parentElement?.tagName, v?.paused, v?.currentTime.toFixed(1), JSON.stringify(history.state)].join(' '); }))}`); if (i === 1) await shot('after-back'); if (i === 3) { const got = (await look()).find(n => n.text === 'Got it'); console.log(`  --   Android’s card: ${got ? 'still there' : 'gone'}`); if (got) await tapAt((got.box[0] + got.box[2]) / 2, (got.box[1] + got.box[3]) / 2); } if (i === 5) await shot('after-the-card'); }
   await page.until(J(() => !document.querySelector('.screen.big') && document.querySelector('.stage .screen') && innerWidth < innerHeight), 'the room upright again', 15000);
   check(await page.run(J(() => !!window.__jam.S.roomCode && document.body.dataset.view === 'room')), 'and the back button leads back into the room');
   await zoya.run(J(() => document.querySelector('#shareBtn').click())); await page.until(J(() => !document.querySelector('.screen')), 'the end of sharing', 15000);

@@ -54,7 +54,7 @@ export function bigView({ box, video, row, open: key, back }) {
   function keys(show = true) {
     clearTimeout(resting);
     box.classList.toggle('resting', !show);
-    if (show && on) resting = setTimeout(() => { if (!row.matches(':focus-within:has(:focus-visible)')) keys(false); }, 4000);
+    if (show && on) resting = setTimeout(() => { if (!row.matches(':focus-within:has(:focus-visible)')) keys(false); }, tip.hidden ? 4000 : 9000);
   }
 
   async function open() {
@@ -76,7 +76,7 @@ export function bigView({ box, video, row, open: key, back }) {
     if (!on) return;
     settling = false;
     await lock();
-    if (on && isPhone && !store.get('jam:zoomtip')) { store.set('jam:zoomtip', '1'); tip.hidden = false; setTimeout(() => { tip.hidden = true; }, 4000); }
+    if (on && isPhone && !store.get('jam:zoomtip')) { store.set('jam:zoomtip', '1'); tip.hidden = false; keys(); setTimeout(() => { tip.hidden = true; }, 9000); } // (longer the first time: Android lays a card over it then)
   }
   function close({ step = true } = {}) {
     if (!on) return;

@@ -8,6 +8,8 @@ Version 8.0.1, 31 December 2026. Only things that were really run are listed. Wh
 
 The owner reported that friends see a shared screen very small, and that the big view doesn't make it larger. Both were true. On a phone held upright a laptop's screen was 390 points wide in the room and 390 in the "full size", because full screen only added black above and below. Now it lies on its side and is 693 wide, more than three times the area, with two fingers it gets up to six times larger, and a tap on the picture is enough. In the room it's larger too, most of all beside a YouTube video (300 before, 390 now) and on a laptop (676 before, 769 now).
 
+`ws`, which carries the live connections, is a newer version: since the end of December 2026 it's publicly known how to slow down or stop a server with the older one.
+
 ## New in 8.0.0: everybody is a bar of light, and an easier app
 
 The owner asked for a better and easier look, worked out from research. In a room the song's cover fills the top, every friend is a bar of light in front of it, every key has its word, and one bar at the bottom holds *Songs, Chat, Add song, People* and *More*.
