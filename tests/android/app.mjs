@@ -532,6 +532,8 @@ await part('The site inside the app', async () => {
   await zoya.tap('dialog.confirm .primary');
   await page.until(J(() => document.querySelector('.screen video')?.videoWidth > 0), 'Zoya’s screen', 40000); await wait(1000); await shot('watching-a-screen');
   const long = J(() => { const v = document.querySelector('.screen video'); return Math.round(v.videoWidth * Math.min(v.offsetWidth / v.videoWidth, v.offsetHeight / v.videoHeight)); }), was = await page.run(long);
+  const turning = async when => console.log(`  --   ${when}: ${(await shell('settings get system accelerometer_rotation; settings get system user_rotation')).trim().split(/\s+/).join(' ')}`);
+  await turning('before the big view');
   await finger('.screen video');
   await page.until(J(() => document.querySelector('.screen.big')), 'the big view', 15000); await wait(3000); await shot('watching-it-large');
   const now_ = await page.run(long), how = await page.run(J(() => `${innerWidth} x ${innerHeight}${document.querySelector('.screen.turned') ? ', the picture turned' : ''}${document.fullscreenElement ? ', full screen' : ''}`));
@@ -539,7 +541,7 @@ await part('The site inside the app', async () => {
   // Whenever something fills the screen for the first time, Android says so on a card, and takes the back button until "Got it".
   const card = (await look()).find(n => /^got it$/i.test(n.text));
   if (card) { await tapAt((card.box[0] + card.box[2]) / 2, (card.box[1] + card.box[3]) / 2); await wait(1500); await shot('large-without-the-card'); }
-  console.log(`  --   turning: ${(await shell('settings get system accelerometer_rotation; settings get system user_rotation')).trim().split(/\s+/).join(' ')}`);
+  await turning('in the big view');
   await shell('input keyevent BACK');
   await page.until(J(() => !document.querySelector('.screen.big') && document.querySelector('.stage .screen') && innerWidth < innerHeight), 'the room upright again', 15000);
   check(await page.run(J(() => !!window.__jam.S.roomCode && document.body.dataset.view === 'room')), 'and the back button leads back into the room');
