@@ -19,6 +19,7 @@ The owner wrote down how the homepage has to look, feel and move. Somebody new n
 | A code that no room has, or half a code | it says so, and goes nowhere |
 | A slow line | *Start* says that the room is opening, and shows no other start page on the way |
 | Somebody who has been here before, the installed app, the Android app, an invite link, a song from another app | the app at once |
+| Only a keyboard, no mouse | the Tab key gets to everything, the speaker in the corner too; Page Down goes from scene to scene |
 | No movement wanted (a setting of the phone) | the strongest moment of the beat, standing still |
 | Sizes from 320 to 2560 pixels wide, upright and lying | everything is inside the window, nothing lies over anything else, every key is large enough for a finger (44 points), all text is readable, and the accessibility checker finds nothing. Measured at eleven sizes, looked at in fourteen |
 
@@ -389,8 +390,8 @@ Earlier visits, with version 4, also found mistakes that no test at home had sho
 |---|---|---|
 | Server | 270 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event, floods, a crash. Also two server copies sharing Redis: twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told. And the watch over the real site: the owner hears once when something is wrong, in words, and once when all is well again |
 | Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
-| Whole app | 387 | several people in separate browsers: the homepage and the way from there into a room, sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
-| Whole app, server 0.24 s away | 387 | the same, as if the server were on another continent. Lining up phones in loud mode needed a second try: the test's pretend microphone had lost 10 ms of sound |
+| Whole app | 388 | several people in separate browsers: the homepage and the way from there into a room, sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
+| Whole app, server 0.24 s away | 388 | the same, as if the server were on another continent. Lining up phones in loud mode needed a second try: the test's pretend microphone had lost 10 ms of sound |
 | Screens | 1989 | nine sizes from 320 to 1440 pixels wide, the homepage at two more, long titles, touch targets, readable text, accessibility (axe) |
 
 GitHub repeats them on every push, except the one with the far server.

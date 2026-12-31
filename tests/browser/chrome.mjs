@@ -174,7 +174,7 @@ export async function connect(wsUrl) {
       await page.send('Input.insertText', { text });
       await wait(60);
     },
-    async key(key, code = key) { await page.painted(); for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ' ': 32 }[key] || key.toUpperCase().charCodeAt(0), ...(type === 'keyDown' && key === 'Enter' ? { text: '\r' } : {}) }); await wait(80); },
+    async key(key, code = key) { await page.painted(); for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: { Tab: 9, Enter: 13, Escape: 27, ' ': 32 }[key] || key.toUpperCase().charCodeAt(0), ...(type === 'keyDown' && key === 'Enter' ? { text: '\r' } : {}) }); await wait(80); },
     async drag(selector, dy, { steps = 8 } = {}) {
       const r = await page.run(s => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 14) }; }, selector);
       const m = (type, y, buttons) => page.send('Input.dispatchMouseEvent', { type, x: r.x, y, button: 'left', buttons, clickCount: 1 });

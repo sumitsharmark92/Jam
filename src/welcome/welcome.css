@@ -86,6 +86,7 @@ h1 span { display: block; white-space: nowrap; }
 [data-scene=start] .dock { opacity: 0; visibility: hidden; }
 
 /* ---------- the proof, in the corner ---------- */
+/* In every scene but the last. In the page it stands right after the first form, so the Tab key gets to it from there. */
 .corner { position: fixed; z-index: 5; left: var(--edge); bottom: calc(var(--dock) + 2px); display: flex; align-items: center; gap: 4px; transition: opacity var(--go), visibility var(--go); }
 [data-scene=start] .corner { opacity: 0; visibility: hidden; }
 .clocks { display: grid; grid-template-columns: auto auto; column-gap: 8px; font-size: 11px; line-height: 15px; font-feature-settings: 'tnum'; } .clocks dd { min-width: 6.4ch; }

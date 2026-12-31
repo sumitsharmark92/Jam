@@ -78,7 +78,11 @@ export async function homepage({ section, join, check, room, wait, BASE, code, a
     // the scenes: one viewport each, and the keys go through them
     const box = await p.run(() => [...document.querySelectorAll('.scene')].map(s => Math.round(s.getBoundingClientRect().height)));
     check(box.length === 5 && box.every(h => h === 900), 'every scene fills the window', box.join());
-    await p.run(() => document.activeElement.blur());
+    await p.run(() => document.querySelector('.room [data-is=name]').focus());
+    const way = [];
+    for (let i = 0; i < 4; i++) { await p.key('Tab'); way.push(await p.run(() => { const e = document.activeElement; return e.dataset.is || e.id || e.textContent; })); }
+    check(way.join() === 'code,Join,hear,late', 'the Tab key gets to everything, the speaker in the corner too', way.join());
+    await to(p, 'room'); await p.run(() => document.activeElement.blur());
     const seen = [await scene(p)];
     for (let i = 0; i < 4; i++) { const was = seen.at(-1); await p.key('PageDown'); await p.until(`() => document.body.dataset.scene !== '${was}'`, 'the next scene'); await wait(500); seen.push(await scene(p)); }
     check(seen.join() === 'room,second,night,air,start', 'the keyboard goes from one scene to the next', seen.join());
