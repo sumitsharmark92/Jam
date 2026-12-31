@@ -1,8 +1,12 @@
 # What was tested
 
-Version 8.0.0, 28 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 8.0.1, 31 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 8.0.1: a shared screen is large
+
+The owner reported that friends see a shared screen very small, and that the big view doesn't make it larger. Both were true. On a phone held upright a laptop's screen was 390 points wide in the room and 390 in the "full size", because full screen only added black above and below. Now it lies on its side and is 693 wide, more than three times the area, with two fingers it gets up to six times larger, and a tap on the picture is enough. In the room it's larger too, most of all beside a YouTube video (300 before, 390 now) and on a laptop (676 before, 769 now).
 
 ## New in 8.0.0: everybody is a bar of light, and an easier app
 
@@ -361,8 +365,8 @@ Earlier visits, with version 4, also found mistakes that no test at home had sho
 |---|---|---|
 | Server | 269 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event, floods, a crash. Also two server copies sharing Redis: twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told. And the watch over the real site: the owner hears once when something is wrong, in words, and once when all is well again |
 | Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
-| Whole app | 337 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
-| Whole app, server 0.24 s away | 337 | the same, as if the server were on another continent |
+| Whole app | 346 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
+| Whole app, server 0.24 s away | 346 | the same, as if the server were on another continent |
 | Screens | 1528 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, readable text, accessibility (axe) |
 
 GitHub repeats them on every push, except the one with the far server.

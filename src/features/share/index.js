@@ -12,6 +12,7 @@ import { toast } from '../../ui/toast.js';
 import { isAndroid, isPhone, isIOS } from '../../utils/links.js';
 import { hasApp, openScreen } from '../../utils/android.js';
 import { session } from '../../utils/storage.js';
+import { bigView } from './big.js';
 
 let mine = null, warned = false;
 const viewers = new Map(); // viewer id -> connection, while I'm sharing
@@ -27,11 +28,11 @@ const sharer = () => S.room?.sharer?.name || nameOf(S.room?.sharerId);
 // ---------- where a shared screen is shown ----------
 // On the stage, in place of the cover. Your own preview, or a screen shared while a YouTube video is on
 // (which must stay uncovered), goes small beside the chat instead. It never lies on top of anything.
-let win = null;
+let win = null, wanted = false; // wanted: "Big view" was tapped before the picture was here
 function place() {
   const small = !!mine || S.room?.media?.type === 'youtube';
   document.body.classList.toggle('screening', !!win && !small);
-  if (win) {
+  if (win && !win.big?.on) {
     const home = !small ? $('#stage') : phone.matches ? $('.now-info') : $('#side');
     if (win.box.parentElement !== home) { if (small) home.prepend(win.box); else home.append(win.box); if (win.video.srcObject) win.video.play().catch(() => {}); }
     win.box.classList.toggle('small', small);
@@ -43,13 +44,15 @@ function show(label, stream, local = false) {
   if (!win) {
     const video = el('video'), text = el('span', 'grow cut');
     video.autoplay = true; video.playsInline = true;
-    video.onresize = () => { if (video.videoHeight) document.documentElement.style.setProperty('--screen', (video.videoWidth / video.videoHeight).toFixed(4)); };
-    const sound = btn('btn small', 'Turn on sound', () => { video.muted = false; video.play(); sound.hidden = true; });
-    const wide = btn('icon', '', () => { if (document.fullscreenElement) document.exitFullscreen(); else if (box.requestFullscreen) box.requestFullscreen().catch(() => {}); else video.webkitEnterFullscreen?.(); }, { icon: 'big', aria: 'Shared screen, full size' });
-    const box = el('section', 'screen', video, el('div', 'row', text, sound, wide));
+    video.onresize = () => { if (video.videoHeight) document.documentElement.style.setProperty('--screen', (video.videoWidth / video.videoHeight).toFixed(4)); if (wanted) { wanted = false; win?.big.open(); } else win?.big.shape(); };
+    const sound = btn('btn small', 'Turn on sound', () => { video.muted = false; video.play(); sound.hidden = true; }), row = el('div', 'row', text, sound);
+    const wide = btn('btn small', 'Big view', null, { icon: 'big', small: true, aria: 'Shared screen, big view' });
+    row.append(wide);
+    const box = el('section', 'screen', video, row);
     box.setAttribute('aria-label', 'Shared screen');
     sound.hidden = true;
     win = { box, video, text, sound };
+    win.big = bigView({ box, video, row, open: wide, back: place });
     place();
   }
   setText(win.text, label);
@@ -59,7 +62,7 @@ function show(label, stream, local = false) {
     win.video.play().catch(() => { win.video.muted = true; win.video.play().catch(() => {}); win.sound.hidden = local; });
   }
 }
-function hide() { win?.box.remove(); win = null; place(); }
+function hide(step = true) { const was = win; win = null; was?.big.gone(step); was?.box.remove(); place(); }
 
 // ---------- the button ----------
 const canCapture = !!navigator.mediaDevices?.getDisplayMedia;
@@ -174,7 +177,8 @@ async function onSignal(from, data) {
 socket.on('rtc:signal', ({ from, data }) => { if (data && !data.ch) chain = chain.then(() => onSignal(from, data)).catch(e => console.info('screen', e.message)); });
 socket.on('screen:started', ({ sharerId, name, pid }) => {
   if (S.room) { S.room.sharerId = sharerId; S.room.sharer = pid ? { pid, name } : null; emit('render'); }
-  if (!itsMe(sharerId)) { toast(`${name} is sharing their screen`); watch(sharerId); }
+  wanted = false;
+  if (!itsMe(sharerId)) { toast(`${name} is sharing their screen`, { action: { label: 'Big view', run: () => { if (win) win.big.open(); else wanted = true; } } }); watch(sharerId); }
 });
 socket.on('screen:stopped', ({ sharerId }) => {
   if (S.room?.sharerId === sharerId) { S.room.sharerId = null; S.room.sharer = null; emit('render'); }
@@ -185,4 +189,4 @@ const watchIfOn = () => { const { sharerId } = S.room; if (sharerId && !itsMe(sh
 on('room:entered', watchIfOn);
 // A new connection: announce our share again, or stop if someone else took over.
 on('room:rejoined', () => { if (mine) ask('screen:start').then(r => { if (!r?.ok) stop(); }); else watchIfOn(); });
-on('room:left', () => { stop(); closeRecv(); hide(); });
+on('room:left', () => { hide(false); stop(); closeRecv(); hide(); });

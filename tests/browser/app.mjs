@@ -1185,6 +1185,42 @@ await section('Voice and screen', async () => {
   check(true, 'stopping ends it for everyone');
 });
 
+await section('A shared screen, as large as it gets', async () => {
+  const wide = `navigator.mediaDevices.getDisplayMedia = async () => { const c = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }), x = c.getContext('2d'); let n = 0; setInterval(() => { x.fillStyle = n++ % 2 ? '#fff' : '#eef'; x.fillRect(0, 0, 1280, 720); }, 60); return c.captureStream(20); };`;
+  const host = await join('Asha', { before: wide });
+  await host.tap('#startBtn'); await host.until(J(() => window.__jam.S.roomCode), 'the room');
+  const url = `${BASE}/?room=${await code(host)}`, phone = await join('Priya', { phone: true, url }), laptop = await join('Dev', { url });
+  for (const p of [phone, laptop]) { await p.tap('#joinGo'); await p.until(J(() => window.__jam.S.roomCode), 'the room'); }
+  await host.run(J(() => document.querySelector('#shareBtn').click())); await host.tap('dialog.confirm .primary');
+  for (const p of [phone, laptop]) await p.until(J(() => document.querySelector('.screen video')?.videoWidth > 0), 'the shared screen', 15000);
+  // How large the picture itself is on the glass, long side first.
+  const size = J(() => { const v = document.querySelector('.screen video'), k = Math.min(v.offsetWidth / v.videoWidth, v.offsetHeight / v.videoHeight), z = Number(/scale\(([\d.]+)/.exec(v.style.transform)?.[1] || 1); return { long: Math.round(v.videoWidth * k * z), zoom: z, turned: document.querySelector('.screen').classList.contains('turned'), big: document.querySelector('.screen').classList.contains('big'), w: innerWidth, h: innerHeight }; });
+  const small = await phone.run(size);
+  check(Math.abs(small.long - small.w) <= 1, 'on a phone it’s as wide as the phone', `${small.long} of ${small.w}`);
+  await phone.tap('.screen video'); await phone.until(J(() => document.querySelector('.screen.big.turned, .screen.big') && !document.querySelector('.now').contains(document.querySelector('.screen'))), 'the big view'); await wait(1200);
+  const large = await phone.run(size);
+  check(large.big && large.long > small.long * 1.7 && (large.turned || large.w > large.h), 'a tap on it turns it on its side, and it fills the phone', `${small.long} long before, ${large.long} now`);
+  const touch = (type, ...points) => phone.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const [mx, my] = [large.w / 2, large.h / 2];
+  await touch('touchStart', [mx, my - 40], [mx, my + 40]); for (const d of [60, 90, 120]) { await touch('touchMove', [mx, my - d], [mx, my + d]); await wait(40); } await touch('touchEnd'); await wait(100);
+  const near = await phone.run(size);
+  check(Math.abs(near.zoom - 3) < 0.3, 'two fingers make it larger still', `${near.zoom} times`);
+  await wait(400); for (let i = 0; i < 2; i++) { await touch('touchStart', [mx, my]); await touch('touchEnd'); await wait(60); } await wait(100);
+  check((await phone.run(size)).zoom === 1, 'and a double tap shows all of it again');
+  await phone.run(J(() => history.back())); await wait(700);
+  const after = await phone.run(size), going = await phone.run(J(async () => { const v = document.querySelector('.screen video'), t = v.currentTime; await new Promise(r => setTimeout(r, 700)); return v.currentTime > t + 0.3 && !!window.__jam.S.roomCode && !document.querySelector('.app').inert && !document.fullscreenElement; }));
+  check(!after.big && after.long === small.long && going, 'the phone’s back button leads back into the room, and the picture goes on');
+  await laptop.tap('.screen .row .btn[aria-label$="big view"]'); await laptop.until(J(() => document.querySelector('.screen.big')), 'the big view'); await wait(700);
+  const full = await laptop.run(size);
+  check(!full.turned && (full.long === full.w || full.long > full.h * 1.7), 'on a laptop “Big view” fills the whole screen', `${full.long} of ${full.w}`);
+  await laptop.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await laptop.until(J(() => !document.querySelector('.screen.big') && document.querySelector('.stage .screen')), 'Escape');
+  await phone.tap('.screen .row .btn[aria-label$="big view"]'); await phone.until(J(() => document.querySelector('.screen.big')), 'the big view');
+  await host.run(J(() => document.querySelector('#shareBtn').click()));
+  await phone.until(J(() => !document.querySelector('.screen') && !document.querySelector('.app').inert && !document.fullscreenElement && document.body.dataset.view === 'room' && !history.state?.big), 'the room, when sharing ends');
+  check(true, 'when the sharing ends, whoever was in the big view is back in the room');
+});
+
 await section('A video in a window of its own, with the app', async () => {
   // The window itself is part of the Android app (tests/android). Here it's about what the room's page asks for, and when.
   const asks = `window.__intents = []; navigation.addEventListener('navigate', e => { if (e.destination.url.startsWith('intent:')) { window.__intents.push(e.destination.url); e.preventDefault(); } });`;

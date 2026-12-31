@@ -527,6 +527,19 @@ await part('The site inside the app', async () => {
   await finger('#joinGo');
   await zoya.until(J(() => window.__jam.S.room.users.some(u => u.name === 'Priya')), 'Priya in Zoya’s room', 20000);
   check(!(await look()).some(n => /url_bar|location_bar/.test(n.id)), 'a friend’s invite link opens in the app and leads into their room');
+  // Zoya shares her laptop's screen: Priya makes it large, inside the app.
+  await zoya.run(J(() => { navigator.mediaDevices.getDisplayMedia = async () => { const c = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }), x = c.getContext('2d'); let n = 0; setInterval(() => { x.fillStyle = '#fff'; x.fillRect(0, 0, 1280, 720); x.fillStyle = '#2456d6'; x.fillRect(0, 0, 1280, 80); x.fillStyle = '#222'; x.font = '40px sans-serif'; x.fillText(`Zoya’s laptop ${n++}`, 60, 200); }, 100); return c.captureStream(10); }; document.querySelector('#shareBtn').click(); }));
+  await zoya.tap('dialog.confirm .primary');
+  await page.until(J(() => document.querySelector('.screen video')?.videoWidth > 0), 'Zoya’s screen', 40000); await wait(1000); await shot('watching-a-screen');
+  const long = J(() => { const v = document.querySelector('.screen video'); return Math.round(v.videoWidth * Math.min(v.offsetWidth / v.videoWidth, v.offsetHeight / v.videoHeight)); }), was = await page.run(long);
+  await finger('.screen video');
+  await page.until(J(() => document.querySelector('.screen.big')), 'the big view', 15000); await wait(3000); await shot('watching-it-large');
+  const now_ = await page.run(long), how = await page.run(J(() => `${innerWidth} x ${innerHeight}${document.querySelector('.screen.turned') ? ', the picture turned' : ''}${document.fullscreenElement ? ', full screen' : ''}`));
+  check(now_ > was * 1.6, 'a tap on a shared screen makes it as large as the phone', `${was} before, ${now_} now; ${how}`);
+  await shell('input keyevent BACK');
+  await page.until(J(() => !document.querySelector('.screen.big') && document.querySelector('.stage .screen') && innerWidth < innerHeight), 'the room upright again', 15000);
+  check(await page.run(J(() => !!window.__jam.S.roomCode && document.body.dataset.view === 'room')), 'and the back button leads back into the room');
+  await zoya.run(J(() => document.querySelector('#shareBtn').click())); await page.until(J(() => !document.querySelector('.screen')), 'the end of sharing', 15000);
   // The room watches a video, and she looks into another app: YouTube has to stop there, so other music takes over on her phone.
   await zoya.run(J(() => window.__jam.socket.emitWithAck('room:settings', { repeat: 'one' }))); // (the video is only 25 seconds long)
   await zoya.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'youtube', ref: 'FAKEVIDEO00' }], mode: 'now' })));
