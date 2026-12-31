@@ -11,7 +11,7 @@ import { currentView, go } from '../../core/views.js';
 import { cover, lightUp } from '../../ui/art.js';
 import { bars } from '../../ui/bars.js';
 import { colourOf, face, faceName, FACES, lookOf } from '../../ui/faces.js';
-import { recentRooms, setRecentRooms, store } from '../../utils/storage.js';
+import { recentRooms, session, setRecentRooms, store } from '../../utils/storage.js';
 import { hello } from '../../utils/hello.js';
 import { isAndroid, roomCodeIn } from '../../utils/links.js';
 import { inApp } from '../../utils/android.js';
@@ -72,6 +72,12 @@ on('start:open', () => { $('#startError').textContent = ''; $('#startCodeInput')
 const ready = () => { $('#startBtn').disabled = false; };
 on('room:entered', ready);
 on('room:error', ({ message, code }) => { ready(); if (!code) say(message); });
+// Whoever goes straight into a room doesn't see Home on the way (src/early.js). Here the way ends, in the room or not.
+const arrived = () => document.documentElement.classList.remove('going');
+on('room:entered', arrived);
+on('room:error', arrived);
+/** They typed their name on the homepage and pressed Start there (src/welcome/form.js). */
+const fromHomepage = () => { const go = session.get('jam:go'); session.del('jam:go'); if (go === 'start' && !S.room) startRoom(); };
 
 // ---------- shelves ----------
 const hour = new Date().getHours();
@@ -280,7 +286,7 @@ $('#installBtn').onclick = async () => { if (!installEvent) return; installEvent
 window.addEventListener('appinstalled', () => { $('#installBtn').hidden = true; });
 if (isAndroid && !inApp()) configReady.then(({ androidApp }) => { if (androidApp) { $('#androidLink').href = androidApp; $('#androidLink').hidden = false; } });
 
-on('app:ready', () => { drawMe(); drawShelves(); refresh(); });
+on('app:ready', () => { drawMe(); drawShelves(); refresh(); fromHomepage(); });
 drawName();
 on('render', drawBill);
 on('account:gone', () => toast('No more passwords: your name is enough now. Your songs and playlists are still on this phone.', { ms: 9000 }));

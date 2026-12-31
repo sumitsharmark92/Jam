@@ -7,7 +7,7 @@ import { readLink } from '../../server/sources/index.js';
 import { isoToSeconds, playlistId } from '../../server/sources/youtube.js';
 import { looksCopied, withoutArtist } from '../../server/sources/audius.js';
 import { bucket, windowLimit } from '../../server/limits.js';
-import { cleanLibrary, securityHeaders } from '../../server/http.js';
+import { APP_WORDS, cleanLibrary, pageFor, securityHeaders } from '../../server/http.js';
 import { card, leadOn, write } from '../../server/invite.js';
 import { blend, cleanLikes } from '../../server/rooms/taste.js';
 
@@ -111,6 +111,17 @@ test('playlists from elsewhere are kept with their songs known by name', () => {
 test('Vercel sends the same security headers as the server', () => {
   const v = JSON.parse(readFileSync('vercel.json', 'utf8')).headers.find(h => h.source === '/(.*)').headers;
   assert.deepEqual(Object.fromEntries(v.map(h => [h.key, h.value])), securityHeaders);
+});
+test('the first address shows the homepage to somebody new and the app to who comes from one, on Vercel as on the server', () => {
+  const [first, second] = JSON.parse(readFileSync('vercel.json', 'utf8')).rewrites;
+  assert.deepEqual(first, { source: '/', missing: APP_WORDS.map(key => ({ type: 'query', key })), destination: '/welcome' });
+  assert.deepEqual(second, { source: '/', destination: '/jam' });
+  for (const query of [{}, { utm_source: 'x' }, { fbclid: 'x' }]) assert.equal(pageFor(query), 'welcome');
+  for (const query of [{ room: 'ABC234' }, { app: '80000' }, { source: 'app' }, { title: '', text: 'https://youtu.be/x' }, { account: 'forgot' }]) assert.equal(pageFor(query), 'jam');
+  // What the installed app and other apps open has one of those words in it.
+  const { start_url: start, share_target: share, shortcuts = [] } = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')), asked = url => Object.fromEntries(new URL(url, 'https://x').searchParams);
+  for (const url of [start, ...shortcuts.map(s => s.url)].filter(u => new URL(u, 'https://x').pathname === '/')) assert.equal(pageFor(asked(url)), 'jam', url);
+  assert.ok(Object.values(share.params).filter(v => typeof v === 'string').some(v => APP_WORDS.includes(v)), 'a shared song');
 });
 
 test('an invite link’s page has the room in it, whatever the room is called', () => {

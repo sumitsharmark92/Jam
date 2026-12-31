@@ -24,6 +24,7 @@ The maths is in `shared/timeline.js`, used by the server and the browser alike, 
 
 ```
 src/                 the website
+  welcome/           the homepage, for somebody new: a page of its own
   early.js           runs before the first picture, while the program itself is still on its way
   core/              what every feature uses: events, room state, connection, clock, pages
   engine/            playing music: audio, video, early loading, own files, lock screen
@@ -44,7 +45,7 @@ supabase/            the database: tables, rules, and the sign-up function
 android/             the Android app: the site full screen, sharing the phone's whole screen, and a room's video in a small window
 api/                 the same routes as small Vercel Functions
 jamroom-server.js    website and live server as one program
-build.mjs            src/ and public/ into dist/
+build.mjs            src/ and public/ into dist/: welcome.html is the homepage, jam.html the app
 tests/               see "Check it" in the README
 ```
 
@@ -80,6 +81,20 @@ On a slow line the program (135 KB) arrives a second or more after the page. Nob
 - **It also counts when a list changes under the finger** (`ui/press.js`). In a room something changes all the time, and a list that's drawn anew between pressing and letting go takes the click with it, or hands it to whoever stands there now.
 
 `tests/browser/app.mjs` holds the program back (`slowly`), looks at the page, lets it go and measures that nothing has moved.
+
+## The homepage
+
+Somebody new finds a dark room with five people in it, and is asked for a name. That's a page of its own (`src/welcome/`), 180 KB with its pictures and type, and it contains nothing of the app.
+
+- **Who gets which page.** At `/` the server gives the homepage, unless the address says something to the app: a room, the installed app, a song from another app (`APP_WORDS` in `server/http.js`; `vercel.json` has the same list, and a test compares them). The page's first script, `door.js`, sends on whoever has been here before, because their name is on the device, and that before anything is drawn. So no cookie is needed. The app itself lies at `/jam`, and once it's there the address says `/` again (`utils/address.js`). At `/welcome` everybody can look at the homepage.
+- **One clock** (`clock.js`). Everything that moves asks it what time it is: the lights, the line under the headline, the two clocks in the corner, the waveforms, the television. It counts the time of day, not the time since the page was opened, so two phones side by side beat together. `kick()` says how hard the beat is felt right now, from 0 to 1, and the styles make size and light of it (`--k`).
+- **Sound only after a tap** (`sound.js`). Twelve seconds of four bars that were made for this page. The music comes in at the place where the room is at that moment, reckoned by what really leaves the speaker.
+- **One colour** (`cover.js`). What answers a hand has the colour of the record that's on. Once somebody types the code of a room, that's the cover of the song that plays there.
+- **Into a room** (`form.js`). *Start* leaves a word in this tab for the app (`jam:go`), *Join* goes to the room's address. While somebody types, the app is already being fetched, and the live server has been woken when the page came. On a slow line the app says that the room is opening, instead of showing its own start page (`going` in `early.js` and `home.css`).
+- **What nobody can see rests.** A scene draws only while it's on the screen, its canvases are put away otherwise, and a picture that hasn't changed isn't drawn again.
+- **Less motion:** the strongest moment of the beat, standing still. That's a few lines at the end of `welcome.css`, and the clock doesn't run.
+
+`tests/browser/homepage.mjs` measures the beat, the sound against the beat, and the way into a room.
 
 ## Reels together
 

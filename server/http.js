@@ -47,6 +47,12 @@ export const securityHeaders = {
   'Permissions-Policy': 'autoplay=(self "https://www.youtube.com"), encrypted-media=(self "https://www.youtube.com"), fullscreen=(self "https://www.youtube.com"), picture-in-picture=(self "https://www.youtube.com"), screen-wake-lock=(self), display-capture=(self), camera=(self), microphone=(self), geolocation=(), payment=()',
 };
 
+/** What / shows. Somebody new gets the homepage (src/welcome). The app is there for an address that says something to it: a room, the
+ *  installed app, a song somebody shared from another app, a letter about an account. (The same list is in vercel.json.) So it is
+ *  where people need an account: a page that asks for nothing but a name is no use there. */
+export const APP_WORDS = ['room', 'app', 'source', 'title', 'text', 'url', 'account'];
+export const pageFor = query => (accountsOn || APP_WORDS.some(w => w in query) ? 'jam' : 'welcome');
+
 /** Lets the website call this server when it lives at another address (SITE_URL). Returns true when the request is done. */
 export function crossSite(req, res) {
   if (config.siteOrigins.length) res.setHeader('Vary', 'Origin');

@@ -15,6 +15,9 @@ import { dayParts, starts } from './features/party/when.js';
   root.classList.toggle('known', !!name);
   if (name) { root.style.setProperty('--hello', JSON.stringify(hello(name))); root.style.setProperty('--name', JSON.stringify(name)); }
   root.classList.toggle('back', back); // a refresh inside a room: it leads straight back in
+  // Straight into a room: back in after a refresh, or from the homepage's Start (src/welcome/form.js). Home isn't shown on the way
+  // there; if the room doesn't come, it is after all (src/features/home/index.js, and here when nobody answers).
+  if (back || (name && get('sessionStorage', 'jam:go'))) { root.classList.add('going'); setTimeout(() => root.classList.remove('going'), 9000); }
   root.classList.toggle('invited', code.length === 6 && !back);
 
   // Half a page would jump when its other half comes. So it's shown as soon as all of it has been read.

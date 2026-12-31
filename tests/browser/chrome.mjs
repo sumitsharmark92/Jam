@@ -11,6 +11,15 @@ const LAPTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KH
 export const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
 const PATHS = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 
+/** Opens an address and waits until the page is there. Whoever is known goes on by themselves from the homepage to the app
+ *  (src/welcome/door.js): then that's the page that counts. */
+async function go(page, url) {
+  const loaded = new Promise(r => page.on('Page.loadEventFired', r));
+  await page.send('Page.navigate', { url });
+  await Promise.race([loaded, wait(8000)]); await wait(250);
+  await page.until(() => document.readyState === 'complete' && document.documentElement.style.visibility !== 'hidden', 'the page', 8000).catch(() => {});
+}
+
 export async function startChrome({ port = 9333, userAgent = ANDROID, size = '430,900', headless = false, internet = false, args = [] } = {}) {
   const bin = PATHS.find(p => p && existsSync(p));
   if (!bin) throw new Error('Chrome not found. Set CHROME_PATH.');
@@ -46,14 +55,15 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
       page.hold = async like => {
         held = { like, waiting: [] };
         await stop({ urlPattern: '*' });
-        return async () => { const { waiting } = held; held = null; if (!waiting.length) throw new Error(`nothing asked for ${like}`); for (const requestId of waiting) await page.send('Fetch.continueRequest', { requestId }); await (internet ? page.send('Fetch.disable') : stop()); };
+        return async () => { const { waiting } = held; held = null; if (!waiting.length) throw new Error(`nothing asked for ${like}`); for (const requestId of waiting) await page.send('Fetch.continueRequest', { requestId }).catch(e => { if (!/InterceptionId/.test(e.message)) throw e; }); // (the page that asked for it may have moved on)
+          await (internet ? page.send('Fetch.disable') : stop()); };
       };
       await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: phone });
       await page.send('Emulation.setUserAgentOverride', { userAgent: phone ? ANDROID : LAPTOP });
       if (phone) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
       const set = (k, v) => (v ? `localStorage.getItem('${k}') || localStorage.setItem('${k}', ${JSON.stringify(v)});` : '');
       await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${set('jam:name', name)} ${set('jam:face', face)} } catch {} ${before}` });
-      page.open = async u => { const loaded = new Promise(r => page.on('Page.loadEventFired', r)); await page.send('Page.navigate', { url: u }); await Promise.race([loaded, wait(8000)]); await wait(250); };
+      page.open = u => go(page, u);
       page.allow = (origin, ...permissions) => browser.send('Browser.grantPermissions', { origin, permissions, browserContextId });
       page.quit = async () => { page.close(); await browser.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {}); };
       await page.open(url);
@@ -67,9 +77,7 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
       await page.send('Page.enable'); await page.send('Runtime.enable');
       if (before) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: before });
       await page.show();
-      const loaded = new Promise(r => page.on('Page.loadEventFired', r));
-      await page.send('Page.navigate', { url });
-      await Promise.race([loaded, wait(8000)]);
+      await go(page, url);
       return page;
     },
     async stop() {

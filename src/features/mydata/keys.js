@@ -38,6 +38,7 @@ export const KEYS = {
   'jam:blocked': ['Friends and rooms', 'People blocked in your old account', '', many('person', 'people')],
   'jam:spotify': ['Small reminders', 'A sign-in at Spotify that you’ve begun', 'Gone as soon as you come back from there.', () => 'Hidden', 'secret'],
   'jam:in': ['Only until you close this tab', 'The room you’re in', 'So that a refresh brings you back.'],
+  'jam:go': ['Only until you close this tab', 'You pressed Start on the first page', 'So that your room opens at once. Gone as soon as it has.', () => 'Yes'],
   'jam:window': ['Only until you close this tab', 'You took a video along in a small window', 'So that it closes when you’re back.', () => 'Yes'],
   'jam:screen': ['Only until you close this tab', 'The screen you share from your phone', 'So that this page knows it’s yours.'],
 };

@@ -1,6 +1,6 @@
 # OneMeet: what we’re making and why
 
-28 December 2026
+31 December 2026
 
 ## What OneMeet is
 
@@ -45,6 +45,7 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 | Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked | Live |
 | Music | Independent songs from Audius, live radio, links, your own files, and YouTube videos with the screen on | Live |
 | The look | The song's cover fills the room and lights it. Everybody is a bar of light that dances to the beat; together they make the M of the sign. Flames and confetti for everyone at once | Live |
+| The homepage | A dark room with five people in it. It asks for a name, and Start or Join leads straight into a room. Who's been here before never sees it | Live |
 | Easy from the first tap | Your name, one button, and you're in a room. Every key has its word, everything rare is under *More*, and each song says whether it plays in the background | Live |
 | Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | Live |
 | Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |

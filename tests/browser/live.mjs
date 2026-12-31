@@ -101,6 +101,20 @@ try {
   for (let i = 0; i < kinds.length; i += 4) full.push(...await Promise.all(kinds.slice(i, i + 4).map(async s => [s, (await json(`/api/browse?shelf=${s}`).catch(() => ({}))).items?.length || 0]))); // a few at a time, as they load when you scroll
   check(full.every(([, n]) => n >= 6), 'every shelf on Home has music', full.map(([s, n]) => `${s} ${n}`).join(', '));
 
+  // ---------- somebody who has never been here ----------
+  if (!people) {
+    const nova = await chrome.person(SITE, { phone: true });
+    const first = await nova.run(() => ({ says: document.querySelector('h1')?.textContent.trim(), scenes: document.querySelectorAll('.scene').length, app: !!window.__jam }));
+    check(first.says === 'Same song, same second.' && first.scenes === 5 && !first.app, 'somebody new finds the homepage', first.says);
+    await wait(1200); await shot(nova, 'homepage');
+    await nova.type('.room [data-is=name]', 'Nova');
+    await nova.tap('.room .pill button');
+    await nova.until(() => window.__jam?.S.roomCode, 'a room of their own', 130000);
+    check(await nova.run(() => window.__jam.S.myName === 'Nova'), 'a name and Start: they’re in a room of their own', `${((Date.now() - nova.from) / 1000).toFixed(1)} s after opening the page`);
+    for (const words of ['?source=app', '?app=80000', '?title=x&text=y']) check(!/id="scenes"/.test(await (await fetch(`${SITE}/${words}`)).text()), `${words} leads to the app`);
+    await send(nova, 'room:leave', {}); await nova.quit();
+  }
+
   // ---------- a first visit on a phone ----------
   const priya = await signedIn('Priya'), t0 = Date.now();
   const phone = await chrome.tab(SITE, { before: `localStorage.setItem('jam:name','Priya');${priya}` });

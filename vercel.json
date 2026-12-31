@@ -13,7 +13,7 @@
       "maxDuration": 300
     },
     "api/invite.js": {
-      "includeFiles": "dist/index.html"
+      "includeFiles": "dist/jam.html"
     },
     "api/nothing.js": {
       "includeFiles": "public/404.html"
@@ -28,12 +28,50 @@
   ],
   "rewrites": [
     {
+      "source": "/",
+      "missing": [
+        {
+          "type": "query",
+          "key": "room"
+        },
+        {
+          "type": "query",
+          "key": "app"
+        },
+        {
+          "type": "query",
+          "key": "source"
+        },
+        {
+          "type": "query",
+          "key": "title"
+        },
+        {
+          "type": "query",
+          "key": "text"
+        },
+        {
+          "type": "query",
+          "key": "url"
+        },
+        {
+          "type": "query",
+          "key": "account"
+        }
+      ],
+      "destination": "/welcome"
+    },
+    {
+      "source": "/",
+      "destination": "/jam"
+    },
+    {
       "source": "/r/:code",
       "destination": "/api/invite?code=:code"
     },
     {
       "source": "/spotify",
-      "destination": "/"
+      "destination": "/jam"
     },
     {
       "source": "/calendar",

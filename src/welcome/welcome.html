@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="jam-accounts" content="">
+  <script src="@asset:door.js"></script>
+  <title>OneMeet: Same song, same second.</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="description" content="Play on your own phone. Hear the same second.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OneMeet">
+  <meta property="og:title" content="Same song, same second.">
+  <meta property="og:description" content="Play on your own phone. Hear the same second.">
+  <meta property="og:image" content="@site/welcome.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:url" content="@site/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="@site/">
+  <meta name="theme-color" content="#07060b">
+  <meta name="color-scheme" content="dark">
+  <meta name="jam-live-url" content="">
+  <meta name="jam-next" content="">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"OneMeet","url":"@site/","applicationCategory":"MultimediaApplication","operatingSystem":"Any","description":"Friends play the same song, each on their own phone, at the same second.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces-560.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/geist.woff2" crossorigin>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?2">
+  <link rel="preload" as="image" type="image/webp" href="/stage/wash.webp" crossorigin>
+  <link rel="stylesheet" href="@asset:welcome.css">
+  <script src="@asset:welcome.js" defer></script>
+</head>
+<body style="background: #07060b">
+  <div class="wash" aria-hidden="true"></div>
+
+  <a class="wordmark" href="#room"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.4"/><path d="M6.98 8.85V15.08M9.49 9.67V11.77M12 11.66V13.73M14.51 9.67V11.77M17.02 8.85V15.08"/></svg>OneMeet</a>
+
+  <main id="scenes">
+    <section class="scene room" id="room" aria-labelledby="same">
+      <div class="people" role="img" aria-label="Five people in a dark room, each in a light of their own. The one in the middle is you.">
+        <div class="who" style="--c: #e23b3b"><i class="spill"></i><i class="tube"><img src="/stage/who-1.webp" alt="" width="320" height="1500"></i></div>
+        <div class="who" style="--c: #39e37a"><i class="spill"></i><i class="tube"><img src="/stage/who-2.webp" alt="" width="320" height="1500"></i></div>
+        <div class="who you" style="--c: #f3e7cf"><i class="spill"></i><i class="tube"><img src="/stage/who-3.webp" alt="" width="320" height="1500"></i><b>You</b></div>
+        <div class="who" style="--c: #9b5cff"><i class="spill"></i><i class="tube"><img src="/stage/who-4.webp" alt="" width="320" height="1500"></i></div>
+        <div class="who" style="--c: #ff4fa3"><i class="spill"></i><i class="tube"><img src="/stage/who-5.webp" alt="" width="320" height="1500"></i></div>
+      </div>
+      <div class="column">
+        <h1 id="same"><span>Same song, </span><span>same second.</span></h1>
+        <p class="under">Play on your own phone. Hear the same second.</p>
+        <div class="clockline" aria-hidden="true"><i></i></div>
+        <div class="dock">
+          <form class="pill" action="/jam" autocomplete="off" novalidate>
+            <label class="name"><span class="sr">Your name</span><input data-is="name" placeholder="Your name" maxlength="24" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
+            <i class="divide"></i>
+            <label class="code"><span class="sr">Room code</span><input data-is="code" placeholder="Room code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
+            <button disabled>Start</button>
+          </form>
+          <p class="note" role="status">Any name. Nothing to remember.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene second" id="second" aria-labelledby="h-second">
+      <h2 class="sr" id="h-second">The second</h2>
+      <div class="trio">
+        <i class="thread"></i>
+        <div class="phone" style="--c: #e23b3b"><i class="isle"></i><canvas></canvas></div>
+        <div class="phone late" style="--c: #f3e7cf"><i class="isle"></i><canvas></canvas>
+          <output class="by" for="late" hidden></output>
+          <label class="slide"><span>Bluetooth late</span><input id="late" type="range" min="0" max="400" step="10" value="0" aria-valuetext="On time"></label>
+        </div>
+        <div class="phone" style="--c: #9b5cff"><i class="isle"></i><canvas></canvas></div>
+      </div>
+      <p class="line"><span>The room keeps the time. </span><span>Your speaker can be late.</span></p>
+    </section>
+
+    <section class="scene night" id="night" aria-labelledby="h-night">
+      <h2 class="sr" id="h-night">The night</h2>
+      <div class="tv" role="img" aria-label="A television with the dance floor on it: the same five people jump on the kick, and a flame and confetti land on the beat.">
+        <i class="cast"></i>
+        <div class="glass">
+          <img class="disc" src="/stage/sleeve.webp" alt="" width="640" height="640">
+          <img class="guess" src="/stage/sleeve.webp" alt="" width="640" height="640" loading="lazy">
+          <canvas class="fire" hidden></canvas>
+          <div class="crowd">
+            <div class="who" style="--c: #e23b3b"><i class="tube"><img src="/stage/who-1.webp" alt="" loading="lazy"></i></div>
+            <div class="who" style="--c: #39e37a"><i class="tube"><img src="/stage/who-2.webp" alt="" loading="lazy"></i></div>
+            <div class="who you" style="--c: #f3e7cf"><i class="tube"><img src="/stage/who-3.webp" alt="" loading="lazy"></i></div>
+            <div class="who" style="--c: #9b5cff"><i class="tube"><img src="/stage/who-4.webp" alt="" loading="lazy"></i></div>
+            <div class="who" style="--c: #ff4fa3"><i class="tube"><img src="/stage/who-5.webp" alt="" loading="lazy"></i></div>
+          </div>
+          <i class="floor"></i>
+          <canvas class="burst" hidden></canvas>
+        </div>
+      </div>
+      <p class="label" aria-hidden="true">Dance floor</p>
+    </section>
+
+    <section class="scene air" id="air" aria-labelledby="h-air">
+      <h2 class="sr" id="h-air">No internet</h2>
+      <div class="spot" role="img" aria-label="No internet: a cloud is struck through. Five phones share one hotspot. The middle one shows a code, the others scan it.">
+        <svg class="cloud" viewBox="0 0 120 84" aria-hidden="true"><path d="M33 68h52a20 20 0 0 0 3.600-39.700A28 28 0 0 0 35 25.500 21.500 21.500 0 0 0 33 68Z"/><path class="struck" d="M14 78 106 6"/></svg>
+        <div class="near">
+          <div class="rings"><i class="ring"></i><i class="ring"></i><i class="ring"></i></div>
+          <div class="phone" style="--c: #e23b3b"><img src="/stage/who-1.webp" alt="" loading="lazy"><i class="isle"></i></div>
+          <div class="phone" style="--c: #39e37a"><img src="/stage/who-2.webp" alt="" loading="lazy"><i class="isle"></i></div>
+          <div class="phone first" style="--c: #f3e7cf"><i class="isle"></i><svg class="qr" viewBox="@qrbox" aria-hidden="true"><path d="@qr"/></svg></div>
+          <div class="phone" style="--c: #9b5cff"><img src="/stage/who-4.webp" alt="" loading="lazy"><i class="isle"></i></div>
+          <div class="phone" style="--c: #ff4fa3"><img src="/stage/who-5.webp" alt="" loading="lazy"><i class="isle"></i></div>
+        </div>
+      </div>
+      <p class="line"><span>One phone starts the jam. </span><span>The others scan. </span><span>Songs stay on the phones.</span></p>
+    </section>
+
+    <section class="scene start" id="start" aria-labelledby="h-start">
+      <h2 class="sr" id="h-start">Start</h2>
+      <div class="last">
+        <form class="pill big" action="/jam" autocomplete="off" novalidate>
+          <label class="name"><span class="sr">Your name</span><input data-is="name" placeholder="Your name" maxlength="24" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
+          <i class="divide"></i>
+          <label class="code"><span class="sr">Room code</span><input data-is="code" placeholder="Room code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
+          <button disabled>Start</button>
+        </form>
+        <p class="note" role="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <div class="corner">
+    <dl class="clocks" aria-hidden="true"><dt>you</dt><dd id="youClock">0:12.04</dd><dt>room</dt><dd id="roomClock">0:12.06</dd></dl>
+    <button class="hear" id="hear" type="button" aria-pressed="false" aria-label="Hear 12 seconds of the room"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="M4 9.500v5h3.200L12 18.700V5.300L7.200 9.500H4Z"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/><path class="waves" d="M15.500 9.200a4 4 0 0 1 0 5.600M18.200 6.600a7.700 7.700 0 0 1 0 10.800"/></svg></button>
+    <output class="sorry"></output>
+  </div>
+  <noscript><p class="line">OneMeet needs JavaScript to play music together.</p></noscript>
+</body>
+</html>

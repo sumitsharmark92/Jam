@@ -22,9 +22,10 @@ async function shot(name) {
 }
 /** Small copies of the pictures in the log, for reading a run without downloading it. A page makes them small. */
 let painter = null;
+const PLAIN = `${BASE}/privacy`; // (a page on which nothing moves)
 /** The colour of one point of the phone's screen, as [red, green, blue]. x and y go from 0 to 1. */
 async function colourAt(x, y) {
-  painter ||= await chrome.person(BASE);
+  painter ||= await chrome.person(PLAIN);
   return painter.run(J(async (src, px, py) => {
     const i = new Image(); i.src = src; await i.decode();
     const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }).getContext('2d');
@@ -34,7 +35,7 @@ async function colourAt(x, y) {
 }
 async function inLog(name, file) {
   if (!process.env.PICTURES_IN_LOG) return;
-  painter ||= await chrome.person(BASE);
+  painter ||= await chrome.person(PLAIN);
   const data = await painter.run(J(async src => {
     const i = new Image(); i.src = src; await i.decode();
     const much = Math.min(1, 460 / i.width), c = Object.assign(document.createElement('canvas'), { width: i.width * much, height: i.height * much });
@@ -159,7 +160,7 @@ async function part(name, fn) {
   check(!noticed, 'the app noticed no mistakes of its own', noticed && `\n${noticed}\n     `);
   await adb('logcat', '-b', 'all', '-c').catch(() => {});
 }
-const inRoom = async (name, code) => { const p = await chrome.person(code ? `${BASE}/?room=${code}` : BASE, { name, before: listenIn }); p.name = name; await p.tap(code ? '#joinGo' : '#startBtn'); await p.until(J(() => window.__jam.S.roomCode), `${name} in the room`); return p; };
+const inRoom = async (name, code) => { const p = await chrome.person(code ? `${BASE}/?room=${code}` : `${BASE}/jam`, { name, before: listenIn }); p.name = name; await p.tap(code ? '#joinGo' : '#startBtn'); await p.until(J(() => window.__jam.S.roomCode), `${name} in the room`); return p; };
 
 await part('Sharing the whole screen', async () => {
   const asha = await inRoom('Asha'), code = await asha.run(J(() => window.__jam.S.roomCode)), bilal = await inRoom('Bilal', code);

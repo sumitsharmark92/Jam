@@ -122,6 +122,7 @@ export async function deleteEverything() {
   await answer(navigator.serviceWorker?.getRegistration().then(r => r?.pushManager?.getSubscription()).then(s => s?.unsubscribe()));
   await clearSongs();
   try { localStorage.clear(); sessionStorage.clear(); } catch { /* private mode */ }
+  await answer(navigator.serviceWorker?.getRegistration().then(r => r?.unregister())); // from now on they're new here, and get the homepage
   return true;
 }
 $('#dataWipe').onclick = async () => { if (await deleteEverything()) location.href = '/'; };

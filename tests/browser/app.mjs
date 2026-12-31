@@ -10,6 +10,7 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startChrome } from './chrome.mjs';
+import { homepage } from './homepage.mjs';
 import { ownSongs } from './own-songs.mjs';
 import { startFakeMusic } from '../fake-music.mjs';
 import { person, startServer, until, wait } from '../helpers.mjs';
@@ -38,7 +39,7 @@ const everyone = [];
 /** With accounts: a new one per section, so nobody brings songs or rooms along from an earlier test. */
 let part = 0;
 const idOf = name => `${(name || 'Guest').replace(/[^A-Za-z0-9]/g, '').slice(0, 14)}${part}`;
-const join = async (name, opts = {}) => { const p = await chrome.person(opts.url || BASE, { name, ...opts, before: `${opts.before || ''};${accounts ? accounts.written + await accounts.signedIn(name || 'Guest', { face: opts.face, id: idOf(name) }) : ''}` }); p.name = name; everyone.push(p); return p; };
+const join = async (name, opts = {}) => { const p = await chrome.person(opts.url || `${BASE}/jam`, { name, ...opts, before: `${opts.before || ''};${accounts ? accounts.written + await accounts.signedIn(name || 'Guest', { face: opts.face, id: idOf(name) }) : ''}` }); p.name = name; everyone.push(p); return p; };
 /** Somebody on a slow line: the page is there, and Chrome holds the program back until `go()`. */
 const slowly = async (name, url, opts = {}) => {
   const p = await join(name, { phone: true, ...opts, url: 'about:blank' });
@@ -89,6 +90,8 @@ async function room(names = [], { songs = [song(4), song(9)], hostPhone = false,
   for (const n of names) { const f = await join(n, { phone: phones, url: `${BASE}/?room=${c}`, before: liked(likes[n]) }); await f.tap('#joinGo'); await f.until(J(() => window.__jam.S.roomCode), `${n} joining`); if (songs.length) await playing(f); friends.push(f); }
   return { host, friends, code: c };
 }
+
+await homepage({ section, join, check, room, wait, BASE, code, accounts });
 
 await section('First visit', async () => {
   const a = await join(accounts ? 'Asha' : '', { phone: true });
@@ -308,12 +311,12 @@ await section('A friend’s invite', async () => {
 await section('The first seconds, before the program is there', async () => {
   const there = J(list => list.filter(q => { const e = document.querySelector(q), r = e?.getBoundingClientRect(), s = e && getComputedStyle(e); return !(r?.width > 0 && s.visibility === 'visible'); }));
   const omar = await join('', { phone: true, url: 'about:blank' }), styles = await omar.hold(/\/assets\/app\..*\.css$/);
-  await omar.send('Page.navigate', { url: BASE });
+  await omar.send('Page.navigate', { url: `${BASE}/jam` });
   await omar.until(J(() => document.querySelector('body > link')), 'the page');
   check(await omar.run(J(() => getComputedStyle(document.body).backgroundColor === 'rgb(8, 10, 22)' && !document.querySelector('#hero'))), 'the page is dark while its styles are on their way, and shows nothing unfinished');
   await styles(); await omar.until(J(() => window.__jam && !document.body.style.background), 'the page');
   if (!accounts) {
-    const zoya = await slowly('', BASE);
+    const zoya = await slowly('', `${BASE}/jam`);
     const missing = await zoya.run(there, ['#hero .glasses i', '#nameInput', '#startBtn', '#codeInput']);
     check(!missing.length && !await zoya.run(J(() => window.__jam)), 'a new visitor sees the glasses, the name field and the button at once', missing.join(' '));
     await zoya.type('#nameInput', 'Zoya'); await zoya.tap('#startBtn');
@@ -321,7 +324,7 @@ await section('The first seconds, before the program is there', async () => {
     await zoya.go();
     await zoya.until(J(() => window.__jam?.S.roomCode && window.__jam.S.room.users[0].name === 'Zoya'), 'her room');
     check(true, 'and does it as soon as it can, with the name she typed in the meantime');
-    const known = await slowly('Priya', BASE);
+    const known = await slowly('Priya', `${BASE}/jam`);
     check(await known.run(J(() => getComputedStyle(document.querySelector('#heroTitle'), '::before').content.includes(', Priya') && !document.querySelector('#nameInput').offsetParent)), 'who’s been here before is greeted at once, and not asked for a name');
   }
 
@@ -1500,7 +1503,7 @@ await section('Waking the live server', async () => {
     const file = req.url.split('?')[0];
     if (file.startsWith('/api/')) { const r = await fetch(BASE + req.url); res.setHeader('content-type', 'application/json'); return res.end(await r.text()); }
     try {
-      const body = readFileSync(`dist${file === '/' ? '/index.html' : file}`);
+      const body = readFileSync(`dist${file === '/' ? '/jam.html' : file}`);
       res.setHeader('content-type', types[file.split('.').pop()] || (file === '/' ? 'text/html' : 'application/octet-stream'));
       res.end(file === '/' ? body.toString().replace('name="jam-live-url" content=""', `name="jam-live-url" content="${LIVE}"`) : body);
     } catch { res.statusCode = 404; res.end(); }

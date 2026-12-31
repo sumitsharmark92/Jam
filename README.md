@@ -60,7 +60,7 @@ npm ci
 npm run dev      # http://localhost:3000, rebuilds when you save a file
 ```
 
-Everything works without any settings. `.env.example` lists the optional ones: YouTube search, “Connect Spotify”, accounts with saved history (`SIGN_IN=on`, off on the real site), Redis, call relays.
+Somebody new sees the homepage; once you've typed a name, the address opens the app. The homepage is always at `/welcome`. Everything works without any settings. `.env.example` lists the optional ones: YouTube search, “Connect Spotify”, accounts with saved history (`SIGN_IN=on`, off on the real site), Redis, call relays.
 
 To try it on your phone, open `http://<your computer's address>:3000` on the same Wi-Fi. Voice, screen sharing and installing need HTTPS, so those work only on the real site.
 

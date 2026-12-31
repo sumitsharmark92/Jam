@@ -1,4 +1,4 @@
-// Every main screen at nine sizes: nothing may spill sideways, nothing important may be cut off, touch
+// The homepage, and every main screen of the app, at nine sizes: nothing may spill sideways, nothing important may be cut off, touch
 // targets must be big enough, and axe (an accessibility checker) must find nothing to fix.
 //   node tests/browser/screens.mjs [folder for pictures]      (WIDTHS=320,1024 checks only those; PORT=4340 … runs a second one beside it)
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -95,10 +95,38 @@ const checkAxe = async (p, name) => {
 
 const SIZES = [[320, 568], [360, 740], [375, 667], [390, 844], [414, 896], [768, 1024], [1024, 768], [1280, 800], [1440, 900]];
 const only = (process.env.WIDTHS || '').split(',').filter(Boolean).map(Number), wanted = w => !only.length || only.includes(w);
+// The homepage, scene by scene: everything is inside the window, nothing lies over anything else, and a finger finds what it's after.
+for (const [w, h] of [...SIZES, [844, 390], [1920, 1080]].filter(([w]) => wanted(w))) {
+  const phone = w < 900, p = await chrome.person(`${BASE}/welcome`, { phone, width: w, height: h });
+  console.log(`${w} by ${h}, the homepage`);
+  for (const scene of ['room', 'second', 'night', 'air', 'start']) {
+    const name = `${w} by ${h} homepage, ${scene}`;
+    await p.run(id => document.getElementById(id).scrollIntoView({ behavior: 'instant' }), scene); await wait(600);
+    if (scene === 'start') { await p.type('.start [data-is=name]', 'Venkataraghavan Subram'); await wait(400); }
+    await audit(p, name, { phone });
+    const r = await p.run((id, isPhone) => {
+      const there = e => { const b = e.getBoundingClientRect(); for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.opacity < 0.05) return false; } return b.width > 0 && b.height > 0 && (!e.matches('.note') || !!e.textContent.trim()); };
+      const parts = [...document.querySelectorAll('.wordmark, .corner'), ...document.getElementById(id).querySelectorAll('h1, .under, .clockline, .pill, .note, .trio .phone, .line, .tv, .label, .cloud, .near .phone')].filter(there).map(e => [e.className.baseVal ?? (e.className || e.tagName), e.getBoundingClientRect()]);
+      const fingers = [...document.querySelectorAll('.wordmark, .corner button'), ...document.getElementById(id).querySelectorAll('button, input')].filter(there).map(e => [e.id || e.dataset.is || e.className || e.tagName, e.getBoundingClientRect()]);
+      return {
+        over: parts.flatMap(([a, r], i) => parts.slice(i + 1).filter(([, q]) => r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1).map(([b]) => `${a} and ${b}`)),
+        // (on a phone, the outer two of the three phones reach out of the screen)
+        beyond: parts.filter(([n, r]) => r.top < -1 || r.bottom > innerHeight + 1 || ((r.left < -1 || r.right > innerWidth + 1) && !(isPhone && id === 'second' && n === 'phone'))).map(([n, r]) => `${n} ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`),
+        small: fingers.filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([n, r]) => `${n} ${Math.round(r.width)}x${Math.round(r.height)}`),
+        shown: parts.length,
+      };
+    }, scene, phone);
+    check(!r.over.length, `${name}, nothing lies over anything`, r.over.join('; '));
+    check(!r.beyond.length && r.shown > 1, `${name}, all of it is in the window`, `${r.shown} parts; ${r.beyond.join('; ')}`);
+    check(!r.small.length, `${name}, keys of 44 points`, r.small.join('; '));
+    if (w === 390 || w === 1440) await checkAxe(p, name);
+  }
+  check(!p.errors.length, `${w}, no errors on the homepage`, p.errors.join(' | ').slice(0, 400)); await p.quit();
+}
 for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   const phone = w < 900, size = `${w}`;
   console.log(`${w} by ${h}`);
-  const p = await chrome.person(BASE, { name: '', phone, width: w, height: h, before: "try { indexedDB.deleteDatabase('jamroom') } catch {}" });
+  const p = await chrome.person(`${BASE}/jam`, { name: '', phone, width: w, height: h, before: "try { indexedDB.deleteDatabase('jamroom') } catch {}" });
   await wait(900);
   await audit(p, `${size} home first`, { phone });
   if (w === 390 || w === 1440) await checkAxe(p, `${size} home`);
@@ -113,7 +141,7 @@ for (const [w, h] of SIZES.filter(([w]) => wanted(w))) {
   await apart('no name');
   for (const name of ['Sumit', 'Venkataraghavan Subramaniam']) { await p.run(v => { const i = document.querySelector('#nameInput'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, name.slice(0, 24)); await wait(250); await apart(`typing ${name}`); }
   await p.run(() => { localStorage.setItem('jam:name', 'Sumit'); }); await p.open(BASE); await wait(700); await apart('a name that’s known');
-  await p.run(() => { localStorage.removeItem('jam:name'); }); await p.open(BASE); await wait(500);
+  await p.run(() => { localStorage.removeItem('jam:name'); }); await p.open(`${BASE}/jam`); await wait(500);
   await p.run(() => document.querySelector('#navMe').click()); await wait(500);
   await audit(p, `${size} you`, { phone });
   await p.run(() => document.querySelector('#dataBtn').click()); await p.until(() => document.querySelectorAll('.data-row').length > 8, 'what is saved'); await wait(900);

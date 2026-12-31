@@ -4,6 +4,7 @@
    strength of the cover that's playing, --a and --b its two lights. Text and buttons never take those colours, so they stay
    readable with every song. Outside a room, --me is your own light (the colour you picked) and --with a friend's across from it. */
 @import './fonts.css';
+@import './heights.css';
 @property --h { syntax: '<number>'; inherits: true; initial-value: 262; }
 @property --c { syntax: '<number>'; inherits: true; initial-value: 0.13; }
 @property --a { syntax: '<color>'; inherits: true; initial-value: #6f8dff; }
@@ -35,12 +36,8 @@
   --font: Archivo, Anek, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Noto Sans Devanagari', sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   --beat: .7s;              /* one beat of the song */
-  --dvh: 1dvh;              /* a hundredth of the height that can be seen */
   color-scheme: dark;
 }
-/* Opened as an app on Android there's no address bar, but Chrome counts its height into dvh for the first seconds: the lowest buttons
-   lay behind the bar at the bottom. svh is right there from the start. (An iPhone doesn't do this, and keeps dvh.) */
-@supports not (-webkit-touch-callout: none) { @media (display-mode: standalone) { :root { --dvh: 1svh; } } }
 
 /* A strong colour can lie outside what a screen shows, with a part of it a hair below zero. That part is cut off, normally. On a
    virtual phone (Android 16) it came out as the brightest blue instead, over the whole room. So this cuts it off itself. */

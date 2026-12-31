@@ -34,8 +34,11 @@ for (const [address, handler] of Object.entries({
   '/api/room/:code': h.roomHandler, '/r/:code': h.inviteHandler, '/calendar': h.calendarHandler, '/healthz': h.healthHandler, '/readyz': h.readyHandler, '/api/sources': h.sourcesHandler, '/metrics': h.metricsHandler,
 })) app.all(address, (req, res) => handler(req, res, req.params.code));
 app.use('/api', (req, res) => refuse(res, no(404)));
+const page = (res, name) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dir, 'dist', `${name}.html`)); };
+app.get('/', (req, res) => page(res, h.pageFor(req.query))); // the homepage or the app
 app.use(express.static(path.join(dir, 'dist'), {
-  extensions: ['html'], // /privacy and /terms
+  index: false,
+  extensions: ['html'], // /privacy, /terms, /jam and /welcome
   dotfiles: 'allow', // /.well-known: which Android app belongs to this site
   setHeaders(res, file) {
     const has = d => file.includes(`${path.sep}${d}${path.sep}`);
@@ -44,7 +47,7 @@ app.use(express.static(path.join(dir, 'dist'), {
     else res.setHeader('Cache-Control', has('icons') || has('stage') ? 'public, max-age=604800' : 'public, max-age=3600');
   },
 }));
-app.get('/spotify', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dir, 'dist', 'index.html')); }); // back from Spotify's sign-in, see src/features/bring/spotify.js
+app.get('/spotify', (req, res) => page(res, 'jam')); // back from Spotify's sign-in, see src/features/bring/spotify.js
 const notFound = path.join(dir, 'dist', '404.html');
 app.use((req, res) => res.status(404).sendFile(notFound));
 // Something broke, or an address made no sense. Say so without showing our file names.

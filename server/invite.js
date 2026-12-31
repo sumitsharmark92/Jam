@@ -40,7 +40,7 @@ export function write(page, { code, head, room, guest = false, cover = '', now =
 }
 
 /** The app's page as the build made it, or '' where it isn't. */
-export const builtPage = () => readFile(new URL('../dist/index.html', import.meta.url), 'utf8').catch(() => '');
+export const builtPage = () => readFile(new URL('../dist/jam.html', import.meta.url), 'utf8').catch(() => '');
 /** Without it, a small page takes people there. */
 export const leadOn = (head, to) => `<!doctype html>
 <html lang="en"><head>

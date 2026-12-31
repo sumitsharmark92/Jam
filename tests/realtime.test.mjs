@@ -1167,7 +1167,7 @@ describe('HTTP', () => {
   test('invite pages preview the room and can’t be used for scripts', async () => {
     const a = who('Asha');
     const { state } = await a.create({ roomName: '<script>alert(1)</script>' });
-    const plain = await (await fetch(`${base}/`)).text(), scripts = page => [...page.matchAll(/<script[^>]*>/g)].map(m => m[0]).join('\n');
+    const plain = await (await fetch(`${base}/jam`)).text(), scripts = page => [...page.matchAll(/<script[^>]*>/g)].map(m => m[0]).join('\n');
     const html = await (await fetch(`${base}/r/${state.code}`)).text();
     assert.ok(html.includes('id="joinName">&lt;script&gt;alert(1)&lt;/script&gt;<') && html.includes('<title>Join “&lt;script&gt;'));
     assert.equal(scripts(html), scripts(plain), 'the same scripts as on every other page, and no more');

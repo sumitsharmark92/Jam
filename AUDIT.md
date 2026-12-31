@@ -1,8 +1,30 @@
 # What was tested
 
-Version 8.0.1, 31 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
+Version 8.1.0, 31 December 2026. Only things that were really run are listed. What couldn't be tested is at the end.
 
 **Version 5.1.0 has been online since 24 December 2026.** Before that it was tested on test computers, and afterwards on the real site: see "The real site" below. **Version 6.0.0 has been online since the evening of 25 December 2026.** Right after the update a real Chrome on GitHub's computers visited the real site twice, with real music and throwaway accounts, and everything passed. YouTube's search was asked on the real site and answered with the right songs; whether its videos play couldn't be judged there, because YouTube refuses that computer.
+
+## New in 8.1.0: a homepage that is a room
+
+The owner wrote down how the homepage has to look, feel and move. Somebody new now finds a dark room with five people in it, and is asked for nothing but a name. Everybody else goes straight to the app, as before.
+
+| What happens | Result |
+|---|---|
+| Somebody new opens the site | one headline, one line, one form. No menu, no prices, no account |
+| The beat | 92 to the minute, hard on one and softer on three. The lights rise within two pictures of the kick |
+| The two clocks in the corner | show the room's time, a few thousandths of a second apart |
+| The sound | never by itself. After a tap it comes in where the room is: what's heard lands on the beat that's seen, less than a thousandth of a second apart, counted in the sound itself. It ends after twelve seconds |
+| Name and *Start* | they're in a room of their own, under that name |
+| Name, code and *Join* | they're in that room, and nobody asks again. While the code is typed it says which room it is and what plays there, and the page takes the colour of that song |
+| A code that no room has, or half a code | it says so, and goes nowhere |
+| A slow line | *Start* says that the room is opening, and shows no other start page on the way |
+| Somebody who has been here before, the installed app, the Android app, an invite link, a song from another app | the app at once |
+| No movement wanted (a setting of the phone) | the strongest moment of the beat, standing still |
+| Sizes from 320 to 2560 pixels wide, upright and lying | everything is inside the window, nothing lies over anything else, every key is large enough for a finger (44 points), all text is readable, and the accessibility checker finds nothing. Measured at eleven sizes, looked at in fourteen |
+
+**It's light:** 180 kB in 15 files, pictures and type included. With the processor slowed down six times the headline stands there after 0.3 seconds, and every scene needs less than 16 thousandths of a second for a picture, so it runs at full speed. Before that was measured, two of the five scenes only managed half of it: every scene drew, also those nobody could see.
+
+**Not tested:** real phones, how the twelve seconds of music sound to an ear, and the look on a poor screen in the sun.
 
 ## New in 8.0.1: a shared screen is large
 
@@ -365,11 +387,11 @@ Earlier visits, with version 4, also found mistakes that no test at home had sho
 
 | Test | Checks | Covers |
 |---|---|---|
-| Server | 269 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event, floods, a crash. Also two server copies sharing Redis: twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told. And the watch over the real site: the owner hears once when something is wrong, in words, and once when all is well again |
+| Server | 270 | rooms, queue, votes, chat, games, limits, who may do what, parties, loud mode, friends, radio shows, music sources, nonsense sent to every event, floods, a crash. Also two server copies sharing Redis: twenty people adding songs at the same instant, one copy killed mid-song, both restarting, Redis going down, hanging, full, or forgetting everything, a room ended while nobody can be told. And the watch over the real site: the owner hears once when something is wrong, in words, and once when all is well again |
 | Locked phone | 27 | real hidden tab in Chrome: songs changing, lock-screen buttons, host pausing, server and internet gone, a party starting, a radio show |
-| Whole app | 345 | several people in separate browsers: sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
+| Whole app | 387 | several people in separate browsers: the homepage and the way from there into a room, sync, chat, queue, own files, films, YouTube stand-in, radio, game, voice, earbuds on a pretend phone, slow internet, radio show, screen sharing, loud mode, dance floor, friends, guests, a jam without internet, a server restart, waking a sleeping server |
 | Whole app, server 0.24 s away | 345 | the same, as if the server were on another continent |
-| Screens | 1528 | nine sizes from 320 to 1440 pixels wide, long titles, touch targets, readable text, accessibility (axe) |
+| Screens | 1989 | nine sizes from 320 to 1440 pixels wide, the homepage at two more, long titles, touch targets, readable text, accessibility (axe) |
 
 GitHub repeats them on every push, except the one with the far server.
 

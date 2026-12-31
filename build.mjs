@@ -11,6 +11,7 @@
 //   5. adds the Socket.IO client, then writes the service worker with the new file names
 // A missing include or a broken import stops the build, so a mistake never reaches the live site.
 import { context } from 'esbuild';
+import { encode } from 'uqr';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, watch, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -68,7 +69,7 @@ const offline = await context({
 let offlineFile = '';
 
 const esbuild = await context({
-  entryPoints: { app: `${SRC}/main.js`, early: `${SRC}/early.js` },
+  entryPoints: { app: `${SRC}/main.js`, early: `${SRC}/early.js`, welcome: `${SRC}/welcome/main.js`, door: `${SRC}/welcome/door.js` },
   bundle: true,
   minify: true,
   sourcemap: 'linked',
@@ -95,35 +96,42 @@ async function buildOnce() {
   for (const f of result.outputFiles) {
     writeFileSync(f.path, f.contents);
     const name = path.basename(f.path);
-    if (/^(app|early)\.\w+\.js$/.test(name)) assets[`${name.split('.')[0]}.js`] = `/assets/${name}`;
-    if (/^app\.\w+\.css$/.test(name)) assets['app.css'] = `/assets/${name}`;
+    const made = /^(app|early|welcome|door)\.\w+\.(js|css)$/.exec(name);
+    if (made) assets[`${made[1]}.${made[2]}`] = `/assets/${name}`;
   }
   const io = readFileSync('node_modules/socket.io/client-dist/socket.io.min.js', 'utf8').replace(/\n\/\/# sourceMappingURL=.*$/m, '');
   assets['socket.io.js'] = `/assets/socket.io.${hash(io)}.js`;
   writeFileSync(path.join(OUT, assets['socket.io.js']), io);
 
-  let html = assemble('index.html').replace(/@asset:([\w.]+)/g, (m, name) => {
-    if (!assets[name]) throw new Error(`index.html asks for @asset:${name}, which the build doesn't make`);
-    return assets[name];
-  });
-  html = html.replaceAll('@site/', `${SITE}/`);
+  // The two pages of the site: the homepage (src/welcome), for whoever is new, and the app itself. Which of them / is: server/http.js
+  const soonAt = [LIVE_URL && `<link rel="preconnect" href="${LIVE_URL}">`, ACCOUNTS && `<link rel="preconnect" href="${ACCOUNTS.split(' ')[0]}" crossorigin>`].filter(Boolean);
+  const page = file => assemble(file)
+    .replace(/@asset:([\w.]+)/g, (m, name) => {
+      if (!assets[name]) throw new Error(`${file} asks for @asset:${name}, which the build doesn't make`);
+      return assets[name];
+    })
+    .replaceAll('@site/', `${SITE}/`)
+    .replace('<meta name="jam-offline" content="">', `<meta name="jam-offline" content="${offlineFile}">`)
+    .replace('<meta name="jam-live-url" content="">', `<meta name="jam-live-url" content="${LIVE_URL}">`)
+    .replace('<meta name="jam-accounts" content="">', `<meta name="jam-accounts" content="${text(ACCOUNTS)}">`)
+    .replace('<link rel="manifest"', m => [...soonAt, m].join('\n  '));
+  const html = page('index.html');
+  writeFileSync(`${OUT}/jam.html`, html);
+  const { size: dots, data } = encode(`${SITE || 'http://localhost:3000'}/`, { ecc: 'M', border: 0 }); // a code that really opens OneMeet, on the phone that "starts the jam"
+  writeFileSync(`${OUT}/welcome.html`, page('welcome/welcome.html')
+    .replace('<meta name="jam-next" content="">', `<meta name="jam-next" content="${['/jam', assets['early.js'], assets['app.js'], assets['app.css'], assets['socket.io.js']].join(' ')}">`)
+    .replace('@qrbox', `0 0 ${dots} ${dots}`).replace('@qr', data.map((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')));
   if (SITE) {
     writeFileSync(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['', 'app', 'privacy', 'terms', 'contact'].map(p => `  <url><loc>${SITE}/${p}</loc></url>\n`).join('')}</urlset>\n`);
     writeFileSync(`${OUT}/robots.txt`, `${readFileSync(`${OUT}/robots.txt`, 'utf8').trim()}\nSitemap: ${SITE}/sitemap.xml\n`);
   }
-  html = html.replace('<meta name="jam-offline" content="">', `<meta name="jam-offline" content="${offlineFile}">`);
-  html = html.replace('<meta name="jam-live-url" content="">', `<meta name="jam-live-url" content="${LIVE_URL}">`);
-  html = html.replace('<meta name="jam-accounts" content="">', `<meta name="jam-accounts" content="${text(ACCOUNTS)}">`);
-  const soonAt = [LIVE_URL && `<link rel="preconnect" href="${LIVE_URL}">`, ACCOUNTS && `<link rel="preconnect" href="${ACCOUNTS.split(' ')[0]}" crossorigin>`].filter(Boolean);
-  html = html.replace('<link rel="manifest"', m => [...soonAt, m].join('\n  '));
-  writeFileSync(`${OUT}/index.html`, html);
   if (OWNER) for (const page of ['privacy.html', 'terms.html']) {
     const who = `${text(OWNER)}${CONTACT ? ` (${text(CONTACT)})` : ''}`;
     writeFileSync(`${OUT}/${page}`, readFileSync(`${OUT}/${page}`, 'utf8').replace(/<b data-owner="([^"]*)">[^<]*<\/b>/g, (_, line) => line.replace('@', who)));
   }
 
   // Service worker: caches the app shell so it opens instantly and works offline.
-  const shell = ['/', assets['early.js'], assets['app.js'], assets['app.css'], assets['socket.io.js'], '/fonts/archivo-latin.woff2', ...Array.from({ length: 8 }, (_, i) => [`/stage/bar-${i + 1}.webp`, `/stage/face-${i + 1}.webp`]).flat(), '/stage/shine.webp', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg', '/icons/mark.webp', '/icons/word.svg', '/offline.html', '/pages.css', offlineFile, '/ear.js', '/chirp.mp3'];
+  const shell = ['/jam', assets['early.js'], assets['app.js'], assets['app.css'], assets['socket.io.js'], '/fonts/archivo-latin.woff2', ...Array.from({ length: 8 }, (_, i) => [`/stage/bar-${i + 1}.webp`, `/stage/face-${i + 1}.webp`]).flat(), '/stage/shine.webp', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg', '/icons/mark.webp', '/icons/word.svg', '/offline.html', '/pages.css', offlineFile, '/ear.js', '/chirp.mp3'];
   const sw = readFileSync(`${SRC}/sw.js`, 'utf8').replace('__VERSION__', hash(JSON.stringify(shell) + html)).replace('__SHELL__', JSON.stringify(shell));
   writeFileSync(`${OUT}/sw.js`, sw);
 

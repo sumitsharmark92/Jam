@@ -1,0 +1,5 @@
+/* Heights are written calc(N * var(--dvh)), so that there's one place to put them right (tests/unit/heights.test.mjs). */
+:root { --dvh: 1dvh; } /* a hundredth of the height that can be seen */
+/* Opened as an app on Android there's no address bar, but Chrome counts its height into dvh for the first seconds: the lowest buttons
+   lay behind the bar at the bottom. svh is right there from the start. (An iPhone doesn't do this, and keeps dvh.) */
+@supports not (-webkit-touch-callout: none) { @media (display-mode: standalone) { :root { --dvh: 1svh; } } }

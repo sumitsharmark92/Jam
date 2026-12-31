@@ -16,8 +16,10 @@ self.addEventListener('fetch', e => {
   // Music, covers and the API always go straight to the network.
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/r/')) return;
   if (req.mode === 'navigate') {
-    // Pages: the network first, so people get the latest version.
-    e.respondWith(fetch(req).catch(() => caches.match(url.pathname === '/' ? '/' : req).then(r => r || caches.match('/offline.html'))));
+    // Pages: the network first, so people get the latest version. At / somebody new gets the homepage from the server; but whoever
+    // has this worker has been in the app, so for them / is the app at once.
+    const page = /^\/(jam)?$/.test(url.pathname) ? '/jam' : req;
+    e.respondWith(fetch(page).catch(() => caches.match(page).then(r => r || caches.match('/offline.html'))));
     return;
   }
   // Fingerprinted assets, fonts and icons: from the cache first.
