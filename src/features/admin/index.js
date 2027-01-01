@@ -91,7 +91,7 @@ function people(n) {
   let typing;
   input.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { q = input.value.trim(); const m = ++turn; list(m); }, 350); });
   const list = m => pages(m, 'admin.people', { q }, 'people', p => el('li', 'person row-item', face({ ...p, pid: p.user }, 40), el('span', 'grow', el('b', 'cut', p.name, el('span', 'uid', p.user)),
-    el('span', 'cut', `${p.suspended ? 'Suspended. ' : ''}Last here ${when(p.seen)}${p.reports ? `, ${many(p.reports, 'report', 'reports')}` : ''}`)), p.admin ? el('span', 'role', 'Admin') : null, btn('hit', '', () => person(p.user), { aria: `About ${p.user}` })), 'since', empty(q ? 'Nobody by that name' : 'Nobody yet'), input).then(() => { if (q) input.focus(); });
+    el('span', 'cut', `${p.suspended ? 'Suspended. ' : ''}Last here ${when(p.seen)}${p.reports ? `, ${many(p.reports, 'report', 'reports')}` : ''}`)), p.admin ? el('span', 'tag', 'Admin') : null, btn('hit', '', () => person(p.user), { aria: `About ${p.user}` })), 'since', empty(q ? 'Nobody by that name' : 'Nobody yet'), input).then(() => { if (q) input.focus(); });
   return list(n);
 }
 /** Somebody was in it a moment ago: the live server notes that every minute. */

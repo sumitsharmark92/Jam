@@ -16,7 +16,7 @@
     { "src": "/icons/icon-maskable-512.png?2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "screenshots": [
-    { "src": "/screens/room.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "A room: the song’s cover, and friends as bars of light in front of it" },
+    { "src": "/screens/room.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "A room: everybody in a light of their own, the same song on every phone" },
     { "src": "/screens/laptop.jpg", "sizes": "1440x900", "type": "image/jpeg", "form_factor": "wide", "label": "OneMeet on a laptop" }
   ],
   "related_applications": [{ "platform": "play", "id": "me.sumitlabs.humtaal" }],

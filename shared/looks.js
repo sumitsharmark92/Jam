@@ -5,3 +5,6 @@ export const HEARTS = ['💗', '💚', '❤️', '🧡', '💜', '💙', '🤍',
 const pick = str => { let h = 17; for (const c of String(str)) h = (h * 37 + c.codePointAt(0)) % 65521; return h % HEARTS.length; };
 /** Which of the eight somebody is, 0 to 7. */
 export const lookOf = u => { const n = HEARTS.indexOf(u?.face); return n >= 0 ? n : pick(u?.face || u?.pid || u?.name || ''); };
+/** A friend's picture on the first screen, by the light they stand in. Nobody there looks like you: if they would, it's somebody else
+ *  in the same light. `you`: your own figure, 1 to 8. */
+export const friendOf = (light, you) => `/stage/${light === you ? 'also' : 'who'}-${light}.webp`;

@@ -2,7 +2,7 @@
 // The page already stands there as it will be: the first screen with somebody's own name in it, or an invitation. Whatever they
 // press in the meantime is kept, and done as soon as the program is here (src/main.js). Its look: ".early" in the features' styles.
 import './utils/address.js';
-import { lookOf } from '../shared/looks.js';
+import { friendOf, lookOf } from '../shared/looks.js';
 import { dayParts, starts } from './features/party/when.js';
 
 (() => {
@@ -39,6 +39,7 @@ import { dayParts, starts } from './features/party/when.js';
     if (name) for (const input of document.querySelectorAll('.f-pill [data-is=name], #joinNameInput')) input.value ||= name;
     const own = lookOf({ face: get('localStorage', 'jam:face') || '', pid: get('localStorage', 'jam:cid') || '' }) + 1;
     if (name) for (const img of document.querySelectorAll('.f-you img')) img.src = `/stage/me-${own}.webp`;
+    if (name) for (const img of document.querySelectorAll(`:is(.f-who, .f-phone) img[src$="who-${own}.webp"]`)) img.src = friendOf(own, own);
     pill();
     const cover = document.querySelector('#joinCover img'), at = Number(document.querySelector('#joinDialog').dataset.at);
     if (cover && !cover.complete) { cover.classList.add('coming'); cover.onload = () => cover.classList.remove('coming'); } // it comes in as a whole, or not at all

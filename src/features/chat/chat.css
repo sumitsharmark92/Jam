@@ -26,7 +26,7 @@
 .typing { flex: none; min-height: 1.5rem; padding: 0 1.3rem; font-size: var(--fs-xs); color: var(--muted); }
 .reply-bar { flex: none; display: flex; align-items: center; padding: 0 .5rem 0 1.3rem; font-size: var(--fs-sm); color: var(--muted); }
 .chat-form { flex: none; position: relative; display: flex; align-items: flex-end; gap: 0; margin: 0 .8rem; background: var(--surface-3); border-radius: 26px; }
-.chat-form:focus-within { box-shadow: 0 0 0 2px var(--bone); } .chat-form textarea { outline: none !important; flex: 1; min-width: 0; min-height: 50px !important; max-height: 132px; padding: .82rem .1rem !important; background: none !important; border: 0 !important; }
+.chat-form:focus-within { box-shadow: 0 0 0 2px var(--bone); } .chat-form textarea { outline: none; flex: 1; min-width: 0; min-height: 50px; max-height: 132px; padding: .82rem .1rem; background: none; border: 0; }
 .chat-form .icon { width: 46px; height: 50px; color: var(--muted); } .chat-form .icon[aria-pressed="true"] { color: var(--live); } .chat-form .send { position: relative; width: 42px; height: 42px; margin: 4px; background: var(--text); color: var(--ink); } .chat-form .send::after { content: ''; position: absolute; inset: -4px; } .chat-form .send:hover { background: #fff !important; }
 .emoji-pop { position: absolute; left: 0; bottom: calc(100% + .5rem); z-index: 10; width: min(350px, 100%); display: grid; grid-template-columns: repeat(8, 1fr); padding: .5rem; border-radius: 24px; background: var(--surface-2); box-shadow: var(--pop); }
 .emoji-pop button { height: 44px; font-size: 1.45rem; border-radius: 14px; display: grid; place-items: center; } .emoji-pop button:hover { background: var(--soft-2); }

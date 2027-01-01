@@ -26,10 +26,10 @@ export function soften(picture, w, h, r, passes = 2) {
 /** How much of this light the walls may take: a bright sleeve less than a dark one, so that words always stand on a dark ground. */
 function look(wash) {
   let d;
-  try { d = wash.getContext('2d').getImageData(0, 0, wash.width, wash.height).data; } catch { return { lit: 0.26, top: '' }; } // not ours to read: play it safe
-  const mean = to => { const c = [0, 0, 0]; for (let i = 0; i < to; i += 4) for (let k = 0; k < 3; k++) c[k] += (d[i + k] * 4) / to; return c; }, light = ([r, g, b]) => (0.3 * r + 0.59 * g + 0.11 * b) / 255;
-  const lit = Math.min(0.5, Math.max(0.2, 0.15 / Math.max(0.05, light(mean(d.length))))), sky = mean(wash.width * 4 * 5);
-  return { lit, top: `rgb(${sky.map((v, k) => Math.round(v * lit + [7, 6, 11][k] * (1 - lit))).join(' ')})` };
+  try { d = wash.getContext('2d').getImageData(0, 0, wash.width, wash.height).data; } catch { return { lit: 0.26 }; } // not ours to read: play it safe
+  let light = 0;
+  for (let i = 0; i < d.length; i += 4) light += (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255;
+  return { lit: Math.min(0.5, Math.max(0.2, 0.15 / Math.max(0.05, light / (d.length / 4)))) };
 }
 const lit = (picture, from = picture) => { const wash = soften(from, 24, 48, 4); return { picture, wash, ...look(wash) }; };
 
@@ -46,7 +46,7 @@ export const letters = (item, bare = false) => sheet(720, 720, (x, w) => {
 });
 
 const load = (src, share) => new Promise((done, no) => { const i = new Image(); if (share) i.crossOrigin = 'anonymous'; i.alt = ''; i.draggable = false; i.onload = () => done(i); loadPicture(i, src, () => no(new Error('no picture'))); });
-const known = new Map(); // a song's picture -> { picture, wash, lit, top }, for the last few songs
+const known = new Map(); // a song's picture -> { picture, wash, lit }, for the last few songs
 export const glowKey = item => item.artBig || item.art || `:${item.author || ''}${item.title || ''}`;
 /** The cover of a song, ready to hang up: the picture itself, its light, and how much of that the walls may take. */
 export function glowOf(item) {

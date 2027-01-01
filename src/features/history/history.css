@@ -1,4 +1,4 @@
-.hist-search { position: relative; } .hist-search .i { position: absolute; left: 1.2rem; top: 18px; } .hist-search input { padding-left: 3.1rem !important; min-height: 56px; border-radius: 28px; }
+.hist-search { position: relative; } .hist-search .i { position: absolute; left: 1.2rem; top: 18px; } .hist-search input { padding-left: 3.1rem; min-height: 56px; border-radius: 28px; }
 .hist-room .cover { width: 60px !important; height: 60px; }
 .mosaic { display: grid; grid-template-columns: 1fr 1fr; gap: 0; } .mosaic .cover { width: 100% !important; height: 100%; border-radius: 0; }
 .hist-head { display: grid; gap: 1.1rem; }

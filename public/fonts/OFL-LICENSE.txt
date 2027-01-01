@@ -1,4 +1,3 @@
-Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
 Copyright 2021 The Anek Project Authors (https://github.com/EkType/Anek)
 Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces)
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)

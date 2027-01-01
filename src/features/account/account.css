@@ -4,8 +4,8 @@ dialog.join.account { background: var(--bg); }
 .account .field small { min-height: 1.2em; color: var(--muted); padding-left: .3rem; }
 .account .field small.good { color: var(--good); } .account .field small.bad { color: var(--danger); }
 .account .field > label { font-size: var(--fs-sm); color: var(--muted); padding-left: .3rem; }
-.account input { background: var(--surface-2) !important; }
-.peekable { position: relative; display: block; } .peekable input { padding-right: 3.4rem !important; } .peekable .icon { position: absolute; right: .25rem; top: 3px; }
+.account input { background: var(--surface-2); }
+.peekable { position: relative; display: block; } .peekable input { padding-right: 3.4rem; } .peekable .icon { position: absolute; right: .25rem; top: 3px; }
 .fine { font-size: var(--fs-sm); color: var(--muted); line-height: 1.35; }
 .acc-more { display: grid; gap: .5rem; justify-items: center; } .acc-more .btn { width: 100%; min-height: 52px; }
 .acc-code { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: .1em; padding: 1.5rem 1rem; border-radius: 28px; background: var(--surface-2); font-weight: 600; font-size: clamp(1.6rem, 8.4vw, 2.4rem); line-height: 1.25; letter-spacing: .04em; user-select: all; -webkit-user-select: all; }

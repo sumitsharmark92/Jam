@@ -3,6 +3,7 @@
 import './front.css';
 import { still } from './clock.js';
 import { $, $$ } from './dom.js';
+import { friendOf } from '../../shared/looks.js';
 import './room.js';
 import './second.js';
 import './night.js';
@@ -30,5 +31,8 @@ $('.f-wordmark').addEventListener('click', e => { e.preventDefault(); toScene(0)
 
 /** Which of the eight figures is you (0 to 7): always in bone, and always in the middle. */
 export function figure(look) {
-  for (const img of $$('.f-you img')) { const src = `/stage/me-${look + 1}.webp`; if (img.getAttribute('src') !== src) img.src = src; }
+  for (const img of $$('.f-who img, .f-phone img')) {
+    const src = img.closest('.f-you') ? `/stage/me-${look + 1}.webp` : friendOf(Number(img.getAttribute('src').match(/\d/)[0]), look + 1);
+    if (img.getAttribute('src') !== src) img.src = src;
+  }
 }
