@@ -34,8 +34,9 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
   const browser = await connect((await (await fetch(`${http}/json/version`)).json()).webSocketDebuggerUrl);
   const fakeYouTube = readFileSync(new URL('./fake-youtube.js', import.meta.url), 'utf8');
   return {
-    /** A different person: their own window, storage and (optionally) a phone-sized touch screen. */
-    async person(url, { name = '', face = '', phone = false, width = phone ? 390 : 1440, height = phone ? 844 : 900, before = '', scale = 1 } = {}) {
+    /** A different person: their own window, storage and (optionally) a phone-sized touch screen. `sheet`: an Android phone shows
+     *  the sheet about its lock screen (features/lock), which comes by itself after twelve seconds of music; otherwise it has been read. */
+    async person(url, { name = '', face = '', sheet = false, phone = false, width = phone ? 390 : 1440, height = phone ? 844 : 900, before = '', scale = 1 } = {}) {
       const { browserContextId } = await browser.send('Target.createBrowserContext');
       const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true, width, height });
       const page = await connect(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
@@ -62,7 +63,7 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
       await page.send('Emulation.setUserAgentOverride', { userAgent: phone ? ANDROID : LAPTOP });
       if (phone) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
       const set = (k, v) => (v ? `localStorage.getItem('${k}') || localStorage.setItem('${k}', ${JSON.stringify(v)});` : '');
-      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${set('jam:name', name)} ${set('jam:face', face)} } catch {} ${before}` });
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${set('jam:name', name)} ${set('jam:face', face)} ${set('jam:lock', sheet ? '' : '1')} } catch {} ${before}` });
       page.open = u => go(page, u);
       page.allow = (origin, ...permissions) => browser.send('Browser.grantPermissions', { origin, permissions, browserContextId });
       page.quit = async () => { page.close(); await browser.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {}); };
@@ -111,8 +112,9 @@ export async function connect(wsUrl) {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     },
-    /** Waits until something is so. A page that's just changing into another one can't answer: that's a "not yet". */
-    until: (fn, what, timeout = 10000) => until(() => page.run(fn).catch(e => { if (/target navigated|context was destroyed|Cannot find context/.test(e.message)) return false; throw e; }), { what, timeout }),
+    /** Waits until something is so: a function, or [a function, what it's given …]. A page that's just changing into another one can't
+     *  answer: that's a "not yet". */
+    until: (fn, what, timeout = 10000) => until(() => page.run(...[fn].flat()).catch(e => { if (/target navigated|context was destroyed|Cannot find context/.test(e.message)) return false; throw e; }), { what, timeout }),
     /** Chrome drops every touch and letter until it has painted the page for the first time. Nobody touches what they can't see yet, either. */
     painted: () => page.until(() => performance.getEntriesByName('first-contentful-paint').length > 0, 'the first picture of the page', 15000),
     /** A real tap: it counts as a person touching the page. */

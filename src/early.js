@@ -5,6 +5,7 @@ import './utils/address.js';
 import { quietLine } from '../shared/invite.js';
 import { friendOf, lookOf } from '../shared/looks.js';
 import { dayParts, starts } from './features/party/when.js';
+import { fitTitle } from './ui/fit.js';
 
 (() => {
   const root = document.documentElement, get = (where, key) => { try { return window[where].getItem(key); } catch { return null; } }; // (some private windows refuse)
@@ -43,6 +44,8 @@ import { dayParts, starts } from './features/party/when.js';
     if (name) for (const img of document.querySelectorAll(`:is(.f-who, .f-phone) img[src$="who-${own}.webp"]`)) img.src = friendOf(own, own);
     document.querySelector('#joinError').textContent = quietLine(get('localStorage', 'jam:told') === '1');
     pill();
+    const fit = () => fitTitle(document.querySelector('#joinName')); // as large as it will be (src/features/join)
+    fit(); document.fonts?.ready.then(fit);
     const cover = document.querySelector('#joinCover img'), at = Number(document.querySelector('#joinDialog').dataset.at);
     if (cover && !cover.complete) { cover.classList.add('coming'); cover.onload = () => cover.classList.remove('coming'); } // it comes in as a whole, or not at all
     if (!at) return; // a party's day and hour, in this phone's own time zone:

@@ -26,10 +26,11 @@ const accounts = process.env.ACCOUNTS ? await (await import('../pretend-supabase
 const calls = [], shop = createServer((q, r) => { q.resume(); q.on('end', () => { calls.push(q.url); r.writeHead(201); r.end(); }); }).listen(PORT + 12), pushPair = createECDH('prime256v1');
 pushPair.generateKeys();
 // Where letters and reports to the owner go when there are no accounts.
+let deskDown = false; // when it's down, every letter is refused
 const letters = [], desk = createServer((q, r) => {
   let body = '';
   q.on('data', d => { body += d; });
-  q.on('end', () => { if (q.method === 'POST') letters.push(JSON.parse(body)); r.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }); r.end('{"ok":true}'); });
+  q.on('end', () => { if (q.method === 'POST' && !deskDown) letters.push(JSON.parse(body)); r.writeHead(deskDown && q.method === 'POST' ? 503 : 200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }); r.end(deskDown ? '{"message":"down"}' : '{"ok":true}'); });
 }).listen(PORT + 14);
 const serverEnv = { METRICS_TOKEN: 'numbers', JAM_PUSH_TEST: `http://localhost:${PORT + 12}/`, PUSH_PUBLIC_KEY: pushPair.getPublicKey('base64url'), PUSH_PRIVATE_KEY: pushPair.getPrivateKey('base64url'), SPOTIFY_CLIENT_ID: '0123456789abcdef0123456789abcdef', ...(accounts ? {} : { SUPABASE_URL: `http://localhost:${PORT + 14}`, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' }), JAM_FAKE_MUSIC: music.url, JAM_DROP_MS: '5000', ...(accounts?.env || {}) };
 let server = await startServer(PORT, serverEnv);
@@ -46,7 +47,7 @@ const slowly = async (name, url, opts = {}) => {
   const letIn = await p.hold(/\/assets\/app\..*\.js$/);
   p.go = async () => { await letIn(); await p.until(J(() => window.__jam), 'the program'); };
   await p.send('Page.navigate', { url });
-  await p.until(J(() => document.querySelector('.glasses')), 'the page'); await p.painted();
+  await p.until(J(() => document.querySelector('.f-pill')), 'the page'); await p.painted();
   return p;
 };
 /** Someone without a browser window: a connection that joins and talks. */
@@ -65,7 +66,7 @@ const code = p => p.run(J(() => window.__jam.S.roomCode));
 /** Picks files in “From this device”, as if in the phone's own file window. */
 const pickFiles = async (p, files) => { await p.send('DOM.enable'); const { root } = await p.send('DOM.getDocument'), { nodeId } = await p.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#filePicker' }); await p.send('DOM.setFileInputFiles', { nodeId, files }); };
 const menu = async (p, label) => { await p.more(label); await wait(300); };
-const menuLeave = async p => { await p.run(J(() => { window.__jam.socket.emit('room:leave', {}); })); await p.run(J(() => window.__jam.go('room'))); await menu(p, 'Leave room'); await wait(500); if (await p.run(J(() => document.querySelector('#recapDialog').open))) await p.tap('#recapLeave'); await p.until(J(() => !window.__jam.S.roomCode), 'having left'); };
+const menuLeave = async p => { await p.run(J(() => { window.__jam.socket.emit('room:leave', {}); })); await p.run(J(() => window.__jam.go('room'))); await menu(p, 'Leave room'); await p.until(J(() => !window.__jam.S.roomCode), 'having left'); await wait(300); if (await p.run(J(() => document.querySelector('#recapDialog').open))) await p.tap('#recapDialog [data-close]'); };
 async function section(name, fn) {
   if (only.length && !only.some(o => name.toLowerCase().includes(o))) return;
   console.log(`\n${name}`);
@@ -95,38 +96,35 @@ await homepage({ section, join, check, room, wait, BASE, code, accounts });
 
 await section('First visit', async () => {
   const a = await join(accounts ? 'Asha' : '', { phone: true });
-  check(await a.run(J(() => !document.querySelector('#hero').hidden)), 'a new visitor sees what OneMeet is');
-  await a.until(J(() => document.querySelectorAll('.strip .card .hit').length > 8), 'shelves');
+  const seen = await a.run(J(() => {
+    const shown = q => [...document.querySelectorAll(q)].filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    return { h1: shown('h1').map(h => h.textContent.trim()).join(), people: shown('.f-room .f-who').length, more: shown('nav, aside, table, .card, .shelf, .rows').length, words: document.querySelector('.f-room').innerText.replace(/\s+/g, ' ') };
+  }));
+  check(seen.h1 === 'Same song, same second.' && seen.people === 5 && !seen.more, 'a new visitor stands in a dark room with five people in it, and there’s no menu or list to look through', `${seen.people} people, ${seen.more} other things`);
   await wait(1500);
   const moving = await a.run(J(() => document.getAnimations().length));
   check(moving < 12, 'a quiet page lets the phone rest', `${moving} things moving`);
-  const hue = await a.run(J(() => document.documentElement.style.getPropertyValue('--h')));
+  const live = J(() => document.documentElement.style.getPropertyValue('--live')), before = await a.run(live);
+  const you = J(() => { const y = document.querySelector('.f-room .f-you'); return { on: y.classList.contains('on'), light: getComputedStyle(y.querySelector('img')).opacity, off: document.querySelector('#startBtn').disabled, says: document.querySelector('#startBtn').textContent, note: document.querySelector('.f-note').textContent }; });
   if (!accounts) { // no accounts: a name is all it takes
-    check(await a.run(J(() => !document.querySelector('#nameFirst').hidden && !/sign in|create your account|password/i.test(document.querySelector('#start').innerText.replace(/no sign-up, no password/i, '')))), 'a name is the only thing OneMeet asks for', await a.run(J(() => document.querySelector('#start').innerText.replace(/\s+/g, ' '))));
-    await a.tap('#startBtn');
-    check((await a.text('#homeError')).includes('Type your name') && !(await code(a)), 'without a name no room starts, and it says why', await a.text('#homeError'));
-    await a.type('#nameInput', 'Asha');
+    const dark = await a.run(you);
+    check(!/sign.?in|sign.?up|create your account|password|e-?mail/i.test(seen.words) && dark.note === 'Any name. Nothing to remember.', 'a name is the only thing OneMeet asks for', seen.words);
+    check(dark.off && dark.says === 'Start' && !dark.on && dark.light === '0' && !(await code(a)), 'without a name Start stays closed, and the one in the middle is an empty outline');
+    await a.type('#nameInput', 'Asha'); await wait(260);
+    const lit = await a.run(you);
+    check(!lit.off && lit.on && lit.light === '1', 'with one their light goes on, and Start opens');
     await a.run(J(() => document.querySelector('#nameInput').blur()));
     await a.until(J(() => window.__jam.S.myName === 'Asha'), 'the name');
-  }
-  await a.tap('.card .hit');
+  } else check((await a.run(you)).on && await a.run(J(() => document.querySelector('#nameInput').value === 'Asha' && document.querySelector('#nameInput').readOnly)), 'whoever is signed in stands there already, with the name of their account');
+  await a.tap('#frontMe'); await a.tap('#youRows button:first-child');
+  await a.until(J(() => document.querySelectorAll('#searchStart .card .hit').length > 8), 'songs to choose from');
+  await a.tap('#searchStart .card .hit');
   await playing(a);
   check(true, 'one tap on a song: a room, with music, no sign-up');
   await a.until(J(() => document.querySelector('#nowTitle').textContent === 'Slow Rain'), 'the title');
-  await wait(400);
-  check((await a.run(J(() => document.documentElement.style.getPropertyValue('--h')))) !== hue, 'the app takes the colour of the cover');
+  await a.until([was => document.documentElement.style.getPropertyValue('--live') !== was, before], 'the song’s colour');
+  check(true, 'the app takes the colour of the cover', await a.run(live));
   check(await a.run(J(() => navigator.mediaSession.metadata.title === 'Slow Rain' && navigator.mediaSession.metadata.artwork.length > 0)), 'title and cover are on the lock screen');
-  const strange = await a.run(J(() => {
-    const root = document.documentElement, probe = document.body.appendChild(document.createElement('i')), out = [], was = root.style.cssText;
-    root.style.transition = 'none';
-    for (let h = 0; h < 360; h += 15) for (const c of [0.06, 0.14, 0.16]) {
-      root.style.setProperty('--h', h); root.style.setProperty('--c', c);
-      for (const name of ['light']) { probe.style.color = `var(--${name})`; const now = getComputedStyle(probe).color, parts = /srgb/.test(now) ? now.match(/-?[\d.]+(e-?\d+)?/g).map(Number) : []; if (parts.some(x => x < 0 || x > 1)) out.push(`${name} ${h}`); else if (!parts.length && name === 'light') out.push(`${name}: ${now}`); }
-    }
-    probe.remove(); root.style.cssText = was;
-    return out;
-  }));
-  check(!strange.length, 'every colour of the app is one that a screen can show', strange.slice(0, 5).join(', '));
   await a.tap('#inviteBtn');
   await a.until(J(() => document.querySelector('#inviteDialog').open && document.querySelector('#inviteQr svg path, #inviteQr svg rect')), 'the QR code');
   check((await a.text('#inviteCode')) === await code(a), 'then shows the QR code and room code');
@@ -144,29 +142,39 @@ if (!accounts) await section('Just a name', async () => {
   const b = await join('', { phone: true });
   await b.type('#nameInput', 'Sumit');
   await b.type('#codeInput', await code(a));
-  await b.tap('#codeBtn');
-  await b.until(J(() => !!window.__jam?.S.roomCode || document.querySelector('#joinDialog')?.open), 'the way in');
-  if (!(await code(b))) { await b.tap('#joinGo'); await b.until(J(() => !!window.__jam.S.roomCode), 'the room'); }
+  check((await b.text('#startBtn')) === 'Join', 'with a code in the other field the same button says Join');
+  await b.tap('#startBtn');
+  await b.until(J(() => !!window.__jam.S.roomCode), 'the room');
+  check(!await b.run(J(() => document.querySelector('#joinDialog').open)), 'name, code, Join: in, and nobody asks again');
   await a.until(J(() => window.__jam.S.room.users.length === 2), 'both');
   const both = await a.run(J(() => window.__jam.S.room.users.map(u => ({ name: u.name, pid: u.pid, role: u.role }))));
   check(both.every(u => u.name === 'Sumit') && both[0].pid !== both[1].pid && both.filter(u => u.role === 'owner').length === 1, 'two people with the same name are still two people, and only one is the owner', JSON.stringify(both));
   await b.run(J(() => window.__jam.socket.emitWithAck('chat:send', { text: 'hello from the other one' })));
   await a.until(J(() => [...document.querySelectorAll('.msg')].some(m => m.textContent.includes('hello from the other one'))), 'the message');
+  // Their message, to the owner of OneMeet. It says "Sent" only when it was.
+  await a.tab('chat');
+  await a.run(J(() => [...document.querySelectorAll('.msg')].find(m => m.textContent.includes('hello from the other one')).setAttribute('data-wanted', '')));
+  await a.tap('.msg[data-wanted] .m-text');
+  await a.tap('.msg[data-wanted] .m-tools [aria-label^="Report"]');
+  await a.until(J(() => document.querySelector('#reportDialog').open), 'the report');
+  check((await a.text('#reportQuote')) === 'hello from the other one' && (await a.text('#reportWhere')).includes('this message, both names and the room'), 'a report shows what’s sent, and to whom', await a.text('#reportWhere'));
+  await a.tap('#reportReasons label');
+  await a.type('#reportNote', 'please look');
+  await a.run(J(() => { document.querySelector('#reportBlock').checked = false; }));
+  deskDown = true;
+  await a.tap('#reportSend');
+  await a.until(J(() => document.querySelector('#reportError').textContent.startsWith('Not sent.')), 'what became of it');
+  check(await a.run(J(() => document.querySelector('#reportDialog').open && document.querySelector('#reportNote').value === 'please look' && document.querySelector('#toast').textContent !== 'Sent')) && !letters.length, 'when it can’t be sent it says “Not sent”, and what they wrote is still there', await a.text('#reportError'));
+  deskDown = false;
+  await a.tap('#reportSend');
+  await a.until(J(() => !document.querySelector('#reportDialog').open && document.querySelector('#toast').textContent === 'Sent'), '“Sent”');
+  const letter = letters[0]?.args.text || '';
+  check(letters.length === 1 && letters[0].action === 'contact' && /REPORT: Bullying/.test(letter) && letter.includes('a message by Sumit: “hello from the other one”') && letter.includes(`Room: Sumit’s room (${await code(a)})`) && letter.includes('From: Sumit') && letter.includes('please look'), 'a report reaches the owner without an account: the message, the name and the room', letter.replace(/\n/g, ' | '));
   await a.tab('people');
   await a.run(J(() => [...document.querySelectorAll('.person')].find(li => !li.textContent.includes('(you)')).querySelector('button').click()));
   await wait(400);
   const offers = await a.run(J(() => [...document.querySelectorAll('.menu button')].map(x => x.textContent.trim())));
-  check(offers.some(t => t.startsWith('Block')), 'blocking works without an account', offers.join(', '));
-  await a.run(J(() => [...document.querySelectorAll('.menu button')].find(x => x.textContent.trim() === 'Report').click()));
-  await a.tap('#reportReasons label');
-  await a.type('#reportNote', 'please look');
-  await a.run(J(() => { document.querySelector('#reportBlock').checked = false; }));
-  await a.tap('#reportSend');
-  await until(() => letters.length, { what: 'the report' });
-  check(letters[0].action === 'contact' && /REPORT: Bullying/.test(letters[0].args.text) && letters[0].args.text.includes('please look'), 'a report reaches the owner without an account', letters[0].args.text.replace(/\n/g, ' | '));
-  await a.until(J(() => !document.querySelector('#reportDialog').open), 'the report being sent');
-  await a.run(J(() => [...document.querySelectorAll('.person')].find(li => !li.textContent.includes('(you)')).querySelector('button').click()));
-  await wait(400);
+  check(offers.some(t => t.startsWith('Block')) && offers.includes('Report'), 'blocking and reporting a person work without an account', offers.join(', '));
   await a.run(J(() => [...document.querySelectorAll('.menu button')].find(x => x.textContent.trim().startsWith('Block')).click()));
   await wait(400);
   await a.run(J(() => [...document.querySelectorAll('dialog[open] button')].find(x => x.textContent.trim() === 'Block').click()));
@@ -219,7 +227,7 @@ await section('Friends join and stay in step', async () => {
   await wait(3500);
   const three = await settle([host, phone, laptop]);
   check(three.ok, 'three devices play the same moment', three.note);
-  check(await phone.run(J(() => document.querySelectorAll('#row .seat').length === 3 && !!document.querySelector('#row .seat.me'))), 'everyone has a bar of light, and you know which is yours');
+  check(await phone.run(J(() => document.querySelectorAll('#row .seat').length === 3 && !!document.querySelector('#row .seat.me'))), 'everyone stands in a light of their own, and you know which is yours');
   const late = await join('Meera', { phone: true, url: `${BASE}/r/${c}` });
   await late.until(J(() => document.querySelector('#joinDialog')?.open && document.querySelector('#joinHost').textContent.includes('Asha')), 'the invite page');
   check((await late.text('#joinLine')).includes('Neon Autorickshaw'), 'the invite page shows who’s hosting and what’s on');
@@ -249,13 +257,13 @@ await section('Friends join and stay in step', async () => {
 });
 
 await section('A friend’s invite', async () => {
-  const { host, code: c } = await room([]);
+  const { host, code: c } = await room([]), link = `/r/${c}?song=audius.fake4`; // the song that's on goes along, for when nothing is on any more
   await host.tap('#inviteBtn');
   await host.until(J(() => document.querySelector('#inviteDialog').open), 'the invite');
   const apps = await host.run(J(() => Object.fromEntries([...document.querySelectorAll('#inviteApps .invite-app')].map(a => [a.dataset.app, [a.innerText.trim(), decodeURIComponent(a.href || ''), a.target || '']]))));
   check(['whatsapp', 'instagram', 'telegram', 'mail'].every(k => apps[k]) && !apps.sms, 'the invite has WhatsApp, Instagram and other apps', Object.values(apps).map(a => a[0]).join(', '));
-  check(apps.whatsapp[1].startsWith('https://wa.me/?text=') && apps.whatsapp[1].endsWith(`/r/${c}`) && apps.whatsapp[2] === '_blank', 'WhatsApp gets the words and the link, and the room stays open', apps.whatsapp[1]);
-  check(apps.telegram[1].includes(`/r/${c}&text=`) && apps.mail[1].includes(`/r/${c}`), 'so do Telegram and email');
+  check(apps.whatsapp[1].startsWith('https://wa.me/?text=') && apps.whatsapp[1].endsWith(link) && apps.whatsapp[2] === '_blank', 'WhatsApp gets the words and the link, and the room stays open', apps.whatsapp[1]);
+  check(apps.telegram[1].includes(`${link}&text=`) && apps.mail[1].includes(link), 'so do Telegram and email', apps.telegram[1]);
   await host.tap('#inviteKind [data-v="guest"]');
   check(await host.run(J(() => decodeURIComponent(document.querySelector('[data-app="whatsapp"]').href).endsWith('?guest=1'))), 'the other sort of invite changes the links too');
   await host.tap('#inviteDialog [data-close]');
@@ -280,7 +288,7 @@ await section('A friend’s invite', async () => {
     document.querySelector('#inviteDialog').close();
     return out;
   }));
-  check(there.href.includes('com.instagram.android') && there.copied.endsWith(`/r/${c}`) && there.said.includes('paste') && there.sms, 'Instagram opens with the link copied', JSON.stringify(there));
+  check(there.href.includes('com.instagram.android') && there.copied.endsWith(link) && there.said.includes('paste') && there.sms, 'Instagram opens with the link copied', JSON.stringify(there));
 
   // Whoever came in with the link may do everything with the music.
   await phone.tap('#playBtn');
@@ -290,19 +298,20 @@ await section('A friend’s invite', async () => {
   await playing(host);
   const before = await host.run(J(() => window.__jam.S.room.media.id));
   await phone.tap('#nextBtn');
-  await host.until(J(id => window.__jam.S.room.media.id !== id, before), 'the next song');
+  await host.until([id => window.__jam.S.room.media.id !== id, before], 'the next song');
   check(true, 'a friend goes to the next song without a vote');
   await phone.run(J(() => { const s = document.querySelector('#seek'); s.value = 500; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); }));
   await host.until(J(() => window.__jam.audio.currentTime > 10), 'the friend’s jump');
   check(true, 'and moves along the line');
   await playing(phone);
-  await phone.tap('#syncBtn'); await phone.tap('#pauseMe');
+  await phone.tap('#meBtn');
   await phone.until(J(() => window.__jam.audio.paused), 'my own pause');
+  await wait(400);
   check(await host.run(J(() => !window.__jam.audio.paused)), 'you can still pause just for yourself');
   // The host can take it back.
   await host.more('Room settings');
   await host.until(J(() => document.querySelector('#settingsDialog').open), 'the settings');
-  check(await host.run(J(() => { const on = document.querySelector('[data-perm="play"]').checked; document.querySelector('[name="privacy"][value="public"]').click(); const off = document.querySelector('[data-perm="play"]').checked; document.querySelector('[name="privacy"][value="private"]').click(); return on && !off && document.querySelector('[data-perm="play"]').checked; })), 'among friends it’s on, and an open room switches it off');
+  check(await host.run(J(() => document.querySelector('[data-perm="play"]').checked && !document.querySelector('[name="privacy"]') && window.__jam.S.room.settings.public !== true)), 'that’s how a new room is set, and there’s no way to show it to strangers');
   await host.run(J(() => { document.querySelector('[data-perm="play"]').click(); document.querySelector('#settingsSave').click(); }));
   await phone.until(J(() => document.querySelector('#nextBtn').getAttribute('aria-label').startsWith('Next: vote')), 'the vote again');
   check(true, 'the host can keep the music to themselves');
@@ -313,24 +322,26 @@ await section('The first seconds, before the program is there', async () => {
   const omar = await join('', { phone: true, url: 'about:blank' }), styles = await omar.hold(/\/assets\/app\..*\.css$/);
   await omar.send('Page.navigate', { url: `${BASE}/jam` });
   await omar.until(J(() => document.querySelector('body > link')), 'the page');
-  check(await omar.run(J(() => getComputedStyle(document.body).backgroundColor === 'rgb(8, 10, 22)' && !document.querySelector('#hero'))), 'the page is dark while its styles are on their way, and shows nothing unfinished');
+  check(await omar.run(J(() => getComputedStyle(document.body).backgroundColor === 'rgb(7, 6, 11)' && !document.querySelector('#front'))), 'the page is dark while its styles are on their way, and shows nothing unfinished');
   await styles(); await omar.until(J(() => window.__jam && !document.body.style.background), 'the page');
   if (!accounts) {
     const zoya = await slowly('', `${BASE}/jam`);
-    const missing = await zoya.run(there, ['#hero .glasses i', '#nameInput', '#startBtn', '#codeInput']);
-    check(!missing.length && !await zoya.run(J(() => window.__jam)), 'a new visitor sees the glasses, the name field and the button at once', missing.join(' '));
-    await zoya.type('#nameInput', 'Zoya'); await zoya.tap('#startBtn');
+    const missing = await zoya.run(there, ['#f-same', '.f-room .f-who', '.f-room .f-you', '#nameInput', '#startBtn', '#codeInput', '#frontPlan']);
+    check(!missing.length && !await zoya.run(J(() => window.__jam || !document.querySelector('#startBtn').disabled)), 'a new visitor sees the people, the name field and the button at once', missing.join(' '));
+    await zoya.type('#nameInput', 'Zoya');
+    check(await zoya.run(J(() => document.querySelector('.f-room .f-you').classList.contains('on') && !document.querySelector('#startBtn').disabled)), 'her light goes on as she types, before the program is there');
+    await zoya.tap('#startBtn');
     check(await zoya.run(J(() => document.querySelector('#startBtn').getAttribute('aria-busy') === 'true')), 'a button that’s pressed too early shows that it heard');
     await zoya.go();
     await zoya.until(J(() => window.__jam?.S.roomCode && window.__jam.S.room.users[0].name === 'Zoya'), 'her room');
     check(true, 'and does it as soon as it can, with the name she typed in the meantime');
     const known = await slowly('Priya', `${BASE}/jam`);
-    check(await known.run(J(() => getComputedStyle(document.querySelector('#heroTitle'), '::before').content.includes(', Priya') && !document.querySelector('#nameInput').offsetParent)), 'who’s been here before is greeted at once, and not asked for a name');
+    check(await known.run(J(() => document.querySelector('#nameInput').value === 'Priya' && !document.querySelector('#startBtn').disabled && document.querySelector('.f-room .f-you').classList.contains('on'))), 'who’s been here before finds their name written there, and their light on: one tap, and they’re in');
   }
 
   const { host, code: c } = await room([]), at = J(() => {
     const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }, row = document.querySelector('#joinHall'), all = q => [...row.querySelectorAll(q)].filter(e => e.offsetParent).map(box).sort((a, b) => a[0] - b[0]);
-    return { words: ['joinHost', 'joinName', 'joinLine', 'joinGo'].map(id => document.getElementById(id).textContent), places: [...['joinName', 'joinGo'].map(id => box(document.getElementById(id))), ...(all('.glasses i').length ? all('.glasses i') : all('.seat .glass, .spare .glass'))] };
+    return { words: ['joinHost', 'joinName', 'joinLine', 'joinGo'].map(id => document.getElementById(id).textContent), places: [...['joinName', 'joinGo'].map(id => box(document.getElementById(id))), ...(all('.places i').length ? all('.places i') : all('.seat, .spare'))], note: document.querySelector('#joinError').textContent };
   });
   const kabir = await slowly('', `${BASE}/r/${c}`, { height: 780 }), first = await kabir.run(at);
   check(first.words[0] === 'Asha invited you to' && first.words[1] === 'Asha’s room' && first.words[2].startsWith('Playing Neon Autorickshaw by Delhi Static. 1 person is listening.') && first.words[3] === 'Join', 'an invite link says whose room it is and what’s playing, in the first picture', first.words.join(' | '));
@@ -339,15 +350,16 @@ await section('The first seconds, before the program is there', async () => {
   check(await kabir.run(J(x => location.pathname + location.search === `/?room=${x}`, c), c), 'with the song’s cover, and an address that a refresh can use');
   if (!accounts) await kabir.type('#joinNameInput', 'Kabir');
   await kabir.go();
-  await kabir.until(J(() => document.querySelector('#joinCover .edge') && document.querySelector('.join .seat:not(.me)')), 'the friends’ lights');
+  check(accounts || first.note === 'Your name stays in this room. Voice and screen go phone to phone. Nothing is sold.', 'the first time, one line says what becomes of their name', first.note);
+  await kabir.until(J(() => document.querySelector('.join .seat:not(.me)') && !document.querySelector('.join .seat.me').classList.contains('dim')), 'the friends’ lights');
   await wait(1200);
-  const then = await kabir.run(at), moved = Math.max(...first.places.flatMap((b, i) => b.map((v, k) => (i > 1 && k !== 0 && k !== 2 ? 0 : Math.abs(v - then.places[i][k]))))); // (a glass that fills with light grows)
+  const then = await kabir.run(at), moved = Math.max(...first.places.flatMap((b, i) => b.map((v, k) => (i > 1 && k !== 0 && k !== 2 ? 0 : Math.abs(v - then.places[i][k]))))); // (an outline has no name under it)
   check(then.places.length === 7 && moved <= 2 && then.words.join() === first.words.join(), 'then the lights come on, and nothing moves or says something else', `${moved.toFixed(1)} px`);
   check(await kabir.run(J(() => { const all = [...document.querySelectorAll('#joinCover .pic img')]; return all.length === 1 && all[0] === window.__cover; })), 'the cover stays the very same picture, so it never goes away in between');
   await kabir.tap('#joinGo'); await playing(kabir);
   check(accounts || await host.run(J(() => window.__jam.S.room.users.some(u => u.name === 'Kabir'))), 'the name typed in the meantime is still there');
   const meera = await slowly('Meera', `${BASE}/r/${c}`);
-  if (!accounts) check(await meera.run(J(() => document.querySelector('#joinAs').offsetParent && getComputedStyle(document.querySelector('#joinAsName'), '::before').content.includes('Meera'))), 'who’s known sees which name they join with');
+  if (!accounts) check(await meera.run(J(() => document.querySelector('#joinNameInput').offsetParent && document.querySelector('#joinNameInput').value === 'Meera')), 'who’s known finds their name written there already');
   await meera.tap('#joinGo'); await meera.go(); await playing(meera);
   check(true, 'and “Join”, pressed too early, leads in, with music');
 });
@@ -355,7 +367,8 @@ await section('The first seconds, before the program is there', async () => {
 await section('Pause just for me', async () => {
   const { host, friends: [phone] } = await room(['Priya']);
   await host.run(J(() => window.__jam.socket.emitWithAck('room:settings', { perms: { play: 'hosts' } })));
-  await phone.until(J(() => window.__jam.S.room.settings.perms.play === 'hosts'), 'the rule');
+  await phone.until(J(() => window.__jam.S.room.settings.perms.play === 'hosts' && document.querySelector('#playBtn').dataset.word === 'Just me' && document.querySelector('#meBtn').hidden), 'the rule');
+  await wait(600); // (a key that has just turned into another one waits for half a second)
   await phone.tap('#playBtn');
   await phone.until(J(() => window.__jam.audio.paused && !document.querySelector('#notice').hidden), 'my own pause');
   check(await host.run(J(() => !window.__jam.audio.paused)), 'a guest’s pause stops only their own device');
@@ -365,14 +378,14 @@ await section('Pause just for me', async () => {
   await phone.tap('#noticeActions button');
   await playing(phone); await wait(1500);
   check((await spread([host, phone])) < 80, '“Join back in” returns to the live moment', `${await spread([host, phone])} ms apart`);
-  await phone.tap('#syncBtn');
+  await phone.more('Listening options');
   await phone.tap('#remoteOnly');
   await phone.until(J(() => window.__jam.audio.paused), 'remote mode');
   check(await phone.run(J(() => window.__jam.local.remote)), 'a phone can be a silent remote');
   await phone.tap('#remoteOnly');
   await playing(phone);
   await phone.tap('#sleepChips [data-v="song"]');
-  await phone.tap('#listenDialog [data-close]');
+  await phone.tap('#listenDialog [data-close]'); await phone.tap('#sideClose');
   await host.tap('#nextBtn');
   await phone.until(J(() => window.__jam.local.stopped === 'me'), 'the sleep timer');
   await playing(host);
@@ -386,27 +399,85 @@ await section('Pause just for me', async () => {
   check(was && gone, 'a tap puts a message away');
 });
 
+await section('Everyone, and just me', async () => {
+  // Two keys that pause, for whoever may. They look different, stand apart, and each does what its word says.
+  const { host, friends: [phone] } = await room(['Priya'], { hostPhone: true });
+  const [all, me] = await host.run(J(() => ['#playBtn', '#meBtn'].map(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return { word: e.dataset.word || e.innerText.trim(), says: e.getAttribute('aria-label'), x: r.x, y: r.y, right: r.right, bottom: r.bottom, w: r.width, h: r.height, filled: getComputedStyle(e).backgroundColor }; })));
+  const apart = Math.max(all.y - me.bottom, me.y - all.bottom, all.x - me.right, me.x - all.right);
+  check(all.word === 'Everyone' && me.word === 'Just me' && all.says === 'Pause for everyone' && me.says === 'Pause just for me' && all.filled !== me.filled && Math.min(all.w, all.h, me.w, me.h) >= 44 && apart >= 24, 'two keys that pause: “Everyone” and “Just me”, unlike each other and well apart', `${Math.round(apart)} px between them`);
+  const clock = () => phone.run(J(() => ({ at: window.__jam.position() * 1000, now: performance.now(), on: window.__jam.S.room.playing && !window.__jam.audio.paused }))), one = await clock();
+  await host.tap('#meBtn');
+  await host.until(J(() => window.__jam.audio.paused && /Paused just for you/.test(document.querySelector('#noticeText').textContent)), 'my own pause');
+  await wait(1500);
+  const two = await clock(), ran = Math.abs((two.at - one.at) - (two.now - one.now));
+  check(two.on && ran < 60, '“Just me”, pressed by the host, stops one phone. The room’s clock goes on', `${Math.round(ran)} ms off`);
+  check(await host.run(J(() => document.querySelector('#playBtn').getAttribute('aria-label') === 'Pause for everyone' && document.querySelector('#meBtn').getAttribute('aria-label') === 'Join back in, just for me')), 'meanwhile the big key still is the room’s');
+  await host.tap('#meBtn'); await playing(host); await wait(1500);
+  const back = await spread([host, phone]);
+  check(back < 80, 'the same key leads back to where the others are', `${back} ms apart`);
+  await host.tap('#playBtn');
+  await phone.until(J(() => window.__jam.audio.paused && !window.__jam.S.room.playing), 'everybody’s pause');
+  check(await phone.run(J(() => /Asha paused the music/.test(document.querySelector('#toast').textContent))), '“Everyone” stops them all, and they see who it was', await phone.text('#toast'));
+  // A friend starts the music again in the very moment the host's thumb comes down: that tap was meant for "play", not for "pause".
+  await host.run(J(() => { const b = document.querySelector('#playBtn'); new MutationObserver((l, o) => { if (b.getAttribute('aria-label') !== 'Pause for everyone') return; o.disconnect(); window.__late = performance.now(); setTimeout(() => b.click(), 120); }).observe(b, { attributes: true, attributeFilter: ['aria-label'] }); }));
+  await wait(1700);
+  await phone.tap('#playBtn'); await host.until(J(() => window.__late), 'the key turning'); await wait(900);
+  check(await host.run(J(() => window.__jam.S.room.playing)), 'a tap that was on its way when the key turned into its opposite does nothing');
+});
+
+await section('A phone that’s late', async () => {
+  // A speaker that plays everything later than it's asked to, as Bluetooth does: what's heard is behind by window.__slow seconds.
+  const slow = "{ const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'); window.__slow = 0; Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { ...d, get() { const j = window.__jam; return window.__slow && !this.paused && j?.S.room ? Math.max(0, j.position() + j.local.delay / 1000 - window.__slow) : d.get.call(this); } }); }";
+  const { host, code: c } = await room([]), phone = await join('Priya', { phone: true, url: `${BASE}/?room=${c}`, before: slow });
+  await phone.tap('#joinGo'); await playing(phone);
+  const says = p => p.run(J(() => ({ line: document.querySelector('#late').hidden ? '' : document.querySelector('#lateSay').textContent, word: document.querySelector('#syncText').textContent, by: window.__jam.syncInfo().drift })));
+  await phone.run(J(() => { window.__slow = 0.13; })); await wait(4200);
+  const near = await says(phone);
+  check(near.by < -100 && !near.line && !near.word, 'less than 150 ms off, a phone says nothing about it', `${near.by} ms`);
+  await phone.run(J(() => { window.__slow = 0.28; }));
+  await phone.until(J(() => !document.querySelector('#late').hidden), 'the line', 12000); await wait(300);
+  const at = await phone.run(J(() => { const s = document.querySelector('#lateDelay'), r = s.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return { says: document.querySelector('#lateSay').textContent, free: [-21, 0, 21].every(d => document.elementFromPoint(x, y + d)?.closest('.late-by')), inside: r.left >= 0 && r.right <= innerWidth && r.bottom < innerHeight, wide: document.documentElement.scrollWidth <= innerWidth, video: document.querySelector('#late').getBoundingClientRect().height }; }));
+  check(at.says === 'This phone is late' && at.free && at.inside && at.wide, 'more than 150 ms, and one quiet line says so, with the slider already open under it', JSON.stringify(at));
+  check(!(await says(host)).line, 'nobody else hears of it');
+  const r = await phone.run(J(() => { const s = document.querySelector('#lateDelay').getBoundingClientRect(); return { x: s.x, y: s.y + s.height / 2, w: s.width }; })), m = (type, x, buttons) => phone.send('Input.dispatchMouseEvent', { type, x, y: r.y, button: 'left', buttons, clickCount: 1 });
+  await m('mousePressed', r.x + 10, 1); for (let i = 1; i <= 10; i++) { await m('mouseMoved', r.x + 10 + (r.w * 0.7 - 10) * i / 10, 1); await wait(20); } await m('mouseReleased', r.x + r.w * 0.7, 0);
+  const slid = await phone.run(J(() => ({ by: window.__jam.local.delay, says: document.querySelector('#lateText').textContent, kept: Number(localStorage.getItem('jam:delay')), room: window.__jam.S.room.playing })));
+  check(slid.by >= 230 && slid.by <= 330 && slid.says === `+${slid.by} ms` && slid.kept === slid.by && slid.room, 'a finger slides it back, for this phone only, and it’s remembered', slid.says);
+  check(await host.run(J(() => !window.__jam.local.delay && !window.__jam.audio.paused)), 'the room and the other phone go on as before');
+  await phone.until(J(() => document.querySelector('#late').hidden), 'the line going', 16000);
+  check(true, 'once it’s right the line goes by itself');
+  // The line is lost for a moment. The music goes on, and when it's in step again one short word says so.
+  await phone.run(J(() => { window.__slow = 0; window.__said = []; const s = document.querySelector('#syncText'); new MutationObserver(() => window.__said.push([s.textContent, performance.now()])).observe(s, { childList: true, characterData: true, subtree: true }); window.__jam.socket.io.engine.close(); }));
+  await phone.until(J(() => window.__said.some(([t], i, a) => t === 'Caught up' && a[i + 1])), '“Caught up”', 15000);
+  const word = await phone.run(J(() => { const i = window.__said.findIndex(([t]) => t === 'Caught up'); return { for: Math.round(window.__said[i + 1][1] - window.__said[i][1]), then: window.__said[i + 1][0], paused: window.__jam.audio.paused, asks: document.querySelector('#notice').hidden }; }));
+  check(word.for >= 400 && word.for <= 900 && word.then === '' && !word.paused && word.asks, 'after a lost connection the sound is back without a tap, and “Caught up” stands there for half a second', `${word.for} ms`);
+});
+
 await section('The cover and everybody’s light', async () => {
   // The look is made of ordinary parts of a page: no graphics chip, on no phone.
   const asked = "{ const get = HTMLCanvasElement.prototype.getContext; window.__gl = 0; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { if (/webgl|webgpu/.test(kind)) window.__gl++; return get.call(this, kind, ...a); }; }";
   const { host, code: c } = await room([], { hostPhone: true });
   const phone = await join('Priya', { face: '💜', phone: true, url: `${BASE}/?room=${c}`, before: asked }), laptop = await join('Kabir', { face: '💚', url: `${BASE}/?room=${c}`, before: asked });
   for (const p of [phone, laptop]) { await p.tap('#joinGo'); await playing(p); }
-  const hangs = n => new Function(`return window.__jam.hall().hanging.includes('cover-${n}')`);
-  for (const p of [host, phone, laptop]) await p.until(hangs(4), `${p.name}: the cover`);
-  check(await phone.run(J(() => { const r = document.querySelector('#stageCover').getBoundingClientRect(); return Math.round(r.width) === innerWidth && r.top <= 0 && r.height > innerHeight * 0.45; })), 'on a phone the cover fills the top, from edge to edge');
-  const bars = await phone.run(J(() => [...document.querySelectorAll('#row .seat')].map(b => ({ name: b.querySelector('.who').textContent, light: b.style.getPropertyValue('--fc').trim(), me: b.classList.contains('me'), wide: b.offsetWidth, high: Number(b.style.getPropertyValue('--high')) }))));
-  check(bars.length === 3 && new Set(bars.map(b => b.light)).size === 3 && bars.filter(b => b.me).map(b => b.name).join() === 'You' && bars.every(b => b.wide >= 44 && b.high >= 80), 'three people, three bars, each in the colour of their own light', bars.map(b => `${b.name} ${b.wide} wide`).join(', '));
-  // How far a bar's step is from where the song is, on that phone: its eight beats begin with the song.
-  const steps = p => p.run(J(() => { const at = window.__jam.position() * 1000; return [...document.querySelectorAll('#row .dance')].map(d => d.getAnimations()[0]).filter(a => a?.playState === 'running').map(a => { const round = a.effect.getTiming().duration, off = Math.abs((performance.now() - a.startTime) % round - at % round); return { round, off: Math.round(Math.min(off, round - off)) }; }); }));
-  const danced = (await Promise.all([host, phone, laptop].map(steps))).flat();
-  check(danced.length === 9 && danced.every(d => Math.abs(d.round - (8 * 60000) / 104) < 1 && d.off < 80), 'they dance to the song’s own beat, on every phone the same step', `${danced.map(d => d.off).join(', ')} ms off`);
+  for (const p of [host, phone, laptop]) await p.until(J(() => window.__jam.hall().light.includes('cover-4')), `${p.name}: the light of the cover`);
+  check(await phone.run(J(() => { const r = [...document.querySelectorAll('#scene .wash.on')].at(-1).getBoundingClientRect(); return r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight; })), 'the song’s cover lights the whole room, from edge to edge');
+  const lights = p => p.run(J(() => [...document.querySelectorAll('#row .seat')].map(b => ({ pid: b.dataset.pid, name: b.querySelector('.who').textContent, light: b.style.getPropertyValue('--c').trim().toLowerCase(), me: b.classList.contains('me'), x: b.offsetLeft + b.offsetWidth / 2, wide: b.offsetWidth, high: b.querySelector('.tube').offsetHeight, hall: b.parentElement.clientWidth }))));
+  const mine = await lights(phone), theirs = await lights(host), me = mine.find(b => b.me);
+  check(mine.length === 3 && new Set(mine.map(b => b.light)).size === 3 && me.name === 'You' && mine.every(b => b.wide >= 44 && b.high >= 120), 'three people, three lights, each in a colour of their own', mine.map(b => `${b.name} ${b.light} ${b.wide} wide`).join(', '));
+  check(me.light === '#f3e7cf' && Math.abs(me.x - me.hall / 2) < 2 && theirs.find(b => b.pid === me.pid).light === '#9b5cff', 'on your own phone you stand in the middle, in white; your friends see you in the light you picked', `${me.light}, and ${theirs.find(b => b.pid === me.pid).light} for the others`);
+  // How far somebody's light is from where the song is, on that phone: its bar begins with the song, and each is 40 ms after the one before.
+  const steps = p => p.run(J(() => {
+    const at = window.__jam.position() * 1000, now = performance.now(), row = [...document.querySelectorAll('#row .seat, #row .spare')].sort((a, b) => a.offsetLeft - b.offsetLeft);
+    return row.map((s, i) => [s.querySelector('.tube').getAnimations().find(a => a.effect.getTiming().iterations === Infinity), i]).filter(([a]) => a?.playState === 'running').map(([a, i]) => { const round = a.effect.getTiming().duration, by = (((now - a.startTime + i * 40 - at) % round) + round) % round, biggest = Math.max(...a.effect.getKeyframes().map(k => Number(/scale\((.+)\)/.exec(k.transform)[1]))); return { round, biggest, off: Math.round(Math.min(by, round - by)) }; });
+  }));
+  const moved = (await Promise.all([host, phone, laptop].map(steps))).flat();
+  check(moved.length === 9 && moved.every(d => Math.abs(d.round - 240000 / 104) < 1 && d.biggest === 1.035 && d.off < 80), 'they move on the song’s own kick, on every phone at the same moment', `${moved.map(d => d.off).join(', ')} ms off`);
   // Whatever moves all the time costs battery for as long as the music plays.
   const large = p => p.run(J(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect.getTiming().iterations === Infinity).map(a => a.effect.target).filter(t => { const r = t.getBoundingClientRect(); return r.width * r.height > (innerWidth * innerHeight) / 5; }).map(t => t.className || t.tagName).join()));
   const heavy = (await Promise.all([phone, laptop].map(large))).filter(Boolean).join();
   check(!heavy, 'nothing large moves all the time: a phone has to draw only the lights', heavy);
   await host.tap('#playBtn');
-  await phone.until(J(() => ![...document.querySelectorAll('#row .dance')].some(d => d.getAnimations()[0]?.playState === 'running')), 'the bars standing still');
+  await phone.until(J(() => ![...document.querySelectorAll('#row .tube')].some(d => d.getAnimations()[0]?.playState === 'running')), 'the lights standing still');
   await host.tap('#playBtn'); await playing(phone);
   check(true, 'and stand still when the music does');
   await phone.react('🔥');
@@ -414,7 +485,11 @@ await section('The cover and everybody’s light', async () => {
   check(true, 'a friend’s flames burn on everybody’s screen');
   await laptop.react('😂');
   await phone.until(J(() => { const b = [...document.querySelectorAll('#row .seat')].find(x => x.textContent.includes('Kabir')).getBoundingClientRect(), e = [...document.querySelectorAll('#says .pop')].find(x => x.textContent === '😂')?.getBoundingClientRect(); return e && Math.abs(e.x + e.width / 2 - b.x - b.width / 2) < 12; }), 'the laugh');
-  check(true, 'and a laugh rises from the bar of whoever sent it');
+  check(true, 'and a laugh stands over whoever sent it');
+  // The whole cover, for whoever taps the small one. A swipe over it changes the song.
+  await host.tap('#sleeveBtn');
+  await host.until(J(() => window.__jam.hall().hanging.includes('cover-4') && document.querySelector('#stageCover img')?.naturalWidth > 0), 'the whole cover');
+  check(await host.run(J(() => { const r = document.querySelector('#stageCover .pic > *').getBoundingClientRect(); return r.width > innerWidth * 0.75 && Math.abs(r.width - r.height) < 2 && r.left >= 0 && r.right <= innerWidth && !document.querySelector('#row .seat').offsetParent; })), 'a tap on the small cover shows all of it, where the people stood');
   const swipe = async (p, part) => {
     const r = await p.run(J(() => { const b = document.querySelector('#wallBtn').getBoundingClientRect(); return { x: b.x + b.width * 0.6, y: b.y + b.height / 3, w: b.width }; })), m = (type, x, buttons) => p.send('Input.dispatchMouseEvent', { type, x, y: r.y, button: 'left', buttons, clickCount: 1 });
     await m('mousePressed', r.x, 1); for (let i = 1; i <= 8; i++) { await m('mouseMoved', r.x + (r.w * part * i) / 8, 1); await wait(20); } await m('mouseReleased', r.x + r.w * part, 0);
@@ -422,8 +497,12 @@ await section('The cover and everybody’s light', async () => {
   await swipe(host, -0.12); await wait(500);
   check((await host.text('#nowTitle')) === 'Neon Autorickshaw', 'a small nudge changes nothing');
   await swipe(host, -0.45);
-  await phone.until(J(() => window.__jam.plan().item.title === 'Copper Wire' && window.__jam.hall().hanging.includes('cover-9')), 'the next song');
+  await phone.until(J(() => window.__jam.plan().item.title === 'Copper Wire' && window.__jam.hall().light.includes('cover-9')), 'the next song');
+  await host.until(J(() => window.__jam.hall().hanging.includes('cover-9')), 'its cover');
   check(true, 'a swipe over the cover brings the next song, for everyone');
+  await host.tap('#wallBtn');
+  await host.until(J(() => document.querySelectorAll('#row .seat').length === 3 && document.querySelector('#row .seat').offsetParent), 'the people');
+  check(true, 'and one tap on it brings the people back');
   await add(host, [{ src: 'youtube', ref: 'FAKEVIDEO00' }], 'now');
   await phone.until(J(() => window.__jam.deck() === 'youtube' && document.querySelector('.fake-youtube')), 'the video');
   await host.run(J(() => window.__jam.socket.emit('chat:send', { text: 'nothing may lie over the video, not even this long remark of mine', cid: 'x1' }))); await wait(900);
@@ -433,7 +512,8 @@ await section('The cover and everybody’s light', async () => {
   await phone.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await phone.run(J(() => { window.__little = 0; document.addEventListener('transitionrun', () => window.__little++, true); }));
   await add(host, song(4), 'now'); await playing(phone); await wait(1200);
-  check((await steps(phone)).length === 0 && (await steps(laptop)).length === 3, 'whoever asked for less motion sees still bars');
+  check((await steps(phone)).length === 0 && (await steps(laptop)).length === 3, 'whoever asked for less motion sees the lights standing still');
+  check(await phone.run(J(() => [...document.querySelectorAll('#row .seat:not(.dim) .shade')].every(s => getComputedStyle(s).opacity === '0') && [...document.querySelectorAll('#row .seat')].every(s => s.offsetWidth >= 44))), 'in their strongest moment, and in the same places');
   const little = await phone.run(J(() => window.__little));
   check(little < 200, 'and there a new song starts no tiny movements in every corner of the page', `${little}`);
 });

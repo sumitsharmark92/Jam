@@ -20,7 +20,7 @@ export async function toOwner(words) {
   if (!desk) return { ok: false, error: 'This can’t be sent from here.' };
   try {
     const r = await fetch(`${desk.url}/rest/v1/rpc/api`, { method: 'POST', headers: { apikey: desk.key, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'contact', args: { text: words.slice(0, 1900) } }) });
-    return await r.json();
+    return r.ok ? await r.json() : { ok: false }; // (sent is only what was really taken)
   } catch { return NO_ANSWER; }
 }
 /** Does this site have accounts at all? Without them everyone's a guest with a name. */

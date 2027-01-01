@@ -32,7 +32,9 @@
 @media (prefers-reduced-motion: reduce) { .row-of.going .seat:not(.dim) .shade { opacity: 0; } .row-of.going .seat:not(.dim) .spill { opacity: .5; } }
 
 /* The same five places before the program is here (src/early.js). As soon as the real ones stand, these are gone. */
-.places { position: absolute; inset: 0 0 24px; display: flex; justify-content: center; align-items: flex-end; gap: calc(var(--each) * .145); container-type: size; pointer-events: none; --each: min(140px, (100vw - 24px) / 5.58); } .row-of:not(:empty) ~ .places { display: none; }
+.places { position: absolute; inset: 0 0 24px; display: flex; justify-content: center; align-items: flex-end; gap: calc(var(--each) * var(--by)); container-type: size; pointer-events: none; --by: .145; --full: min(140px, (100vw - 24px) / 5.58); --each: var(--full); } .row-of:not(:empty) ~ .places { display: none; }
+/* (in whole pixels, as capsules.js counts them, so nothing moves when the real ones take over) */
+@supports (width: round(down, 3px, 2px)) { .places { --each: round(down, var(--full), 2px); gap: round(calc(var(--each) * var(--by)), 1px); } }
 .places i { flex: none; width: var(--each); height: max(calc(var(--each) * 4.5), calc(100cqh + var(--each) * .5)); border-radius: 999px; box-shadow: inset 0 0 0 1px rgb(244 241 234 / .2); }
 
 /* What somebody writes stands over their head for a moment. */

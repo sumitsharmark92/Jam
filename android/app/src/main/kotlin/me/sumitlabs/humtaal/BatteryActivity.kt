@@ -20,6 +20,11 @@ class BatteryActivity : Activity() {
         }
         finish()
     }
-    /** In this same pile, so that "back" leads to the room. */
-    private fun open(page: Intent) = runCatching { startActivity(page) }.isSuccess
+    /**
+     * Beside the room and not on top of it: "back" leads to the room, and so does the app's icon, for whoever went to the home screen
+     * from there. Opened a second time, it takes the place of the first. The person's own settings stay where they had them.
+     */
+    private fun open(page: Intent) = runCatching {
+        startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    }.isSuccess
 }
