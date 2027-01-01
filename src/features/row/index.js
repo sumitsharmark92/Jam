@@ -1,27 +1,29 @@
-// Everybody who's here, as bars of light in front of the cover. What they write stands over their bar, whoever talks rises
-// and shines up, a tap on a friend shows what you can do with them, and an empty glass is a place for a friend: tap to invite.
-// While you guess songs the bars are the score: they grow with everybody's points, and hop when somebody has answered.
-// Listens: render, engine:change, tick, chat:message, react:seen, talking ({ from, ids }), view:change, room:left
+// Everybody who's here, each in a light of their own: you in the middle, your friends to both sides. What they write stands over
+// their head, whoever talks keeps their light up, a tap on a friend shows what you can do with them, and an outline is a place for
+// a friend: tap it to invite one. While you guess songs the lights are the score: they grow with everybody's points.
+// Listens: render, engine:change, tick, chat:message, react:seen, talking ({ from, ids }), view:change, screen:placed, room:left
 import { $ } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, gameRunning, people, userById, waiting } from '../../core/state.js';
-import { phone } from '../../core/views.js';
-import { bars } from '../../ui/bars.js';
+import { capsules } from '../../ui/capsules.js';
 import { openMenu } from '../../ui/menu.js';
 import { changed } from '../../utils/changed.js';
 import { nextFrame } from '../../utils/frame.js';
-import { isPlaying, local, needsTap, nowPlaying, position } from '../../engine/index.js';
+import { beat } from '../../engine/beat.js';
 import { pidBlocked } from '../safety/index.js';
 import { personMenu } from '../people/index.js';
 
-const box = $('#row');
+const box = $('#row'), room = $('#roomView');
+/** The room is as wide as it's high, or wider: the people stand on the right, and each light is whole (see room.css). */
+const wide = () => room.clientWidth >= room.clientHeight;
+
 // ---------- the score of a game ----------
 const game = () => (gameRunning() && S.room.game.status !== 'loading' ? S.room.game : null);
 const pointsOf = p => game()?.scores?.find(s => s.pid === p.pid)?.points || 0;
-const most = () => (!phone.matches ? 12 : innerWidth < 380 ? 6 : 7);
-const row = bars(box, {
+const most = () => (wide() && !room.matches('.video') ? 12 : box.clientWidth < 380 ? 6 : 7);
+const row = capsules(box, {
   says: $('#says'), more: $('#rowMore'), most, spare: () => (S.offline || game() ? 0 : 5),
-  share: h => (game() ? 1 - 32 / h : h < 330 && !waiting() ? 0.62 : 0.5), side: 20, // the clock of a party stands above them
+  whole: () => wide() || waiting() || room.matches('.video'),
   rise: p => (game() ? pointsOf(p) / Math.max(10, ...game().scores.map(s => s.points)) : null),
   note: p => (game() ? String(pointsOf(p)) : ''),
   sign: p => (game()?.guessed.includes(p.pid) ? 'check' : game()?.answered?.includes(p.pid) ? 'x' : ''),
@@ -36,23 +38,17 @@ function draw() {
   const g = game(), all = people();
   // More players than fit: whoever is ahead stays in view.
   const list = (g && all.length > most() ? all.sort((a, b) => pointsOf(b) - pointsOf(a)) : all.sort((a, b) => a.joined - b.joined));
-  dance();
+  row.move(beat());
   if (!g) seen.clear();
   for (const pid of g ? [...(g.answered || []), ...g.guessed] : []) if (!seen.has(`${g.round}|${pid}`)) { seen.add(`${g.round}|${pid}`); row.hop(pid); }
-  if (!changed('row', [g && [g.round, g.status, g.scores, g.answered, g.guessed], waiting(), list.map(u => [u.id, u.pid, u.name, u.face, u.status]), S.myPid, box.clientWidth, Math.round(box.clientHeight), phone.matches])) return;
+  if (!changed('row', [g && [g.round, g.status, g.scores, g.answered, g.guessed], waiting(), list.map(u => [u.id, u.pid, u.name, u.face, u.status]), S.myPid, box.clientWidth, box.clientHeight, wide(), room.matches('.video')])) return;
   row.draw(list, S.myPid);
 }
 const soon = nextFrame(draw);
-for (const e of ['render', 'engine:change', 'view:change']) on(e, soon);
+for (const e of ['render', 'engine:change', 'view:change', 'screen:placed', 'hall:move']) on(e, soon);
 new ResizeObserver(draw).observe(box);
 on('room:left', () => row.clear());
-
-// ---------- in step with the song: everybody's bars dance the same steps at the same moment ----------
-function dance() {
-  const m = nowPlaying(), bpm = m?.bpm >= 60 && m.bpm <= 200 ? (m.bpm > 150 ? m.bpm / 2 : m.bpm) : 0;
-  row.move({ bpm, at: position(), going: !!m && isPlaying() && !local.stopped && !needsTap() });
-}
-on('tick', () => box.clientWidth && S.room && dance());
+on('tick', () => box.clientWidth && S.room && row.move(beat())); // in step with the song: the same kick at the same moment for everybody
 
 // ---------- words, reactions, voices ----------
 on('chat:message', ({ m, history }) => { if (history || m.system || pidBlocked(m.pid)) return; row.over(m.pid, m.text.replace(/\s+/g, ' ')); row.hop(m.pid); });

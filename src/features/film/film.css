@@ -1,7 +1,7 @@
 .film-pick { position: absolute; inset: 0; z-index: 2; display: grid; align-content: center; justify-items: center; gap: .6rem; padding: 1rem; text-align: center; border-radius: 6px; background: var(--well); }
 .film-pick[hidden], .film-bar[hidden] { display: none; }
 .film-pick p { max-width: 44ch; line-height: 1.32; }
-.film-bar { position: absolute; z-index: 2; inset: auto 0 0; display: flex; align-items: center; gap: .4rem; padding: 1.6rem .5rem .4rem; background: linear-gradient(transparent, rgb(0 0 0 / .7)); border-radius: 0 0 6px 6px; transition: opacity .2s; }
+.film-bar { position: absolute; z-index: 2; inset: auto 0 0; display: flex; align-items: center; gap: .4rem; padding: 1.6rem .5rem .4rem; background: linear-gradient(transparent, rgb(0 0 0 / .7)); border-radius: 0 0 6px 6px; transition: opacity var(--go); }
 .film-bar .btn { background: rgb(0 0 0 / .6); }
 @media (hover: hover) { .film-bar { opacity: 0; } .stage:hover .film-bar, .film-bar:focus-within { opacity: 1; } }
 #filmPlay { display: none; } .film-chat { display: none; }

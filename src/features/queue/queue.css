@@ -2,11 +2,11 @@
 .queue-tools .btn.small { min-height: 44px; } @media (max-width: 359px) { .queue-tools { gap: .4rem; } .queue-tools .btn.small { padding-inline: .8rem; } .q .handle { display: none; } } /* the ⋯ menu moves songs too */
 .queue-part { margin-top: 1.1rem; } .queue-part h2 { font-size: 1.05rem; padding: 0 .4rem .35rem; }
 #queueEmpty { padding: .2rem .4rem; }
-.q { grid-template-columns: 56px minmax(0, 1fr) auto; } .q .cover { width: 56px; } .q .acts .icon { width: 38px; color: var(--muted); } .q .from { flex: none; max-width: 48%; color: var(--fc); font-weight: 650; } .q .sub { gap: 0 9px; } .q .sub .num { display: none; }
-.vote { min-width: 46px; height: 44px; border-radius: 22px; padding: 0 .4rem; display: inline-flex; align-items: center; justify-content: center; gap: .15rem; font-weight: 720; font-size: var(--fs-sm); background: rgb(255 255 255 / .12); transition: background .25s, color .25s; }
+.q { grid-template-columns: 56px minmax(0, 1fr) auto; } .q .cover { width: 56px; } .q .acts .icon { width: 38px; color: var(--muted); } .q .from { flex: none; max-width: 48%; color: var(--fc); font-weight: 500; } .q .sub { gap: 0 9px; } .q .sub .num { display: none; }
+.vote { min-width: 46px; height: 44px; border-radius: 22px; padding: 0 .4rem; display: inline-flex; align-items: center; justify-content: center; gap: .15rem; font-weight: 600; font-size: var(--fs-sm); background: rgb(244 241 234 / .12); transition: background var(--go), color var(--go); }
 .vote .i { width: 19px; height: 19px; stroke-width: 2.3; } .vote[aria-pressed="true"] { color: var(--ink); background: #fff; }
-@media (hover: hover) { .vote:hover:not([aria-pressed="true"]) { background: rgb(255 255 255 / .2); } }
+@media (hover: hover) { .vote:hover:not([aria-pressed="true"]) { background: rgb(244 241 234 / .2); } }
 .q .handle { cursor: grab; touch-action: none; width: 34px !important; }
 .q.lift { background: var(--surface-3); box-shadow: var(--pop); z-index: 3; }
 #autoList .song .cover, #historyList .song .cover { opacity: .75; }
-.follow { display: flex; align-items: center; gap: .7rem; min-height: 56px; margin-top: .3rem; padding: .3rem .4rem .3rem 1rem; border-radius: 22px; background: rgb(255 255 255 / .08); font-size: var(--fs-sm); font-weight: 600; } .follow[hidden] { display: none; }
+.follow { display: flex; align-items: center; gap: .7rem; min-height: 56px; margin-top: .3rem; padding: .3rem .4rem .3rem 1rem; border-radius: 22px; background: rgb(244 241 234 / .08); font-size: var(--fs-sm); font-weight: 500; } .follow[hidden] { display: none; }

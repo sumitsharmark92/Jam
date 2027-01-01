@@ -1,0 +1,18 @@
+<!-- What's yours, in one sheet: from the right on a laptop, from below on a phone. Opened with "You" on the first screen. -->
+<dialog id="youDialog" class="you" aria-labelledby="youName">
+  <div class="dlg-head">
+    <button type="button" class="you-me" id="youMe" aria-haspopup="dialog"><span id="youFace"></span><span class="grow"><b class="cut" id="youName"></b><span class="line">Change your name or your light</span></span></button>
+    <button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="dlg-body">
+    <section id="roomsShelf" hidden><h2 class="small-title">Your rooms</h2><ul class="rows" id="roomCards"></ul></section>
+    <section id="friendsShelf" hidden><h2 class="small-title">Friends</h2><ul class="rows" id="friendCards"></ul></section>
+    <section id="partyShelf" hidden><h2 class="small-title">Parties you’re coming to</h2><ul class="rows" id="partyCards"></ul></section>
+    <section><h2 class="small-title">Yours</h2><div class="rows" id="youRows"></div></section>
+    <footer class="you-foot">
+      <div class="row wrap"><button type="button" class="btn small outline" id="installBtn" hidden>Install OneMeet</button><a id="androidLink" class="btn small outline" target="_blank" rel="noopener" hidden>Android app</a></div>
+      <p>Songs come from <a href="https://audius.co" target="_blank" rel="noopener">Audius</a>, where artists share their own music, and stations from <a href="https://www.radio-browser.info" target="_blank" rel="noopener">Radio Browser</a>.</p>
+      <p class="you-links"><a href="/privacy">Privacy</a><a href="/terms">Terms and rules</a><a href="/contact">Contact</a></p>
+    </footer>
+  </div>
+</dialog>

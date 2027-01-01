@@ -1,90 +1,84 @@
-// The light in a room: which cover hangs there, what it throws on everything around it, and what flies through the air when
-// somebody reacts. All of it is ordinary page parts the browser only has to move, so it's the same on every phone.
+// The light behind a room: the song's sleeve, far out of focus, over the whole window, and what flies through the air when somebody
+// reacts. All of it lies behind the people and the words, and the browser only has to move it, so it's the same on every phone.
 // Listens: view:change, screen:placed, render, engine:change, room:left, hall:move
 import './scene.css';
-import { $ } from '../../ui/dom.js';
+import { $, el } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
-import { S, gameRunning, people, waiting } from '../../core/state.js';
-import { currentView } from '../../core/views.js';
+import { S, gameRunning, people } from '../../core/state.js';
+import { roomShown } from '../../core/views.js';
 import { calm } from '../../ui/effects.js';
 import { colourOf } from '../../ui/faces.js';
-import { copyOf, glowKey, glowOf, hanger, lampLight, soften } from '../../ui/glow.js';
-import { themeLight } from '../../ui/art.js';
-import { el } from '../../ui/dom.js';
+import { copyOf, glowKey, glowOf, hanger, soften } from '../../ui/glow.js';
 import { nextFrame } from '../../utils/frame.js';
 import { nowPlaying } from '../../engine/index.js';
+import { toBeat } from '../../engine/beat.js';
 
-const scene = $('#scene'), body = document.body, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-/** The place this light belongs to right now: the room, the television or the dance floor. */
-const hall = () => (body.classList.contains('reels-on') ? null : body.classList.contains('floor-on') ? $('#floorScene') : body.classList.contains('big-on') && !body.classList.contains('watching') ? $('#bigHall') : currentView() === 'room' && S.roomCode ? $('#hall') : null);
-const places = new Map(); // a hall -> where its cover hangs
-const placeIn = box => { if (!places.has(box)) places.set(box, hanger(box.querySelector('.hung'))); return places.get(box); };
+const scene = $('#scene'), body = document.body, room = $('#roomView'), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** What this light belongs to right now: the room, the television or the dance floor. */
+const hall = () => (body.classList.contains('reels-on') ? null : body.classList.contains('floor-on') ? $('#floorScene') : body.classList.contains('big-on') && !body.classList.contains('watching') ? $('#bigHall') : S.roomCode && roomShown() ? $('#hall') : null);
 
 // ---------- the light ----------
-let shining = '', top = '';
-function shine(key, { wash, deep, veil, top: sky }) {
+let shining = '';
+function shine(key, light) {
   if (key === shining) return;
   shining = key;
-  const next = el('div', 'wash', copyOf(wash));
-  next.style.setProperty('--deep', deep.toFixed(2));
-  $('#roomView').style.setProperty('--veil', veil.toFixed(2));
-  top = sky; bar();
-  const old = [...scene.querySelectorAll('.wash')];
-  scene.append(next);
+  const next = el('div', `wash${light ? '' : ' own'}`, light ? copyOf(light.wash) : null), old = [...scene.querySelectorAll('.wash')];
+  if (light) next.style.setProperty('--lit', light.lit.toFixed(2));
+  scene.prepend(...old, next);
   if (calm() || document.hidden || !old.length) { next.classList.add('on'); old.forEach(o => o.remove()); return; }
   void next.offsetWidth; next.classList.add('on');
-  setTimeout(() => old.forEach(o => o.remove()), 900);
+  setTimeout(() => old.forEach(o => o.remove()), 250);
 }
-/** The strip with the clock and the battery takes the colour of the cover's upper edge. */
-const themeBar = $('meta[name="theme-color"]'), night = themeBar.content;
-const bar = () => { const c = hall()?.id === 'hall' && top && !body.matches('.watching, .screening') ? top : night; if (themeBar.content !== c) themeBar.content = c; };
-/** Measures where the hall ends: below that line stand the words. */
+/** Where the people stand, and so where the words begin: they stand on a darker ground. */
 function fit() {
   const box = hall();
   scene.hidden = !box;
-  bar();
   if (!box) return;
   const home = box.closest('.tv, .floor') || body;
   if (scene.parentElement !== home) home.prepend(scene);
+  scene.classList.toggle('broad', box.id === 'hall' ? room.clientWidth >= room.clientHeight : box.id === 'bigHall' && innerWidth > innerHeight);
   scene.style.setProperty('--floor', `${Math.round(box.getBoundingClientRect().bottom)}px`);
 }
 
-// ---------- what hangs there ----------
-async function hangUp() {
+// ---------- the whole sleeve, for whoever taps the small one ----------
+const wall = hanger($('#stageCover'));
+/** Lets a finger pull in the next song's sleeve. Gives { to(0…1), back() }, or null when there's nothing to pull. */
+export const peel = item => (item && hall()?.id === 'hall' ? wall.peel(item) : null);
+
+async function light() {
   const box = hall();
   if (!box || !S.room) return;
-  const m = nowPlaying(), place = placeIn(box), dark = !m || m.hidden || (gameRunning() && S.room.game.status !== 'reveal') || (waiting() && !m), theme = S.room.theme !== 'auto' && themeLight(S.room.theme);
-  const plain = dark || (box.id === 'hall' && (m.type === 'youtube' || m.type === 'video' || body.classList.contains('screening')));
-  if (theme) shine(`theme|${S.room.theme}`, lampLight(theme)); else if (dark) { const c = [...new Set(people().map(colourOf))]; shine(`people|${c}`, lampLight(c)); }
-  const g = plain ? (place.show(null), dark ? null : await glowOf(m)) : await place.show(m);
-  if (g && !theme && hall() === box && nowPlaying()?.id === m.id) shine(glowKey(m), g);
+  const m = nowPlaying(), song = m && !m.hidden && !(gameRunning() && S.room.game.status !== 'reveal') ? m : null;
+  wall.show($('#stageCover').hidden ? null : song);
+  if (!song || S.room.theme !== 'auto') return shine('own'); // the room's own colour, or the first screen's
+  const g = await glowOf(song);
+  if (hall() && nowPlaying()?.id === song.id && S.room?.theme === 'auto') shine(glowKey(song), g);
 }
-/** Lets a finger pull in the next song's cover. Gives { to(0…1), back() }, or null when there's nothing to pull. */
-export const peel = item => { const box = hall(); return box && item ? placeIn(box).peel(item) : null; };
 
 /** A film or somebody's screen lights the room with whatever is on it. */
 let film = 0;
 function follow() {
-  const v = body.classList.contains('screening') ? $('.screen video') : nowPlaying()?.type === 'video' ? $('#fileVideo') : null, on_ = scene.querySelector('.wash.on:last-child canvas');
-  if (!hall() || document.hidden || !v || !on_) { clearInterval(film); film = 0; return; }
+  const v = body.classList.contains('screening') ? $('.screen video') : nowPlaying()?.type === 'video' ? $('#fileVideo') : null, to = [...scene.querySelectorAll('.wash.on canvas')].at(-1);
+  if (!hall() || document.hidden || !v || !to) { clearInterval(film); film = 0; return; }
   if (v.readyState < 2 || v.paused || !v.videoWidth) return;
-  try { const x = on_.getContext('2d'); x.globalAlpha = 0.35; x.drawImage(soften({ width: v.videoWidth, height: v.videoHeight, el: v }, 24, 48, 4), 0, 0); } catch { /* not readable: the light stays */ }
+  try { const x = to.getContext('2d'); x.globalAlpha = 0.35; x.drawImage(soften({ width: v.videoWidth, height: v.videoHeight, el: v }, 24, 48, 4), 0, 0); } catch { /* not readable: the light stays */ }
 }
 const watchFilm = () => { if (!film && (body.classList.contains('screening') || nowPlaying()?.type === 'video')) film = setInterval(follow, 500); };
 
-// ---------- effects: one tap, and everybody's room does it ----------
+// ---------- effects: one tap, and everybody's room does it, on the next beat ----------
 const fxCanvas = el('canvas', 'scene-fx'), fx = fxCanvas.getContext('2d');
 let W = 0, H = 0, ground = 0, bits = [], raf = 0, last = 0;
-const acts = {}; // name -> how strong it is after so many seconds, or null when it's over
+const acts = {}, coming = new Set(); // name -> how strong it is after so many seconds, or null when it's over
 const sprite = (stops, r = 32) => { const c = document.createElement('canvas'); c.width = c.height = r * 2; const x = c.getContext('2d'), g = x.createRadialGradient(r, r, 0, r, r, r); stops.forEach(([k, v]) => g.addColorStop(k, v)); x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2); return c; };
 let art = null;
 const pictures = () => (art ||= {
-  lamp: sprite([[0, '#fff'], [0.07, '#fff'], [0.13, 'rgb(226 238 255 / .6)'], [0.3, 'rgb(180 208 255 / .16)'], [1, 'rgb(150 190 255 / 0)']]),
+  lamp: sprite([[0, '#fff'], [0.07, '#fff'], [0.13, 'rgb(244 241 234 / .6)'], [0.3, 'rgb(244 231 207 / .16)'], [1, 'rgb(244 231 207 / 0)']]),
   flame: [sprite([[0, 'rgb(255 236 170 / .95)'], [0.3, 'rgb(255 176 60 / .6)'], [1, 'rgb(255 90 10 / 0)']]), sprite([[0, 'rgb(255 170 60 / .8)'], [0.4, 'rgb(255 96 20 / .42)'], [1, 'rgb(220 30 0 / 0)']]), sprite([[0, 'rgb(255 110 40 / .5)'], [1, 'rgb(190 20 0 / 0)']])],
-  heart: (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.shadowColor = '#ff2f6e'; x.shadowBlur = 18; x.fillStyle = '#ff4d80'; x.beginPath(); x.moveTo(48, 74); x.bezierCurveTo(4, 44, 22, 14, 48, 34); x.bezierCurveTo(74, 14, 92, 44, 48, 74); x.fill(); return c; })(),
+  heart: (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.shadowColor = '#e23b3b'; x.shadowBlur = 18; x.fillStyle = '#ff5757'; x.beginPath(); x.moveTo(48, 74); x.bezierCurveTo(4, 44, 22, 14, 48, 34); x.bezierCurveTo(74, 14, 92, 44, 48, 74); x.fill(); return c; })(),
 });
 const rnd = (a, b) => a + Math.random() * (b - a);
-const colours = () => { const c = people().map(colourOf); return c.length ? [...c, '#ffffff'] : ['#2f6bff', '#ff2fb0', '#ffffff']; };
+/** Confetti is in the colours of whoever is here. */
+const colours = () => [...new Set(people().map(colourOf)), '#f3e7cf', '#f4f1ea'];
 const EFFECTS = {
   fire() {
     acts.fire = s => (s > 2.4 ? null : 1);
@@ -100,19 +94,23 @@ const EFFECTS = {
     bits = bits.filter(b => b.kind !== 'lamp');
     for (let i = 0, n = clamp(W / 5, 60, 190); i < n; i++) { const d = Math.random() ** 0.8; bits.push({ kind: 'lamp', x: Math.random() * W, y: ground * (0.36 + 0.6 * d), r: 10 + d * 21, o: Math.random(), a: rnd(0, 6.3), f: rnd(0.8, 1.8) }); }
   },
-  love() { for (let i = 0; i < 12; i++) bits.push({ kind: 'heart', wait: rnd(0, 0.5), x: rnd(0.04, 0.96) * W, y: ground, vy: -rnd(150, 330), life: rnd(1.1, 1.9), age: 0, r: rnd(11, 26), a: rnd(0, 6.3) }); flash('255 40 110', 1.5); },
-  doors() { flash('225 232 255', 1.6); },
+  love() { for (let i = 0; i < 12; i++) bits.push({ kind: 'heart', wait: rnd(0, 0.5), x: rnd(0.04, 0.96) * W, y: ground, vy: -rnd(150, 330), life: rnd(1.1, 1.9), age: 0, r: rnd(11, 26), a: rnd(0, 6.3) }); flash('226 59 59', 1.5); },
 };
-let flashOf = '255 255 255';
+let flashOf = '244 241 234';
 function flash(rgb, secs) { flashOf = rgb; acts.flash = s => (s > secs ? null : s < 0.12 ? s / 0.12 : (1 - (s - 0.12) / (secs - 0.12)) ** 1.6); }
-/** 'fire', 'paper', 'phones', 'love' or 'doors'. Does nothing for people who asked for less motion. */
+/** 'fire', 'paper', 'phones' or 'love'. Does nothing for people who asked for less motion. */
 export function effect(what) {
+  if (calm() || !hall() || document.hidden || !EFFECTS[what]) return;
+  coming.add(what);
+  setTimeout(() => { coming.delete(what); begin(what); }, toBeat());
+}
+function begin(what) {
   const box = hall();
-  if (calm() || !box || document.hidden || !EFFECTS[what]) return;
-  if (fxCanvas.parentElement !== box) box.append(fxCanvas);
-  const r = box.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(innerHeight - r.top);
-  if (W !== w || H !== h) { W = fxCanvas.width = w; H = fxCanvas.height = h; fxCanvas.style.width = `${w}px`; fxCanvas.style.height = `${h}px`; }
-  ground = r.height;
+  if (!box || document.hidden) return;
+  if (fxCanvas.parentElement !== scene) scene.append(fxCanvas);
+  const w = innerWidth, h = innerHeight;
+  if (W !== w || H !== h) { W = fxCanvas.width = w; H = fxCanvas.height = h; }
+  ground = Math.min(h, box.getBoundingClientRect().bottom);
   EFFECTS[what]();
   for (const k of Object.keys(acts)) if (!acts[k].from) { const f = acts[k], from = performance.now(); acts[k] = Object.assign(now => f((now - from) / 1000), { from }); }
   if (!raf) { last = performance.now(); raf = requestAnimationFrame(paint); }
@@ -124,7 +122,7 @@ function paint(now) {
   last = now;
   level('fire', now);
   fx.clearRect(0, 0, W, H);
-  if (dim) { fx.fillStyle = `rgb(6 8 20 / ${(dim * 0.5).toFixed(2)})`; fx.fillRect(0, 0, W, H); }
+  if (dim) { fx.fillStyle = `rgb(7 6 11 / ${(dim * 0.5).toFixed(2)})`; fx.fillRect(0, 0, W, H); }
   if (lit) { const g = fx.createRadialGradient(W / 2, ground, 0, W / 2, ground, Math.max(W, ground)); g.addColorStop(0, `rgb(${flashOf} / ${(lit * 0.75).toFixed(2)})`); g.addColorStop(1, `rgb(${flashOf} / 0)`); fx.fillStyle = g; fx.fillRect(0, 0, W, H); }
   for (const b of bits) {
     if (b.wait > 0) { b.wait -= dt; continue; }
@@ -158,11 +156,11 @@ function paint(now) {
 
 // ---------- when ----------
 const measure = new ResizeObserver(() => fit());
-for (const id of ['#hall', '#bigHall', '#floorScene']) if ($(id)) measure.observe($(id));
-const news = nextFrame(() => { fit(); hangUp(); watchFilm(); });
+for (const id of ['#hall', '#bigHall', '#floorScene']) measure.observe($(id));
+const news = nextFrame(() => { fit(); light(); watchFilm(); });
 for (const e of ['view:change', 'hall:move', 'render', 'engine:change', 'screen:placed']) on(e, news);
-on('room:left', () => { for (const p of places.values()) p.show(null); shining = ''; scene.replaceChildren(); fit(); });
+on('room:left', () => { wall.show(null); shining = ''; scene.replaceChildren(); fit(); });
 window.addEventListener('resize', () => fit());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) news(); });
-/** For the tests: what hangs there, which light it throws, and what's in the air. */
-window.__jam.hall = () => ({ hanging: hall() ? placeIn(hall()).hanging : '', light: shining, effects: Object.keys(acts), bits: bits.length });
+/** For the tests: the sleeve that hangs there whole, the light in the room, and what's in the air. */
+window.__jam.hall = () => ({ hanging: wall.hanging, light: shining, effects: [...Object.keys(acts), ...coming], bits: bits.length });

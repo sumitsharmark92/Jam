@@ -1,12 +1,12 @@
 // Friends: see what they're listening to right now, and join them or ask to.
 // You become friends in a room (People, then "Add as a friend"), and both have to say yes.
-// Sends: friends:seen (who they are, and what each is doing now). Listens: app:ready, view:change, room:entered, room:left, render, engine:change, me:change, friends:change
+// They're listed in the sheet behind "You" (features/you). Sends: friends:seen (who they are, and what each is doing now).
+// Listens: app:ready, you:shown, room:entered, room:left, render, engine:change, me:change, friends:change
 import './friends.css';
 import { $, btn, confirmDialog, el } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, people } from '../../core/state.js';
 import { ask, reply, socket } from '../../core/socket.js';
-import { currentView } from '../../core/views.js';
 import { openMenu } from '../../ui/menu.js';
 import { face } from '../../ui/faces.js';
 import { knock } from '../../ui/knock.js';
@@ -173,23 +173,22 @@ function line(f) {
 }
 let drawn = '';
 function draw() {
-  if (currentView() !== 'home') return;
   const list = friends().map(f => ({ ...f, now: doing(f) })).sort((a, b) => !!b.now - !!a.now || !!b.now?.song - !!a.now?.song);
-  $('#friendsShelf').hidden = !list.length;
   emit('friends:seen', list);
+  if (!$('#youDialog').open) return;
+  $('#friendsShelf').hidden = !list.length;
   const sig = JSON.stringify([list, S.roomCode, [...asked].map(([k, t]) => [k, Date.now() - t < 30000]), S.room?.users.map(u => u.pid)]);
   if (sig === drawn) return;
   drawn = sig;
   $('#friendCards').replaceChildren(...list.slice(0, 12).map(f => {
-    const pic = el('span', `friend-face${f.now ? ' on' : ''}`, face(f, 58)), more = btn('icon', '', () => openMenu(more, [
+    const pic = el('span', `friend-face${f.now ? ' on' : ''}`, face(f, 44)), more = btn('icon', '', () => openMenu(more, [
       f.now && S.roomCode && !S.room.users.some(u => u.pid === f.pid) && { label: 'Invite to this room', icon: 'invite', run: () => invite(f) },
       { label: 'Remove friend', icon: 'x', danger: true, run: () => drop(f) },
     ], { label: `Options for ${f.name}` }), { icon: 'dots', aria: `Options for ${f.name}` });
     more.setAttribute('aria-haspopup', 'menu');
-    return el('li', `room-card friend${f.now ? '' : ' off'}`, pic, el('span', 'grow', el('b', 'cut', f.name), el('span', 'cut', line(f))), act(f), more);
+    return el('li', `friend${f.now ? '' : ' off'}`, pic, el('span', 'grow', el('b', 'cut', f.name), el('span', 'line cut', line(f))), act(f), more);
   }));
 }
 on('app:ready', () => { hello(); draw(); });
-on('view:change', draw);
+on('you:shown', draw);
 on('room:left', draw);
-on('render', draw);

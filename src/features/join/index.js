@@ -1,4 +1,4 @@
-// The invite page: the song that's playing, the lights of the friends in there, your name, and one button.
+// The invite page: who's in there, each in their own light, the song that plays, your name, and one button.
 // Joining happens inside the tap, so the music can start straight away and keep going when the phone locks.
 // Listens: join:open (code), app:ready, room:error, room:entered
 import './join.css';
@@ -7,10 +7,11 @@ import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { ask, canSleep, introduce, socket } from '../../core/socket.js';
 import { tint } from '../../ui/art.js';
-import { bars } from '../../ui/bars.js';
-import { FACES, colourOf, lookOf } from '../../ui/faces.js';
-import { copyOf, hanger, lampLight } from '../../ui/glow.js';
-import { effect } from '../scene/index.js';
+import { capsules } from '../../ui/capsules.js';
+import { FACES, lookOf } from '../../ui/faces.js';
+import { fitTitle } from '../../ui/fit.js';
+import { copyOf, hanger } from '../../ui/glow.js';
+import { beat } from '../../engine/beat.js';
 import { clientId, session as tabSession } from '../../utils/storage.js';
 import { setMe } from '../me/index.js';
 import { accountsOn, mayJoin } from '../../core/account.js';
@@ -24,39 +25,36 @@ import { comingFirst, inviteButton, inviteWords } from '../../../shared/invite.j
 
 const dialog = dialogSetup($('#joinDialog'));
 // ---------- a look inside ----------
-const place = hanger($('#joinCover')), row = bars($('#joinBars'), { widest: () => 88, share: () => (bare ? 0.86 : 0.56), side: 6, spare: () => 5, most: () => 5 });
-let inside = []; // the colours of up to four people in there
-let bare = false; // nothing plays in there: the bars have the whole place, and the light is theirs
-/** Your glass is empty until there's a name. Then it lights up, and a tap on it changes your colour. */
+const wide = matchMedia('(min-width: 900px), (min-width: 600px) and (min-aspect-ratio: 3/2)'); // (the same as in front.css)
+const row = capsules($('#joinBars'), { widest: () => (wide.matches ? Math.min(innerWidth * 0.083, innerHeight * 0.152) : 140), whole: () => wide.matches, spare: () => 5, most: () => 5 }), sleeve = hanger($('#joinCover'));
+let inside = []; // the lights of up to four people in there
+const NOTE = 'Any name. Nothing to remember.';
+function say(text = NOTE, wrong = false) { const p = $('#joinError'); p.classList.toggle('wrong', wrong); setText(p, text); }
+/** You're an outline until there's a name. Then your light goes on, and a tap on it makes you somebody else. */
 function drawMe() {
   const name = $('#joinNameField').hidden ? S.profile?.name || S.myName || '' : $('#joinNameInput').value.trim(), was = $('.seat.me', dialog)?.classList.contains('dim');
   row.draw([{ pid: 'me', name: name || 'You', face: S.myFace || FACES[lookOf({ pid: S.myPid || clientId })], status: name ? '' : 'away' }, ...inside.map((face, i) => ({ pid: `light${i}`, name: '', face, status: '' }))], 'me');
-  setText($('.seat.me b', dialog) || {}, name || 'You');
   if (was && name) row.hop('me');
 }
 $('#joinBars').addEventListener('click', e => { if (!e.target.closest('.seat.me')) return; setMe({ face: FACES[(lookOf({ face: S.myFace, pid: S.myPid || clientId }) + 1) % FACES.length] }); drawMe(); });
-$('#joinNameInput').addEventListener('input', drawMe);
-new ResizeObserver(() => { if (dialog.open) drawMe(); }).observe($('#joinBars'));
-/** Somebody whose name we know isn't asked for it again. One tap still changes it. */
-function askName(yes) {
-  const fixed = !!S.profile || accountsOn();
-  $('#joinNameField').hidden = fixed || !yes;
-  $('#joinAs').hidden = fixed || yes;
-  setText($('#joinAsName'), S.myName);
+$('#joinNameInput').addEventListener('input', () => { say(); drawMe(); });
+new ResizeObserver(() => { if (dialog.open) { drawMe(); fitTitle($('#joinName')); } }).observe($('#joinBars'));
+function called(name) { setText($('#joinName'), name); fitTitle($('#joinName')); }
+/** Somebody whose name we know finds it written there already. With an account, the account says who they are. */
+function askName() {
+  $('#joinNameField').hidden = !!S.profile || accountsOn();
+  if (S.myName) $('#joinNameInput').value = S.myName; // (without one, keep what they typed while the program was on its way)
 }
-$('#joinRename').onclick = () => { askName(true); $('#joinNameInput').value = S.myName; $('#joinNameInput').focus(); $('#joinNameInput').select(); drawMe(); };
-/** The song's cover, and its light behind everything. Without a song it's the light of the people in there. */
+/** The song's sleeve, and its light behind everything. Without a song it's the first screen's own. */
 async function hang(what) {
-  const shown = await place.show(what), g = what ? shown : lampLight(inside.map(face => colourOf({ face })));
-  if (!g) return;
-  const wash = el('div', 'wash', copyOf(g.wash));
-  wash.style.setProperty('--deep', Math.max(0.6, g.deep).toFixed(2));
-  wash.style.setProperty('--floor', `${Math.round($('#joinHall').getBoundingClientRect().bottom)}px`);
-  const light = $('#joinLight'), before = [...light.children];
+  const g = await sleeve.show(what), light = $('#joinLight');
+  if (what && !g) return; // another one came first
+  const wash = el('div', `wash${g ? '' : ' own'}`, g ? copyOf(g.wash) : null), before = [...light.children];
+  if (g) wash.style.setProperty('--lit', g.lit.toFixed(2));
   light.append(wash);
   void wash.offsetWidth; // (it starts dark)
   wash.classList.add('on');
-  setTimeout(() => before.forEach(w => w.remove()), 900);
+  setTimeout(() => before.forEach(w => w.remove()), 250);
 }
 let code = '', party = null, seen = Promise.resolve(); // party: { at, coming, count } while it hasn't started. seen: we know what the room is like
 /** Scanned from a TV at a party: this phone only adds songs and votes, and stays silent. */
@@ -74,26 +72,25 @@ function problem(reason, message) {
   const [title, text] = PROBLEMS[reason] || ['Couldn’t join', message || 'Something went wrong.'];
   dialog.classList.add('closed');
   drawParty(null);
-  setText($('#joinName'), title);
+  called(title);
   setText($('#joinHost'), '');
   setText($('#joinLine'), text);
+  sleeve.show(null);
   $('#joinForm').hidden = true;
   const again = ['offline', 'accounts_down', 'full', 'slow_down', 'locked'].includes(reason) || !PROBLEMS[reason];
-  $('#joinHelp').replaceChildren(...(again ? [btn('btn', 'Try again', () => openInvite(code))] : []), btn('btn primary', 'Start your own room', () => { dialog.close(); emit('room:create', {}); }));
+  $('#joinHelp').replaceChildren(...(again ? [btn('btn outline', 'Try again', () => openInvite(code))] : []), btn('btn primary', 'Start your own room', () => { dialog.close(); emit('room:create', {}); }));
 }
 async function openInvite(c) {
   code = c;
   if (S.roomCode === c) return;
   const written = dialog.dataset.room === c; // the invite link's page came with this room in it: then there's nothing to clear away
-  bare = written && 'quiet' in dialog.dataset;
   delete dialog.dataset.room;
   dialog.classList.remove('closed');
   $('#joinForm').hidden = false;
   $('#joinHelp').replaceChildren();
-  $('#joinError').textContent = '';
   $('#joinGo').disabled = false;
-  askName(!S.myName);
-  if (S.myName) $('#joinNameInput').value = S.myName; // (without one, keep what they typed while the program was on its way)
+  say();
+  askName();
   inside = [];
   if (!written) {
     drawParty(null);
@@ -101,10 +98,11 @@ async function openInvite(c) {
     setText($('#joinName'), 'You’re invited');
     setText($('#joinLine'), ' ');
   }
-  if (!written || place.empty) hang(null);
-  drawMe();
+  if (!written) hang(null);
   if (!dialog.open) dialog.showModal();
-  row.move({ bpm: 84, at: performance.now() / 1000, going: true });
+  drawMe();
+  fitTitle($('#joinName'));
+  row.move({ ...beat(), at: performance.now() / 1000, going: true });
   if (!S.myName && !S.profile && !accountsOn()) $('#joinNameInput').focus({ preventScroll: true }); else $('#joinGo').focus({ preventScroll: true });
   let told;
   seen = new Promise(r => { told = r; });
@@ -114,11 +112,11 @@ async function openInvite(c) {
     if (err || !r?.ok) return; // the button still works; this was only a preview
     if (!r.exists) return problem('not_found');
     inside = r.lights?.length ? r.lights : FACES.slice(0, Math.min(4, r.people)); // an older server only knows how many
-    bare = !r.now && !r.plan;
-    hang(r.now ? { ...r.now, artBig: '' } : null);
+    hang(r.now && !(r.plan && !r.plan.started) ? { ...r.now, artBig: '' } : null);
     drawMe();
     tint(r.now || { title: r.name }, r.theme);
-    setText($('#joinName'), r.name);
+    called(r.name);
+    if (r.now?.bpm) row.move({ bpm: r.now.bpm > 150 ? r.now.bpm / 2 : r.now.bpm, at: performance.now() / 1000, going: true });
     partyHost = r.host;
     const { host, line } = inviteWords(r, guest);
     setText($('#joinHost'), host);
@@ -134,7 +132,6 @@ async function openInvite(c) {
 function drawParty(plan, r = null) {
   const early = comingFirst(plan, serverNow()), yes = early && !!partyFor(code)?.coming;
   party = early ? plan : null;
-  $('#joinHall').classList.toggle('dated', !!plan);
   $('#joinDate').hidden = !plan;
   $('#joinComing').hidden = !plan;
   $('#joinGo').textContent = inviteButton(!!party, guest);
@@ -152,7 +149,7 @@ async function answer(coming) {
   await introduce();
   const c = code, r = await ask('room:rsvp', { code: c, ...me(), coming, party: partyParams(c) });
   $('#joinGo').disabled = false;
-  if (!r.ok) { $('#joinError').textContent = r.error; return; }
+  if (!r.ok) return say(r.error, true);
   S.myPid ||= r.pid;
   rememberParty({ code: c, at: r.plan.at, name: $('#joinName').textContent, link: linkFor(c), coming, mine: false });
   if (code === c && dialog.open) { drawParty(r.plan, { host: partyHost }); (coming ? $('#joinCal') : $('#joinGo')).focus({ preventScroll: true }); }
@@ -165,15 +162,14 @@ $('#joinIn').onclick = goIn;
 $('#joinWait').onclick = goIn;
 
 on('join:open', openInvite);
-on('account:change', () => { askName(!S.myName); drawMe(); });
-dialog.addEventListener('close', () => { dialog.classList.remove('still'); place.show(null); row.move({ going: false }); if (!S.roomCode) { tint(null); if (location.search.includes('room=') && !S.roomCode) history.replaceState(history.state, '', '/'); } });
+on('account:change', () => { askName(); drawMe(); });
+dialog.addEventListener('close', () => { dialog.classList.remove('still'); sleeve.show(null); row.move({ going: false }); if (!S.roomCode) { tint(null); if (location.search.includes('room=') && !S.roomCode) history.replaceState(history.state, '', '/'); } });
 
 function nameOk() {
-  if (accountsOn()) return true; // the account has a name
-  if ($('#joinNameField').hidden) return true;
+  if ($('#joinNameField').hidden) return true; // the account has a name
   const name = $('#joinNameInput').value.trim();
-  if (!S.profile && !name) { $('#joinError').textContent = 'Type your name so friends know it’s you.'; $('#joinNameInput').focus(); return false; }
-  if (!S.profile) setMe({ name });
+  if (!name) { say('Type your name so friends know it’s you.', true); $('#joinNameInput').focus(); return false; }
+  if (name !== S.myName) setMe({ name });
   return true;
 }
 $('#joinForm').addEventListener('submit', async e => {
@@ -194,7 +190,7 @@ on('room:error', ({ message, reason, code: c }) => {
   problem(reason, message);
 });
 on('room:entered', () => {
-  if (dialog.open) { dialog.close(); place.show(null); setTimeout(() => effect('doors'), 200); } // the same cover hangs in the room now: it only gets brighter
+  if (dialog.open) dialog.close();
   if (!guest) return;
   guest = false; // only for the room it was scanned for
   setRemote(true, { keep: false });

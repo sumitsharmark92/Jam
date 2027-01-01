@@ -1,7 +1,8 @@
-<nav class="dock phone-only" id="dock" aria-label="This room">
-  <button type="button" id="queueBtn"><svg class="i"><use href="#i-queue"/></svg><em class="num" id="queueKey" aria-hidden="true"></em>Songs<span class="sr" id="queueSay"></span></button>
-  <button type="button" id="chatBtn"><svg class="i"><use href="#i-chat"/></svg><em class="num" id="chatKey" aria-hidden="true"></em>Chat<span class="sr" id="chatSay"></span></button>
-  <button type="button" class="add" id="addBtn"><span><svg class="i"><use href="#i-plus"/></svg></span>Add song</button>
-  <button type="button" id="peopleBtn"><svg class="i"><use href="#i-room"/></svg>People</button>
-  <button type="button" id="roomMenuBtn"><svg class="i"><use href="#i-grid"/></svg>More</button>
+<!-- Everything else in the room is one word away, and closed until somebody taps it. Under the thumb on a phone, at the top on a laptop. -->
+<nav class="dock" id="dock" aria-label="This room">
+  <button type="button" id="queueBtn" aria-controls="side" aria-expanded="false">Songs<em class="num" id="queueKey" aria-hidden="true"></em><span class="sr" id="queueSay"></span></button>
+  <button type="button" id="chatBtn" aria-controls="side" aria-expanded="false">Chat<em class="num new" id="chatKey" aria-hidden="true"></em><span class="sr" id="chatSay"></span></button>
+  <button type="button" class="add" id="addBtn"><svg class="i s"><use href="#i-plus"/></svg>Add song</button>
+  <button type="button" id="peopleBtn" aria-controls="side" aria-expanded="false">People</button>
+  <button type="button" id="roomMenuBtn" aria-controls="side" aria-expanded="false">More</button>
 </nav>

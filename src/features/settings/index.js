@@ -1,9 +1,9 @@
 // Room settings (hosts), your own preferences, and the listening options for this device.
-// Listens: settings:open, listening:open, listening:sound, engine:slept, room:left, tick
+// Sends: calm:change. Listens: settings:open, listening:open, listening:sound, engine:slept, room:left, tick
 import { awayOn, setAway } from '../../engine/away.js';
 import './settings.css';
 import { $, $$, btn, confirmDialog, dialogSetup, el, setText } from '../../ui/dom.js';
-import { on } from '../../core/bus.js';
+import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { ask, reply, socket } from '../../core/socket.js';
 import { clockInfo } from '../../core/clock.js';
@@ -30,7 +30,7 @@ $$('input[name="privacy"]').forEach(r => r.addEventListener('change', () => {
 
 const calm = v => document.body.classList.toggle('calm', v);
 calm(store.get('jam:calm') === '1');
-$('#prefCalm').onchange = e => { store.set('jam:calm', e.target.checked ? '1' : '0'); calm(e.target.checked); };
+$('#prefCalm').onchange = e => { store.set('jam:calm', e.target.checked ? '1' : '0'); calm(e.target.checked); emit('calm:change'); };
 $('#prefTaste').onchange = e => setTaste(e.target.checked);
 $('#prefShow').onchange = e => setFriendPrefs({ show: e.target.checked });
 $('#prefOpen').onchange = e => setFriendPrefs({ open: e.target.checked });

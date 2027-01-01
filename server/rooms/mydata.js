@@ -28,7 +28,7 @@ export function register(on, socket, ctx) {
       const rooms = await Promise.all(list.map(async r => ({
         code: r.code, name: r.name, role: roleOf(r, who), last: r.lastActive,
         messages: r.messages.filter(m => m.pid === pid && !m.system).map(m => ({ text: m.text, at: m.ts })),
-        songs: [r.media, ...r.queue, ...r.pending].filter(t => t?.byPid === pid).map(t => t.title),
+        songs: [r.media, ...r.queue, ...r.pending].filter(t => t?.byPid === pid).map(t => t.title), pictured: Object.hasOwn(r.stats.who, pid),
         likes: ((await store.tastes(r.code).catch(() => null))?.[pid] || []).length, coming: !!r.plan?.coming[pid],
       })));
       reply({ ok: true, rooms, met: Object.values(met).map(x => ({ name: x.name, at: x.at })), push: (push?.subs || []).map(s => { try { return new URL(s.endpoint).hostname; } catch { return '?'; } }) });
@@ -48,6 +48,7 @@ export function register(on, socket, ctx) {
           if (r.ownerClientId === who && !others) return endRoom(r, 'Its host');
           for (const m of r.messages.filter(x => x.pid === pid)) removeMessage(r, m);
           if (r.plan) delete r.plan.coming[pid];
+          delete r.stats.who[pid];
           await store.setTaste(r.code, pid, []).catch(() => {});
           r.members = r.members.filter(c => c !== who || [r.ownerClientId, r.hostClientId].includes(who));
           touch(r);

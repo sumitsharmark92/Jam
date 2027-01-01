@@ -8,7 +8,7 @@ import { on } from '../../core/bus.js';
 import { S, people } from '../../core/state.js';
 import { ask, reply, socket } from '../../core/socket.js';
 import { serverNow } from '../../core/clock.js';
-import { loneBar } from '../../ui/bars.js';
+import { loneLight } from '../../ui/capsules.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
 import { nowPlaying, refreshLoud } from '../../engine/index.js';
@@ -79,7 +79,7 @@ function draw() {
   if (!changed('loud-ring', [l.phones, tuning?.id])) return;
   $('#loudRing').style.setProperty('--n', l.phones.length);
   $('#loudRing').replaceChildren(...l.phones.map((p, i) => {
-    const li = loneBar(p, el('span', 'num', String(i + 1)));
+    const li = loneLight(p, p.id === socket.id, el('span', 'num', String(i + 1)));
     li.classList.toggle('me', p.id === socket.id);
     li.style.setProperty('--i', i);
     li.setAttribute('aria-label', `Phone ${i + 1}: ${p.name}`);

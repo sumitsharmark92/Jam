@@ -250,6 +250,7 @@ async function enter(socket, r, user, cb, { quiet = false, resume = null, was = 
   if (r.media) { const n = await store.reactions(r.code, r.media.id).catch(() => null); if (n) r.songReactions = n; }
   const users = await allUsers(r);
   r.stats.peak = Math.max(r.stats.peak, peopleIn(users));
+  wasHere(r, user);
   if (user.clientId === r.hostClientId) {
     clearTimeout(r.timers.host); delete r.timers.host; r.hostAwaySince = null;
     r.hostName = user.name;
@@ -345,14 +346,22 @@ export function applySettings(r, p) {
   if (opened) for (const k of AMONG_FRIENDS) if (!p.perms?.[k]) r.settings.perms[k] = 'hosts';
 }
 
+/** Who was there is part of the picture at the end. */
+const MOST_PEOPLE = 60;
+function wasHere(room, user) {
+  const { who } = room.stats;
+  if (who[user.pid] || Object.keys(who).length < MOST_PEOPLE) who[user.pid] = [user.name, user.face];
+}
+/** The night in numbers and names. `played` is in the order it was heard; the last ones, when it was a long night. */
 export async function recapOf(room) {
   const s = room.stats;
-  const songs = Object.values(s.songs).sort((a, b) => b.plays - a.plays);
+  const played = Object.values(s.songs), songs = [...played].sort((a, b) => b.plays - a.plays);
   const top = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
   const reactions = top(s.reactions);
   return {
     room: room.name, code: room.code, minutes: Math.max(1, Math.round((Date.now() - s.since) / 60000)), songs: s.plays,
     topSong: songs[0] ? { title: songs[0].title, author: songs[0].author || '', art: songs[0].art || '' } : null, topSongs: songs.slice(0, 5).map(x => ({ title: x.title, author: x.author || '' })),
+    played: played.slice(-40).map(x => [x.title, x.author || '']), who: Object.entries(s.who).map(([pid, [name, face]]) => ({ pid, name, face })),
     messages: s.messages, people: Math.max(s.peak, peopleIn(await allUsers(room))), topReaction: reactions[0]?.[0] || null, reactionCount: reactions.reduce((n, r) => n + r[1], 0),
     moment: bestMoment(room), champion: top(s.winners)[0]?.[0] || null, topDj: top(s.djs)[0]?.[0] || null,
   };
@@ -373,10 +382,10 @@ export async function preview(code, party = null) {
   return { ...view, lights, locked: !!r.settings.locked, full: peopleIn(users) >= (r.settings.capacity || 50), game: gameOn(r) };
 }
 
-/** Ends a room for everyone in it. */
+/** Ends a room for everyone in it. They take the picture of it with them. */
 export async function endRoom(r, by) {
-  const { code } = r;
-  net.io.to(code).emit('room:ended', { by });
+  const { code } = r, recap = await recapOf(r).catch(() => null);
+  net.io.to(code).emit('room:ended', { by, recap });
   screenOver(r);
   saving.ended(r);
   forget(r);
@@ -489,6 +498,7 @@ export function register(on, socket, ctx) {
   on('me:update', async (r, p, reply, user) => {
     if (p.name !== undefined && (user.account || !user.verified)) user.name = decent(p.name, 24) || user.name;
     if (p.face !== undefined) user.face = cleanFace(p.face);
+    wasHere(r, user);
     if (user.clientId === r.hostClientId) r.hostName = user.name;
     if (r.autoName && user.clientId === r.ownerClientId) r.name = defaultName(user.name);
     touch(r);

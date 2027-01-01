@@ -1,7 +1,12 @@
-// The stage: the cover, video or game, the song's name, and the buttons under it.
-// Sends: video:keep. Listens: render, engine:change, engine:failed, tick, file:progress, tab:show
+// The song: its name, its sleeve, and the keys. A video, a shared screen or a game takes the place above the people.
+//
+// Two keys pause, and they can't be taken for each other: "Everyone" is the large one and moves the room's clock, "Just me" is an
+// outline beside the song and only ever stops this phone. Whoever may not pause the room has one key, "Just me".
+// Sends: video:keep, hall:move (the sleeve was opened or put back), status:send. Listens: render, engine:change, engine:failed,
+//        file:progress, library:change, view:change, screen:placed, room:left
 import './stage.css';
-import { $, btn, el, icon, setIcon, setText } from '../../ui/dom.js';
+import { $, btn, el, setIcon, setText } from '../../ui/dom.js';
+import { paintCover } from '../../ui/art.js';
 import { fitTitle } from '../../ui/fit.js';
 import { peel } from '../scene/index.js';
 import { on, emit } from '../../core/bus.js';
@@ -15,39 +20,44 @@ import { isPhone } from '../../utils/links.js';
 import { store } from '../../utils/storage.js';
 import { ownFile } from '../../utils/media.js';
 import { getCopy } from '../../engine/copies.js';
-import { canSetVolume, failed, goLive, isPlaying, listening, local, needsTap, nowPlaying, pressNext, pressPlay, pressPrevious, setVolume, toggleMute } from '../../engine/index.js';
+import { amOut, canSetVolume, failed, goLive, heldBack, isPlaying, listening, local, needsTap, nowPlaying, pressEveryone, pressMe, pressNext, pressPrevious, setVolume, toggleMute } from '../../engine/index.js';
 import { fileProgress, getFile } from '../../engine/files.js';
 import { react } from '../reactions/index.js';
-import { showTab } from '../shell/index.js';
 import { isLiked, toggleLike } from '../library/store.js';
 
 let failMessage = '';
 on('engine:failed', ({ message }) => { failMessage = message; });
-on('tab:show', name => showTab(name));
 
+let whole = false; // the sleeve is open: all of it, where the people stand
 function drawStage(m) {
   const type = m?.hidden || gameRunning() ? 'game' : m?.type === 'youtube' ? 'youtube' : m?.type === 'video' ? 'video' : 'audio';
   const video = type === 'youtube' || type === 'video';
   const screen = document.body.classList.contains('screening'); // someone's screen is on the stage
+  const plain = type === 'audio' && !screen && !waiting() && !!m;
+  if (!plain) whole = false;
   $('#roomView').classList.toggle('video', video || screen);
   document.body.classList.toggle('watching', type === 'youtube');
   $('#ytHolder').hidden = type !== 'youtube';
   $('#fileVideo').hidden = type !== 'video' || (m.src === 'copy' && !getCopy(m.ref));
-  $('#stageCover').hidden = !(type === 'audio' || (type === 'game' && S.room.game?.status === 'reveal')) || screen || waiting(); // a round is over: there's the song
   $('#gameStage').hidden = type !== 'game' || screen;
-  $('#wallBtn').hidden = type !== 'audio' || screen || waiting() || !m;
-  $('#door').hidden = type !== 'audio' || screen || waiting() || !!m || !S.room; // nothing on yet: the way in for everybody else
-  setText($('#doorWord'), S.offline ? 'Music from this phone' : 'Room code');
-  setText($('#doorCode'), S.offline ? '' : S.roomCode);
+  $('#hall').classList.toggle('whole', whole);
+  $('#stageCover').hidden = !whole && !(type === 'game' && S.room.game?.status === 'reveal' && !screen); // (a round is over: there's the song)
+  $('#wallBtn').hidden = !whole;
+  $('#sleeveBtn').hidden = !plain;
+  $('#sleeveBtn').setAttribute('aria-pressed', String(whole));
+  $('#sleeveBtn').setAttribute('aria-label', whole ? 'Show the people again' : 'Show the whole cover');
+  if (plain) paintCover($('#sleeve'), m, { small: true, lazy: false });
 }
 
+/** What's worth knowing about a song, the most important first: on a phone only the first fits. */
 function drawTag(m) {
   const tags = [];
   if (m && !m.hidden) {
+    if (m.type === 'youtube') tags.push(el('span', 'tag needs-screen', 'Screen on'));
+    if (m.live) tags.push(el('span', 'tag live', 'Live radio'));
+    if (m.src === 'copy') tags.push(el('span', null, 'Everyone plays their own copy'));
     if (m.auto) tags.push(el('span', null, m.group ? 'Picked for all of you' : 'Picked by autoplay')); else if (m.by && people().length > 1) tags.push(el('span', null, `Added by ${m.byPid === S.myPid ? 'you' : m.by}`));
-    if (m.live) tags.push(el('span', null, icon('radio'), 'Live radio'));
-    if (m.src === 'copy') tags.push(el('span', null, icon('film'), 'Everyone plays their own copy'));
-    else if (isPhone) tags.push(m.bg === false ? el('span', null, icon('eye'), 'YouTube needs the screen on') : el('span', null, icon('lock'), 'Plays with your phone locked'));
+    if (isPhone && m.bg !== false && m.src !== 'copy') tags.push(el('span', null, 'Screen can be off'));
   }
   $('#nowTag').replaceChildren(...tags);
 }
@@ -59,7 +69,7 @@ function notice(m) {
   if (!m) return null;
   if (needsTap()) return { ...n('The music goes on without you.', btn('btn primary', 'Jump back in', goLive, { icon: 'repeat' })), jump: true };
   if (local.stopped === 'system') return { ...n('Your phone paused the sound.', btn('btn primary', 'Jump back in', goLive, { icon: 'repeat' })), jump: true };
-  if (local.stopped) return n('Paused just for you.', btn('btn primary small', 'Join back in', goLive));
+  if (local.stopped && isPlaying()) return n('Paused just for you.', btn('btn primary small', 'Join back in', goLive));
   if (local.remote) return n('This device is a remote. Sound comes from the others.', btn('btn small', 'Play here too', () => emit('listening:sound')));
   if (failed()) return n(failMessage || 'This song can’t play here.', can('play') ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
   if (m.src === 'file' && !getFile(m.ref)) return n(`Getting this song from ${m.by || 'a friend'}… ${Math.round(fileProgress(m.ref) * 100)}%`);
@@ -77,6 +87,35 @@ function drawNotice(m) {
   $('#noticeActions').replaceChildren(...n.actions);
 }
 
+// ---------- the two keys that pause ----------
+/** A key that has just changed its meaning by itself, because a friend paused or a call came in: a tap that was already on its way
+ *  was meant for what it said before, so for half a second it does nothing. */
+const meant = new Map();
+let pressed = -1e9;
+function means(key, what) {
+  const was = meant.get(key), now = performance.now();
+  if (was?.what !== what) meant.set(key, { what, since: was && now - pressed > 1500 ? now : -1e9 });
+}
+const justTurned = key => performance.now() - (meant.get(key)?.since ?? -1e9) < 500;
+const onTap = (key, run) => { key.onclick = () => { if (justTurned(key)) return; pressed = performance.now(); run(); }; };
+
+function drawKeys(m, game) {
+  const all = can('play'), on_ = isPlaying(), out = amOut(), big = $('#playBtn'), me = $('#meBtn');
+  const mine = { icon: out || !on_ ? 'play' : 'pause', say: out ? 'Join back in, just for me' : 'Pause just for me', off: !m || (!out && !on_) || (local.remote && !out) };
+  const everyone = { icon: on_ ? 'pause' : 'play', say: on_ ? 'Pause for everyone' : 'Play for everyone', off: !m || game || (on_ && heldBack()) };
+  const use = all ? everyone : mine;
+  big.classList.toggle('mine', !all);
+  big.dataset.word = all ? 'Everyone' : 'Just me';
+  setIcon(big, use.icon); big.setAttribute('aria-label', use.say); big.disabled = use.off;
+  means(big, use.say);
+  me.hidden = !all || !m || waiting();
+  me.classList.toggle('out', out && on_);
+  setIcon(me, out ? 'play' : 'pause'); me.setAttribute('aria-label', mine.say); me.disabled = mine.off;
+  means(me, mine.say);
+}
+onTap($('#playBtn'), () => { if (can('play')) pressEveryone().then(reply); else pressMe(); });
+onTap($('#meBtn'), pressMe);
+
 function draw() {
   if (!S.room) return;
   const m = nowPlaying(), game = gameRunning();
@@ -93,13 +132,8 @@ function draw() {
   }
   if (changed('tag', [m?.id, m?.hidden, m?.by, people().length, m?.auto])) drawTag(m);
   drawNotice(m);
+  drawKeys(m, game);
 
-  const playing = isPlaying() && !local.stopped && !needsTap();
-  for (const b of [$('#playBtn'), $('#barPlay')]) {
-    setIcon(b, playing ? 'pause' : 'play');
-    b.setAttribute('aria-label', playing ? (can('play') ? 'Pause for everyone' : 'Pause just for me') : 'Play');
-    b.disabled = !m || (game && S.isCtl && !local.stopped);
-  }
   $('#prevBtn').disabled = !m || game;
   $('#nextBtn').disabled = !m || game || (!can('play') && !can('skip'));
   const votes = S.room.skip?.votes || 0;
@@ -128,12 +162,13 @@ on('library:change', draw);
 on('file:progress', () => S.room && drawNotice(nowPlaying()));
 on('view:change', draw);
 on('screen:placed', draw);
+on('room:left', () => { whole = false; meant.clear(); });
 
 // ---------- what I'm doing, for the faces on the line and the People list ----------
 let sent = '';
 export function reportStatus() {
   if (!S.room) return;
-  const status = local.remote ? 'remote' : local.stopped || needsTap() ? 'stopped' : document.hidden ? (listening() || !isPlaying() ? 'pocket' : 'away') : local.muted ? 'muted' : 'listening';
+  const status = local.remote ? 'remote' : amOut() ? 'stopped' : document.hidden ? (listening() || !isPlaying() ? 'pocket' : 'away') : local.muted ? 'muted' : 'listening';
   const position = status === 'stopped' ? Math.round(local.stoppedAt * 10) / 10 : undefined;
   const key = `${S.myId}|${status}|${position}`;
   if (key === sent) return;
@@ -144,34 +179,29 @@ on('engine:change', reportStatus);
 on('render', reportStatus);
 document.addEventListener('visibilitychange', () => setTimeout(reportStatus, 400));
 
-// ---------- buttons ----------
-$('#playBtn').onclick = $('#barPlay').onclick = pressPlay;
+// ---------- the other keys ----------
+const skip = async () => { const r = await pressNext(); if (!r?.ok) reply(r); else if (!can('play')) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); return !!r?.ok; };
 $('#prevBtn').onclick = () => pressPrevious().then(reply);
-$('#nextBtn').onclick = async () => { const r = await pressNext(); if (!r?.ok) return reply(r); if (!can('play')) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); };
+$('#nextBtn').onclick = skip;
 $('#repeatBtn').onclick = () => {
   const next = { off: 'all', all: 'one', one: 'off' }[S.room.settings.repeat];
   ask('room:settings', { repeat: next }).then(r => (r.ok ? toast({ off: 'Repeat is off', all: 'Repeating the whole queue', one: 'Repeating this song' }[next]) : reply(r)));
 };
 $('#optionsBtn').onclick = () => emit('listening:open');
-$('#shareSongBtn').onclick = $('#addBtn').onclick = () => (S.offline ? emit('files:pick') : go('search'));
-$('#chatBtn').onclick = () => showTab('chat');
-$('#queueBtn').onclick = () => showTab('queue');
-$('#peopleBtn').onclick = () => showTab('people');
-$('#roomMenuBtn').onclick = () => showTab('play');
 $('#likeBtn').onclick = () => { const m = nowPlaying(); if (m) toast(toggleLike({ ...m, art: m.art }) ? 'Saved to your liked songs' : 'Removed from liked songs'); };
 $('#volumeBox').hidden = !canSetVolume;
 $('#volume').oninput = e => setVolume(e.target.value / 100);
 $('#muteBtn').onclick = toggleMute;
-on('player:toggle', pressPlay);
 
-// ---------- the cover under your finger: swipe for the next song, tap to see all of it, two taps for a heart ----------
+// ---------- the whole sleeve: swipe it for the next song, two taps for a heart, one tap and the people are back ----------
+function open(yes) {
+  whole = yes;
+  draw(); emit('hall:move');
+  if (yes && can('play') && store.get('jam:swipehint') !== '1') { store.set('jam:swipehint', '1'); setTimeout(() => whole && hint('Swipe the cover for the next song'), 700); }
+}
+$('#sleeveBtn').onclick = () => open(!whole);
 const wall = $('#wallBtn');
 let grip = null, once = 0;
-function whole(yes) {
-  $('#hall').classList.toggle('whole', yes);
-  wall.setAttribute('aria-label', yes ? 'Fill the top with the cover' : 'Show the whole cover');
-}
-whole(store.get('jam:cover') === 'whole');
 wall.addEventListener('pointerdown', e => {
   if (!e.isPrimary) return;
   grip = { x: e.clientX, by: 0, w: wall.clientWidth, peel: null };
@@ -186,7 +216,7 @@ const letGo = async e => {
   grip = null;
   if (e.type !== 'pointerup' || Math.abs(by) < 9) { p?.back(); if (e.type === 'pointerup') wall.dataset.swiped = ''; return; }
   wall.dataset.swiped = '1'; // the click that follows is no tap
-  if (by < -w * 0.22) { const r = await pressNext(); if (!r?.ok) { p?.back(); return reply(r); } if (!can('play')) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); return; }
+  if (by < -w * 0.22) { if (!await skip()) p?.back(); return; }
   p?.back();
   if (by > w * 0.22 && can('play')) pressPrevious().then(reply);
 };
@@ -195,12 +225,11 @@ wall.addEventListener('pointercancel', letGo);
 wall.addEventListener('click', () => {
   if (wall.dataset.swiped) { wall.dataset.swiped = ''; return; }
   if (once) { clearTimeout(once); once = 0; return react('❤️'); }
-  once = setTimeout(() => { once = 0; const yes = !$('#hall').classList.contains('whole'); store.set('jam:cover', yes ? 'whole' : 'full'); whole(yes); }, 260);
+  once = setTimeout(() => { once = 0; open(false); $('#sleeveBtn').focus({ preventScroll: true }); }, 260);
 });
 let tip;
-/** A line over the cover that goes by itself. */
+/** A line over the sleeve that goes by itself. */
 function hint(text, ms = 4500) { setText($('#wallTip'), text); $('#wallTip').classList.add('on'); clearTimeout(tip); tip = setTimeout(() => $('#wallTip').classList.remove('on'), ms); }
-on('room:entered', () => { if (store.get('jam:swipehint') === '1') return; setTimeout(() => { if (can('play') && !wall.hidden && nowPlaying() && wall.offsetParent) { store.set('jam:swipehint', '1'); hint('Swipe the cover for the next song'); } }, 6000); });
 
 // The song's name is measured, so it has to be measured again when its place changes.
 new ResizeObserver(() => fitTitle($('#nowTitle'))).observe($('.now-text'));

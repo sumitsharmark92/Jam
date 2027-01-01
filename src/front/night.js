@@ -1,18 +1,9 @@
-// The night: a television, with the dance floor on it. The same five people, larger. A flame and a handful of confetti land on the beat.
-// Whoever stays longer sees what else can be on, one thing at a time and with the same five lights: everybody's reel moves with one
-// swipe; and a cover gets clearer until somebody knows the song.
-import { BAR, BEAT, each, ease, kick } from './clock.js';
+// The night: a television, with the dance floor on it. The same five people, larger, moving to the kick. In every four bars one flame
+// and one burst of confetti land on the beat.
+import { BAR, BEAT, each, kick, still, whenStill } from './clock.js';
 import { $, $$, put } from './dom.js';
 
-const tv = $('.tv'), label = $('.night .label'), crowd = $$('.crowd .who'), back = $('.fire'), front = $('.burst');
-const COLOURS = ['#e23b3b', '#39e37a', '#9b5cff', '#f3e7cf', '#ff4fa3'], KNOWS = 3; // the one who knows the song
-const SHOWS = [['floor', 'Dance floor', 8], ['reels', 'Reels together', 4], ['guess', 'Guess the song', 4]], ROUND = SHOWS.reduce((n, s) => n + s[2], 0); // in bars
-
-// Everybody has the same reels, one above the other.
-const strip = document.createElement('i');
-strip.className = 'reel';
-strip.innerHTML = [5, 2, 4, 1].map(n => `<img src="/stage/who-${n}.webp" alt="" loading="lazy">`).join('');
-crowd.forEach(p => $('.tube', p).append(strip.cloneNode(true)));
+const tv = $('.f-tv'), crowd = $$('.f-crowd .f-who'), back = $('.f-fire'), front = $('.f-burst'), COLOURS = ['#e23b3b', '#39e37a', '#9b5cff', '#f3e7cf', '#ff4fa3'];
 
 /** A canvas as large as it's shown, wiped clean. While there's nothing on it, it's hidden: a phone copies every canvas for every frame. */
 function sheet(canvas) {
@@ -56,25 +47,22 @@ function flame(s, side) {
   c.globalAlpha = 1;
 }
 
-let began = 0, last = 0, on = '';
-each($('#night'), t => {
+const scene = $('#f-night');
+let began = 0, last = 0;
+each(scene, t => {
   if (t - last > 600) began = Math.floor(t / BAR); // they've just come in: from the beginning, please
   last = t;
-  let n = (Math.floor(t / BAR) - began) % ROUND, i = 0;
-  while (n >= SHOWS[i][2]) n -= SHOWS[i++][2]; // n: the bar of this show
-  const [show, words] = SHOWS[i], s = (t % BAR) / 1000, k = kick(t), side = Math.floor(t / (2 * BEAT)) % 2 ? 1 : -1; // one step to the left, one to the right
-  if (show !== on) { on = show; tv.dataset.show = show; label.textContent = words; }
-  put(tv, '--k', k);
-  const found = show === 'guess' && n > 1;
+  const n = (Math.floor(t / BAR) - began) % 8, s = (t % BAR) / 1000, side = Math.floor(t / (2 * BEAT)) % 2 ? 1 : -1; // one step to the left, one to the right
+  put(tv, '--k', kick(t));
   crowd.forEach((p, j) => {
-    const own = kick(t - j * 40), dances = show === 'floor' || (found && j === KNOWS);
-    put(p, '--k', show === 'reels' ? k : dances ? own : 0);
-    put(p, '--hop', dances ? own : 0);
-    p.style.setProperty('--lean', `${dances ? (side * (j % 2 ? -1 : 1) * 2.2 * own).toFixed(2) : 0}deg`);
+    const own = kick(t - j * 40);
+    put(p, '--k', own); put(p, '--hop', own);
+    p.style.setProperty('--lean', `${(side * (j % 2 ? -1 : 1) * 2.2 * own).toFixed(2)}deg`);
   });
-  if (show === 'reels') put(tv, '--up', n ? n - 1 + ease((s * 1000) / 200) : 0);
-  tv.classList.toggle('found', found);
-  tv.classList.toggle('near', show === 'guess' && n > 0);
-  flame(show === 'floor' && n % 4 === 1 ? s : -1, n === 1 ? 0.056 : 0.944);
-  confetti((show === 'floor' && n % 4 === 3) || (found && n === 2) ? s : -1);
+  flame(n % 4 === 1 ? s : -1, n === 1 ? 0.056 : 0.944);
+  confetti(n % 4 === 3 ? s : -1);
 });
+/** Somebody who wants no movement sees both at once, at their best, standing still. */
+const once = () => { if (still() && scene.classList.contains('seen')) { flame(0.34, 0.056); confetti(0.42); } };
+whenStill(once);
+fire.onload = once;

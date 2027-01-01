@@ -1,0 +1,202 @@
+/* The first screen: five scenes in one dark room. The homepage (src/welcome) and the app's own first page (src/features/home) are both this.
+   Ink is for the headline and the button that goes on. Everything else that's written is quieter, and what answers a hand
+   (or keeps the time) has the colour of the record that's on: --live. Phones first; the wide screen comes after them.
+   Colours, type and the reset: ui/ground.css. Every class here begins with "f-", so nothing in the app can meet it by accident. */
+
+.front {
+  --side: 20px;                              /* where everything that's written begins */
+  --foot: calc(108px + var(--safe-b));       /* what the pill needs at the foot of a phone, with what's under it */
+  position: relative; height: calc(100 * var(--dvh)); overflow: hidden; color: var(--muted); transition: --live var(--go);
+}
+.front canvas[hidden], .f-scene:not(.seen) canvas { visibility: hidden; }
+/* A trace of grain, so that the dark has no steps in it. */
+.front::before { content: ''; position: fixed; inset: 0; background: url('/stage/grain.webp'); opacity: .028; pointer-events: none; }
+
+/* The light on the walls: the record's sleeve, far out of focus, in the colour of the song that's on. It breathes once in eight seconds. */
+.f-wash { position: fixed; inset: 0; opacity: calc(.31 + .08 * var(--breath, .5)); pointer-events: none; will-change: opacity; }
+.f-wash::before { content: ''; position: absolute; inset: 0; background: var(--live); -webkit-mask: url('/stage/wash.webp') 84% 0 / cover; mask: url('/stage/wash.webp') 84% 0 / cover; }
+
+.f-wordmark { position: fixed; z-index: 5; left: calc(var(--side) - 8px); top: calc(8px + var(--safe-t)); display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 8px; border-radius: 22px; color: var(--muted); font-weight: 500; letter-spacing: -.01em; text-decoration: none; }
+.f-wordmark svg { width: 20px; height: 20px; } .f-wordmark circle { fill: currentColor; } .f-wordmark path { fill: none; stroke: var(--bg); stroke-width: 2.010; stroke-linecap: round; }
+
+/* Five scenes, one after the other. They scroll inside this box and not with the page, so a phone's own bars stay where they are. */
+.f-scenes { position: relative; height: calc(100 * var(--dvh)); overflow: hidden auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; outline: none; }
+.f-scene { position: relative; height: 100%; overflow: hidden; overflow: clip; scroll-snap-align: start; scroll-snap-stop: always; }
+.f-second, .f-night, .f-air { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: calc(60px + var(--safe-t)) 0 calc(var(--foot) + 52px); }
+.f-line { font: 560 clamp(24px, 7vw, 34px)/1.16 var(--display); letter-spacing: -.025em; color: var(--muted); text-align: center; padding: 0 var(--side); }
+.f-line span { display: block; }
+
+/* ---------- the people ---------- */
+/* --k is how hard the kick is felt right now, 0 to 1 (clock.js). */
+.f-people { --w: min(16.6vw, calc(13 * var(--dvh)), 140px); position: absolute; top: calc(35 * var(--dvh)); left: 50%; translate: -50% -100%; display: flex; gap: calc(var(--w) * .145); }
+.f-who { position: relative; width: var(--w); --k: 0; }
+.f-tube { position: relative; display: block; aspect-ratio: 1 / 4.5; border-radius: 999px; overflow: hidden; background: #0b0a0f; transform: scale(calc(1 + .035 * var(--k))); will-change: transform; }
+.f-tube img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+/* What's dark is dark anyway, so a shade over the picture only takes from the light. On the kick it goes. */
+.f-tube::before { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--bg); opacity: calc(.4 - .4 * var(--k)); will-change: opacity; }
+.f-tube::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 calc(var(--w) * .16) color-mix(in srgb, var(--c) 46%, transparent), inset 0 0 1px 1px color-mix(in srgb, var(--c) 34%, transparent); }
+.f-spill { position: absolute; inset: -16% -92%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 62%, transparent), color-mix(in srgb, var(--c) 20%, transparent) 46%, transparent); opacity: calc(.2 + .3 * var(--k)); pointer-events: none; will-change: opacity; }
+/* Your place. Without a name it's only an outline; with one there's light in it, and it breathes with the others. */
+.f-you .f-tube img, .f-you .f-tube::before, .f-you .f-tube::after, .f-you .f-spill { transition: opacity var(--go); }
+.f-room .f-you:not(.on) .f-tube img, .f-room .f-you:not(.on) .f-tube::before, .f-room .f-you:not(.on) .f-tube::after, .f-room .f-you:not(.on) .f-spill { opacity: 0; }
+.f-room .f-you:not(.on) .f-tube { background: none; transform: none; } .f-room .f-you .f-tube { box-shadow: inset 0 0 0 1px transparent; transition: box-shadow var(--go); } .f-room .f-you:not(.on) .f-tube { box-shadow: inset 0 0 0 1px rgb(243 231 207 / .5); }
+/* On a phone the headline is in front of the lamp's foot, so the word stands in the light over the head, as dark as the head is. On a wide screen it's under the lamp. */
+.f-who b { position: absolute; left: 50%; bottom: 32%; translate: -50%; color: var(--bg); font-weight: 600; font-size: 11px; line-height: 16px; text-transform: uppercase; letter-spacing: .16em; text-indent: .16em; opacity: 0; transition: opacity var(--go); }
+.f-you.on b { opacity: 1; }
+
+/* ---------- 1. the room ---------- */
+.f-room .f-tube { aspect-ratio: auto; height: max(calc(var(--w) * 4.5), calc(35 * var(--dvh) + var(--w) * .5)); } /* on a phone they always reach out of the top of the screen, however tall it is */
+.f-room::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: calc(84px + var(--safe-t)); background: linear-gradient(rgb(7 6 11 / .78), transparent); pointer-events: none; } /* the name of the place, over somebody's light */
+.f-column { position: absolute; inset: calc(35 * var(--dvh) - 16px) var(--side) auto; }
+.f-room h1 { font: 560 min(18vw, calc(12.4 * var(--dvh)), 132px)/.92 var(--display); letter-spacing: -.04em; color: var(--text); margin-left: -.045em; }
+.f-room h1 span { display: block; white-space: nowrap; }
+.f-under { margin-top: 18px; text-wrap: balance; }
+.f-clockline { width: 120px; height: 1px; margin-top: 22px; background: var(--hair); overflow: hidden; }
+.f-clockline i { display: block; height: 100%; background: var(--live); transform-origin: 0 50%; transform: translateX(calc(var(--from, 0) * 100%)) scaleX(calc(var(--to, 1) - var(--from, 0))); will-change: transform; }
+
+.f-pill { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 7.1em) auto; align-items: center; height: 56px; padding: 0 4px; border-radius: 28px; background: #121115; box-shadow: inset 0 0 0 1px var(--hair); }
+.f-pill label { display: block; } .f-divide { height: 24px; background: var(--hair); }
+.f-pill input { display: block; width: 100%; height: 48px; padding: 0 6px 0 14px; border: 0; border-radius: 24px; background: none; color: var(--bone); caret-color: var(--live); font-size: 16px; text-overflow: ellipsis; appearance: none; }
+.f-pill .f-name input { padding-left: 18px; } .f-pill input::placeholder { color: var(--muted); opacity: 1; }
+.f-pill input:focus-visible { outline-offset: -3px; }
+.f-pill .f-code input:not(:placeholder-shown) { text-transform: uppercase; letter-spacing: .06em; font-feature-settings: 'tnum'; }
+.f-pill button { min-width: 84px; height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: var(--text); color: var(--bg); font-weight: 600; cursor: pointer; transition: background-color var(--go), color var(--go); }
+.f-pill button:disabled { background: rgb(244 241 234 / .07); color: var(--muted); cursor: default; }
+.f-pill button[aria-busy=true] { cursor: progress; }
+/* What stands with the pill: a line under its first field, and a party, right beside Start. */
+.f-dock { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; } .f-dock > :is(.f-pill, .mini) { grid-column: 1 / -1; }
+.f-note { min-height: 16px; padding: 0 0 0 20px; font-size: 12px; line-height: 16px; color: var(--muted); } .f-note.wrong { color: var(--bone); } .f-note button { min-height: 44px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.f-plan, .f-key { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: none; color: var(--text); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.f-key { box-shadow: inset 0 0 0 1px rgb(244 241 234 / .3); }
+/* On a phone the pill stays under the thumb in every scene but the last, which has its own. */
+.f-dock { position: fixed; z-index: 6; left: 12px; right: 12px; bottom: calc(6px + var(--safe-b) + var(--keys, 0px)); max-width: 460px; margin: 0 auto; transition: opacity var(--go), visibility var(--go); }
+.front[data-scene=start] .f-dock { opacity: 0; visibility: hidden; }
+/* Somebody the app knows: a way to what's theirs. (front/index.js shows it only then) */
+.f-me { position: fixed; z-index: 5; right: calc(var(--side) - 12px); top: calc(8px + var(--safe-t)); display: none; align-items: center; gap: 9px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: none; color: var(--muted); font-weight: 500; letter-spacing: -.01em; cursor: pointer; transition: opacity var(--go), visibility var(--go); } .known .f-me { display: flex; } .f-me .face { width: 24px; height: 24px; }
+.front[data-scene=start] .f-me { opacity: 0; visibility: hidden; }
+/* One of your rooms is on right now: back in with one tap. */
+.f-back { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; min-height: 56px; margin-top: 18px; padding: 0; border: 0; border-radius: var(--r-s, 6px); background: none; text-align: left; line-height: 1.3; cursor: pointer; } .f-back[hidden] { display: none; }
+.f-back .cover { width: 44px; } .f-back b { display: block; color: var(--text); font-weight: 500; } .f-back .line { display: block; font-size: 14px; } .f-back .go { color: var(--live); font-weight: 600; padding-left: 4px; }
+@media (hover: hover) { .f-plan:hover, .f-me:hover, .f-wordmark:hover { color: var(--text); } .f-plan:hover, .f-key:hover { background: rgb(244 241 234 / .08); } }
+/* Somebody who's in a room and looks at this page: what's playing stands where the pill was (features/shell). */
+.in-room .f-dock > :is(.f-pill, .f-note, .f-plan), .in-room .f-last > form, .in-room .f-last > .f-note, .in-room :is(.f-corner, .f-back, .f-air .f-key) { display: none; }
+
+/* ---------- the proof, in the corner ---------- */
+/* In every scene but the last. In the page it stands right after the first form, so the Tab key gets to it from there. */
+.f-corner { position: fixed; z-index: 5; left: var(--side); bottom: calc(var(--foot) - 2px); display: flex; align-items: center; gap: 4px; transition: opacity var(--go), visibility var(--go); }
+.front[data-scene=start] .f-corner { opacity: 0; visibility: hidden; }
+.f-clocks { display: grid; grid-template-columns: auto auto; column-gap: 8px; font-size: 11px; line-height: 15px; font-feature-settings: 'tnum'; } .f-clocks dd { min-width: 6.4ch; }
+.f-hear { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: none; color: var(--muted); cursor: pointer; transition: color var(--go); }
+.f-hear svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.500; stroke-linecap: round; stroke-linejoin: round; } .f-hear .f-box { fill: currentColor; }
+.f-sorry { font-size: 11px; line-height: 15px; }
+.f-hear[aria-pressed=true] { color: var(--live); } .f-hear[aria-pressed=false] .f-waves, .f-hear[aria-pressed=true] .f-off { display: none; }
+
+/* ---------- phones, in two scenes ---------- */
+.f-phone { --k: 0; position: relative; flex: none; width: var(--pw); aspect-ratio: 1 / 2.060; border-radius: calc(var(--pw) * .16); background: #0a090d; box-shadow: inset 0 0 0 1px var(--hair), 0 0 0 calc(var(--pw) * .024) #040308, 0 0 0 calc(var(--pw) * .024 + 1px) rgb(244 241 234 / .2); }
+.f-phone::before { content: ''; position: absolute; z-index: -1; inset: -22% -60%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 44%, transparent), transparent); opacity: calc(.26 + .3 * var(--k)); will-change: opacity; }
+.f-isle { position: absolute; z-index: 2; left: 50%; top: 4.200%; width: 26%; height: calc(var(--pw) * .052); translate: -50%; border-radius: 99px; background: var(--c); opacity: calc(.55 + .45 * var(--k)); will-change: opacity; }
+.f-phone canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+
+/* ---------- 2. the second ---------- */
+.f-trio { --pw: min(41vw, calc(22.5 * var(--dvh))); position: relative; isolation: isolate; display: flex; justify-content: center; gap: calc(var(--pw) * .16); width: 100%; }
+.f-thread { position: absolute; left: 0; right: 0; top: 40%; height: 2px; margin-top: -1px; background: var(--live); opacity: .46; }
+.f-by { position: absolute; z-index: 3; right: 9%; top: calc(40% + var(--away, 0px)); translate: 0 calc(-100% - 5px); font-size: 11px; line-height: 14px; font-weight: 500; font-feature-settings: 'tnum'; color: var(--live); }
+.f-slide { position: absolute; z-index: 3; left: 9%; right: 9%; bottom: 4%; display: block; font-size: 11px; line-height: 14px; text-transform: uppercase; letter-spacing: .16em; text-wrap: balance; text-align: center; }
+.f-slide input { display: block; width: 100%; height: 44px; margin: 0; background: none; appearance: none; touch-action: pan-y; cursor: grab; border-radius: 22px; } .f-slide input:active { cursor: grabbing; }
+.f-slide input::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: linear-gradient(var(--live) 0 0) 0 / var(--at, 0%) 100% no-repeat rgb(244 241 234 / .24); }
+.f-slide input::-moz-range-track { height: 2px; border-radius: 1px; background: rgb(244 241 234 / .24); } .f-slide input::-moz-range-progress { height: 2px; background: var(--live); }
+.f-slide input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -11px; border: 0; border-radius: 50%; background: var(--live); } .f-slide input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--live); }
+
+/* ---------- 3. the night ---------- */
+.front[data-scene=night] .f-wash { opacity: calc(.13 + .04 * var(--breath, .5)); } /* it's the television that lights this room */
+.f-night { gap: 44px; }
+.f-tv { --tw: min(calc(100vw - 40px), calc(62 * var(--dvh))); position: relative; isolation: isolate; width: var(--tw); aspect-ratio: 4 / 3; }
+.f-glass { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; background: #050408; }
+.f-tv::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .8), 0 0 0 calc(var(--tw) * .008 + 1px) #050409, 0 0 0 calc(var(--tw) * .008 + 2px) rgb(244 241 234 / .22); pointer-events: none; }
+.f-tv::after { content: ''; position: absolute; left: 50%; top: calc(100% + var(--tw) * .008 + 2px); translate: -50%; width: 26%; height: 18px; background: linear-gradient(rgb(244 241 234 / .2) 0 0) 50% 0 / 1px 100% no-repeat, linear-gradient(rgb(244 241 234 / .2) 0 0) 50% 100% / 100% 1px no-repeat; }
+.f-cast { position: absolute; z-index: -1; inset: -34% -30%; background: radial-gradient(closest-side, color-mix(in srgb, var(--live) 46%, transparent), color-mix(in srgb, var(--live) 12%, transparent) 60%, transparent); opacity: calc(.34 + .34 * var(--k, 0)); will-change: opacity; }
+.f-disc { position: absolute; left: 50%; top: 50%; width: 74%; height: auto; translate: -50% -56%; opacity: calc(.62 + .38 * var(--k, 0)); -webkit-mask: radial-gradient(closest-side, #000 82%, transparent); mask: radial-gradient(closest-side, #000 82%, transparent); will-change: opacity; }
+.f-crowd { --w: calc(var(--tw) * .148); position: absolute; left: 0; right: 0; bottom: calc(var(--w) * -.36); display: flex; justify-content: center; gap: calc(var(--w) * .15); }
+.f-crowd .f-tube { aspect-ratio: 1 / var(--tall, 3.5); transform: translateY(calc(-8% * var(--hop, 0))) rotate(var(--lean, 0deg)); transform-origin: 50% 100%; }
+.f-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--live); box-shadow: 0 0 calc(var(--tw) * .05) calc(var(--tw) * .012) var(--live); transform: scaleX(calc(.12 + .88 * var(--k, 0))); opacity: calc(.3 + .7 * var(--k, 0)); will-change: transform, opacity; }
+.f-fire, .f-burst { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* ---------- 4. no internet ---------- */
+.f-spot { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; gap: calc(7 * var(--dvh)); width: 100%; }
+.f-cloud { width: min(96px, 24vw); height: auto; fill: none; stroke: var(--muted); stroke-width: 1.500; stroke-linecap: round; stroke-linejoin: round; } .f-struck { stroke: var(--live); }
+.f-near { --pw: min(13.2vw, calc(9 * var(--dvh))); position: relative; display: flex; align-items: center; justify-content: center; gap: calc(var(--pw) * .24); }
+.f-near .f-first { --pw: min(26vw, calc(17.5 * var(--dvh))); }
+.f-rings { position: absolute; z-index: -1; left: 50%; top: 50%; width: calc(var(--pw) * 9); aspect-ratio: 1; translate: -50% -50%; -webkit-mask: linear-gradient(#000 60%, transparent 78%); mask: linear-gradient(#000 60%, transparent 78%); }
+.f-ring { --k: 0; position: absolute; left: 50%; top: 50%; width: calc(var(--pw) * var(--r)); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--live); opacity: calc(.12 + .6 * var(--k)); will-change: opacity; }
+.f-ring:nth-of-type(1) { --r: 3.9; } .f-ring:nth-of-type(2) { --r: 6.4; } .f-ring:nth-of-type(3) { --r: 9; }
+.f-air .f-phone img, .f-air .f-phone::after { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; } .f-air .f-phone img { object-fit: cover; object-position: 50% 100%; }
+.f-air .f-phone::after { content: ''; background: var(--bg); opacity: calc(.42 - .42 * var(--k)); will-change: opacity; } .f-air .f-isle { background: #040308; opacity: 1; } .f-air .f-first::after { display: none; } .f-air .f-first .f-isle { background: var(--bone); }
+.f-qr { position: absolute; left: 10%; right: 10%; top: 50%; translate: 0 -50%; padding: 6%; border-radius: 8%; background: var(--bone); } .f-qr path { fill: var(--bg); }
+
+/* ---------- 5. start ---------- */
+.f-start { display: grid; place-items: center; padding: 0 var(--side); }
+.f-last { width: 100%; max-width: 640px; } .f-last .f-note { text-align: center; }
+.f-big { font-size: 17px; height: 64px; padding: 0 5px; border-radius: 32px; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 6.6em) auto; } .f-big input, .f-big button { height: 54px; border-radius: 27px; } .f-big input { font-size: inherit; }
+
+/* A short phone: the height goes to the pictures, and the clocks stay behind in the room. */
+@media (max-width: 599px) and (max-height: 620px) {
+  .f-second, .f-night, .f-air { gap: 20px; padding-bottom: calc(var(--foot) + 8px); }
+  .front:not([data-scene=room]) .f-corner { opacity: 0; visibility: hidden; }
+  .f-night { gap: 34px; } .f-line { font-size: 22px; } .f-spot { gap: 16px; } .f-cloud { width: 64px; }
+}
+/* What an open keyboard leaves of a phone: the people, the headline and the pill. */
+@media (max-width: 599px) and (max-height: 440px) { .f-corner, .f-clockline { display: none; } }
+@media (max-width: 599px) and (max-height: 370px) { .f-under { display: none; } }
+/* A tablet held upright: everything that's written begins on one line, the pill as well. */
+@media (min-width: 600px) { .front { --side: 6vw; } .f-dock { left: calc(var(--side) - 2px); right: auto; width: 460px; margin: 0; } .f-big { grid-template-columns: minmax(0, 1fr) 1px minmax(0, 8em) auto; } }
+
+@media (max-width: 359px) { .f-big { font-size: 16px; } }
+/* A very narrow phone: the name on top, the code and the button under it. */
+@media (max-width: 339px) {
+  .front { --foot: calc(160px + var(--safe-b)); } .f-column { margin-top: -8px; } .f-clockline { margin-top: 14px; }
+  .f-pill { grid-template: 52px 1px 52px / minmax(0, 1fr) auto; height: auto; padding: 2px 4px; } .f-pill.f-big { grid-template: 56px 1px 56px / minmax(0, 1fr) auto; border-radius: 30px; } .f-pill .f-name { grid-column: 1 / -1; } .f-divide { grid-column: 1 / -1; width: auto; height: 1px; margin: 0 14px; }
+}
+
+/* ---------- a wide screen (or a phone on its side): words on the left, people on the right ---------- */
+@media (min-width: 900px), (min-width: 600px) and (min-aspect-ratio: 3/2) {
+  .front { --side: clamp(28px, 4vw, 72px); --foot: 0px; --lamp: min(8.3vw, calc(15.2 * var(--dvh))); }
+  .f-wordmark { top: calc(clamp(8px, 3 * var(--dvh), 28px) + var(--safe-t)); }
+  .f-room::before { display: none; }
+  .f-people { --w: var(--lamp); top: 50%; left: auto; right: var(--side); translate: 0 -50%; gap: calc(var(--w) * .16); }
+  .f-column { inset: 50% auto auto var(--side); translate: 0 -50%; width: calc(100vw - 2 * var(--side) - 5.64 * var(--lamp) - 28px); } /* (five lamps and what's between them, and some dark before the first) */
+  .f-room h1 { font-size: min(9vw, calc(19 * var(--dvh)), 176px); }
+  .f-under { margin-top: min(28px, calc(3.4 * var(--dvh))); } .f-clockline { margin-top: min(26px, calc(3 * var(--dvh))); }
+  .f-room .f-tube { height: calc(var(--w) * 4.5); } .f-who b { bottom: auto; top: calc(100% + 16px); color: var(--muted); font-weight: 400; }
+  .f-dock { position: static; width: auto; margin: min(28px, calc(3.4 * var(--dvh))) 0 0; max-width: 460px; } .f-note { padding-left: 22px; }
+  .f-me { right: calc(var(--side) - 12px); top: calc(clamp(8px, 3 * var(--dvh), 28px) + var(--safe-t)); } .f-back { margin-top: min(26px, calc(3 * var(--dvh))); }
+  .f-pill { grid-template-columns: minmax(0, 1fr) 1px minmax(0, 8em) auto; } .f-pill button { min-width: 96px; } .f-pill .f-name input { padding-left: 20px; }
+  .f-corner { bottom: calc(clamp(8px, 3 * var(--dvh), 28px) + var(--safe-b)); }
+  .front[data-scene=start] .f-dock { opacity: 1; visibility: visible; }
+  .f-second, .f-night, .f-air { gap: calc(6.500 * var(--dvh)); padding: 0; }
+  .f-line { font-size: clamp(26px, 2.900vw, 46px); } .f-line span { display: inline; }
+  .f-trio { --pw: min(16vw, calc(27 * var(--dvh))); gap: calc(var(--pw) * .42); }
+  .f-night { gap: calc(6 * var(--dvh)); } .f-tv { --tw: min(74vw, calc(112 * var(--dvh))); aspect-ratio: 16 / 9; } .f-crowd { --w: calc(var(--tw) * .142); --tall: 2.9; } .f-disc { width: 56%; translate: -50% -58%; }
+  .f-spot { gap: calc(5 * var(--dvh)); } .f-cloud { width: min(120px, calc(13 * var(--dvh))); }
+  .f-near { --pw: min(8vw, calc(14.5 * var(--dvh))); gap: calc(var(--pw) * .5); } .f-near .f-first { --pw: min(12.500vw, calc(22 * var(--dvh))); }
+  .f-start { padding: 0; } .f-big { font-size: 19px; height: 76px; padding: 0 7px; border-radius: 38px; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 9em) auto; } .f-big input, .f-big button { height: 62px; border-radius: 31px; font-size: inherit; } .f-big .f-name input { padding-left: 26px; } .f-big button { min-width: 128px; }
+}
+
+/* Room enough: the party stands right beside Start. */
+@media (min-width: 1200px) and (min-height: 481px) {
+  .f-dock { max-width: none; grid-template-columns: minmax(0, 460px) auto; justify-content: start; } .f-dock > .f-pill { grid-area: 1 / 1; } .f-dock > .f-plan { grid-area: 1 / 2; } .f-dock > .f-note { grid-area: 2 / 1; margin-top: 10px; } .f-dock > .mini { grid-area: 1 / 1; }
+}
+
+/* A phone on its side: what's written stays clear of the clocks. */
+@media (min-width: 600px) and (max-height: 480px) { .f-second, .f-night, .f-air { padding-bottom: 24px; } }
+
+/* ---------- less movement, please ---------- */
+/* The strongest moment of the bar, standing still: every light is up, the line is full. (The clock doesn't run then: clock.js)
+   Asked for on the phone itself, or with "Less motion" in the app's own settings (.calm). Somebody who's in a room has a song of
+   their own on, and this clock isn't its beat: then it stands still as well (.in-room). */
+@media (prefers-reduced-motion: reduce) {
+  .f-who, .f-phone, .f-ring, .f-cast, .f-disc, .f-floor, .f-glass { --k: 1 !important; --hop: 0 !important; }
+  .f-wash { --breath: 1 !important; } .f-clockline i { --from: 0 !important; --to: 1 !important; }
+  .f-crowd .f-tube { transform: none; }
+}
+:is(.calm, .in-room) :is(.f-who, .f-phone, .f-ring, .f-cast, .f-disc, .f-floor, .f-glass) { --k: 1 !important; --hop: 0 !important; }
+:is(.calm, .in-room) .f-wash { --breath: 1 !important; } :is(.calm, .in-room) .f-clockline i { --from: 0 !important; --to: 1 !important; } :is(.calm, .in-room) .f-crowd .f-tube { transform: none; }

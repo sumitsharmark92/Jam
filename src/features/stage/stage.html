@@ -1,11 +1,10 @@
 <div class="stage" id="stage">
-  <div class="stage-cover hung" id="stageCover" data-hero></div>
-  <div class="door" id="door" hidden><span id="doorWord"></span><b class="num" id="doorCode"></b></div>
+  <div class="stage-cover hung" id="stageCover" hidden></div>
   <!-- @include features/party/clock.html -->
   <div class="yt" id="ytHolder" hidden><div id="ytPlayer"></div></div>
   <video id="fileVideo" playsinline hidden></video>
   <!-- @include features/film/stage.html -->
   <!-- @include features/game/stage.html -->
-  <button type="button" class="wall-hit" id="wallBtn"></button>
+  <button type="button" class="wall-hit" id="wallBtn" aria-label="Show the people again" hidden></button>
 </div>
 <p class="wall-tip" id="wallTip" aria-hidden="true"></p>

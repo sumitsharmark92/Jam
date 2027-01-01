@@ -1,5 +1,5 @@
-// Guess the song. Tap one of four answers, or type the song or artist. The clip plays for everyone at once, and everybody's bar
-// of light in the room grows with their points (features/row).
+// Guess the song. Tap one of four answers, or type the song or artist. The clip plays for everyone at once, and everybody's light
+// in the room stands taller with their points (features/row).
 // Listens: render, tick, chat:message, room:entering
 import './game.css';
 import { $, $$, btn, confirmDialog, el, icon, setText } from '../../ui/dom.js';
@@ -9,9 +9,10 @@ import { ask, reply } from '../../core/socket.js';
 import { serverNow } from '../../core/clock.js';
 import { closeSheet, go, phone } from '../../core/views.js';
 import { face } from '../../ui/faces.js';
-import { calm, celebrate } from '../../ui/effects.js';
+import { calm } from '../../ui/effects.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
+import { effect } from '../scene/index.js';
 import { showTab } from '../shell/index.js';
 
 let source = { query: 'Trending' }, mode = 'tap', last = null, picked = null, round = 0;
@@ -72,7 +73,7 @@ function draw() {
 
   const fresh = status === 'round' && (last !== 'round' || round !== g.round);
   round = g.round;
-  if (status === 'round' && [null, 'loading', 'over'].includes(last)) { go('room'); if (phone.matches) closeSheet(); else showTab('play'); } // everyone jumps to the game
+  if (status === 'round' && [null, 'loading', 'over'].includes(last)) { go('room'); closeSheet(); } // everyone jumps to the game
   if (fresh) { picked = null; setText($('#gSay'), ''); $('#gInput').value = ''; if (g.mode === 'type' && !phone.matches) setTimeout(() => $('#gInput').focus({ preventScroll: true }), 60); }
   setText($('#gRound'), `Round ${g.round} of ${g.total}`);
   setText($('#gLabel'), g.label || '');
@@ -103,7 +104,7 @@ function draw() {
   if (over) {
     const top = g.scores[0], fast = g.scores.filter(s => s.fastest != null).sort((a, b) => a.fastest - b.fastest)[0];
     setText($('#gameSummary'), top?.points ? `${top.name} wins.${fast ? ` Fastest answer: ${fast.name}, ${fast.fastest} s.` : ''}` : 'Nobody scored this time.');
-    if (last && last !== 'over') { if (top?.points) celebrate(); showTab('play'); }
+    if (last && last !== 'over') { if (top?.points) effect('paper'); showTab('play'); }
   }
   last = status;
 }
@@ -112,7 +113,7 @@ on('tick', () => {
   const g = S.room?.game;
   if (g?.status !== 'round' || !g.endsAt) return;
   const left = Math.max(0, Math.min(g.seconds, (g.endsAt - serverNow()) / 1000)), whole = String(Math.ceil(left)), count = $('#gCount');
-  if (left > 0 && left <= 5 && count.textContent !== whole && !calm()) count.animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .9, .25, 1)' });
+  if (left > 0 && left <= 5 && count.textContent !== whole && !calm()) count.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   setText(count, whole);
   $('#gBar').style.transform = `scaleX(${(left / g.seconds).toFixed(3)})`;
 });

@@ -105,6 +105,7 @@ async function buildOnce() {
 
   // The two pages of the site: the homepage (src/welcome), for whoever is new, and the app itself. Which of them / is: server/http.js
   const soonAt = [LIVE_URL && `<link rel="preconnect" href="${LIVE_URL}">`, ACCOUNTS && `<link rel="preconnect" href="${ACCOUNTS.split(' ')[0]}" crossorigin>`].filter(Boolean);
+  const { size: dots, data } = encode(`${SITE || 'http://localhost:3000'}/`, { ecc: 'M', border: 0 }); // a code that really opens OneMeet, on the phone that "starts the jam"
   const page = file => assemble(file)
     .replace(/@asset:([\w.]+)/g, (m, name) => {
       if (!assets[name]) throw new Error(`${file} asks for @asset:${name}, which the build doesn't make`);
@@ -114,13 +115,12 @@ async function buildOnce() {
     .replace('<meta name="jam-offline" content="">', `<meta name="jam-offline" content="${offlineFile}">`)
     .replace('<meta name="jam-live-url" content="">', `<meta name="jam-live-url" content="${LIVE_URL}">`)
     .replace('<meta name="jam-accounts" content="">', `<meta name="jam-accounts" content="${text(ACCOUNTS)}">`)
-    .replace('<link rel="manifest"', m => [...soonAt, m].join('\n  '));
+    .replace('<link rel="manifest"', m => [...soonAt, m].join('\n  '))
+    .replace('@qrbox', `0 0 ${dots} ${dots}`).replace('@qr', data.map((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : '')).join('')).join(''));
   const html = page('index.html');
   writeFileSync(`${OUT}/jam.html`, html);
-  const { size: dots, data } = encode(`${SITE || 'http://localhost:3000'}/`, { ecc: 'M', border: 0 }); // a code that really opens OneMeet, on the phone that "starts the jam"
   writeFileSync(`${OUT}/welcome.html`, page('welcome/welcome.html')
-    .replace('<meta name="jam-next" content="">', `<meta name="jam-next" content="${['/jam', assets['early.js'], assets['app.js'], assets['app.css'], assets['socket.io.js']].join(' ')}">`)
-    .replace('@qrbox', `0 0 ${dots} ${dots}`).replace('@qr', data.map((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')));
+    .replace('<meta name="jam-next" content="">', `<meta name="jam-next" content="${['/jam', assets['early.js'], assets['app.js'], assets['app.css'], assets['socket.io.js']].join(' ')}">`));
   if (SITE) {
     writeFileSync(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['', 'app', 'privacy', 'terms', 'contact'].map(p => `  <url><loc>${SITE}/${p}</loc></url>\n`).join('')}</urlset>\n`);
     writeFileSync(`${OUT}/robots.txt`, `${readFileSync(`${OUT}/robots.txt`, 'utf8').trim()}\nSitemap: ${SITE}/sitemap.xml\n`);
@@ -131,7 +131,7 @@ async function buildOnce() {
   }
 
   // Service worker: caches the app shell so it opens instantly and works offline.
-  const shell = ['/jam', assets['early.js'], assets['app.js'], assets['app.css'], assets['socket.io.js'], '/fonts/archivo-latin.woff2', ...Array.from({ length: 8 }, (_, i) => [`/stage/bar-${i + 1}.webp`, `/stage/face-${i + 1}.webp`]).flat(), '/stage/shine.webp', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg', '/icons/mark.webp', '/icons/word.svg', '/offline.html', '/pages.css', offlineFile, '/ear.js', '/chirp.mp3'];
+  const shell = ['/jam', assets['early.js'], assets['app.js'], assets['app.css'], assets['socket.io.js'], '/fonts/fraunces-560.woff2', '/fonts/geist.woff2', ...['who', 'me', 'round', 'round-me'].flatMap(kind => Array.from({ length: 8 }, (_, i) => `/stage/${kind}-${i + 1}.webp`)), '/stage/wash.webp', '/stage/grain.webp', '/stage/sleeve.webp', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg', '/icons/mark.webp', '/icons/word.svg', '/offline.html', '/pages.css', offlineFile, '/ear.js', '/chirp.mp3'];
   const sw = readFileSync(`${SRC}/sw.js`, 'utf8').replace('__VERSION__', hash(JSON.stringify(shell) + html)).replace('__SHELL__', JSON.stringify(shell));
   writeFileSync(`${OUT}/sw.js`, sw);
 

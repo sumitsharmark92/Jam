@@ -1,14 +1,15 @@
-// The line under the song: time, seeking, and the spot where a friend stopped who paused just for themselves.
+// The line under the song: how far it is, moving along it, and the spot where a friend stopped who paused just for themselves.
+// Under it, in the middle, stands what's wrong with the sound here. In step with the room, a phone says nothing.
 // Listens: render, tick, engine:change
 import './line.css';
 import { $, el, setText } from '../../ui/dom.js';
-import { on, emit } from '../../core/bus.js';
+import { on } from '../../core/bus.js';
 import { S, can, gameRunning, people } from '../../core/state.js';
 import { reply, socket } from '../../core/socket.js';
 import { face } from '../../ui/faces.js';
 import { changed } from '../../utils/changed.js';
 import { fmt } from '../../utils/format.js';
-import { isPlaying, jump, local, needsTap, nowPlaying, position, seekTo, syncInfo } from '../../engine/index.js';
+import { amOut, isPlaying, jump, local, nowPlaying, position, seekTo, syncInfo } from '../../engine/index.js';
 
 const line = $('#line'), seek = $('#seek');
 let dragging = false;
@@ -25,7 +26,6 @@ function draw() {
   const dur = m?.duration || 0, pos = position();
   const at = live ? 1 : dur && !hide ? Math.min(1, pos / dur) : 0;
   line.classList.toggle('live', live);
-  line.classList.toggle('still', !isPlaying() || !!local.stopped);
   line.hidden = !m || hide || gameRunning();
   if (line.hidden) return;
   if (!dragging) {
@@ -40,21 +40,22 @@ function draw() {
   setText($('#timeEnd'), live ? '' : dur ? fmt(dur) : '');
   seek.disabled = !can('play') || live || !dur || gameRunning();
   seek.setAttribute('aria-valuetext', `${fmt(pos)} of ${fmt(dur)}`);
-  drawSync(m);
+  drawSync();
 }
-function drawSync(m) {
-  const i = syncInfo(), off = Math.abs(i.drift);
-  const [state, text] = !socket.connected ? ['off', 'Reconnecting'] : needsTap() ? ['rest', 'Tap play to listen'] : local.stopped ? ['rest', 'Paused for you'] : local.remote ? ['rest', 'Remote'] : !m || !isPlaying() ? ['rest', 'Paused']
-    : m.live ? ['good', 'Live together'] : i.waiting ? ['wait', 'Loading'] : off < 120 ? ['good', 'In sync'] : ['wait', 'Catching up'];
-  $('#syncBtn').dataset.state = state;
-  setText($('#syncText'), text);
-  $('#syncBtn').title = state === 'good' && !m?.live ? `Within ${Math.max(1, off)} ms of the room` : '';
+
+// ---------- how the sound here is doing ----------
+let said = ''; // a word that stays for a moment
+/** One word in the middle of the line, and then it's gone. */
+export function flash(word, ms) { said = word; drawSync(); setTimeout(() => { if (said === word) { said = ''; drawSync(); } }, ms); }
+function drawSync() {
+  setText($('#syncText'), said || (!socket.connected ? 'Reconnecting' : amOut() || local.remote ? '' : !isPlaying() ? 'Paused' : syncInfo().waiting ? 'Loading' : ''));
+  $('#syncText').classList.toggle('said', !!said);
 }
 on('render', draw);
 on('tick', draw);
 on('engine:change', draw);
-$('#syncBtn').onclick = () => emit('listening:open');
 
+// ---------- moving along it ----------
 seek.addEventListener('input', () => {
   const m = nowPlaying();
   if (!m?.duration) return;

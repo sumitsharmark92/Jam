@@ -5,7 +5,7 @@
 //
 // Sends: engine:change (something to redraw), engine:blocked (needs a tap), engine:failed ({ item, message })
 import { on, emit } from '../core/bus.js';
-import { S, gameRunning, can, waiting } from '../core/state.js';
+import { S, alone, gameRunning, can, waiting } from '../core/state.js';
 import { socket, ask } from '../core/socket.js';
 import { serverNow, syncClock, synced } from '../core/clock.js';
 import { go } from '../core/views.js';
@@ -62,6 +62,10 @@ export const position = () => { const p = plan(); return p?.item ? Math.max(0, p
 export const isPlaying = () => !!plan()?.play.playing;
 export const listening = () => !!deck && !loadedKey.startsWith('away:') && deck.playing() && !local.stopped && !local.remote;
 export const needsTap = () => blocked;
+/** The room plays on, and this phone isn't with it: paused just for me, held back by the browser, or stopped by the phone. */
+export const amOut = () => blocked || !!local.stopped;
+/** …and it wasn't my own doing. */
+export const heldBack = () => blocked || local.stopped === 'system';
 export const failed = () => failedId !== null && failedId === nowPlaying()?.id;
 export const syncInfo = () => ({ drift: Math.round(drift * 1000), kind: deck?.kind || null, waiting: !!deck?.waiting?.(), hush: keepingAwake(), away: playingAway() ? deck.item.title : '', ready: S.room ? upcoming(S.room).slice(0, 1).map(isReady)[0] || false : false });
 
@@ -436,34 +440,39 @@ function sleepCheck(p) {
 export const canSetVolume = (() => { const v = audioElement.volume; audioElement.volume = 0.5; const ok = audioElement.volume === 0.5; audioElement.volume = v; return ok; })();
 
 // ---------- controls: buttons, keys, lock screen and clicks on the video all end up here ----------
-export function pressPlay() {
-  // Pausing and playing is what people do when they hear nothing. So the button also opens the sound anew.
-  if (blocked || local.stopped) return goLive({ fresh: true });
-  if (failed()) return;
-  if (can('play') && !gameRunning()) {
-    const playing = isPlaying();
-    // Offline, the button still works for themselves.
-    if (!socket.connected) return playing ? stopForMe() : goLive();
-    if (!playing && deck === audioDeck && (isPhone || isReady(deck.item))) freshSound(); // (a phone's earbuds can go quiet without a word)
-    ask(playing ? 'player:pause' : 'player:play');
-  } else if (isPlaying()) stopForMe(); else goLive();
+/** "Everyone": moves the clock of the whole room. For whoever may play music here. Call it from a tap. */
+export function pressEveryone() {
+  const playing = isPlaying();
+  if (!can('play') || gameRunning() || (playing && heldBack())) return Promise.resolve(null);
+  if (!socket.connected) return Promise.resolve({ ok: false, error: 'No connection, so this can’t reach everyone. “Just me” works.' });
+  if (!playing) {
+    // Pausing and playing is what people do when they hear nothing. So it also opens the sound anew (a phone's earbuds can go quiet without a word).
+    if (amOut()) goLive({ fresh: true }); else if (deck === audioDeck && (isPhone || isReady(deck.item))) freshSound();
+  }
+  return ask(playing ? 'player:pause' : 'player:play');
 }
+/** "Just me": stops this phone, or brings it back to where everybody is. The room's clock never hears of it. */
+export function pressMe() { if (amOut()) goLive({ fresh: true }); else if (isPlaying()) stopForMe('me'); }
 export const pressNext = () => (can('play') ? ask('media:next') : can('skip') ? ask('media:voteSkip') : Promise.resolve({ ok: false, error: 'Only the host can skip songs in this room.' }));
 export const pressPrevious = () => ask('media:prev');
 export function jump(by) { const p = plan(); if (can('play') && p?.item && !p.item.live) ask('player:seek', { position: Math.max(0, position() + by) }); }
 export const seekTo = to => ask('player:seek', { position: to });
 
-// The lock screen and earbuds. Play and pause there are for the whole room only when a host presses them: earbuds are taken out, and
-// phones pause by themselves for a call, and that mustn't stop the music for everybody else. The other buttons need a real press.
+// What doesn't say who it's for: the lock screen, earbuds, the space bar, a click on the video. Earbuds are taken out, phones stop by
+// themselves for a call, and a video is touched by accident: while friends are here, none of that may stop the music for them. Alone, it
+// stops the room, and the song waits where it is. Playing again is for everyone when a host does it in a room that was paused.
+// The other buttons need a real press.
 const press = {
-  play: () => { if (local.stopped || blocked) goLive(); else if (!isPlaying() && S.isCtl) ask('player:play'); else goLive(); },
-  pause: () => { if (playingAway()) stopForMe(); else if (S.isCtl && socket.connected && !gameRunning()) ask('player:pause'); else stopForMe(); },
+  play: () => { if (amOut()) goLive(); else if (!isPlaying() && (S.isCtl || (alone() && can('play')))) ask('player:play'); else goLive(); },
+  pause: () => { if (!playingAway() && alone() && can('play') && socket.connected && !gameRunning()) ask('player:pause'); else stopForMe(); },
   next: () => { if (playingAway()) { loadedKey = ''; tick(); } else pressNext(); }, // (away, it's only this phone's song: the others are watching)
   previous: () => { pressPrevious(); },
   seek: seekTo,
   jump,
 };
 onLockScreen(press);
+/** The space bar: like the button on a pair of earbuds. */
+export const pressSpace = () => { if (isPlaying() && !amOut()) press.pause(); else press.play(); };
 
 // ---------- news from the decks ----------
 const report = (item, duration) => { if (duration > 0 && item?.id != null && item.id === S.room?.media?.id && !item.live && !gameRunning() && Math.abs((item.duration || 0) - duration) > 0.06 && once('length', item.id)) ask('media:info', { id: item.id, duration }); };
@@ -478,17 +487,17 @@ onVideo('error', fail);
 // Paused by the phone (a call, headphones unplugged): wait for the person, don't blast the speaker.
 onAudio('pause', () => { if (!local.stopped && S.room?.playing) stopForMe('system'); });
 onAudio('play', () => { if (local.stopped) goLive(); });
-// Clicks on the video pause the room, or only yourself where the hosts keep the music. A phone that leaves the page stops its video
-// too, sometimes a moment before the page hears that it's hidden: that must never stop the others.
+// A click on the video is like one on earbuds (above): only for this phone while friends are here. A phone that leaves the page stops its
+// video too, sometimes a moment before the page hears that it's hidden: that's nobody's wish.
 onVideo('pause', () => {
   hold = performance.now() + 500;
-  setTimeout(() => { if (document.hidden || !S.room?.playing) { hold = 0; return; } if (can('play') && !gameRunning()) ask('player:pause').then(() => { hold = 0; tick(); }); else { hold = 0; stopForMe(); } }, 300);
+  setTimeout(() => { hold = 0; if (!document.hidden && S.room?.playing) press.pause(); tick(); }, 300);
 });
 onVideo('starting', () => { hold = performance.now() + 1500; });
 onVideo('play', () => {
   hold = 0;
   if (local.stopped) return goLive();
-  if (!can('play') || !S.room || S.room.playing) return;
+  if (!S.room || S.room.playing || !(S.isCtl || (alone() && can('play')))) return; // (the room is paused: the next look stops the video again)
   hold = performance.now() + 500;
   ask('player:play').then(() => { hold = 0; tick(); });
 });

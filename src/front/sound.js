@@ -1,11 +1,11 @@
 // Twelve seconds of the room, for somebody who taps the speaker in the corner. Never by itself.
-// The music is four bars that go round (made for this page, at 92 beats a minute). It comes in wherever the room is at that moment,
+// The music is four bars that go round (made for OneMeet, at 92 beats a minute). It comes in wherever the room is at that moment,
 // so what's heard lands on the beat that's seen. While it plays, `heard()` knows what is really leaving the speaker.
 import { BAR, at } from './clock.js';
 import { $ } from './dom.js';
 
 const ROUND = (4 * BAR) / 1000, LEAD = 0.07474, LASTS = 12; // in seconds
-const key = $('#hear'), sorry = $('.sorry'), WORDS = { on: 'Stop the sound', off: 'Hear 12 seconds of the room' };
+const key = $('#f-hear'), sorry = $('.f-sorry'), WORDS = { on: 'Stop the sound', off: 'Hear 12 seconds of the room' };
 let ctx = null, tune = null, playing = null, asked = 0;
 
 /** How far the sound card's clock is ahead of the page's, for what leaves the speaker right now. In milliseconds. */
@@ -36,7 +36,7 @@ function show(on) {
   key.setAttribute('aria-pressed', String(on));
   key.setAttribute('aria-label', on ? WORDS.on : WORDS.off);
 }
-function stop(fade = 0.12) {
+export function stop(fade = 0.12) {
   asked++;
   show(false);
   const p = playing;

@@ -2,23 +2,23 @@
    sound passes by; otherwise it stays dark, because it's on for as long as the party lasts. */
 .loud { --level: 0; position: fixed; inset: 0; z-index: 120; background: var(--bg); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: .8rem; padding: calc(.8rem + var(--safe-t)) 1.2rem calc(1.2rem + var(--safe-b)); isolation: isolate; }
 .loud[hidden] { display: none; }
-.loud::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(110% 72% at 12% 4%, var(--a), transparent), radial-gradient(110% 72% at 90% 98%, var(--b), transparent), color-mix(in srgb, var(--a) 24%, var(--bg)); opacity: calc(.2 + var(--level) * .75); }
-.loud h2 { font-size: 1.3rem; } .loud > header { min-width: 0; } .loud > header :is(.btn, .icon) { background: rgb(0 0 0 / .62); } .loud > header .btn[aria-pressed="true"] { background: #fff; color: var(--ink); }
+.loud::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(110% 72% at 12% 4%, var(--live), transparent), color-mix(in srgb, var(--live) 30%, var(--bg)); opacity: calc(.14 + var(--level) * .72); }
+.loud h2 { font-size: 1.5rem; } .loud > header { min-width: 0; } .loud > header .btn { background: rgb(7 6 11 / .62); } .loud > header .btn[aria-pressed="true"] { background: var(--text); color: var(--ink); }
 .loud-cone { --size: min(86vw, calc(52 * var(--dvh)), calc(100 * var(--dvh)) - 350px); position: relative; width: var(--size); height: var(--size); margin: auto; display: grid; place-items: center; }
-.loud-cone .glow { position: absolute; inset: 20%; border-radius: 50%; background: rgb(5 6 15 / .72); box-shadow: 0 0 0 calc(var(--size) * .045) rgb(255 255 255 / .05), 0 0 0 calc(var(--size) * .09) rgb(255 255 255 / .04), 0 0 calc(var(--level) * 80px) rgb(255 255 255 / .55); }
-.loud-me { position: relative; display: grid; justify-items: center; line-height: 1.2; font-weight: 600; }
+.loud-cone .glow { position: absolute; inset: 20%; border-radius: 50%; background: rgb(7 6 11 / .74); box-shadow: 0 0 0 calc(var(--size) * .045) rgb(244 241 234 / .05), 0 0 0 calc(var(--size) * .09) rgb(244 241 234 / .04), 0 0 calc(var(--level) * 80px) rgb(244 241 234 / .55); }
+.loud-me { position: relative; display: grid; justify-items: center; line-height: 1.2; font-weight: 500; }
 .loud-me[hidden] { display: none; }
-.loud-me b { font-weight: 820; font-stretch: 108%; font-size: calc(var(--size) * .3); line-height: .95; letter-spacing: -.04em; }
+.loud-me b { font: 560 calc(var(--size) * .3)/1 var(--display); letter-spacing: -.04em; }
 #loudRing { position: absolute; inset: 0; }
-/* Every phone as its owner's bar of light: it flares when the sound is with it. */
-#loudRing li { --a1: calc(var(--i) / var(--n) * 1turn); --level: 0; position: absolute; left: calc(50% - 19px); top: calc(50% - 41px); box-shadow: 0 0 calc(10px + var(--level) * 40px) var(--fc); opacity: calc(.62 + var(--level) * .38); transform: rotate(var(--a1)) translateY(calc(var(--size) * -.4)) rotate(calc(var(--a1) * -1)) scale(calc(1 + var(--level) * .22)); }
-#loudRing .me { opacity: 1; box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 5px #fff, 0 0 calc(10px + var(--level) * 40px) var(--fc); }
-#loudRing .num { position: absolute; left: 4px; right: 4px; bottom: 5px; text-align: center; border-radius: 14px; background: #fff; color: var(--ink); font-size: .9rem; line-height: 28px; font-weight: 800; }
+/* Every phone as its owner, in their light: it flares when the sound is with it. */
+#loudRing li { --a1: calc(var(--i) / var(--n) * 1turn); --level: 0; position: absolute; left: calc(50% - 19px); top: calc(50% - 41px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 46%, transparent), 0 0 calc(8px + var(--level) * 40px) color-mix(in srgb, var(--c) calc(30% + var(--level) * 70%), transparent); opacity: calc(.66 + var(--level) * .34); transform: rotate(var(--a1)) translateY(calc(var(--size) * -.4)) rotate(calc(var(--a1) * -1)) scale(calc(1 + var(--level) * .12)); }
+#loudRing .me { opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--bone), 0 0 calc(8px + var(--level) * 40px) var(--bone); }
+#loudRing .num { position: absolute; left: 4px; right: 4px; bottom: 5px; text-align: center; border-radius: 14px; background: var(--text); color: var(--ink); font-size: .9rem; line-height: 28px; font-weight: 600; }
 .loud .qr { position: relative; width: 50%; }
 .loud-foot { display: grid; gap: .8rem; justify-items: center; width: min(100%, 460px); margin-inline: auto; } .loud-foot .btn { width: 100%; }
-#loudNote { min-height: 3em; text-align: center; text-wrap: balance; max-width: 34ch; font-size: 1.05rem; line-height: 1.35; display: grid; align-items: center; font-weight: 600; text-shadow: 0 1px 10px var(--bg), 0 0 3px var(--bg); }
-.loud-foot .seg { width: 100%; background: rgb(0 0 0 / .7); }
+#loudNote { min-height: 3em; text-align: center; text-wrap: balance; max-width: 34ch; font-size: 1.05rem; line-height: 1.35; display: grid; align-items: center; font-weight: 500; text-shadow: 0 1px 10px var(--bg), 0 0 3px var(--bg); }
+.loud-foot .seg { width: 100%; background: rgb(7 6 11 / .72); }
 @media (orientation: landscape) and (max-height: 520px) {
   .loud { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .4rem 1.6rem; } .loud > header { grid-column: 1 / -1; } .loud-cone { --size: min(46vw, calc(74 * var(--dvh))); } .loud-foot { align-content: center; }
 }
-.calm .loud::before { opacity: .2; }
+.calm .loud::before { opacity: .2; } @media (prefers-reduced-motion: reduce) { .loud::before { opacity: .2; } }

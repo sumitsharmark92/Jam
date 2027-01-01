@@ -5,15 +5,16 @@
     <div id="gameOver" class="g-setup" hidden><p id="gameSummary" class="muted"></p><div class="row"><button type="button" class="btn primary" id="gameAgain">Play again</button><button type="button" class="btn quiet" id="gameClose">Done</button></div></div>
   </div>
   <div class="more-box" id="moreBox">
-    <button type="button" class="btn wide" id="moreSettings"><svg class="i s"><use href="#i-gear"/></svg><span>Settings</span></button>
-    <ul class="tiles" id="moreTiles" aria-label="Do something together">
+    <section><h2 class="small-title">Together</h2><div class="rows" id="moreTogether">
       <!-- @include features/share/tile.html -->
-    </ul>
-    <ul id="moreRows" aria-label="More for this room"></ul>
+    </div></section>
+    <section><h2 class="small-title">This room, and this phone</h2><div class="rows" id="moreRows">
+      <button type="button" id="moreSettings"><svg class="i"><use href="#i-gear"/></svg><span class="grow"><b>Settings</b><span class="line"></span></span></button>
+    </div></section>
   </div>
   <div id="gameSetup" class="g-setup" hidden>
     <button type="button" class="btn quiet g-back" id="gameBack"><svg class="i s"><use href="#i-back"/></svg>More</button>
-    <div><h2 class="poster">Guess the song</h2><p class="muted">Everyone hears the same mystery clip. The faster you answer, the more your bar grows.</p></div>
+    <div><h2 class="poster">Guess the song</h2><p class="muted">Everyone hears the same mystery clip. The faster you answer, the higher your light stands.</p></div>
     <div id="gameHostSetup" class="g-setup">
       <div class="field"><span>Songs from</span><div class="chips" id="gameChips" role="group" aria-label="Songs from">
         <button type="button" class="chip" data-q="Trending" aria-pressed="true">Trending</button>

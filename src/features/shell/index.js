@@ -1,24 +1,22 @@
-// The frame around everything: navigation, tabs, the phone's bottom sheet and the mini player.
-// Sends: tab:change, start:open. Listens: render, engine:change, tick, room:entered, room:left, me:change
+// The frame around everything: the room's panel (songs, chat, people, more) and what's playing where the room isn't on the screen.
+// There's no menu. The panel stays closed until somebody asks for it: then it's a sheet on a phone, and beside the song on a laptop.
+// Sends: tab:change. Listens: tab:show, render, engine:change, tick, view:change, sheet:change, room:entered, room:left
 import './shell.css';
-import { $, $$, btn, el, setIcon, setText } from '../../ui/dom.js';
+import { $, $$, setIcon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S, can, people, waiting } from '../../core/state.js';
-import { mayJoin } from '../../core/account.js';
-import { closeSheet, currentView, go, openSheet, phone, sheetOpen } from '../../core/views.js';
-import { recentRooms } from '../../utils/storage.js';
+import { S, waiting } from '../../core/state.js';
+import { arrange, closeSheet, currentView, go, openSheet, phone, sheetOpen } from '../../core/views.js';
 import { paintCover } from '../../ui/art.js';
-import { face } from '../../ui/faces.js';
-import { toast } from '../../ui/toast.js';
 import { serverNow } from '../../core/clock.js';
 import { until } from '../party/when.js';
-import { isPlaying, listening, local, needsTap, nowPlaying, position, pressNext, pressPlay } from '../../engine/index.js';
+import { amOut, isPlaying, listening, local, needsTap, nowPlaying, position, pressMe } from '../../engine/index.js';
 
-// ---------- tabs ----------
-let tab = 'chat';
+// ---------- the words, and what they open ----------
+const WORDS = { queue: $('#queueBtn'), chat: $('#chatBtn'), people: $('#peopleBtn'), play: $('#roomMenuBtn') };
+let tab = 'chat', shown = false;
 export const activeTab = () => tab;
 /** Is this panel on screen right now? */
-export const panelVisible = name => tab === name && !document.hidden && !!S.roomCode && (phone.matches ? sheetOpen() : true);
+export const panelVisible = name => tab === name && !document.hidden && !!S.roomCode && sheetOpen();
 export function showTab(name, { open = true } = {}) {
   tab = name;
   $$('#tabs [data-tab]').forEach(t => {
@@ -27,9 +25,13 @@ export function showTab(name, { open = true } = {}) {
     t.tabIndex = on_ ? 0 : -1;
   });
   $$('.side-body > .panel').forEach(p => { p.hidden = p.id !== `panel-${name}`; });
-  if (open && phone.matches) { if (currentView() !== 'room') go('room'); openSheet(); }
+  if (open) { if (currentView() !== 'room') go('room'); openSheet(); }
   emit('tab:change', name);
 }
+on('tab:show', name => showTab(name));
+for (const [name, word] of Object.entries(WORDS)) word.onclick = () => showTab(name);
+$('#addBtn').onclick = () => (S.offline ? emit('files:pick') : go('search'));
+$('#sideClose').onclick = closeSheet;
 $('#tabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) showTab(t.dataset.tab); });
 $('#tabs').addEventListener('keydown', e => {
   const list = $$('#tabs [data-tab]'), i = list.indexOf(document.activeElement);
@@ -39,9 +41,17 @@ $('#tabs').addEventListener('keydown', e => {
   list[to % list.length].focus();
   showTab(list[to % list.length].dataset.tab, { open: false });
 });
-on('sheet:change', () => emit('tab:change', tab));
+/** The word somebody pressed gives way to the panel's own, and the keyboard goes along, there and back. */
+on('sheet:change', open => {
+  for (const [name, word] of Object.entries(WORDS)) word.setAttribute('aria-expanded', String(open && name === tab));
+  const lost = document.activeElement === document.body || !document.activeElement?.offsetParent;
+  if (open && !phone.matches && lost) $(`#tab-${tab}`).focus({ preventScroll: true });
+  if (!open && shown && (lost || $('#side').contains(document.activeElement))) WORDS[tab].focus({ preventScroll: true });
+  shown = open;
+  emit('tab:change', tab);
+});
 
-// ---------- the sheet: pull it down to close it, pull the deck up to open it ----------
+// ---------- the sheet: pull it down to close it, pull the keys up to open it ----------
 const side = $('#side');
 let drag = null, pulled = 0;
 const hold = (up, where) => where.addEventListener('pointerdown', e => { if (phone.matches && e.isPrimary && !(up && e.target.closest('input, .reacts'))) drag = { y: e.clientY, x: e.clientX, at: e.timeStamp, moved: 0, up, target: e.target }; });
@@ -75,42 +85,28 @@ const vv = window.visualViewport;
 const fit = () => document.documentElement.style.setProperty('--vvh', `${Math.round(vv.height + (vv.offsetTop || 0))}px`);
 if (vv) { vv.addEventListener('resize', fit); fit(); }
 
-// ---------- navigation ----------
-function drawNav() {
-  const inRoom = !!S.roomCode;
-  $('#navRoom').hidden = !inRoom;
-  side.hidden = !inRoom;
-  $('#mini').hidden = !inRoom;
-  const rooms = recentRooms().filter(r => r.code !== S.roomCode).slice(0, 6);
-  $('#navRooms').hidden = !rooms.length;
-  $('#navRoomList').replaceChildren(...rooms.map(r => el('li', null, btn('cut', r.name || r.code, () => emit('join:open', r.code), { aria: `Go to ${r.name || r.code}` }))));
-  $('#navFace').replaceChildren(face({ name: S.profile?.name || S.myName || '?', face: S.myFace, photo: S.profile?.photo, pid: S.myPid }));
-  setText($('#navName'), phone.matches ? 'You' : S.profile?.name || S.myName || (mayJoin() ? 'Set your name' : 'Sign in'));
+// ---------- what's playing, where the room isn't on the screen ----------
+const mini = $('#mini'), app = $('.app');
+function place() {
+  side.hidden = mini.hidden = !S.roomCode;
+  const home = currentView() === 'home' ? $('#frontDock') : app; // on the first screen it has the place where the name was typed
+  if (mini.parentElement !== home) home.append(mini);
 }
-on('app:ready', drawNav);
-phone.addEventListener('change', drawNav);
-on('room:entered', drawNav);
-on('room:left', drawNav);
-on('me:change', drawNav);
-on('account:change', drawNav);
-on('rooms:known', drawNav);
-$('#navMe').onclick = () => emit('me:open');
-$('#navStart').onclick = () => emit('start:open');
+on('app:ready', place);
+on('view:change', place);
+for (const e of ['room:entered', 'room:left']) on(e, () => { arrange(); place(); drawMini(); });
 
-// ---------- mini player ----------
 function drawMini() {
   if (!S.room) return;
-  const m = nowPlaying();
+  const m = nowPlaying(), on_ = isPlaying(), out = amOut(), key = $('#miniPlay');
   paintCover($('#miniCover'), m || { title: S.room.name, art: '/icons/icon-192.png' });
   setText($('#miniTitle'), m ? m.title : S.room.name);
-  setText($('#miniBy'), needsTap() ? 'Tap play to listen' : local.stopped ? 'Paused for you' : !m && waiting() ? `Starts ${until(S.room.plan.at - serverNow())}` : !m ? 'Pick a song to start' : !isPlaying() ? 'Paused' : m.author || S.room.name);
-  const playing = isPlaying() && !local.stopped && !needsTap();
-  setIcon($('#miniPlay'), playing ? 'pause' : 'play');
-  $('#miniPlay').setAttribute('aria-label', playing ? (can('play') ? 'Pause for everyone' : 'Pause just for me') : 'Play');
-  $('#miniPlay').disabled = !m;
-  $('#miniNext').disabled = !m;
-  $('#miniNext').setAttribute('aria-label', can('play') ? 'Next song' : 'Vote to skip');
-  $('#miniFaces').replaceChildren(...people().slice(0, 4).map(u => face(u, 28)));
+  setText($('#miniBy'), needsTap() ? 'The music goes on without you' : local.stopped ? 'Paused just for you' : !m && waiting() ? `Starts ${until(S.room.plan.at - serverNow())}` : !m ? 'Pick a song to start' : !on_ ? 'Paused for everyone' : m.author || S.room.name);
+  setIcon(key, out ? 'play' : 'pause');
+  key.classList.toggle('out', out && on_);
+  key.setAttribute('aria-label', out ? 'Join back in, just for me' : 'Pause just for me');
+  key.hidden = !m;
+  key.disabled = !out && !on_;
 }
 on('render', drawMini);
 on('engine:change', drawMini);
@@ -119,5 +115,4 @@ on('tick', () => {
   $('#miniBar').style.transform = `scaleX(${m?.duration ? Math.min(1, position() / m.duration).toFixed(4) : listening() && m?.live ? 1 : 0})`;
 });
 $('#miniOpen').onclick = () => go('room', { focus: true });
-$('#miniPlay').onclick = pressPlay;
-$('#miniNext').onclick = async () => { const r = await pressNext(); if (!r?.ok) toast(r?.error || 'Couldn’t skip.'); else if (!can('play')) toast(r.voted ? 'You voted to skip' : 'Vote taken back'); };
+$('#miniPlay').onclick = pressMe;

@@ -1,2 +1,4 @@
-#recapDialog .row { flex-wrap: wrap; }
-#recapCanvas { width: 100%; max-width: 380px; height: auto; border-radius: 26px; justify-self: center; }
+/* The picture of the night, and one key. All of it fits on the screen, whatever its height. */
+.recap-body { justify-items: center; }
+#recapCanvas { display: block; width: auto; height: auto; max-width: min(100%, 420px); max-height: calc(92 * var(--dvh) - 190px - var(--safe-b)); border-radius: var(--r-s); box-shadow: var(--rim); }
+#recapShare { width: min(100%, 420px); }

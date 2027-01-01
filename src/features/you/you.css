@@ -1,0 +1,13 @@
+/* You, in one sheet: from the right on a laptop, over the dark part of the first screen. */
+.you .dlg-head { align-items: flex-start; padding-top: 1.1rem; }
+.you-me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 60px; border-radius: 30px; text-align: left; } .you-me b { display: block; font: 560 1.5rem/1.15 var(--display); letter-spacing: -.02em; padding-bottom: .1em; } .you-me .line { display: block; font-size: var(--fs-sm); color: var(--muted); }
+@media (hover: hover) { .you-me:hover .line { color: var(--text); } }
+.you .dlg-body { gap: 1.6rem; } .you .small-title { margin-bottom: .2rem; }
+.you .rows .cover { width: 44px; } .you .rows .icon { z-index: 1; margin-right: -12px; } .you .rows .on .line { color: var(--live); }
+.you-foot { display: grid; gap: .9rem; font-size: var(--fs-sm); line-height: 1.45; color: var(--quiet); } .you-foot .row:not(:has(> :not([hidden]))) { display: none; } .you-foot a:not(.btn) { color: var(--muted); }
+.you-links { display: flex; flex-wrap: wrap; gap: 0 1.4rem; } .you-links a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (min-width: 900px) {
+  dialog.you { margin: 0 0 0 auto; width: 420px; height: calc(100 * var(--dvh)); max-height: none; border-radius: 0; } dialog.you[open] { animation-name: from-right; }
+  .you .dlg-head { padding: 1.5rem 1.2rem .6rem 1.8rem; } .you .dlg-body { padding: .6rem 1.8rem 1.8rem; }
+}
+@keyframes from-right { from { transform: translateX(40px); opacity: 0; } }

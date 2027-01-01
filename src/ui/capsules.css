@@ -1,0 +1,43 @@
+/* A tube of light for everybody who's here, with their figure at the foot of it (ui/capsules.js, which works out all sizes in px).
+   The picture stands still. Over it lies a shade, and on the kick the shade goes: what's dark is dark anyway, so only the light changes. */
+.row-of { position: absolute; z-index: 2; inset: 0; pointer-events: none; } .row-of.none > * { display: none; }
+.seat, .spare { position: absolute; left: calc(var(--x) * 1px); bottom: calc(var(--y, 0) * 1px); width: calc(var(--w) * 1px); height: calc(var(--h) * 1px + 24px); pointer-events: auto; user-select: none; -webkit-user-select: none; }
+:is(.seat, .spare) > * { position: absolute; pointer-events: none; }
+.seat .tube, .spare .tube { inset: 0 0 24px; display: block; overflow: hidden; border-radius: 999px; }
+.seat .tube { background: color-mix(in srgb, var(--c) 19%, #050407); }
+/* The picture keeps its own size at the foot. In a taller tube its upper end runs on in the same dark colour. */
+.seat .tube img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; -webkit-mask: linear-gradient(transparent, #000 14%); mask: linear-gradient(transparent, #000 14%); }
+.seat .shade { position: absolute; inset: 0; background: var(--bg); opacity: .4; transition: opacity var(--go); }
+.seat .tube::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 calc(var(--w) * .16px) color-mix(in srgb, var(--c) 46%, transparent), inset 0 0 1px 1px color-mix(in srgb, var(--c) 34%, transparent); transition: box-shadow var(--go); }
+/* What a light throws on the wall behind it. */
+.seat .spill { z-index: -1; left: -92%; right: -92%; bottom: calc(var(--w) * -.5px); height: calc(var(--w) * 5px); background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 62%, transparent), color-mix(in srgb, var(--c) 20%, transparent) 46%, transparent); opacity: .2; }
+.seat .who, .spare .who { left: -6px; right: -6px; bottom: 0; text-align: center; font-weight: 500; font-size: var(--name, 12px); line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color var(--go); }
+/* Whoever talks keeps their light up. */
+.seat.talks .who { color: var(--text); } .seat.talks .shade { opacity: 0 !important; } .seat.talks .spill { opacity: .5; } .seat.talks .tube::after { box-shadow: inset 0 0 calc(var(--w) * .2px) color-mix(in srgb, var(--c) 70%, transparent), inset 0 0 0 2px var(--c); }
+/* Somebody who's away or has paused for themselves: the light is down. */
+.seat.dim .shade { opacity: .8; } .seat.dim .spill { opacity: .05; } .seat.dim .tube::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent); }
+.seat-sign { left: 0; right: 0; bottom: calc(24px + var(--w) * .12px); display: grid; place-items: center; color: var(--text); } .seat-sign .i { width: clamp(14px, calc(var(--w) * .28px), 22px); height: clamp(14px, calc(var(--w) * .28px), 22px); }
+.seat-note { left: 0; right: 0; bottom: calc(24px + var(--w) * .1px); text-align: center; font-weight: 600; font-size: calc(var(--w) * .34px); line-height: 1.1; color: var(--text); } .seat:has(.seat-note) .seat-sign { bottom: auto; top: calc(var(--w) * .3px); }
+/* A place nobody has taken yet. */
+.spare .tube { box-shadow: inset 0 0 0 1px rgb(244 241 234 / .2); transition: box-shadow var(--go), background-color var(--go); } .spare.asks .tube { box-shadow: inset 0 0 0 1px rgb(244 241 234 / .44); }
+.spare .tube .i { position: absolute; left: 50%; bottom: calc(var(--w) * .5px); width: 22px; height: 22px; margin-left: -11px; color: var(--text); opacity: 0; } .spare.asks .tube .i { opacity: 1; } .spare.asks .who { color: var(--text); }
+:is(.seat, .spare):focus-visible { outline: none; } :is(.seat, .spare):focus-visible .tube { outline: 2px solid var(--bone); outline-offset: 3px; }
+:is(.seat, .spare):active .tube { opacity: .8; } @media (hover: hover) { .seat:hover .who { color: var(--text); } .spare:hover .tube { background: var(--soft); } .spare:hover .tube .i { opacity: 1; } }
+.row-more { position: absolute; right: 4px; bottom: 30px; z-index: 5; pointer-events: auto; min-width: 48px; min-height: 44px; padding: 0 .8rem; border-radius: 22px; background: var(--surface-3); color: var(--text); font-size: var(--fs-sm); font-weight: 500; }
+/* No movement, please: the strongest moment of the bar, standing still. */
+.calm .row-of.going .seat:not(.dim) .shade { opacity: 0; } .calm .row-of.going .seat:not(.dim) .spill { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .row-of.going .seat:not(.dim) .shade { opacity: 0; } .row-of.going .seat:not(.dim) .spill { opacity: .5; } }
+
+/* The same five places before the program is here (src/early.js). As soon as the real ones stand, these are gone. */
+.places { position: absolute; inset: 0 0 24px; display: flex; justify-content: center; align-items: flex-end; gap: calc(var(--each) * .145); container-type: size; pointer-events: none; --each: min(140px, (100vw - 24px) / 5.58); } .row-of:not(:empty) ~ .places { display: none; }
+.places i { flex: none; width: var(--each); height: max(calc(var(--each) * 4.5), calc(100cqh + var(--each) * .5)); border-radius: 999px; box-shadow: inset 0 0 0 1px rgb(244 241 234 / .2); }
+
+/* What somebody writes stands over their head for a moment. */
+.says { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.says p { position: absolute; left: var(--x, 0); bottom: var(--up, 0); width: max-content; max-width: min(270px, 100% - 24px); padding: 9px 14px 10px; border-radius: 18px; background: rgb(25 24 31 / .94); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 62%, transparent), 0 10px 30px rgb(0 0 0 / .5); color: var(--text); font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; animation: rise var(--go); transition: opacity var(--go), bottom var(--go); }
+.says p.gone { opacity: 0; }
+/* A reaction lands on the beat, stays for two, and fades. */
+.says .pop { position: absolute; left: var(--x, 50%); bottom: var(--up, 0); width: 3rem; margin-left: -1.5rem; text-align: center; font-size: 2.1rem; line-height: 1.15; animation: pop 1.5s var(--wait, 0s) both; }
+@keyframes pop { 0% { opacity: 0; transform: translateY(14px); animation-timing-function: cubic-bezier(.2, .8, .2, 1); } 14%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+/* One light by itself */
+.lone { --w: 38px; position: relative; width: var(--w); height: calc(var(--w) * 2.15); border-radius: calc(var(--w) / 2); background: var(--p) 50% 100% / 100% auto no-repeat, color-mix(in srgb, var(--c) 40%, #050407); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }

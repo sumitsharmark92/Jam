@@ -1,9 +1,11 @@
 <div class="notice" id="notice" role="status" hidden><span class="grow" id="noticeText"></span><span class="row" id="noticeActions"></span></div>
 <div class="now-text">
-  <div class="grow">
-    <h2 class="poster" id="nowTitle">Nothing playing</h2>
-    <p class="now-by" id="nowBy"></p>
-    <p class="now-tag" id="nowTag"></p>
-  </div>
+  <div class="grow"><h2 class="poster" id="nowTitle">Nothing playing</h2></div>
   <button type="button" class="icon" id="likeBtn" aria-label="Save to liked songs" aria-pressed="false"><svg class="i"><use href="#i-heart"/></svg></button>
+</div>
+<div class="now-line">
+  <button type="button" class="sleeve" id="sleeveBtn" aria-pressed="false" aria-label="Show the whole cover"><span class="cover" id="sleeve" data-hero></span></button>
+  <div class="grow"><p class="now-by" id="nowBy"></p><p class="now-tag" id="nowTag"></p></div>
+  <!-- Two keys that pause, far apart, each with its word. This one is only for this phone: the room's clock never hears of it. -->
+  <button type="button" class="me-key" id="meBtn" hidden><svg class="i fill"><use href="#i-pause"/></svg><span id="meWord">Just me</span></button>
 </div>

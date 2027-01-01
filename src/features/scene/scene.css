@@ -1,12 +1,13 @@
-/* The light behind a room: a small, soft copy of the song's cover, stretched over the whole window (scene/index.js). It gets
-   darker towards the words, so they stay readable with every song. It stands still: if it moved, a phone would have to draw the
-   whole screen anew sixty times a second, for hours. */
-.scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; overflow: clip; pointer-events: none; background: var(--bg); }
-.wash { position: absolute; inset: 0; background: var(--bg); opacity: 0; transition: opacity .8s; } .wash.on { opacity: 1; }
-.wash canvas { position: absolute; left: -12%; top: -6%; width: 124%; height: 112%; opacity: .62; }
-.wash::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(8 10 22 / .1), rgb(8 10 22 / var(--deep, .62)) calc(var(--floor, 60vh) + 30px), rgb(8 10 22 / calc(var(--deep, .62) + .14))); }
-/* What flies through the air: in front of the cover, behind the friends, never over a video. */
-.scene-fx { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; } .room.video .scene-fx { z-index: -1; }
+/* The light behind a room: the song's sleeve, far out of focus, stretched over the whole window (scene/index.js), and darker where
+   the words stand. While nothing plays, or when the room has a colour of its own, it's the same light as on the first screen.
+   It stands still: in a room people move to the beat, and nothing that large has to be drawn anew all evening. */
+.scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; overflow: clip; pointer-events: none; }
+.wash { position: absolute; inset: 0; opacity: 0; transition: opacity var(--go); } .wash.on { opacity: 1; }
+.wash canvas { position: absolute; left: -12%; top: -6%; width: 124%; height: 112%; opacity: var(--lit, .35); }
+.wash.own::before { content: ''; position: absolute; inset: 0; background: var(--live); opacity: .35; -webkit-mask: url('/stage/wash.webp') 84% 0 / cover; mask: url('/stage/wash.webp') 84% 0 / cover; }
+.scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent, rgb(7 6 11 / .5) var(--floor, 60%), rgb(7 6 11 / .76)); } .scene.broad::after { background: linear-gradient(90deg, rgb(7 6 11 / .66), rgb(7 6 11 / .34) 46%, transparent 74%); }
+/* What flies through the air: in front of the sleeve, behind the people and the words. */
+.scene-fx { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-/* The place for a cover and the friends in front of it: in the room, on the television, on the dance floor. */
+/* Where the people stand, and what hangs over them: in the room, on the television, on the dance floor, on an invitation. */
 .hall { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; container: hall / size; }

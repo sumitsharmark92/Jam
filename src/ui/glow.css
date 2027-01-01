@@ -1,6 +1,4 @@
-/* Where a cover hangs (ui/glow.js): the picture itself, and behind it a soft copy that's a little taller, so it has no edge
-   but melts into the light it throws. --cut says where the picture starts to go. */
+/* Where a sleeve hangs (ui/glow.js): square, with sharp corners, as large as its place allows. */
 .hung { position: absolute; inset: 0; overflow: clip visible; }
-.hung .pic { position: absolute; left: 50%; top: 0; width: 100%; height: 100%; margin-left: -50%; }
-.hung .pic > * { position: absolute; left: 50%; top: 0; width: max(100%, min(100cqh, 100cqw)); height: min(100cqw, 100cqh); transform: translateX(-50%); object-fit: cover; -webkit-mask: linear-gradient(#000 50%, rgb(0 0 0 / .6) 68%, transparent 92%); mask: linear-gradient(#000 50%, rgb(0 0 0 / .6) 68%, transparent 92%); }
-.hung .pic > .edge { height: calc(min(100cqw, 100cqh) * 1.12); -webkit-mask: linear-gradient(#000 74%, transparent); mask: linear-gradient(#000 74%, transparent); }
+.hung .pic { position: absolute; inset: 0; display: grid; place-items: center; }
+.hung .pic > * { width: min(100cqw - var(--around, 40px), 100cqh - var(--around, 40px), 600px); height: auto; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-s); box-shadow: 0 30px 80px rgb(0 0 0 / .5); }

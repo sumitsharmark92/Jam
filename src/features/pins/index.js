@@ -61,7 +61,7 @@ function pass() {
   for (const x of spots) x.s.classList.toggle('past', now >= x.from);
   if (!m || !isPlaying() || local.stopped || now <= was || now - was > 2) return;
   const here = list.filter(p => p.t > was && p.t <= now && Date.now() - (p.born || 0) > 4000); // a new one has only just been seen
-  for (const x of spots) if (x.from > was && x.from <= now) x.s.firstChild.animate?.([{ transform: 'none' }, { transform: 'translateY(-3px) scale(1.7)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  for (const x of spots) if (x.from > was && x.from <= now) x.s.firstChild.animate?.([{ transform: 'translateY(-4px)', easing: 'cubic-bezier(.2, .8, .2, 1)' }, { transform: 'none' }], { duration: 200 });
   let floats = 0;
   for (const p of here) {
     if (p.id) { say(p); continue; }

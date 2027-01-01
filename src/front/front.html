@@ -1,0 +1,106 @@
+<!-- The first screen: five scenes in one dark room. The homepage (src/welcome) and the app's first page (features/home) both show this.
+     What moves it: front/*.js. What the pill does is said by whoever shows it. -->
+<div class="front" id="front" data-scene="room">
+  <div class="f-wash" aria-hidden="true"></div>
+
+  <a class="f-wordmark" href="#f-room"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.4"/><path d="M6.98 8.85V15.08M9.49 9.67V11.77M12 11.66V13.73M14.51 9.67V11.77M17.02 8.85V15.08"/></svg>OneMeet</a>
+  <button type="button" class="f-me" id="frontMe" aria-haspopup="dialog">You</button>
+
+  <div class="f-scenes" id="f-scenes">
+    <section class="f-scene f-room" id="f-room" aria-labelledby="f-same">
+      <div class="f-people" role="img" aria-label="Five people in a dark room, each in a light of their own. The one in the middle is you.">
+        <div class="f-who" style="--c: #e23b3b"><i class="f-spill"></i><i class="f-tube"><img src="/stage/who-3.webp" alt="" width="320" height="1500"></i></div>
+        <div class="f-who" style="--c: #39e37a"><i class="f-spill"></i><i class="f-tube"><img src="/stage/who-2.webp" alt="" width="320" height="1500"></i></div>
+        <div class="f-who f-you" style="--c: #f3e7cf"><i class="f-spill"></i><i class="f-tube"><img src="/stage/me-7.webp" alt="" width="320" height="1500"></i><b>You</b></div>
+        <div class="f-who" style="--c: #9b5cff"><i class="f-spill"></i><i class="f-tube"><img src="/stage/who-5.webp" alt="" width="320" height="1500"></i></div>
+        <div class="f-who" style="--c: #ff4fa3"><i class="f-spill"></i><i class="f-tube"><img src="/stage/who-1.webp" alt="" width="320" height="1500"></i></div>
+      </div>
+      <div class="f-column">
+        <h1 id="f-same"><span>Same song, </span><span>same second.</span></h1>
+        <p class="f-under">Play on your own phone. Hear the same second.</p>
+        <div class="f-clockline" aria-hidden="true"><i></i></div>
+        <button type="button" class="f-back" id="frontBack" hidden></button>
+        <div class="f-dock" id="frontDock">
+          <form class="f-pill" action="/jam" autocomplete="off" novalidate>
+            <label class="f-name"><span class="sr">Your name</span><input id="nameInput" data-is="name" placeholder="Your name" maxlength="24" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
+            <i class="f-divide"></i>
+            <label class="f-code"><span class="sr">Room code</span><input id="codeInput" data-is="code" placeholder="Room code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
+            <button id="startBtn" disabled>Start</button>
+          </form>
+          <p class="f-note" role="status">Any name. Nothing to remember.</p>
+          <button type="button" class="f-plan" id="frontPlan">Plan a party</button>
+        </div>
+      </div>
+
+      <div class="f-corner">
+        <dl class="f-clocks" aria-hidden="true"><dt>you</dt><dd id="youClock">0:12.04</dd><dt>room</dt><dd id="roomClock">0:12.06</dd></dl>
+        <button class="f-hear" id="f-hear" type="button" aria-pressed="false" aria-label="Hear 12 seconds of the room"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f-box" d="M4 9.500v5h3.200L12 18.700V5.300L7.200 9.500H4Z"/><path class="f-off" d="m16 9.500 5 5m0-5-5 5"/><path class="f-waves" d="M15.500 9.200a4 4 0 0 1 0 5.600M18.200 6.600a7.700 7.700 0 0 1 0 10.800"/></svg></button>
+        <output class="f-sorry"></output>
+      </div>
+    </section>
+
+    <section class="f-scene f-second" id="f-second" aria-labelledby="h-second">
+      <h2 class="sr" id="h-second">The second</h2>
+      <div class="f-trio">
+        <i class="f-thread"></i>
+        <div class="f-phone" style="--c: #e23b3b"><i class="f-isle"></i><canvas></canvas></div>
+        <div class="f-phone f-late" style="--c: #f3e7cf"><i class="f-isle"></i><canvas></canvas>
+          <output class="f-by" for="f-late" hidden></output>
+          <label class="f-slide"><span>Bluetooth late</span><input id="f-late" type="range" min="0" max="400" step="10" value="0" aria-valuetext="On time"></label>
+        </div>
+        <div class="f-phone" style="--c: #9b5cff"><i class="f-isle"></i><canvas></canvas></div>
+      </div>
+      <p class="f-line"><span>The room keeps the time. </span><span>Your speaker can be late.</span></p>
+    </section>
+
+    <section class="f-scene f-night" id="f-night" aria-labelledby="h-night">
+      <h2 class="sr" id="h-night">The night</h2>
+      <div class="f-tv" role="img" aria-label="A television with the dance floor on it: the same five people jump on the kick, and a flame and confetti land on the beat.">
+        <i class="f-cast"></i>
+        <div class="f-glass">
+          <img class="f-disc" src="/stage/sleeve.webp" alt="" width="640" height="640" loading="lazy">
+          <canvas class="f-fire" hidden></canvas>
+          <div class="f-crowd">
+            <div class="f-who" style="--c: #e23b3b"><i class="f-tube"><img src="/stage/who-3.webp" alt="" loading="lazy"></i></div>
+            <div class="f-who" style="--c: #39e37a"><i class="f-tube"><img src="/stage/who-2.webp" alt="" loading="lazy"></i></div>
+            <div class="f-who f-you" style="--c: #f3e7cf"><i class="f-tube"><img src="/stage/me-7.webp" alt="" loading="lazy"></i></div>
+            <div class="f-who" style="--c: #9b5cff"><i class="f-tube"><img src="/stage/who-5.webp" alt="" loading="lazy"></i></div>
+            <div class="f-who" style="--c: #ff4fa3"><i class="f-tube"><img src="/stage/who-1.webp" alt="" loading="lazy"></i></div>
+          </div>
+          <i class="f-floor"></i>
+          <canvas class="f-burst" hidden></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="f-scene f-air" id="f-air" aria-labelledby="h-air">
+      <h2 class="sr" id="h-air">No internet</h2>
+      <div class="f-spot" role="img" aria-label="No internet: a cloud is struck through. Five phones share one hotspot. The middle one shows a code, the others scan it.">
+        <svg class="f-cloud" viewBox="0 0 120 84" aria-hidden="true"><path d="M33 68h52a20 20 0 0 0 3.600-39.700A28 28 0 0 0 35 25.500 21.500 21.500 0 0 0 33 68Z"/><path class="f-struck" d="M14 78 106 6"/></svg>
+        <div class="f-near">
+          <div class="f-rings"><i class="f-ring"></i><i class="f-ring"></i><i class="f-ring"></i></div>
+          <div class="f-phone" style="--c: #e23b3b"><img src="/stage/who-3.webp" alt="" loading="lazy"><i class="f-isle"></i></div>
+          <div class="f-phone" style="--c: #39e37a"><img src="/stage/who-2.webp" alt="" loading="lazy"><i class="f-isle"></i></div>
+          <div class="f-phone f-first" style="--c: #f3e7cf"><i class="f-isle"></i><svg class="f-qr" viewBox="@qrbox" aria-hidden="true"><path d="@qr"/></svg></div>
+          <div class="f-phone" style="--c: #9b5cff"><img src="/stage/who-5.webp" alt="" loading="lazy"><i class="f-isle"></i></div>
+          <div class="f-phone" style="--c: #ff4fa3"><img src="/stage/who-1.webp" alt="" loading="lazy"><i class="f-isle"></i></div>
+        </div>
+      </div>
+      <p class="f-line"><span>One phone starts the jam. </span><span>The others scan. </span><span>Songs stay on the phones.</span></p>
+      <button type="button" class="f-key" id="frontOffline">Start without internet</button>
+    </section>
+
+    <section class="f-scene f-start" id="f-start" aria-labelledby="h-start">
+      <h2 class="sr" id="h-start">Start</h2>
+      <div class="f-last">
+        <form class="f-pill f-big" action="/jam" autocomplete="off" novalidate>
+          <label class="f-name"><span class="sr">Your name</span><input data-is="name" placeholder="Your name" maxlength="24" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
+          <i class="f-divide"></i>
+          <label class="f-code"><span class="sr">Room code</span><input data-is="code" placeholder="Room code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
+          <button disabled>Start</button>
+        </form>
+        <p class="f-note" role="status"></p>
+      </div>
+    </section>
+  </div>
+</div>

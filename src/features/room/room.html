@@ -1,31 +1,33 @@
 <section class="room" id="roomView" data-panel-view="room" aria-labelledby="roomHead" hidden>
-  <header class="room-bar">
-    <h1 class="sr" id="roomHead"></h1>
-    <button type="button" class="icon" id="roomDown" aria-label="Back to browsing, keep listening"><svg class="i"><use href="#i-down"/></svg></button>
-    <button type="button" class="room-id" id="roomId">
-      <b class="cut" id="roomName"></b>
-      <span class="cut" id="roomPeople"></span>
-      <b class="cut in-sheet" id="barTitle"></b><span class="cut in-sheet" id="barBy"></span>
-    </button>
-    <button type="button" class="btn wide-only" id="shareSongBtn"><svg class="i s"><use href="#i-plus"/></svg>Add song</button>
-    <button type="button" class="btn primary" id="inviteBtn"><svg class="i s"><use href="#i-invite"/></svg>Invite</button>
-    <button type="button" class="bar-play" id="barPlay" aria-label="Play"><svg class="i fill"><use href="#i-play"/></svg></button>
-  </header>
+  <div class="room-in">
+    <header class="room-bar">
+      <h1 class="sr" id="roomHead"></h1>
+      <button type="button" class="icon" id="roomDown" aria-label="Back to the first screen, keep listening"><svg class="i"><use href="#i-down"/></svg></button>
+      <button type="button" class="room-id" id="roomId">
+        <b class="cut" id="roomName"></b>
+        <span class="cut" id="roomPeople"></span>
+        <b class="cut in-sheet" id="barTitle"></b><span class="cut in-sheet" id="barBy"></span>
+      </button>
+      <button type="button" class="btn outline" id="inviteBtn"><svg class="i s"><use href="#i-invite"/></svg>Invite</button>
+    </header>
 
-  <div class="now" id="now">
-    <!-- The cover fills the top, and friends stand in front of it as bars of light. What shines behind it all is features/scene. -->
-    <div class="hall" id="hall">
-      <!-- @include features/stage/stage.html -->
-      <!-- @include features/row/row.html -->
+    <div class="now" id="now">
+      <!-- The people, each in their own light. A video, a shared screen or a game takes the place above them. -->
+      <div class="hall" id="hall">
+        <!-- @include features/stage/stage.html -->
+        <!-- @include features/row/row.html -->
+      </div>
+      <!-- The song: its name, how far it is, and the keys. -->
+      <div class="now-info">
+        <!-- @include features/show/strip.html -->
+        <!-- @include features/late/late.html -->
+        <!-- @include features/stage/info.html -->
+        <!-- @include features/party/waiting.html -->
+        <!-- @include features/line/line.html -->
+        <!-- @include features/stage/controls.html -->
+      </div>
     </div>
-    <div class="now-info">
-      <!-- @include features/show/strip.html -->
-      <!-- @include features/stage/info.html -->
-      <!-- @include features/party/waiting.html -->
-      <!-- @include features/line/line.html -->
-      <!-- @include features/stage/controls.html -->
-      <!-- @include features/reactions/foot.html -->
-    </div>
+    <!-- @include features/reactions/foot.html -->
+    <!-- @include features/room/dock.html -->
   </div>
-  <!-- @include features/room/dock.html -->
 </section>

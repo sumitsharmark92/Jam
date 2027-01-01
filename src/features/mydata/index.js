@@ -85,7 +85,7 @@ async function server(box) {
   const roles = { owner: 'you started it', host: 'you’re its host', cohost: 'you’re a co-host', member: 'you’ve been in it' };
   box.replaceChildren(
     ...rooms.map(x => entry({ name: `Room “${x.name}”`, says: `${roles[x.role]}, ${x.messages.length} ${x.messages.length === 1 ? 'message' : 'messages'}`, why: `Deleted when the room ends, or 30 days after the last visit. Last used ${when(x.last)}.`,
-      full: [`Code: ${x.code}`, x.coming && 'You said you’re coming to the party', x.likes && `${x.likes} of your liked songs, for group picks`, x.songs.length && `Songs you added: ${x.songs.join('; ')}`, x.messages.length && `Your messages:\n${x.messages.map(m => `   ${when(m.at)}  ${m.text}`).join('\n')}`].filter(Boolean).join('\n') })),
+      full: [`Code: ${x.code}`, x.coming && 'You said you’re coming to the party', x.likes && `${x.likes} of your liked songs, for group picks`, x.pictured && 'Your name and figure, for the picture everybody gets when the room ends', x.songs.length && `Songs you added: ${x.songs.join('; ')}`, x.messages.length && `Your messages:\n${x.messages.map(m => `   ${when(m.at)}  ${m.text}`).join('\n')}`].filter(Boolean).join('\n') })),
     entry({ name: 'People who were in your rooms', says: met.length ? `${met.length}` : 'None', why: 'So that you can call them back. Deleted after 90 days.', full: met.map(m => `${m.name}. ${when(m.at)}`).join('\n') }),
     entry({ name: 'Where notifications go', says: push.length ? push.join(', ') : 'Nowhere', why: 'Only if you’ve turned on “Call me when they jam again”.' }),
     entry({ name: 'Your internet address', says: 'In memory only', why: 'Every server sees it. It’s used against abuse, and never written down.' }));

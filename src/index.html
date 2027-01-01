@@ -18,7 +18,7 @@
   <meta name="twitter:image" content="@site/og.jpg?3">
   <link rel="canonical" href="@site/">
   <!-- /card -->
-  <meta name="theme-color" content="#080a16">
+  <meta name="theme-color" content="#07060b">
   <meta name="color-scheme" content="dark">
   <!-- Leave empty to use this site's own realtime server; set to e.g. https://jamroom.up.railway.app to use a separate one. -->
   <meta name="jam-live-url" content="">
@@ -33,10 +33,11 @@
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
   <link rel="alternate icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?2">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?2">
-  <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/fraunces-560.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="@asset:app.css" as="style">
 </head>
-<body data-view="home" style="background: #080a16">
+<body data-view="home" style="background: #07060b">
 <!-- The styles stand here and not above, so the page is dark at once while they're on their way, not white. The script waits for
      them, and everything below waits for the script. -->
 <link rel="stylesheet" href="@asset:app.css">
@@ -46,8 +47,6 @@
 <a class="skip-link" href="#view">Skip to content</a>
 
 <div class="app">
-  <!-- @include features/shell/nav.html -->
-
   <main class="view" id="view" tabindex="-1">
     <!-- One line per screen. -->
     <!-- @include features/home/home.html -->
@@ -58,7 +57,7 @@
     <!-- @include features/room/room.html -->
   </main>
 
-  <!-- The room's side panel on a laptop, its bottom sheet on a phone. A feature with its own tab adds
+  <!-- The room's own panel: beside the song on a laptop, a sheet from below on a phone, closed until somebody asks for it. A feature with its own tab adds
        a button to the tab row in features/shell/side.html and includes its panel there. -->
   <!-- @include features/shell/side.html -->
 
@@ -68,6 +67,7 @@
 <!-- @include features/join/join.html -->
 <!-- @include features/wake/dialog.html -->
 <!-- @include features/account/dialog.html -->
+<!-- @include features/you/dialog.html -->
 <!-- @include features/me/dialog.html -->
 <!-- @include features/mydata/dialog.html -->
 <!-- @include features/safety/dialog.html -->
@@ -82,7 +82,6 @@
 <!-- @include features/shortcuts/dialog.html -->
 <!-- @include features/library/dialogs.html -->
 <!-- @include features/bring/dialog.html -->
-<!-- @include features/home/dialog.html -->
 <!-- @include features/bigscreen/bigscreen.html -->
 <!-- @include features/loud/loud.html -->
 <!-- @include features/floor/floor.html -->
@@ -92,7 +91,6 @@
 <p id="stuck" class="stuck" role="alert">OneMeet isn’t starting. <a href="/jam">Try again</a>, or check your connection.</p>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<div id="confetti" class="confetti" aria-hidden="true"></div>
 
 <script src="@asset:socket.io.js" defer></script>
 <script src="@asset:app.js" defer></script>

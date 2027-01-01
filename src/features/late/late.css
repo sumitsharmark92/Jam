@@ -1,0 +1,4 @@
+/* "This phone is late", and right under it the slider that mends it. Two hairlines, no box. */
+.late-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border: solid var(--hair); border-width: 1px 0; animation: fade var(--go); } .late-line[hidden] { display: none; }
+.late-say { font-weight: 500; } .late-line .icon { width: 44px; height: 44px; margin-right: -12px; color: var(--muted); }
+.late-by { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) 4.9em; align-items: center; gap: 14px; margin-top: -6px; font-size: var(--fs-sm); color: var(--muted); } .late-by output { color: var(--live); font-weight: 500; text-align: right; white-space: nowrap; }

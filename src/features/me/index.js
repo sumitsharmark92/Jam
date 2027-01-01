@@ -41,18 +41,12 @@ $('#faceGrid').append(...FACES.map(f => {
   const b = btn('', '', () => { picked = f; preview(); }, { aria: faceName(f) });
   b.dataset.face = f;
   b.setAttribute('role', 'radio');
-  b.style.setProperty('--fc', colourOf({ face: f }));
-  b.style.backgroundImage = `url(/stage/bar-${lookOf({ face: f }) + 1}.webp)`;
+  b.style.setProperty('--c', colourOf({ face: f }));
+  b.style.setProperty('--p', `url(/stage/who-${lookOf({ face: f }) + 1}.webp)`);
   return b;
 }));
 /** Everybody has a light from the start, the same one everywhere, until they pick another. */
 if (!FACES.includes(S.myFace) && !S.profile?.photo) { S.myFace = FACES[lookOf(S.myFace ? { face: S.myFace } : { pid: clientId })]; store.set('jam:face', S.myFace); }
-/** The night around the page takes a little of your colour, and of a friend's across from it. Red, orange and white would only
- *  make it brown, so there it's violet and blue. */
-const LAMPS = [['#ff2fb0', '#3d74ff'], ['#1fc58a', '#3d74ff'], ['#8f4dff', '#3d74ff'], ['#8f4dff', '#1fcbff'], ['#a05cff', '#1fcbff'], ['#3d74ff', '#c04dff'], ['#5b6cff', '#1fcbff'], ['#1fcbff', '#a05cff']];
-const glow = () => { const [me, with_] = LAMPS[lookOf({ face: S.myFace, pid: S.myPid || clientId })]; document.documentElement.style.setProperty('--me', me); document.documentElement.style.setProperty('--with', with_); };
-glow();
-on('me:change', glow);
 $('#faceGrid').addEventListener('keydown', e => {
   const all = [...$('#faceGrid').children], i = all.indexOf(document.activeElement);
   const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key];
@@ -72,7 +66,7 @@ function draw() {
   if (signed) setText($('#meSignedName'), S.profile.name);
   drawAccount();
 }
-const row = (ic, name, line, run, cls = '') => el('li', `row-item ${cls}`.trim(), icon(ic), el('span', 'grow', el('b', null, name), line && el('span', null, line)), btn('hit', '', run, { aria: name }));
+const row = (ic, name, line, run, cls = '') => el('li', cls, icon(ic), el('span', 'grow', el('b', null, name), line && el('span', 'line', line)), btn('hit', '', run, { aria: name }));
 function drawAccount() {
   const a = S.account, blocked = a?.blocked?.length || 0;
   $('#meUser').hidden = $('#meRows').hidden = $('#exportBtn').hidden = !a;
@@ -173,7 +167,7 @@ $('#exportBtn').onclick = async () => {
   if (!r.ok) return toast(r.error);
   const a = el('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }));
-  a.download = `humtaal-${S.account.user}.json`;
+  a.download = `onemeet-${S.account.user}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };

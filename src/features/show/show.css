@@ -1,6 +1,6 @@
-.on-air { display: flex; align-items: center; gap: .55rem; min-height: 50px; padding: .25rem .4rem .25rem .5rem; border-radius: 26px; background: rgb(24 28 52 / .92); font-size: var(--fs-sm); font-weight: 600; } .on-air[hidden] { display: none; }
+.on-air { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: var(--fs-sm); } .on-air[hidden] { display: none; }
 /* The lamp over a studio door: a red dot while the music plays, all red while someone talks. */
-.lamp { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px 0 10px; border-radius: 17px; font-weight: 750; color: #fff; background: rgb(255 255 255 / .12); transition: background .15s; } .lamp::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--live); }
-.on-air.talk .lamp { background: #d5190f; } .on-air.talk .lamp::before { background: #fff; }
-.on-air .pack { display: flex; flex: none; } .on-air .face { box-shadow: 0 0 0 2px var(--surface-2); transition: box-shadow .12s; } .on-air .face + .face { margin-left: -8px; }
+.lamp { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px 0 10px; border-radius: 16px; font-weight: 500; box-shadow: var(--rim); transition: background-color var(--go); } .lamp::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--air); }
+.on-air.talk .lamp { background: #c41a10; box-shadow: none; } .on-air.talk .lamp::before { background: var(--text); }
+.on-air .pack { display: flex; flex: none; } .on-air .face { box-shadow: 0 0 0 2px var(--bg); transition: box-shadow var(--go); } .on-air .face + .face { margin-left: -8px; }
 .on-air .face.speaking { box-shadow: 0 0 0 3px var(--fc); position: relative; z-index: 1; }

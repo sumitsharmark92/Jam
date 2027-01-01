@@ -1,8 +1,8 @@
 // Covers, and the colour a cover gives to the app.
 import { el } from './dom.js';
-import { besideHue, hueOf } from './faces.js';
+import { hueOf } from './faces.js';
 import { loadPicture } from '../utils/pictures.js';
-import { fromHue, lamps, lightOf, strongest } from './light.js';
+import { fromHue, strongest } from './light.js';
 
 /** A square cover. Without a picture (or if it fails to load) it shows initials on a colour of its own. */
 export function cover(item, { big = false, small = false, lazy = true } = {}) {
@@ -29,50 +29,28 @@ export function paintCover(c, item, { big = false, small = false, lazy = true } 
 }
 
 // ---------- colour ----------
-const known = new Map(); // picture address -> { h, c, a, b }: its hue and strength, and the two lights it throws
-const byHue = (h, c, next = besideHue(h) - h) => ({ h, c, a: fromHue(0.72, 0.17, h), b: fromHue(0.7, 0.17, h + next) });
-const THEMES = { marigold: byHue(78, 0.14, -32), rose: byHue(5, 0.15, -40), ocean: byHue(228, 0.12, -40), forest: byHue(155, 0.13, 40) };
-const HOUSE = { h: 262, c: 0.13, a: '#6f8dff', b: '#c25cff' }; // when nothing plays
-/** The two lights of a room's own colour, or null for 'auto'. */
-export const themeLight = theme => THEMES[theme] && [THEMES[theme].a, THEMES[theme].b, THEMES[theme].a];
-/** The light of something without a picture: always the same for the same name. */
-export const ownLight = item => byHue(hueOf(item?.author || item?.title || ''), 0.12);
+const known = new Map(); // picture address -> its colour: [hue, strength], or null when it has none
+const OWN = '#ff4d2e'; // our own record's (ui/ground.css), when nothing plays or a sleeve has no colour
+const THEMES = { marigold: [78, 0.14], rose: [5, 0.15], ocean: [228, 0.12], forest: [155, 0.13] };
+/** As light as our own, whatever the sleeve looks like, so that it always reads well on the dark. */
+const living = c => (c ? fromHue(0.68, Math.max(0.13, c[1] * 1.3), c[0]) : OWN);
 let asked = '';
-function apply({ h, c, a, b }) {
-  const css = document.documentElement.style; // the colours in base.css are worked out there
-  const now = Number(css.getPropertyValue('--h')) || 262;
-  // Turn the short way round the colour wheel.
-  let to = h;
-  while (to - now > 180) to -= 360;
-  while (to - now < -180) to += 360;
-  css.setProperty('--h', String(Math.round(to)));
-  css.setProperty('--c', String(c.toFixed(3)));
-  css.setProperty('--a', a);
-  css.setProperty('--b', b);
-}
-/** The colours of a picture, worked out once. Null when its host doesn't share pixels, or it doesn't load. */
-export function coloursOf(src) {
+const wear = c => document.documentElement.style.setProperty('--live', living(c));
+/** The colour of a picture, worked out once. Null when it has none, its host doesn't share pixels, or it doesn't load. */
+function colourIn(src) {
   if (known.has(src)) return Promise.resolve(known.get(src));
   return new Promise(done => {
     const img = new Image(), end = v => { known.set(src, v); done(v); };
     img.crossOrigin = 'anonymous';
-    img.onload = () => { try { const [h, c] = strongest(img) || [262, 0.02], [a, b] = lamps(lightOf(img)); end({ h, c, a, b }); } catch { end(null); } };
+    img.onload = () => { try { end(strongest(img)); } catch { end(null); } };
     loadPicture(img, src, () => end(null));
   });
 }
-/** Colours the app after a song's cover, or after the room's chosen colour. */
+/** The one living colour of the app: the song's, or the one the room has chosen. */
 export function tint(item, theme = 'auto') {
-  const look = THEMES[theme] || (!item || item.hidden ? HOUSE : !item.art ? ownLight(item) : null);
-  if (look) { asked = ''; return apply(look); }
-  const src = item.art, now = known.get(src);
-  if (now) { asked = src; return apply(now); }
-  if (asked === src) return;
+  const src = (!THEMES[theme] && item && !item.hidden && item.art) || '';
   asked = src;
-  coloursOf(src).then(v => { if (asked === src) apply(v || ownLight(item)); });
-}
-/** Lights a card with the two lights of what's playing there. */
-export function lightUp(node, item) {
-  const set = v => { node.style.setProperty('--a', v.a); node.style.setProperty('--b', v.b); };
-  set(known.get(item?.art) || ownLight(item));
-  if (item?.art && !known.has(item.art)) coloursOf(item.art).then(v => v && set(v));
+  if (!src) return wear(THEMES[theme] || (item && !item.hidden ? [hueOf(item.author || item.title || ''), 0.12] : null));
+  if (known.has(src)) return wear(known.get(src));
+  colourIn(src).then(v => { if (asked === src) wear(v); });
 }

@@ -1,5 +1,5 @@
-// The colour of this page belongs to the song that's on. Here that's our own record (--live in welcome.css); once somebody has typed
-// the code of a room, it's what plays there: the walls, the lines and the keys take the colour of that cover.
+// The colour of this page belongs to the song that's on. Here that's our own record (--live in ui/ground.css); once somebody has typed
+// the code of a room, it's what plays there: the walls, the lines and the keys take the colour of that cover. (In the app: ui/art.js)
 import { fromHue, strongest } from '../ui/light.js';
 
 const known = new Map(); // a cover's address -> its colour, or '' when it has none (black and white) or can't be read

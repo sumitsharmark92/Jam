@@ -1,13 +1,14 @@
 // Planned parties: pick a time, send one link, count down together. The music starts by itself.
-// This file: the planning form, the waiting room, the shelf on Home. The invite page is features/join.
-// Listens: party:plan, render, tick, view:change, app:ready, parties:change
+// This file: the planning form, the waiting room, and the list in the sheet behind "You". The invite page is features/join.
+// Listens: party:plan, render, tick, you:shown, room:left, parties:change
 import './party.css';
 import { $, btn, confirmDialog, dialogSetup, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, gameRunning, waiting } from '../../core/state.js';
 import { ask, reply, socket } from '../../core/socket.js';
 import { serverNow } from '../../core/clock.js';
-import { currentView, go } from '../../core/views.js';
+import { go } from '../../core/views.js';
+import { calm } from '../../ui/effects.js';
 import { openMenu } from '../../ui/menu.js';
 import { face } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
@@ -70,7 +71,7 @@ function drawClock(box, at) {
   setText(box.big, c.big); setText(box.small, c.small); setText(box.rest, c.rest);
   box.root.style.setProperty('--len', c.big.length);
   box.root.classList.toggle('last', !!c.last);
-  if (c.last && had !== c.big && !document.body.classList.contains('calm') && !matchMedia('(prefers-reduced-motion: reduce)').matches) box.big.animate([{ transform: 'scale(1.25)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  if (c.last && had !== c.big && !calm()) box.big.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
 }
 const clock = { root: $('#partyClock'), big: $('#clockBig'), small: $('#clockSmall'), rest: $('#clockRest') };
 /** Round pictures and names of who's coming. */
@@ -114,17 +115,17 @@ $('#partyMore').onclick = e => openMenu(e.currentTarget, [
   { label: 'Call it off', icon: 'x', danger: true, run: async () => { if (await confirmDialog({ title: 'Call the party off?', text: 'The room stays, and music starts whenever you like.', yes: 'Call it off', danger: true })) { reply(await ask('room:plan', { off: true })); forgetParty(S.roomCode); } } },
 ], { label: 'Party options' });
 
-// ---------- Home ----------
+// ---------- parties you're coming to ----------
 /** The day of a party: weekday, date, month. */
 export const dateSign = at => dayParts(at).map((text, i) => el(i === 1 ? 'b' : 'span', null, text));
 function shelf() {
-  if (currentView() !== 'home') return;
+  if (!$('#youDialog').open) return;
   const list = parties().filter(p => p.coming && p.code !== S.roomCode);
   $('#partyShelf').hidden = !list.length;
   if (!list.length) return;
   const line = (p, count) => { const left = p.at - Date.now(); return [left > 0 ? `${when(p.at)}, ${until(left)}` : 'On now', count > 1 ? `${count} coming` : ''].filter(Boolean).join('. '); };
   $('#partyCards').replaceChildren(...list.map(p => {
-    const text = el('span', 'cut', line(p)), li = el('li', 'room-card', el('span', 'date-sign', ...dateSign(p.at)), el('span', 'grow', el('b', 'cut', p.name), text), btn('hit', '', () => emit(p.mine ? 'room:join' : 'join:open', p.code), { aria: `Open ${p.name}` }));
+    const text = el('span', 'line cut', line(p)), li = el('li', '', el('span', 'date-sign', ...dateSign(p.at)), el('span', 'grow', el('b', 'cut', p.name), text), btn('hit', '', () => { $('#youDialog').close(); emit(p.mine ? 'room:join' : 'join:open', p.code); }, { aria: `Open ${p.name}` }));
     socket.timeout(5000).emit('room:peek', { code: p.code, party: partyParams(p.code) }, (err, r) => {
       if (err || !r?.ok) return;
       if (!r.exists || !r.plan) { text.textContent = 'This party was called off'; forgetParty(p.code); return; }
@@ -134,8 +135,6 @@ function shelf() {
     return li;
   }));
 }
-on('app:ready', shelf);
+on('you:shown', shelf);
 on('parties:change', shelf);
-on('view:change', shelf);
-on('room:left', shelf);
 socket.on('connect', () => { if (!S.roomCode) shelf(); });

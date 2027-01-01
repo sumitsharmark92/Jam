@@ -1,59 +1,63 @@
-/* The song: its cover or its video, its name, and the keys. */
+/* The song: its name, its sleeve, and the keys. A video, a shared screen or a film takes the place above the people. */
 .stage { position: absolute; inset: 0; } .stage-cover[hidden] { display: none; }
-.wall-hit { position: absolute; inset: 0; width: 100%; touch-action: pan-y; } .wall-hit[hidden] { display: none; } .wall-hit:focus-visible { outline-offset: -6px; }
-/* The whole cover, for whoever wants to see all of it: one tap on it, and it's remembered. */
-.hall.whole .hung .pic > * { top: calc(var(--safe-t) + 74px); width: auto; height: auto; aspect-ratio: 1; width: min(100cqw - 40px, 100cqh - 74px - var(--safe-t) - min(24cqh, 118px)); border-radius: 26px; -webkit-mask: none; mask: none; box-shadow: 0 18px 50px rgb(0 0 0 / .45); } .hall.whole .hung .pic > .edge { opacity: 0; }
-/* On a wide stage the cover is a square in the middle that melts on all four sides into its own light. */
-@container hall (min-aspect-ratio: 11 / 10) {
-  .hung .pic > * { width: 100cqh; height: 100cqh; -webkit-mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent), linear-gradient(#000 56%, transparent 96%); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent) intersect, linear-gradient(#000 56%, transparent 96%); }
-  .hung .pic > .edge { width: 118cqw; height: 104cqh; -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
-}
-.wall-tip { position: absolute; z-index: 5; left: 50%; top: calc(84px + var(--safe-t)); transform: translate(-50%, -8px); width: max-content; max-width: 90cqw; padding: .6rem 1.1rem; border-radius: 22px; background: rgb(8 8 18 / .82); font-size: .95rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .35s, transform .5s var(--ease); }
+/* The whole sleeve, for whoever taps the small one: it takes the people's place, and a finger can pull in the next. */
+.hall.whole :is(.row-of, .says) { display: none; }
+.wall-hit { position: absolute; inset: 0; width: 100%; touch-action: pan-y; cursor: pointer; } .wall-hit[hidden] { display: none; } .wall-hit:focus-visible { outline-offset: -6px; }
+.stage-cover { top: calc(56px + var(--safe-t)); } .stage-cover .pic > * { width: min(100cqw - 40px, 100cqh - 76px - var(--safe-t), 600px); }
+@container room (min-aspect-ratio: 1 / 1) { .stage-cover { top: 0; } .stage-cover .pic > * { width: min(100cqw, 100cqh - 24px, 640px); } }
+.wall-tip { position: absolute; z-index: 5; left: 50%; bottom: 18px; transform: translate(-50%, 8px); width: max-content; max-width: 90cqw; padding: .6rem 1.1rem; border-radius: 22px; background: rgb(7 6 11 / .86); font-size: .95rem; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity var(--go), transform var(--go); }
 .wall-tip.on { opacity: 1; transform: translate(-50%, 0); }
-/* Nothing on yet: the way in for everybody else, large enough to read out loud. */
-.door { position: absolute; inset: calc(76px + var(--safe-t)) 0 auto; height: max(90px, 36cqh); display: grid; align-content: center; justify-items: center; gap: 4px; text-align: center; pointer-events: none; } .door[hidden] { display: none; }
-.door span { font-size: 1.05rem; font-weight: 620; } .door b { font-size: min(15.5cqw, 20cqh, 112px); line-height: 1; font-weight: 820; font-stretch: 112%; letter-spacing: -.01em; }
 
-/* A video fills the width. Nothing ever lies over it. */
+/* A video is as large as its place allows. Nothing ever lies over it, and the people stand under it, like in front of a cinema screen. */
 .yt, #fileVideo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; background: var(--well); }
 .yt iframe, .yt > div { display: block; width: 100%; height: 100%; border: 0; }
-.room.video .stage { inset: 0 auto auto 50%; transform: translateX(-50%); width: 100cqw; aspect-ratio: 16 / 9; z-index: 2; }
-@media (min-width: 900px) { .room.video .stage { width: min(100cqw - 60px, (100cqh - min(26cqh, 190px)) * 16 / 9); } .room.video :is(.yt, #fileVideo) { border-radius: 14px; } }
-@media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) { .room.video .stage { width: min(100cqw, 100cqh * 16 / 9); inset: 50% auto auto 50%; transform: translate(-50%, -50%); } }
+.room.video .hall { --high: min(56.25cqw, 100cqh); }
+.room.video .stage { inset: 0 auto auto 50%; transform: translateX(-50%); width: calc(min(56.25cqw, 100cqh) * 16 / 9); aspect-ratio: 16 / 9; z-index: 2; }
+.room.video .hall :is(.row-of, .says) { top: calc(min(56.25cqw, 100cqh) + 12px); }
+@media (min-width: 900px) { .room.video :is(.yt, #fileVideo) { border-radius: var(--r-s); } }
 
-.now-text { display: flex; align-items: center; gap: 8px; min-width: 0; --title: 38; --lines: 2; }
-.now-text h2 { font-size: 38px; font-weight: 800; font-stretch: 108%; line-height: 1.05; letter-spacing: -.03em; padding-bottom: .03em; text-wrap: wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: var(--lines); -webkit-box-orient: vertical; overflow: hidden; }
-.now-by { color: rgb(255 255 255 / .86); font-size: 1.06rem; font-weight: 550; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; } .now-by:has(.btn) { display: block; margin: 10px 0 4px; }
-.now-by a { color: inherit; text-decoration: none; } .now-by a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.now-tag { display: flex; flex-wrap: wrap; gap: 0 14px; max-height: 1.45em; overflow: hidden; margin-top: 3px; font-size: .9rem; font-weight: 550; color: rgb(255 255 255 / .78); line-height: 1.45; } .now-tag:empty { display: none; }
-.now-tag span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .now-tag .i { width: 15px; height: 15px; stroke-width: 2; }
-#likeBtn { width: 50px; height: 50px; margin-right: -10px; } #likeBtn .i { width: 29px; height: 29px; transition: transform .45s var(--ease); }
-#likeBtn[aria-pressed="true"] { color: #ff4d80; } #likeBtn[aria-pressed="true"] .i { fill: currentColor; transform: scale(1.12); }
+/* Its name. */
+.now-text { display: flex; align-items: flex-start; gap: 2px; min-width: 0; --title: 42; --lines: 2; }
+.now-text h2 { font-size: 42px; line-height: 1.06; letter-spacing: -.035em; margin: -.06em -.05em 0; padding: .06em .05em .14em; text-wrap: wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: var(--lines); -webkit-box-orient: vertical; overflow: hidden; }
+#likeBtn { width: 44px; height: 44px; margin-right: -10px; color: var(--muted); } #likeBtn[aria-pressed="true"] { color: var(--live); } #likeBtn[aria-pressed="true"] .i { fill: currentColor; }
+/* Its sleeve, who made it and who brought it, and the key that's only for this phone. */
+.now-line { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 6px; }
+.sleeve { flex: none; border-radius: var(--r-s); } .sleeve[hidden] { display: none; } .sleeve .cover { width: 52px; } .sleeve[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--bg), 0 0 0 2px var(--live); }
+.now-by { font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .now-by:has(.btn) { overflow: visible; }
+.now-by a { color: inherit; text-decoration: none; } .now-by a:hover { text-decoration: underline; }
+.now-tag { display: flex; flex-wrap: wrap; gap: 0 12px; max-height: 1.45em; overflow: hidden; font-size: var(--fs-sm); line-height: 1.45; color: var(--muted); } .now-tag:empty { display: none; } .now-tag span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } .now-tag .tag { color: var(--text); padding: 0 7px; }
+
+/* ---------- the two keys that pause ---------- */
+/* "Just me": an outline in your own light. Paused, it's filled, and the way back in. */
+.me-key { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 110px; min-height: 46px; padding: 0 17px 0 13px; border-radius: 23px; color: var(--bone); box-shadow: inset 0 0 0 1px rgb(243 231 207 / .44); font-weight: 500; white-space: nowrap; transition: background-color var(--go), color var(--go), opacity var(--go); } .me-key[hidden] { display: none; }
+.me-key .i { width: 19px; height: 19px; } .me-key.out { background: var(--bone); color: var(--ink); font-weight: 600; box-shadow: none; } .me-key:disabled { opacity: .36; } .me-key:active:not(:disabled) { opacity: .7; }
+@media (hover: hover) { .me-key:hover:not(.out, :disabled) { background: rgb(243 231 207 / .1); } .me-key.out:hover { background: #fff; } }
+/* "Everyone": the one large key, in ink. */
+.controls { position: relative; display: grid; grid-template-columns: 1fr 1fr 1.3fr 1fr 1fr; justify-items: center; align-items: center; margin: 2px -10px 0; padding-bottom: 30px; --play: 76px; }
+#reactBtn { grid-column: 1; } #prevBtn { grid-column: 2; } #playBtn { grid-column: 3; } #nextBtn { grid-column: 4; } #talkBtn { grid-column: 5; } .controls > .key { grid-row: 1; }
+.key { position: relative; width: 62px; height: 60px; border-radius: 30px; display: grid; align-content: center; justify-items: center; gap: 4px; transition: color var(--go), background-color var(--go), opacity var(--go); }
+.key .i { width: 26px; height: 26px; } .key:active:not(:disabled) { opacity: .6; } .key:disabled { opacity: .36; }
+.key::after { content: attr(data-word) / ''; font-size: .78rem; font-weight: 500; line-height: 1.2; color: var(--muted); white-space: nowrap; }
+.key[aria-expanded="true"] { color: var(--live); } #talkBtn[aria-pressed="true"] { background: var(--live); color: var(--ink); } #talkBtn[aria-pressed="true"]::after { color: inherit; }
+.play { width: var(--play); height: var(--play); border-radius: 50%; background: var(--text); color: var(--ink); } .play .i { width: calc(var(--play) * .47); height: calc(var(--play) * .47); } .play::after { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); color: var(--text); font-size: .86rem; }
+.play:disabled { background: rgb(244 241 234 / .16); color: var(--text); } .play.mine { background: none; color: var(--bone); box-shadow: inset 0 0 0 1.5px var(--bone); } .play.mine::after { color: var(--bone); }
+.on-key { position: absolute; right: 2px; top: 0; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--live); color: var(--ink); font-size: .75rem; font-weight: 600; line-height: 20px; text-align: center; } .on-key:empty { display: none; } .on-key.one { right: 6px; top: 6px; min-width: 15px; padding: 0 3px; font-size: .68rem; line-height: 15px; }
+.pip { position: absolute; right: 10px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+@media (hover: hover) { .key:hover:not(:disabled, .play, [aria-pressed="true"]) { background: var(--soft); } .play:hover:not(:disabled, .mine) { background: #fff; } }
 
 /* One short message at a time, with what to do about it. */
-.notice { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 7px 6px 18px; border-radius: 26px; background: rgb(255 255 255 / .16); font-size: .95rem; line-height: 1.28; font-weight: 600; } .notice[hidden] { display: none; } .notice .row { gap: 6px; } .notice .row:empty { display: none; } .notice .btn.small { min-height: 42px; }
-.notice .icon { width: 42px; height: 42px; margin-left: -4px; }
-@media (max-width: 389px) { .notice { gap: 6px; padding-left: 14px; font-size: .88rem; line-height: 1.22; } .notice .btn.small { padding-inline: .75rem; } }
-/* The browser held the sound back: one large way to where everybody is. */
-.notice.jump { background: #fff; color: var(--ink); animation: jump-in .5s var(--ease); } .notice.jump .btn { min-height: 48px; background: var(--ink); color: #fff; } @keyframes jump-in { from { transform: translateY(24px); opacity: 0; } }
+.notice { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 4px 4px 18px; border-radius: 26px; background: rgb(25 24 31 / .92); box-shadow: var(--rim); font-size: .95rem; line-height: 1.28; } .notice[hidden] { display: none; } .notice .row { gap: 4px; } .notice .row:empty { display: none; } .notice .icon { width: 44px; height: 44px; margin-left: -4px; }
+/* The browser held the sound back, or the phone did: one large way to where everybody is. */
+.notice.jump { background: var(--bone); color: var(--ink); font-weight: 500; box-shadow: none; } .notice.jump .btn { min-height: 44px; background: var(--ink); color: var(--text); }
+@container room (max-width: 389px) { .notice { padding-left: 14px; font-size: .88rem; line-height: 1.22; } .notice .btn.small { padding-inline: .75rem; } }
 
-/* Five keys, always in the same places, each with its word: play stays in the middle, whoever you are here. */
-.controls { position: relative; display: grid; grid-template-columns: 1fr 1fr 1.25fr 1fr 1fr; justify-items: center; align-items: center; margin: 8px -8px 0; padding-bottom: 22px; --key: 56px; --play: 78px; }
-#reactBtn { grid-column: 1; } #prevBtn { grid-column: 2; } #playBtn { grid-column: 3; } #nextBtn { grid-column: 4; } #talkBtn { grid-column: 5; } .controls > .key { grid-row: 1; }
-.key { position: relative; width: var(--key); height: var(--key); border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .14); transition: transform .3s var(--ease), background .25s, color .25s, opacity .2s; }
-.key .i { width: 26px; height: 26px; } .key:active { transform: scale(.92); } .key:disabled { opacity: .45; transform: none; }
-.key[aria-pressed="true"], .key[aria-expanded="true"] { background: #fff; color: var(--ink); }
-.play { width: var(--play); height: var(--play); background: #fff; color: var(--ink); } .play .i { width: 38px; height: 38px; }
-[data-word]::after { content: attr(data-word) / ''; position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: .82rem; font-weight: 650; line-height: 1.2; color: #fff; white-space: nowrap; }
-.on-key { position: absolute; right: -4px; top: -4px; min-width: 21px; padding: 0 .34rem; border-radius: 11px; background: #fff; color: var(--ink); font-size: .8rem; font-weight: 750; line-height: 21px; text-align: center; box-shadow: 0 0 0 2.5px rgb(8 10 22 / .8); } .on-key:empty { display: none; } .on-key.one { right: 2px; top: 2px; min-width: 17px; padding: 0 .2rem; font-size: .7rem; line-height: 17px; }
-.pip { position: absolute; right: 10px; top: 10px; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
-@media (hover: hover) { .key:hover:not(:disabled, .play, [aria-pressed="true"], [aria-expanded="true"]) { background: rgb(255 255 255 / .24); } .play:hover:not(:disabled) { background: var(--accent-strong); } }
-@media (max-width: 899px) and (max-height: 759px) { .now-tag { display: none; } .now-text { --title: 32; } .controls { --key: 52px; --play: 68px; margin-top: 4px; } .play .i { width: 33px; height: 33px; } }
-@media (max-width: 899px) and (max-height: 640px) { .now-text { --title: 27; } .now-by { font-size: 1rem; } .controls { --key: 48px; --play: 60px; margin-top: 0; padding-bottom: 20px; } .play .i { width: 30px; height: 30px; } .key .i { width: 24px; height: 24px; } [data-word]::after { top: calc(100% + 3px); font-size: .78rem; } .notice { min-height: 46px; padding-block: 3px; } .notice .btn.small, .notice.jump .btn { min-height: 40px; } .room.video .now-text, .now-info:has(.notice:not([hidden])) .now-text { --lines: 1; } .now-info:has(.notice:not([hidden])) .now-by { display: none; } }
-@media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) { .now-text { --title: 28; --lines: 1; } }
-@media (min-width: 900px) {
-  .now-text { --title: 34; } .now-text .grow { flex: 0 1 auto; }
-  .controls { width: 430px; margin: 4px 0 0; --key: 52px; --play: 70px; }
-  .now-foot { display: flex; align-items: center; gap: 4px; } .volume { display: flex; align-items: center; width: 150px; } .volume[hidden] { display: none; }
+/* ---------- less height, or more width ---------- */
+@container room (max-aspect-ratio: 999 / 1000) and (max-height: 720px) { .now-text { --title: 36; } .controls { --play: 68px; margin-top: 0; padding-bottom: 27px; } .key { height: 54px; } }
+@container room (max-aspect-ratio: 999 / 1000) and (max-height: 600px) { .now-text { --title: 30; } .now-line { min-height: 46px; margin-top: 2px; } .sleeve .cover { width: 46px; } .controls { --play: 58px; padding-bottom: 24px; } .key { height: 48px; } .key .i { width: 24px; height: 24px; } .play::after { top: calc(100% + 4px); font-size: .8rem; } .notice { min-height: 48px; } .room.video .now-text, .now-info:has(:is(.notice, .late-line):not([hidden])) .now-text { --lines: 1; } }
+@container room (max-aspect-ratio: 999 / 1000) and (min-width: 600px) { .now-info { justify-self: center; align-self: center; width: min(100%, 680px); } .now-text { --title: 56; } .controls { margin-inline: 40px; } }
+@container room (min-aspect-ratio: 1 / 1) {
+  .now-text { --title: 56; } .now-line { margin-top: 14px; } .line { margin-top: 14px; } .now-info > :is(.now-line, .line, .controls) { max-width: 560px; }
+  .controls { margin: 12px 0 0 -18px; max-width: 470px !important; } .room.video .now-text { --title: 34; } .room.video .controls { margin-inline: -16px; --play: 64px; } .room.video .now-line { flex-wrap: wrap; }
 }
-@container now (max-width: 640px) { .volume input { display: none; } .volume { width: auto; } }
+@container room (min-aspect-ratio: 1 / 1) and (min-width: 1150px) and (min-height: 680px) { .now-text { --title: 76; } .now-line { margin-top: 20px; } .line { margin-top: 20px; } .controls { margin-top: 18px; --play: 80px; } .sleeve .cover { width: 60px; } .room.video .now-text { --title: 38; } .room.video .controls { --play: 68px; } }
+@container room (min-aspect-ratio: 1 / 1) and (max-height: 520px) { .now-text { --title: 30; --lines: 1; } .now-line { margin-top: 2px; min-height: 46px; } .sleeve .cover { width: 46px; } .now-tag { display: none; } .line { margin-top: 0; } .controls { --play: 58px; margin-top: 0; padding-bottom: 22px; } .key { height: 48px; } .play::after { top: calc(100% + 2px); } .now-info > :is(.on-air, .notice, .late-line) { margin-bottom: 6px; } .room.video .controls { --play: 54px; } .room.video .now-line { flex-wrap: nowrap; } .room.video .me-key span { position: absolute; clip-path: inset(50%); } .room.video .me-key { min-width: 46px; padding: 0; } }

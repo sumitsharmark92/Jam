@@ -1,7 +1,7 @@
 // Room: create, join, leave and reconnect, and the shared room state every other feature draws from.
 //
 // Sends:   room:joining (inside the tap), room:entering, state, render, room:entered, room:rejoined,
-//          room:left ({ message }), room:error ({ message, reason, code }), tick (4 times a second)
+//          room:over ({ by, recap }), room:left ({ message }), room:error ({ message, reason, code }), tick (4 times a second)
 // Listens: room:create ({ roomName, privacy, source, then }), room:join (code), room:leave, leave:request
 import './room.css';
 import { $, $$, setText } from '../../ui/dom.js';
@@ -147,7 +147,7 @@ socket.on('room:kicked', ({ by }) => { goOut(); toast(`${by} removed you from th
 on('offline:lost', () => { goOut(); toast('Lost your friend’s phone. Scan again to come back in.', { ms: 6000 }); });
 socket.on('account:closed', () => { goOut(); toast('This account can’t be in rooms any more.', { ms: 8000 }); loadMe(); });
 on('account:ended', () => { if (S.roomCode && !S.offline) leave(); });
-socket.on('room:ended', ({ by }) => { goOut(); toast(`${by} ended the room. Thanks for listening!`, { ms: 6000 }); });
+socket.on('room:ended', ({ by, recap }) => { emit('room:over', { by, recap }); goOut(); if (!recap?.songs) toast(`${by} ended the room. Thanks for listening!`, { ms: 6000 }); });
 
 // ---------- live updates and coming back ----------
 socket.on('state', msg => { if (early) early.push(msg); else if (S.room && msg.code === S.roomCode) merge(msg); });

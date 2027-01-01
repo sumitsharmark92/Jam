@@ -1,12 +1,12 @@
 // The second: the same waveform on three phones, and one line that goes through all of them: now. It steps on every beat.
 // The phone in the middle can be late, as if it played through a Bluetooth speaker: its line stays behind, by as much as it's late.
-import { BEAT, each, kick, now, still, steps } from './clock.js';
+import { BEAT, each, kick, now, still, steps, whenStill } from './clock.js';
 import { $, $$, put } from './dom.js';
 
-const phones = $$('.second .phone').map(el => ({ el, canvas: $('canvas', el), late: el.classList.contains('late') }));
-const slide = $('#late'), by = $('.second .by'), HEIGHT = 0.4, EACH = 0.15; // where "now" is, and how long a beat is, in heights of a phone
+const phones = $$('.f-second .f-phone').map(el => ({ el, canvas: $('canvas', el), late: el.classList.contains('f-late') }));
+const slide = $('#f-late'), by = $('.f-second .f-by'), HEIGHT = 0.4, EACH = 0.15; // where "now" is, and how long a beat is, in heights of a phone
 let late = 0, foot = 0.78; // (how far down the middle one its song may go: its slider is under it)
-new ResizeObserver(() => { foot = slide.parentElement.offsetTop / (phones[1].el.clientHeight || 1); once(); }).observe(slide.parentElement);
+new ResizeObserver(() => { foot = slide.parentElement.offsetTop / (phones[1].el.clientHeight || 1) || foot; place(); }).observe(slide.parentElement);
 
 // How loud the song is, eight to a beat: a kick, a snap, a softer kick, a snap.
 const LOUD = [1, 0.74, 0.5, 0.36, 0.46, 0.34, 0.26, 0.3, 0.6, 0.4, 0.3, 0.24, 0.42, 0.3, 0.22, 0.26, 0.82, 0.6, 0.42, 0.32, 0.44, 0.32, 0.26, 0.32, 0.56, 0.38, 0.28, 0.24, 0.5, 0.38, 0.46, 0.3];
@@ -43,18 +43,22 @@ function all(t) {
   const live = getComputedStyle(slide).getPropertyValue('--live') || '#ff4d2e';
   phones.forEach(p => draw(p, t, live));
 }
-each($('#second'), all);
+each($('#f-second'), all);
 
 /** One moment, for somebody who wants no movement: on the kick. */
-function once() { if (still.matches) all(Math.floor(now() / (4 * BEAT)) * 4 * BEAT + 70 + late); }
-slide.addEventListener('input', () => {
-  late = Number(slide.value);
-  slide.style.setProperty('--at', `${(late / 400) * 100}%`);
-  slide.setAttribute('aria-valuetext', late ? `${late} milliseconds late` : 'On time');
+function once() { if (still()) all(Math.floor(now() / (4 * BEAT)) * 4 * BEAT + 70 + late); }
+whenStill(once);
+/** Puts the number beside the line that stays behind. */
+function place() {
   by.hidden = !late;
   by.textContent = late ? `+${late} ms` : '';
   by.style.setProperty('--away', `${-(late / BEAT) * EACH * phones[1].el.clientHeight}px`);
   once();
+}
+slide.addEventListener('input', () => {
+  late = Number(slide.value);
+  slide.style.setProperty('--at', `${(late / 400) * 100}%`);
+  slide.setAttribute('aria-valuetext', late ? `${late} milliseconds late` : 'On time');
+  place();
 });
-for (const what of ['resize', 'load']) addEventListener(what, () => { slide.dispatchEvent(new Event('input')); once(); });
-still.addEventListener('change', once);
+addEventListener('load', () => slide.dispatchEvent(new Event('input'))); // (a browser may have put back where it was)

@@ -53,6 +53,7 @@ export function register(on, socket, { room, me }) {
     if (!target || canControl(r, target.clientId)) return reply({ ok: false, error: 'You can’t remove that person.' });
     if (!r.bans.includes(target.clientId)) r.bans = [...r.bans, target.clientId].slice(-500);
     r.banNames = { ...r.banNames, [publicId(target.clientId)]: target.name };
+    delete r.stats.who[target.pid];
     net.io.to(target.id).emit('room:kicked', { by: user.name });
     net.io.in(target.id).socketsLeave(r.code);
     const at = moment(r);

@@ -1,11 +1,8 @@
-/* What you can throw at a song: a tray above the keys, one tap each. It stays open, so you can throw more than one. Its shadow falls upwards, not on the keys. */
-.reacts { position: absolute; z-index: 12; left: 50%; bottom: calc(100% + 5px); width: min(100%, 460px); transform: translateX(-50%); display: grid; grid-template-columns: repeat(8, 1fr); padding: 6px; border-radius: 34px; background: #20253c; box-shadow: 0 -14px 26px -6px rgb(0 0 0 / .5); animation: tray-in .28s var(--ease); } .reacts[hidden] { display: none; }
-@keyframes tray-in { from { opacity: 0; transform: translate(-50%, 14px) scale(.96); } }
-.reacts button { position: relative; min-width: 0; height: 48px; display: grid; place-items: center; border-radius: 26px; font-size: clamp(1.4rem, 7vw, 1.75rem); line-height: 1; transition: transform .4s var(--ease), background .2s; }
-.reacts button:active { transform: scale(1.35); transition-duration: .05s; }
-.reacts button span { position: absolute; right: -1px; top: -1px; min-width: 18px; padding: 0 .28rem; text-align: center; border-radius: 9px; background: #fff; font-size: .72rem; line-height: 18px; font-weight: 750; color: var(--ink); } .reacts button span:empty { display: none; }
-@media (hover: hover) { .reacts button:hover { background: rgb(255 255 255 / .14); } }
-/* A reaction over a film that fills the screen. */
+/* What you can throw at a song: a tray above the keys, one tap each. It stays open, so you can throw more than one. */
+.reacts { position: absolute; z-index: 12; left: 50%; bottom: calc(100% - 2px); width: min(100% - 20px, 460px); transform: translateX(-50%); display: grid; grid-template-columns: repeat(8, 1fr); padding: 4px; border-radius: 32px; background: var(--surface-2); box-shadow: 0 -14px 30px -6px rgb(0 0 0 / .6), var(--rim); animation: fade var(--go); } .reacts[hidden] { display: none; }
+.reacts button { position: relative; min-width: 0; height: 52px; display: grid; place-items: center; border-radius: 26px; font-size: clamp(1.4rem, 7vw, 1.75rem); line-height: 1; transition: background-color var(--go), opacity var(--go); } .reacts button:active { opacity: .5; background: var(--soft-2); }
+.reacts button span { position: absolute; right: -1px; top: 0; min-width: 18px; padding: 0 .28rem; text-align: center; border-radius: 9px; background: var(--live); font-size: .72rem; line-height: 18px; font-weight: 600; color: var(--ink); } .reacts button span:empty { display: none; }
+@media (hover: hover) { .reacts button:hover { background: var(--soft); } }
+/* A reaction over a film that fills the screen: it lands, stays a moment, and fades. */
 .floats { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
-.float { position: absolute; bottom: 0; display: grid; justify-items: center; animation: up 2.5s var(--ease) forwards; } .float span { font-size: 2rem; line-height: 1; } .float small { font-size: .74rem; font-weight: 600; padding: .1rem .5rem; border-radius: 9px; background: rgb(0 0 0 / .8); margin-top: .2rem; }
-@keyframes up { 0% { opacity: 0; transform: translateY(0) scale(.5); } 12% { opacity: 1; transform: translateY(-20px) scale(1.12); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sway, 0), -190px); } }
+.float { position: absolute; bottom: 12%; display: grid; justify-items: center; animation: pop 1.9s both; } .float span { font-size: 2.4rem; line-height: 1; } .float small { font-size: .74rem; font-weight: 500; padding: .1rem .5rem; border-radius: 9px; background: rgb(0 0 0 / .8); margin-top: .2rem; }

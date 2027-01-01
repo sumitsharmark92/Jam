@@ -136,16 +136,16 @@ export async function connect(wsUrl) {
       for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
       await wait(120);
     },
-    /** Opens a section of the room the way people do: from the bar at the bottom of a phone, from the tabs on a laptop. */
+    /** Opens a section of the room the way people do: its word first, and from there on the words over the open panel. */
     async tab(name) {
-      const closed = await page.run(() => innerWidth < 900 && document.body.dataset.view === 'room' && !document.body.classList.contains('sheet'));
+      const closed = await page.run(() => document.body.dataset.view === 'room' && !document.body.classList.contains('sheet'));
       if (closed) {
         await page.tap({ chat: '#chatBtn', queue: '#queueBtn', people: '#peopleBtn', play: '#roomMenuBtn' }[name]);
-        await page.until(() => document.body.classList.contains('sheet'), 'the sheet');
+        await page.until(() => document.body.classList.contains('sheet'), 'the panel');
       }
       if (!closed || await page.run(n => document.querySelector(`#tab-${n}`).getAttribute('aria-selected') !== 'true', name)) await page.tap(`#tab-${name}`);
     },
-    /** Opens "More" and presses what's called `label` there: a tile, a row, or the settings at the top. */
+    /** Opens "More" and presses what's called `label` there. */
     async more(label) {
       await page.tab('play');
       if (await page.run(() => document.querySelector('#gameSetup').offsetParent !== null)) await page.tap('#gameBack');
@@ -157,11 +157,10 @@ export async function connect(wsUrl) {
       if (way) throw new Error(`"${label}" isn’t under More. There is: ${way}`);
       await page.tap('#moreBox [data-wanted]');
     },
-    /** The plus in the bar below: ways to start or join. Presses the one called `label`. */
+    /** The first screen: 'Start', 'Plan a party' beside it, or 'No internet' two scenes further down. */
     async start(label) {
-      await page.tap('#navStart');
-      await page.until(() => document.querySelector('#startDialog').open, 'the ways to start');
-      await page.tap(`#ways .hit[aria-label="${label}"]`);
+      await page.run(() => document.body.dataset.view !== 'home' && window.__jam.go('home'));
+      await page.tap({ Start: '#startBtn', 'Plan a party': '#frontPlan', 'No internet': '#frontOffline' }[label]);
     },
     /** Throws a reaction, from the tray above the keys. */
     async react(emoji) {

@@ -8,8 +8,8 @@
 .hist-msg { position: relative; display: flex; gap: .7rem; padding: .45rem .2rem .45rem .4rem; border-radius: var(--r-m); overflow-wrap: anywhere; }
 .hist-msg .icon { position: relative; z-index: 1; opacity: .7; margin-top: -.3rem; } .hist-msg .hit { position: absolute; inset: 0; border-radius: inherit; }
 .hist-msg .tag { padding: .1rem .5rem; border-radius: 12px; background: var(--surface-2); margin-top: .25rem; }
-.hist-msg.found { background: rgb(255 255 255 / .14); }
-.hist-day { padding: 1rem .4rem .3rem; font-size: var(--fs-sm); font-weight: 650; color: var(--muted); }
+.hist-msg.found { background: rgb(244 241 234 / .14); }
+.hist-day { padding: 1rem .4rem .3rem; font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
 .hist-found { display: grid; gap: .6rem; grid-template-columns: minmax(0, 1fr); } .hist-found h2 { font-size: 1.3rem; }
 .history .m-at { margin-right: .4rem; }
 @media (hover: hover) { .hist-msg:hover { background: var(--surface); } }

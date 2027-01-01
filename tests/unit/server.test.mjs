@@ -134,14 +134,13 @@ test('an invite link’s page has the room in it, whatever the room is called', 
   assert.equal(inside(one, 'joinLine'), 'Old &amp; gold. Playing Slow &lt;Rain&gt; by Mira. 2 people are listening. You can play, pause and change songs there too.');
   assert.ok(one.includes(`<dialog id="joinDialog" data-room="${code}" class="join"`) && one.includes('id="joinCover"><span class="pic"><img src="https://x.example/a.jpg?&quot;onload=&quot;alert(1)" alt=""'));
   assert.deepEqual([one.match(/<title>/g).length, one.match(/og:title/g).length, one.includes('rel="canonical"'), one.includes('Join “&lt;b&gt;$&amp;”')], [1, 1, false, true], 'one card, and it’s this room’s');
-  // Nothing plays: the glasses have the whole place. A live server that's a version behind says only its name and the song.
-  assert.ok(write(page, { code, head, room: { ...room, now: null } }).includes('data-quiet'));
+  // A live server that's a version behind says only its name and the song.
   const old = write(page, { code, head, room: { name: 'Terrace', now: room.now } });
   assert.deepEqual([inside(old, 'joinHost'), inside(old, 'joinLine')], ['You’re invited to', 'Playing Slow &lt;Rain&gt; by Mira.']);
   // A party: when it is, only the phone can say. Ten minutes before the start it's an ordinary room.
   const now = Date.UTC(2027, 0, 1), party = min => write(page, { code, head, now, room: { ...room, now: null, plan: { at: now + min * 60000, started: false } } });
   assert.deepEqual([inside(party(60), 'joinGo'), inside(party(60), 'joinLine'), inside(party(5), 'joinGo')], ['I’m coming', '&nbsp;', 'Join']);
-  assert.ok(party(60).includes(`data-at="${now + 3600000}"`) && !party(60).includes('data-quiet') && party(60).includes('class="hall dated"'));
+  assert.ok(party(60).includes(`data-at="${now + 3600000}"`) );
   const hidden = (out, id) => new RegExp(`id="${id}"[^>]*`).exec(out)[0].includes(' hidden');
   assert.deepEqual([one, party(60), party(5)].map(out => ['joinDate', 'joinComing', 'joinIn'].map(id => hidden(out, id))), [[true, true, true], [false, false, false], [false, false, true]], 'every button is where it stays');
   assert.equal(inside(write(page, { code, head, room, guest: true }), 'joinGo'), 'Add songs');

@@ -1,4 +1,4 @@
-// The one clock of the homepage. Everything that moves asks it what time it is, so nothing can drift away from anything else.
+// The one clock of the first screen. Everything that moves asks it what time it is, so nothing can drift away from anything else.
 // It counts the time of day, not the time since the page was opened: two phones side by side show the same beat.
 export const BEAT = 60000 / 92, BAR = 4 * BEAT, SONG = 64 * BAR; // in milliseconds
 
@@ -7,7 +7,7 @@ const from = Date.now() - performance.now();
 export const at = stamp => from + stamp;
 export const now = () => at(performance.now());
 
-/** cubic-bezier(.2, .8, .2, 1): how everything on this page gets from one place to the next. */
+/** cubic-bezier(.2, .8, .2, 1): how everything here gets from one place to the next. */
 export function ease(x) {
   if (x <= 0) return 0;
   if (x >= 1) return 1;
@@ -31,25 +31,39 @@ export function steps(t) {
   return n - 1 + ease(((b - n) * BEAT) / 200);
 }
 
+// ---------- less movement ----------
+const asked = matchMedia('(prefers-reduced-motion: reduce)'), posed = [];
+/** Somebody who asked for less movement, on their phone or in the app's settings, gets the strongest moment, standing still
+ *  (see the end of front.css). So does somebody who's in a room: a song of their own is on, and this clock isn't its beat. */
+export const still = () => asked.matches || document.body.matches('.calm, .in-room');
+/** Calls `draw` for a still picture: when that's wanted, and whenever it has to be drawn again. */
+export const whenStill = draw => { posed.push(draw); };
+const pose = () => { if (still()) posed.forEach(draw => draw()); run(); };
+asked.addEventListener('change', pose);
+addEventListener('resize', pose);
+
+// ---------- the frames ----------
 const parts = [];
 /** Calls `draw(t, stamp)` on every frame while `where` can be seen. (Then it has the class `seen`; what's drawn in the others is put away.) */
 export function each(where, draw) {
   const part = { draw, seen: false };
   parts.push(part);
-  if (!where) part.seen = true;
-  else new IntersectionObserver(all => { part.seen = all.at(-1).isIntersecting; where.classList.toggle('seen', part.seen); }, { threshold: 0.01 }).observe(where);
+  new IntersectionObserver(all => {
+    part.seen = all.at(-1).isIntersecting;
+    where.classList.toggle('seen', part.seen);
+    pose();
+  }, { threshold: 0.01 }).observe(where);
 }
-
-/** Somebody who asked their device for less movement gets the strongest moment, standing still (see the end of welcome.css). */
-export const still = matchMedia('(prefers-reduced-motion: reduce)');
 let running = 0;
 function frame(stamp) {
+  running = 0;
   const t = at(stamp);
   for (const p of parts) if (p.seen) p.draw(t, stamp);
-  running = requestAnimationFrame(frame);
+  run();
 }
-export function run() {
-  cancelAnimationFrame(running);
-  if (!still.matches) running = requestAnimationFrame(frame);
+/** Goes on as long as somebody can see any of it: in a room this page is put away, and costs nothing. */
+function run() {
+  if (!running && !still() && parts.some(p => p.seen)) running = requestAnimationFrame(frame);
 }
-still.addEventListener('change', run);
+/** The app's own setting for less movement was changed, or somebody came into a room or left it. */
+export const again = pose;

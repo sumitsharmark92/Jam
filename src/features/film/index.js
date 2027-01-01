@@ -5,10 +5,11 @@ import './film.css';
 import { $, confirmDialog, dialogSetup, el, setIcon, setText } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
 import { S, can } from '../../core/state.js';
+import { reply } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
 import { nameColor } from '../../ui/faces.js';
 import { isIOS } from '../../utils/links.js';
-import { again, isPlaying, local, nowPlaying, pressPlay } from '../../engine/index.js';
+import { again, isPlaying, local, nowPlaying, pressEveryone, pressMe } from '../../engine/index.js';
 import { filmTitle, getCopy, lookAtFilm, toVtt, useCopy } from '../../engine/copies.js';
 import { songId } from '../../engine/file-info.js';
 import { addSongs } from '../songs/index.js';
@@ -55,7 +56,7 @@ function draw() {
 on('render', draw);
 on('engine:change', draw);
 on('copy:ready', draw);
-$('#filmPlay').onclick = pressPlay;
+$('#filmPlay').onclick = async () => (can('play') ? reply(await pressEveryone()) : pressMe()); // as in the room: for everyone, or just me
 $('#filmWide').onclick = () => {
   if (wide()) return document.exitFullscreen();
   if (stage.requestFullscreen && !isIOS) stage.requestFullscreen().then(() => window.screen.orientation?.lock?.('landscape')).catch(() => {}); else video.webkitEnterFullscreen?.();

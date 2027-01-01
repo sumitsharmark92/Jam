@@ -1,24 +1,24 @@
-/* Guess the song takes the whole room: the seconds as large as they fit, four answers, and friends' bars of light as the score
-   (features/row): they grow with everybody's points. When the round is over, the song's cover lights up behind it all. */
+/* Guess the song takes the whole room: the seconds as large as they fit, four answers, and friends' lights as the score
+   (features/row): they stand taller with everybody's points. When the round is over, the song's cover lights up behind it all. */
 .game-stage { --score: clamp(96px, 27cqh, 260px); position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(74px + var(--safe-t)) 20px calc(var(--score) + 18px); text-align: center; } .game-stage[hidden] { display: none; }
 .g-wall { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.g-top h2 { font-size: 1.35rem; } .g-top p { font-weight: 550; color: rgb(255 255 255 / .86); }
+.g-top h2 { font-size: 1.35rem; } .g-top p { font-weight: 500; color: rgb(244 241 234 / .86); }
 .g-clock { width: 100%; display: grid; justify-items: center; gap: 12px; } .g-clock[hidden] { display: none; }
-.g-clock b { font-size: min(25cqh, 44cqw, 260px); line-height: .88; font-weight: 820; font-stretch: 108%; letter-spacing: -.045em; }
-.g-tube { width: min(70%, 420px); height: 16px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .34); background: rgb(255 255 255 / .1); } .g-tube i { display: block; height: 100%; border-radius: 8px; background: #fff; transform-origin: 0 50%; transition: transform .26s linear; }
-.g-hint { font-weight: 750; font-size: 1.5rem; letter-spacing: .06em; line-height: 1.3; white-space: pre-wrap; } .g-hint[hidden] { display: none; }
-.g-answer { max-width: 640px; text-shadow: 0 1px 14px rgb(8 10 22 / .7); } .g-answer[hidden] { display: none; } .g-answer b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: min(40px, 10.5cqw); line-height: 1.06; font-weight: 800; font-stretch: 108%; letter-spacing: -.03em; padding-bottom: .05em; overflow-wrap: anywhere; } .g-answer p { font-size: 1.06rem; font-weight: 550; } #gWho { font-weight: 700; margin-top: 6px; }
-.game-stage:has(.g-answer:not([hidden])) .g-wall { justify-content: flex-end; } .game-stage:has(.g-answer:not([hidden]))::before { content: ''; position: absolute; inset: 34% 0 0; z-index: -1; background: linear-gradient(transparent, rgb(8 10 22 / .74) 46%); }
+.g-clock b { font: 560 min(25cqh, 44cqw, 260px)/.9 var(--display); letter-spacing: -.045em; }
+.g-tube { width: min(70%, 420px); height: 2px; background: rgb(244 241 234 / .2); } .g-tube i { display: block; height: 100%; background: var(--live); transform-origin: 0 50%; transition: transform .26s linear; }
+.g-hint { font-weight: 600; font-size: 1.5rem; letter-spacing: .06em; line-height: 1.3; white-space: pre-wrap; } .g-hint[hidden] { display: none; }
+.g-answer { max-width: 640px; text-shadow: 0 1px 14px rgb(7 6 11 / .7); } .g-answer[hidden] { display: none; } .g-answer b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 560 min(44px, 11cqw)/1.06 var(--display); letter-spacing: -.035em; padding-bottom: .12em; overflow-wrap: anywhere; } .g-answer p { font-size: 1.06rem; font-weight: 500; } #gWho { font-weight: 600; margin-top: 6px; }
+.game-stage:has(.g-answer:not([hidden])) .g-wall { justify-content: flex-end; } .game-stage:has(.g-answer:not([hidden]))::before { content: ''; position: absolute; inset: 34% 0 0; z-index: -1; background: linear-gradient(transparent, rgb(7 6 11 / .74) 46%); }
 /* The answers. A tick or a cross says it as well as the colour. */
 .g-choices { flex: none; width: 100%; max-width: 640px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .g-choices:empty { display: none; }
-.g-choices button { position: relative; min-height: 78px; padding: 8px 14px; border-radius: 26px; background: rgb(32 37 66 / .92); display: grid; align-content: center; gap: 2px; line-height: 1.2; text-align: center; transition: transform .25s var(--ease), background .2s, color .2s, opacity .2s; }
-.g-choices b { font-weight: 720; font-size: 1.08rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .g-choices button > span { font-size: .92rem; color: rgb(255 255 255 / .82); }
-.g-choices button:active { transform: scale(.97); } .g-choices .picked { background: #fff; color: var(--ink); } .g-choices .picked > span { color: #40455e; }
+.g-choices button { position: relative; min-height: 78px; padding: 8px 14px; border-radius: 26px; background: rgb(25 24 31 / .92); box-shadow: var(--rim); display: grid; align-content: center; gap: 2px; line-height: 1.2; text-align: center; transition: background-color var(--go), color var(--go), opacity var(--go); }
+.g-choices b { font-weight: 600; font-size: 1.08rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .g-choices button > span { font-size: .92rem; color: rgb(244 241 234 / .82); }
+.g-choices button:active { opacity: .7; } .g-choices .picked { background: var(--text); color: var(--ink); } .g-choices .picked > span { color: #4a4751; }
 .g-choices .right { background: var(--good); color: #04240f; } .g-choices .right > span { color: #083a19; } .g-choices .wrong { background: #ffd9de; color: #5d0716; } .g-choices .wrong > span { color: #7a1526; }
 .g-choices :disabled:not(.picked, .right) { opacity: .5; }
-.g-choices .mark { position: absolute; right: -8px; top: -9px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--ink); } .g-choices .mark .i { width: 18px; height: 18px; stroke-width: 2.8; }
+.g-choices .mark { position: absolute; right: -8px; top: -9px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: var(--ink); } .g-choices .mark .i { width: 18px; height: 18px; stroke-width: 2.8; }
 .g-form { flex: none; width: 100%; max-width: 480px; display: flex; gap: 8px; } .g-form[hidden] { display: none; }
-.g-say { flex: none; min-height: 1.5rem; font-size: 1.06rem; font-weight: 700; }
+.g-say { flex: none; min-height: 1.5rem; font-size: 1.06rem; font-weight: 600; }
 .room:has(.game-stage:not([hidden])) .now-info { display: none; }
 .room:has(.game-stage:not([hidden])) .hall .row-of { inset: auto 0 10px; height: clamp(96px, 27cqh, 260px); }
 @container hall (max-height: 600px) { .game-stage { gap: 7px; padding-top: calc(62px + var(--safe-t)); padding-bottom: calc(var(--score) + 14px); } .g-choices { gap: 8px; } .g-choices button { min-height: 60px; padding-block: 5px; border-radius: 22px; } .g-choices b { font-size: .97rem; line-height: 1.12; } .g-top h2 { font-size: 1.05rem; } .g-top p { display: none; } .g-clock { gap: 8px; } .g-clock b { font-size: min(15cqh, 30cqw); } .g-tube { height: 12px; } .g-answer b { font-size: 26px; } .g-answer p { font-size: .95rem; } #gWho { margin-top: 2px; } .g-hint { font-size: 1.2rem; } .g-say { min-height: 1.3rem; font-size: 1rem; } }
@@ -31,7 +31,7 @@
 
 /* Setting it up, and the score as a list: in "More". */
 .g-setup { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); } .g-setup[hidden] { display: none; } .g-setup h2 { font-size: 1.6rem; } .g-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; } .small-note { font-size: var(--fs-sm); line-height: 1.4; }
-.g-rules summary { display: flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 650; cursor: pointer; list-style: none; } .g-rules summary::-webkit-details-marker { display: none; } .g-rules summary .i { transition: transform .25s var(--ease); } .g-rules[open] summary .i { transform: rotate(180deg); } .g-rules > div { padding-top: 6px; }
+.g-rules summary { display: flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 500; cursor: pointer; list-style: none; } .g-rules summary::-webkit-details-marker { display: none; } .g-rules summary .i { transition: transform var(--go); } .g-rules[open] summary .i { transform: rotate(180deg); } .g-rules > div { padding-top: 6px; }
 #gameLive { padding-bottom: 20px; }
-.scores { display: grid; gap: 6px; counter-reset: place; } .scores li { counter-increment: place; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 16px; border-radius: 20px; background: var(--surface-2); } .scores li::before { content: counter(place); font-weight: 750; font-size: 1.1rem; color: var(--muted); min-width: 1.1rem; text-align: center; }
-.scores li.me { background: var(--surface-3); } .scores b { font-weight: 780; font-size: 1.25rem; } .scores .ok { color: var(--good); font-size: var(--fs-sm); font-weight: 700; }
+.scores { display: grid; counter-reset: place; } .scores li { counter-increment: place; display: flex; align-items: center; gap: 12px; min-height: 58px; border-top: 1px solid var(--hair); } .scores li:first-child { border-top: 0; } .scores li::before { content: counter(place); font-weight: 600; font-size: 1.1rem; color: var(--muted); min-width: 1.1rem; text-align: center; }
+.scores li.me > .grow { color: var(--bone); font-weight: 500; } .scores b { font-weight: 600; font-size: 1.25rem; } .scores .ok { color: var(--good); font-size: var(--fs-sm); font-weight: 600; }

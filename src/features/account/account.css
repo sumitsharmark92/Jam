@@ -8,10 +8,10 @@ dialog.join.account { background: radial-gradient(90% 46% at 0 -6%, color-mix(in
 .peekable { position: relative; display: block; } .peekable input { padding-right: 3.4rem !important; } .peekable .icon { position: absolute; right: .25rem; top: 3px; }
 .fine { font-size: var(--fs-sm); color: var(--muted); line-height: 1.35; }
 .acc-more { display: grid; gap: .5rem; justify-items: center; } .acc-more .btn { width: 100%; min-height: 52px; }
-.acc-code { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: .1em; padding: 1.5rem 1rem; border-radius: 28px; background: var(--surface-2); font-weight: 800; font-size: clamp(1.6rem, 8.4vw, 2.4rem); line-height: 1.25; letter-spacing: .04em; user-select: all; -webkit-user-select: all; }
+.acc-code { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: .1em; padding: 1.5rem 1rem; border-radius: 28px; background: var(--surface-2); font-weight: 600; font-size: clamp(1.6rem, 8.4vw, 2.4rem); line-height: 1.25; letter-spacing: .04em; user-select: all; -webkit-user-select: all; }
 @media (min-width: 900px) { .account .join-body { justify-content: center; padding-top: 2rem; } }
 .sec-form { display: grid; gap: 1.1rem; grid-template-columns: minmax(0, 1fr); }
-.sec-row { display: flex; align-items: center; gap: 1rem; padding-top: 1.1rem; border-top: 1px solid var(--edge); }
-.sec-row .grow { display: grid; gap: .15rem; } .sec-row b { font-weight: 650; } .sec-row .muted { font-size: var(--fs-sm); line-height: 1.35; }
+.sec-row { display: flex; align-items: center; gap: 1rem; padding-top: 1.1rem; border-top: 1px solid var(--hair); }
+.sec-row .grow { display: grid; gap: .15rem; } .sec-row b { font-weight: 500; } .sec-row .muted { font-size: var(--fs-sm); line-height: 1.35; }
 .people-rows { display: grid; gap: .3rem; }
 .people-rows .person { padding-inline: 0; }

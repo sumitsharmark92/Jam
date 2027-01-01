@@ -6,7 +6,6 @@ import './share.css';
 import { $, btn, confirmDialog, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, nameOf } from '../../core/state.js';
-import { phone } from '../../core/views.js';
 import { ask, socket } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
 import { isAndroid, isPhone, isIOS } from '../../utils/links.js';
@@ -26,20 +25,19 @@ const itsMe = id => id === socket.id || session.get('jam:screen') === id;
 const sharer = () => S.room?.sharer?.name || nameOf(S.room?.sharerId);
 
 // ---------- where a shared screen is shown ----------
-// On the stage, in place of the cover. Your own preview, or a screen shared while a YouTube video is on
-// (which must stay uncovered), goes small beside the chat instead. It never lies on top of anything.
+// On the stage, above the people. Your own preview, or a screen shared while a YouTube video is on (which must stay
+// uncovered), goes small over the song's name instead. It never lies on top of anything.
 let win = null, wanted = false; // wanted: "Big view" was tapped before the picture was here
 function place() {
   const small = !!mine || S.room?.media?.type === 'youtube';
   document.body.classList.toggle('screening', !!win && !small);
   if (win && !win.big?.on) {
-    const home = !small ? $('#stage') : phone.matches ? $('.now-info') : $('#side');
+    const home = small ? $('.now-info') : $('#stage');
     if (win.box.parentElement !== home) { if (small) home.prepend(win.box); else home.append(win.box); if (win.video.srcObject) win.video.play().catch(() => {}); }
     win.box.classList.toggle('small', small);
   }
   emit('screen:placed');
 }
-phone.addEventListener('change', () => win && place());
 function show(label, stream, local = false) {
   if (!win) {
     const video = el('video'), text = el('span', 'grow cut');

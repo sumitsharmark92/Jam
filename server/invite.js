@@ -22,14 +22,13 @@ export function write(page, { code, head, room, guest = false, cover = '', now =
   const put = (id, html) => { page = page.replace(new RegExp(`(<(\\w+)[^>]* id="${id}"[^>]*>)[^<]*(?=</\\2>)`), (_, open) => open + html); };
   const { host, line } = inviteWords(room, guest), party = room.plan && !room.plan.started, coming = comingFirst(room.plan, now);
   const show = id => { page = page.replace(new RegExp(`(<\\w+[^>]* id="${id}"[^>]*) hidden>`), '$1>'); };
-  // data-room: src/features/join takes it from here. data-quiet: nothing plays, so the glasses have the whole place.
-  // data-at: when a party starts. What day that is only the phone can say (src/early.js): it knows its own time zone.
-  page = page.replace('<dialog id="joinDialog"', open => `${open} data-room="${esc(code)}"${party ? ` data-at="${Number(room.plan.at)}"` : room.now ? '' : ' data-quiet'}`);
+  // data-room: src/features/join takes it from here. data-at: when a party starts. What day that is only the phone can say
+  // (src/early.js): it knows its own time zone.
+  page = page.replace('<dialog id="joinDialog"', open => `${open} data-room="${esc(code)}"${party ? ` data-at="${Number(room.plan.at)}"` : ''}`);
   put('joinHost', esc(host));
   put('joinName', esc(room.name));
   put('joinGo', inviteButton(coming, guest));
-  if (party) { // its day hangs where the cover would, and every button is where it stays
-    page = page.replace('class="hall" id="joinHall"', 'class="hall dated" id="joinHall"');
+  if (party) { // its day, who's coming, and every button where it stays
     show('joinDate'); show('joinComing');
     if (coming) show('joinIn');
   } else {
@@ -46,7 +45,7 @@ export const leadOn = (head, to) => `<!doctype html>
 <html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   ${head}
-  <meta name="theme-color" content="#080a16"><meta http-equiv="refresh" content="0;url=${esc(to)}">
-</head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#080a16;color:#fff;font:18px system-ui,sans-serif">
-<p>Opening OneMeet… <a style="color:#fff" href="${esc(to)}">Continue</a></p>
+  <meta name="theme-color" content="#07060b"><meta http-equiv="refresh" content="0;url=${esc(to)}">
+</head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#07060b;color:#f4f1ea;font:18px system-ui,sans-serif">
+<p>Opening OneMeet… <a style="color:#f4f1ea" href="${esc(to)}">Continue</a></p>
 </body></html>`;

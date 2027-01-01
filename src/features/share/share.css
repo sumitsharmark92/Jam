@@ -1,15 +1,15 @@
-/* Somebody's screen hangs where the cover was, in its own shape: a phone's is tall. Under it stands whose it is, then the friends. */
-.screen { border-radius: 14px; overflow: hidden; background: var(--well); display: flex; flex-direction: column; } .stage .screen { position: absolute; inset: 0; z-index: 3; background: none; border-radius: 0; }
+/* Somebody's screen is above the people, in its own shape: a phone's is tall. Under it stands whose it is, then the friends. */
+.screen { border-radius: var(--r-s); overflow: hidden; background: var(--well); display: flex; flex-direction: column; } .stage .screen { position: absolute; inset: 0; z-index: 3; background: none; border-radius: 0; }
 .screen video { display: block; width: 100%; min-height: 0; flex: 1; object-fit: contain; cursor: zoom-in; } .screen [hidden] { display: none; }
-.screen .row { flex: none; gap: 8px; padding: 0 12px 0 16px; height: 50px; font-size: var(--fs-sm); font-weight: 600; } .screen.small .row { background: var(--surface-2); }
-.screen.small { flex: none; border-radius: 0; } .screen.small video { max-height: calc(38 * var(--dvh)); }
+.screen .row { flex: none; gap: 8px; padding: 0 12px 0 16px; height: 50px; font-size: var(--fs-sm); font-weight: 500; } .screen.small .row { background: var(--surface-2); }
+.screen.small { flex: none; margin-bottom: 14px; } .screen.small video { max-height: calc(34 * var(--dvh)); } @media (min-width: 900px) { .screen.small { max-width: 420px; } }
 .screening .room.video .hall { --low: 0px; --tall: min(100cqw / var(--screen, 1.7778), 100cqh - 50px - var(--low)); }
 .screening .room.video .hall .stage { width: max(min(420px, 100cqw), var(--tall) * var(--screen, 1.7778)); aspect-ratio: auto; height: calc(var(--tall) + 50px); }
 @media (max-width: 899px) {
   .screening .room.video .hall :is(.row-of, .says) { top: calc(var(--tall) + 56px); }
   /* The screen is what everybody looks at now, so the song's name makes room for it. */
-  .screening .room.video .now-info { padding-top: 6px; } 
-  .now-info .screen { margin: 0 calc(-1 * var(--edge-x)) 12px; } .now-info .screen video { max-height: calc(34 * var(--dvh)); }
+  .screening .room.video .now-info { padding-top: 6px; }
+  .now-info .screen { margin: 0 calc(-1 * var(--side)) 12px; border-radius: 0; }
 }
 @media (min-width: 900px) { .screening .room.video .hall { --low: min(17cqh, 116px); } .screening .room.video .hall :is(.row-of, .says) { top: calc(100cqh - min(17cqh, 116px) + 6px); } }
 
@@ -17,6 +17,6 @@
 .screen.big { position: fixed; z-index: 1500; inset: 0; border-radius: 0; background: #000; --in: 16px; }
 .screen.big.turned { inset: auto; left: 50%; top: 50%; width: calc(100 * var(--dvh)); height: 100vw; transform: translate(-50%, -50%) rotate(90deg); --in: max(16px, var(--safe-t), var(--safe-b)); }
 .screen.big video { flex: none; height: 100%; max-height: none; cursor: default; touch-action: none; }
-.screen.big .row { position: absolute; z-index: 1; inset: 0 0 auto; height: auto; padding: calc(10px + var(--safe-t)) var(--in) 26px; background: linear-gradient(rgb(0 0 0 / .78), transparent); pointer-events: none; transition: opacity .25s; } .screen.big.turned .row { padding-top: 10px; }
-.screen.big .row .btn { pointer-events: auto; background: rgb(30 32 48 / .92); min-height: 46px; } .screen.big.resting .row { opacity: 0; } .screen.big.resting .row .btn { pointer-events: none; }
-.big-tip { position: absolute; z-index: 1; left: 50%; bottom: calc(28px + var(--safe-b)); transform: translateX(-50%); margin: 0; padding: .7rem 1.2rem; border-radius: 24px; background: rgb(8 8 18 / .86); font-weight: 600; white-space: nowrap; pointer-events: none; }
+.screen.big .row { position: absolute; z-index: 1; inset: 0 0 auto; height: auto; padding: calc(10px + var(--safe-t)) var(--in) 26px; background: linear-gradient(rgb(0 0 0 / .78), transparent); pointer-events: none; transition: opacity var(--go); } .screen.big.turned .row { padding-top: 10px; }
+.screen.big .row .btn { pointer-events: auto; background: var(--surface-2); min-height: 46px; } .screen.big.resting .row { opacity: 0; } .screen.big.resting .row .btn { pointer-events: none; }
+.big-tip { position: absolute; z-index: 1; left: 50%; bottom: calc(28px + var(--safe-b)); transform: translateX(-50%); margin: 0; padding: .7rem 1.2rem; border-radius: 24px; background: rgb(7 6 11 / .86); font-weight: 500; white-space: nowrap; pointer-events: none; }

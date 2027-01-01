@@ -1,21 +1,21 @@
-// The dance floor: everybody's bar of light steps out of the row and dances to the song's own tempo. Whoever's song is on
-// stands in the middle and shines up. Tap the floor to walk, tap a move to show off; chat and reactions appear over you.
+// The dance floor: everybody steps out of the row, each in their own light, and moves to the song's kick. Whoever's song is on
+// stands in the middle. Tap the floor to walk, tap a move to show off; chat and reactions appear over you.
 // Works on a phone, and on a TV with friends' phones as the remote. Never drawn over a YouTube video.
-// Sends: hall:move. Listens: floor:open, render, engine:change, chat:message, react:seen, room:left
+// Sends: hall:move. Listens: floor:open, render, engine:change, tick, chat:message, react:seen, room:left
 import './floor.css';
 import { $, btn, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, people } from '../../core/state.js';
 import { socket } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
-import { isPlaying, nowPlaying, position } from '../../engine/index.js';
-import { changed } from '../../utils/changed.js';
+import { follow } from '../../ui/kick.js';
+import { nowPlaying } from '../../engine/index.js';
+import { beat } from '../../engine/beat.js';
 import { inviteLink, qr } from '../invite/index.js';
-import { dancer, spot } from './dancer.js';
+import { dance, dancer, MOVES, perform, spot } from './dancer.js';
 
 const view = $('#floorView'), crowd = $('#floorPeople');
-const MAX = 40;
-const MOVES = [['jump', 'Jump', 1100], ['spin', 'Spin', 1300], ['wave', 'Wave', 1800], ['clap', 'Clap', 1600], ['arms', 'Arms up', 2400]];
+const MAX = 40, kick = follow();
 let open = false, places = new Map(), lock = null;
 const figures = new Map(); // pid -> element
 const seats = new Map(); // pid -> their number, for people who haven't walked anywhere yet
@@ -60,8 +60,7 @@ function draw() {
   const all = people(), list = [...all.filter(u => u.pid === S.myPid), ...all.filter(u => u.pid !== S.myPid)].slice(0, MAX), dj = m && !m.auto && !m.hidden ? m.byPid : '';
   setText($('#floorTitle'), m ? (m.hidden ? 'Guess the song' : m.title) : S.room.name);
   setText($('#floorBy'), [m && !m.hidden ? m.author : '', all.length > MAX ? `${all.length - MAX} more here` : ''].filter(Boolean).join('. '));
-  view.classList.toggle('still', !isPlaying());
-  beat(m);
+  kick.take(beat());
   for (const [pid, d] of figures) if (!list.some(u => u.pid === pid)) { d.remove(); figures.delete(pid); seats.delete(pid); }
   for (const u of [...list].sort((a, b) => a.joined - b.joined)) {
     const sig = `${u.name}|${u.face}|${u.photo}`;
@@ -69,22 +68,18 @@ function draw() {
     if (!d || d.dataset.sig !== sig) {
       const fresh = dancer(u, u.pid === S.myPid);
       fresh.dataset.sig = sig;
-      if (d) d.replaceWith(fresh); else crowd.append(fresh);
+      if (d) d.replaceWith(fresh); else { crowd.append(fresh); fresh.classList.add('new'); }
       figures.set(u.pid, d = fresh);
     }
     d.classList.toggle('me', u.pid === S.myPid);
     d.classList.toggle('away', ['away', 'offline'].includes(u.status));
     d.classList.toggle('dj', u.pid === dj);
     stand(d, places.get(u.pid) || spot(seat(u.pid), crowd.clientWidth));
+    dance(d, kick);
   }
 }
-/** Everyone's floor moves on the same beat of the song. Set only when it changes, or the dancing would start anew. */
-function beat(m) {
-  if (!changed('floor-beat', [m?.id, isPlaying(), S.room.at, open])) return;
-  const bpm = m?.bpm >= 60 && m.bpm <= 200 ? (m.bpm > 150 ? m.bpm / 2 : m.bpm) : 84, one = 60 / bpm;
-  view.style.setProperty('--beat', `${one.toFixed(3)}s`);
-  view.style.setProperty('--sync', `${(-(position() % (one * 4))).toFixed(3)}s`);
-}
+/** Everyone's floor moves on the same beat of the song: it's looked at again four times a second. */
+on('tick', () => { if (open && kick.take(beat())) for (const d of figures.values()) dance(d, kick); });
 function stand(d, { x, y }) {
   d.style.setProperty('--x', x);
   d.style.setProperty('--y', y);
@@ -93,22 +88,21 @@ function stand(d, { x, y }) {
 on('render', draw);
 on('engine:change', draw);
 
-/** Plays a move, then goes back to dancing. */
-function perform(pid, move) {
-  const d = figures.get(pid), [, , ms] = MOVES.find(m => m[0] === move) || [];
-  if (!d || !ms) return;
-  d.classList.remove(...MOVES.map(m => m[0]));
-  void d.offsetWidth; // the same move twice starts again
+/** Plays a move, then goes back to dancing. Their light stays up as long as it lasts. */
+function showOff(pid, move) {
+  const d = figures.get(pid);
+  if (!d || !MOVES[move]) return;
+  d.classList.remove(...Object.keys(MOVES));
   d.classList.add(move);
   clearTimeout(d.rest);
-  d.rest = setTimeout(() => d.classList.remove(move), ms);
+  d.rest = setTimeout(() => d.classList.remove(move), perform(d, move, kick));
 }
 socket.on('floor', ({ pid, x, y, move }) => {
-  if (move) return open && perform(pid, move);
+  if (move) return open && showOff(pid, move);
   places.set(pid, { x, y });
   if (open && figures.has(pid)) stand(figures.get(pid), { x, y });
 });
-$('#floorMoves').append(...MOVES.map(([move, name]) => btn('btn', name, () => socket.emit('floor:move', { move }))));
+$('#floorMoves').append(...Object.entries(MOVES).map(([move, [name]]) => btn('btn', name, () => socket.emit('floor:move', { move }))));
 crowd.addEventListener('click', e => {
   const r = crowd.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 100, y = ((e.clientY - r.top) / r.height) * 100;
   socket.emit('floor:go', { x: Math.max(4, Math.min(96, x)), y: Math.max(0, Math.min(100, y)) });
@@ -123,4 +117,4 @@ function over(pid, node, ms) {
   setTimeout(() => node.remove(), ms);
 }
 on('chat:message', ({ m, history }) => { if (!m.system && !history) over(m.pid, el('p', 'line', m.text.length > 90 ? `${m.text.slice(0, 88)}…` : m.text), 5200); });
-on('react:seen', ({ emoji, pid, big }) => (big ? open && perform(pid, 'jump') : over(pid, el('span', 'pop', emoji), 1500)));
+on('react:seen', ({ emoji, pid, big }) => (big ? open && showOff(pid, 'jump') : over(pid, el('span', 'pop', emoji), 1500)));
