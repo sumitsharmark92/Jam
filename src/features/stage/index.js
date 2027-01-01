@@ -135,6 +135,7 @@ function draw() {
   if (!S.room) return;
   const m = nowPlaying(), game = gameRunning();
   drawStage(m);
+  if (m) coming = 0; // it's there
   const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : waiting() ? S.room.name : performance.now() < coming ? 'A song is coming' : S.room.history?.length ? 'Pick the next song' : 'Pick the first song';
   if (changed('title', title)) { setText($('#nowTitle'), title); fitTitle($('#nowTitle')); }
   setText($('#barTitle'), title);

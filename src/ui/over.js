@@ -8,7 +8,8 @@ export function covers(view, yes) {
   if (yes) { if (!open.size) from = document.activeElement; open.add(view); } else open.delete(view);
   app.inert = open.size > 0;
   if (open.size) return;
-  // (Not to a field: on a phone the keyboard would come up with it.)
-  if (from?.isConnected && !from.matches('input, textarea, body') && document.activeElement === document.body) from.focus({ preventScroll: true });
+  // (Not to a field: on a phone the keyboard would come up with it. And not when something that can be seen has it already.)
+  const now = document.activeElement;
+  if (from?.isConnected && !from.matches('input, textarea, body') && (now === document.body || !now?.getClientRects().length)) from.focus({ preventScroll: true });
   from = null;
 }
