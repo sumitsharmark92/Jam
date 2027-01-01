@@ -69,7 +69,8 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
     const fit = Math.max(1, most()), shown = [...list.filter(p => p.pid === me), ...list.filter(p => p.pid !== me)].slice(0, more && list.length > fit ? fit - 1 : fit);
     const rest = list.length - shown.length, n = Math.max(shown.length + (more && rest ? 1 : 0), spare()), game = shown.some(p => rise(p) != null);
     const GAP = fits ? 0.16 : 0.145; // as on the first screen: a laptop, a phone
-    const w = 2 * Math.floor(Math.min(widest(), (W - 2 * side) / (n + GAP * (n - 1)), fits || game ? room / 2.4 : 999) / 2), gap = Math.round(w * GAP), x0 = Math.round((W - (n * w + (n - 1) * gap)) / 2);
+    // (under a video there's little height: then a light is as wide as a thumb, rather than as slim as the others)
+    const w = 2 * Math.floor(Math.min(widest(), (W - 2 * side) / (n + GAP * (n - 1)), fits || game ? Math.max(room / 2.4, Math.min(44, room / 1.9)) : 999) / 2), gap = Math.round(w * GAP), x0 = Math.round((W - (n * w + (n - 1) * gap)) / 2);
     const full = Math.round(fits || game ? Math.min(room, w * TALL) : Math.max(w * TALL, room + w * 0.5)), up = fits ? Math.round((room - full) / 2) : 0, low = Math.min(full, Math.round(w * 1.62));
     const stand = (node, i, h) => { node.style.cssText = `--x:${x0 + i * (w + gap)};--y:${up};--w:${w};--h:${h};`; return x0 + i * (w + gap); };
     box.style.setProperty('--name', `${w < 50 ? 11 : 12}px`);

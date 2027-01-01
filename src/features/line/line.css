@@ -17,4 +17,4 @@
 /* A station has no end, so there's nothing to fill. */
 .line.live .line-track i { transform: none; opacity: .5; } .line.live .knob { display: none; }
 @container room (max-height: 720px) { .line-bar { height: 32px; --y: 22px; } }
-@container room (max-height: 600px) { .line { margin-top: 0; } .line-bar { height: 28px; --y: 19px; } }
+@container room (max-height: 600px) { .line { margin-top: 0; } .line-bar { height: 28px; --y: 19px; } .line-input { top: -1px; } }

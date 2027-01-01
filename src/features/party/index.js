@@ -70,6 +70,7 @@ function drawClock(box, at) {
   const c = countdown(at - serverNow()), had = box.big.textContent;
   setText(box.big, c.big); setText(box.small, c.small); setText(box.rest, c.rest);
   box.root.style.setProperty('--len', c.big.length);
+  box.root.style.setProperty('--rows', !!c.small + !!c.rest);
   box.root.classList.toggle('last', !!c.last);
   if (c.last && had !== c.big && !calm()) box.big.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
 }

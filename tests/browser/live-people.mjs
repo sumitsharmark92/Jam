@@ -75,9 +75,11 @@ export async function setUpRight({ site, live, people, check }) {
 /** Somebody new does everything on the page itself: signs up, listens, writes, and deletes the account again. */
 export async function comesAndGoes({ site, chrome, people, check, playing }) {
   const me = await people.somebody('new'), words = `hello from ${me.id}`, since = t => `${((Date.now() - t) / 1000).toFixed(1)} s`;
-  const p = await chrome.person(site, { phone: true, stranger: true });
-  await p.until(() => document.querySelectorAll('.strip .card .hit').length > 5, 'shelves', 30000);
-  await p.tap('#shelves .shelf .card .hit');
+  const p = await chrome.person(`${site}/jam`, { phone: true, stranger: true });
+  await p.until(() => !!document.querySelector('#signUpBtn')?.offsetParent, 'the first screen', 30000);
+  await p.run(() => window.__jam.go('search'));
+  await p.until(() => document.querySelectorAll('#searchStart .card .hit').length > 5, 'shelves', 30000);
+  await p.tap('#searchStart .shelf .card .hit');
   await p.until(() => document.querySelector('#accountDialog').open, 'the sign-up page');
   await p.type('#accId', me.id);
   await p.until(() => document.querySelector('#accIdHelp').className === 'good', 'the ID to be free');
@@ -93,7 +95,7 @@ export async function comesAndGoes({ site, chrome, people, check, playing }) {
   const saved = await until(async () => { await wait(1000); return (await people.api(token, 'history.chat', { q: words })).messages?.length === 1; }, { timeout: 40000 }).then(() => true, () => false);
   check(saved, 'what they write is in their history', `after ${since(t1)}`);
   await p.run(() => window.__jam.go('home'));
-  await p.tap('#homeMe');
+  await p.tap('#frontMe'); await p.tap('#youMe');
   await p.run(() => { document.querySelector('#meData').open = true; });
   await p.tap('#wipeBtn');
   await p.until(() => document.querySelector('.confirm .danger')?.textContent.trim() === 'Delete my account', 'the question whether they’re sure');

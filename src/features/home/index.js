@@ -1,16 +1,16 @@
 // The app's first page: the same dark room as on the homepage (src/front), for everybody, also for people who've been here before.
 // It asks one thing, a name, and leads into a room. What's already theirs is behind the word "You" (features/you).
 // Sends: room:create, room:join, join:open, party:plan, offline:open, you:open, account:open
-// Listens: app:ready, room:entered, room:left, room:error, live:waiting, me:change, account:change, account:gone, calm:change,
-//          rooms:news, friends:seen
+// Listens: app:ready, view:change, room:entered, room:left, room:error, live:waiting, me:change, account:change, account:gone,
+//          calm:change, rooms:news, friends:seen
 import './home.css';
-import { again, figure, hush, pills } from '../../front/index.js';
+import { again, figure, hush, pills, toScene } from '../../front/index.js';
 import { $, $$, btn, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { mayJoin } from '../../core/account.js';
 import { liveUrl, socket } from '../../core/socket.js';
-import { go } from '../../core/views.js';
+import { currentView, go } from '../../core/views.js';
 import { cover, tint } from '../../ui/art.js';
 import { face, lookOf } from '../../ui/faces.js';
 import { toast } from '../../ui/toast.js';
@@ -40,7 +40,9 @@ $('#frontMe').onclick = first(() => emit('you:open'));
 // Whoever goes straight into a room doesn't see this page on the way (src/early.js). Here the way ends, in the room or not.
 const arrived = () => { page.classList.remove('going'); pill.busy(false); };
 on('room:entered', () => { arrived(); hush(); pill.fill({ code: '' }); again(); setText(home, `Back to ${S.room.name}`); });
-on('room:left', () => { $('#frontBack').hidden = true; again(); });
+let out = false; // just came out of a room
+on('room:left', () => { $('#frontBack').hidden = true; again(); out = currentView() === 'room'; });
+on('view:change', view => { if (out && view === 'home') toScene(0, { jump: true }); out = false; }); // back where the name and the code stand
 on('calm:change', again);
 on('live:waiting', () => page.classList.remove('going')); // the live server has to get up first: a song plays meanwhile, and they can look around
 const NO_NET = 'No internet?';

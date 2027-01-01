@@ -104,7 +104,7 @@ function drawMini() {
   setText($('#miniBy'), needsTap() ? 'The music goes on without you' : local.stopped ? 'Paused just for you' : !m && waiting() ? `Starts ${until(S.room.plan.at - serverNow())}` : !m ? 'Pick a song to start' : !on_ ? 'Paused for everyone' : m.author || S.room.name);
   setIcon(key, out ? 'play' : 'pause');
   key.classList.toggle('out', out && on_);
-  key.setAttribute('aria-label', out ? 'Join back in, just for me' : 'Pause just for me');
+  key.setAttribute('aria-label', out ? 'Join back in, just me' : 'Pause for just me');
   key.hidden = !m;
   key.disabled = !out && !on_;
 }

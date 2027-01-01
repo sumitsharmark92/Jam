@@ -19,7 +19,9 @@ export function paintCover(c, item, { big = false, small = false, lazy = true } 
   c.dataset.key = key;
   c.style.setProperty('--ch', hueOf(item?.author || item?.title || ''));
   c.setAttribute('aria-hidden', 'true');
-  c.replaceChildren(el('span', 'initials', item?.hidden ? '?' : initials(item?.title)));
+  const letters = el('span', 'initials');
+  letters.dataset.say = item?.hidden ? '?' : initials(item?.title); // (they're a picture, not words: the style sheet writes them)
+  c.replaceChildren(letters);
   if (!src) return;
   const img = el('img');
   img.alt = ''; img.decoding = 'async'; img.draggable = false;

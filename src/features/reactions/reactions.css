@@ -1,8 +1,9 @@
 /* What you can throw at a song: a tray above the keys, one tap each. It stays open, so you can throw more than one. */
-.reacts { position: absolute; z-index: 12; left: 50%; bottom: calc(100% - 2px); width: min(100% - 20px, 460px); transform: translateX(-50%); display: grid; grid-template-columns: repeat(8, 1fr); padding: 4px; border-radius: 32px; background: var(--surface-2); box-shadow: 0 -14px 30px -6px rgb(0 0 0 / .6), var(--rim); animation: fade var(--go); } .reacts[hidden] { display: none; }
+.reacts { position: absolute; z-index: 12; left: 50%; bottom: calc(100% - 2px); width: min(100vw - 16px, 460px); transform: translateX(-50%); display: grid; grid-template-columns: repeat(8, 1fr); padding: 4px 3px; border-radius: 32px; background: var(--surface-2); box-shadow: 0 -14px 30px -6px rgb(0 0 0 / .6), var(--rim); animation: fade var(--go); } .reacts[hidden] { display: none; }
 .reacts button { position: relative; min-width: 0; height: 52px; display: grid; place-items: center; border-radius: 26px; font-size: clamp(1.4rem, 7vw, 1.75rem); line-height: 1; transition: background-color var(--go), opacity var(--go); } .reacts button:active { opacity: .5; background: var(--soft-2); }
 .reacts button span { position: absolute; right: -1px; top: 0; min-width: 18px; padding: 0 .28rem; text-align: center; border-radius: 9px; background: var(--live); font-size: .72rem; line-height: 18px; font-weight: 600; color: var(--ink); } .reacts button span:empty { display: none; }
 @media (hover: hover) { .reacts button:hover { background: var(--soft); } }
+@media (max-width: 374px) { .reacts { grid-template-columns: repeat(4, 1fr); width: 272px; } } /* eight thumbs don't fit side by side */
 /* A reaction over a film that fills the screen: it lands, stays a moment, and fades. */
 .floats { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .float { position: absolute; bottom: 12%; display: grid; justify-items: center; animation: pop 1.9s both; } .float span { font-size: 2.4rem; line-height: 1; } .float small { font-size: .74rem; font-weight: 500; padding: .1rem .5rem; border-radius: 9px; background: rgb(0 0 0 / .8); margin-top: .2rem; }

@@ -9,6 +9,7 @@ import { S, people } from '../../core/state.js';
 import { socket } from '../../core/socket.js';
 import { toast } from '../../ui/toast.js';
 import { follow } from '../../ui/kick.js';
+import { covers } from '../../ui/over.js';
 import { nowPlaying } from '../../engine/index.js';
 import { beat } from '../../engine/beat.js';
 import { inviteLink, qr } from '../invite/index.js';
@@ -29,6 +30,7 @@ async function show(yes = !open) {
   if (yes && nowPlaying()?.type === 'youtube') return toast('YouTube needs its picture in view, so the dance floor opens with the next song.');
   open = yes;
   view.hidden = !yes;
+  covers(view, yes);
   document.body.classList.toggle('floor-on', yes);
   emit('hall:move');
   if (!yes) {

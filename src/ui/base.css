@@ -63,7 +63,7 @@ h1, h2, h3, .poster { font-family: var(--display); font-weight: 560; letter-spac
 .icon:disabled { opacity: .35; }
 .icon.on, .icon[aria-pressed="true"] { color: var(--live); }
 /* Words that can be pressed: quiet in a list, and with 44px for the finger. */
-.word-key, .word { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--edge-strong); text-decoration-thickness: 1px; transition: color var(--go); }
+.word-key { position: relative; } .word-key, .word { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--edge-strong); text-decoration-thickness: 1px; transition: color var(--go); } .word-key::after { content: ''; position: absolute; inset: 0 -6px; }
 .word { position: relative; z-index: 1; flex: none; margin: -14px 0 -14px -8px; padding: 0 8px; color: var(--text); } /* inside a line of text, which doesn't grow by it */
 .link { color: var(--muted); text-decoration: underline; text-underline-offset: 4px; min-height: 44px; padding: .2rem .1rem; }
 :is(.btn, .icon, .chip, .link, .word, .word-key, .seg button):active:not(:disabled) { opacity: .7; }
@@ -119,7 +119,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 /* ---------- covers: sleeves, with sharp corners ---------- */
 .cover { position: relative; flex: none; aspect-ratio: 1; border-radius: var(--r-s); overflow: hidden; display: grid; place-items: center; container-type: inline-size; background: radial-gradient(120% 120% at 20% 0, oklch(46% .12 var(--ch, 30)), oklch(20% .06 var(--ch, 30)) 78%); color: var(--text); }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cover .initials { font-family: var(--display); font-weight: 560; font-size: 36cqw; line-height: 1; letter-spacing: -.04em; }
+.cover .initials::before { content: attr(data-say); } .cover .initials { font-family: var(--display); font-weight: 560; font-size: 36cqw; line-height: 1; letter-spacing: -.04em; }
 /* The one that's on. */
 .cover .on-mark { position: absolute; inset: 0; background: rgb(7 6 11 / .62); display: grid; place-items: center; } .cover .on-mark::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--live); }
 

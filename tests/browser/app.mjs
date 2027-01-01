@@ -408,14 +408,14 @@ await section('Everyone, and just me', async () => {
   const { host, friends: [phone] } = await room(['Priya'], { hostPhone: true });
   const [all, me] = await host.run(J(() => ['#playBtn', '#meBtn'].map(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return { word: e.dataset.word || e.innerText.trim(), says: e.getAttribute('aria-label'), x: r.x, y: r.y, right: r.right, bottom: r.bottom, w: r.width, h: r.height, filled: getComputedStyle(e).backgroundColor }; })));
   const apart = Math.max(all.y - me.bottom, me.y - all.bottom, all.x - me.right, me.x - all.right);
-  check(all.word === 'Everyone' && me.word === 'Just me' && all.says === 'Pause for everyone' && me.says === 'Pause just for me' && all.filled !== me.filled && Math.min(all.w, all.h, me.w, me.h) >= 44 && apart >= 24, 'two keys that pause: “Everyone” and “Just me”, unlike each other and well apart', `${Math.round(apart)} px between them`);
+  check(all.word === 'Everyone' && me.word === 'Just me' && all.says === 'Pause for everyone' && me.says === 'Pause for just me' && all.filled !== me.filled && Math.min(all.w, all.h, me.w, me.h) >= 44 && apart >= 24, 'two keys that pause: “Everyone” and “Just me”, unlike each other and well apart', `${Math.round(apart)} px between them`);
   const clock = () => phone.run(J(() => ({ at: window.__jam.position() * 1000, now: performance.now(), on: window.__jam.S.room.playing && !window.__jam.audio.paused }))), one = await clock();
   await host.tap('#meBtn');
   await host.until(J(() => window.__jam.audio.paused && /Paused just for you/.test(document.querySelector('#noticeText').textContent)), 'my own pause');
   await wait(1500);
   const two = await clock(), ran = Math.abs((two.at - one.at) - (two.now - one.now));
   check(two.on && ran < 60, '“Just me”, pressed by the host, stops one phone. The room’s clock goes on', `${Math.round(ran)} ms off`);
-  check(await host.run(J(() => document.querySelector('#playBtn').getAttribute('aria-label') === 'Pause for everyone' && document.querySelector('#meBtn').getAttribute('aria-label') === 'Join back in, just for me')), 'meanwhile the big key still is the room’s');
+  check(await host.run(J(() => document.querySelector('#playBtn').getAttribute('aria-label') === 'Pause for everyone' && document.querySelector('#meBtn').getAttribute('aria-label') === 'Join back in, just me')), 'meanwhile the big key still is the room’s');
   await host.tap('#meBtn'); await playing(host); await wait(1500);
   const back = await spread([host, phone]);
   check(back < 80, 'the same key leads back to where the others are', `${back} ms apart`);

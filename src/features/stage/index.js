@@ -113,7 +113,7 @@ const onTap = (key, run) => { key.onclick = () => { if (justTurned(key)) return;
 
 function drawKeys(m, game) {
   const all = can('play'), on_ = isPlaying(), out = amOut(), big = $('#playBtn'), me = $('#meBtn');
-  const mine = { icon: out || !on_ ? 'play' : 'pause', say: out ? 'Join back in, just for me' : 'Pause just for me', off: !m || (!out && !on_) || (local.remote && !out) };
+  const mine = { icon: out || !on_ ? 'play' : 'pause', say: out ? 'Join back in, just me' : 'Pause for just me', off: !m || (!out && !on_) || (local.remote && !out) };
   const everyone = { icon: on_ ? 'pause' : 'play', say: on_ ? 'Pause for everyone' : 'Play for everyone', off: !m || game || (on_ && heldBack()) };
   const use = all ? everyone : mine;
   big.classList.toggle('mine', !all);

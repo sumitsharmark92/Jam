@@ -1,9 +1,9 @@
-/* The countdown stands over the people, as large as it fits. */
-.party-clock { position: absolute; z-index: 1; inset: calc(64px + var(--safe-t)) 0 auto; height: calc(56cqh - 64px); display: grid; align-content: center; justify-items: center; text-align: center; font-family: var(--display); font-weight: 560; letter-spacing: -.045em; pointer-events: none; }
+/* The countdown stands between the room's name and the people, as large as it fits there with the lines under it (--rows). */
+.party-clock { --line: clamp(1rem, 5cqw, 1.5rem); --tall: calc(56cqh - 72px - var(--safe-t)); position: absolute; z-index: 1; inset: calc(62px + var(--safe-t)) 0 auto; height: var(--tall); display: grid; align-content: center; justify-items: center; text-align: center; font-family: var(--display); font-weight: 560; letter-spacing: -.045em; pointer-events: none; }
 .party-clock[hidden] { display: none; }
-.party-clock b { font: inherit; font-size: min(46cqw, 34cqh, calc(140cqw / var(--len, 2))); line-height: .95; font-variant-numeric: lining-nums tabular-nums; }
-.party-clock span { font: 500 clamp(1rem, 5cqw, 1.5rem)/1.3 var(--font); letter-spacing: 0; color: var(--muted); } .party-clock span:empty { display: none; }
-.waiting .hall :is(.row-of, .says) { top: 56%; }
+.party-clock b { font: inherit; font-size: min(46cqw, calc((var(--tall) - 1.3 * var(--line) * var(--rows, 0)) / .8), calc(140cqw / var(--len, 2))); line-height: .8; font-variant-numeric: lining-nums tabular-nums; }
+.party-clock span { font: 500 var(--line)/1.3 var(--font); letter-spacing: 0; color: var(--muted); } .party-clock span:empty { display: none; }
+.waiting .hall :is(.row-of, .says) { top: 56%; } .waiting .room-bar { padding-bottom: 6px; background: none; }
 .waiting :is(.line, .now-line, #likeBtn, .controls) { display: none; } .waiting .now-info { padding-bottom: 14px; }
 
 .party { display: grid; gap: .6rem; justify-items: start; }

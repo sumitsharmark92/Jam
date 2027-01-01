@@ -144,7 +144,8 @@
 @media (max-width: 599px) and (max-height: 620px) {
   .f-second, .f-night, .f-air { gap: 20px; padding-bottom: calc(var(--foot) + 8px); }
   .front:not([data-scene=room]) .f-corner { opacity: 0; visibility: hidden; }
-  .f-night { gap: 34px; } .f-line { font-size: 22px; } .f-spot { gap: 16px; } .f-cloud { width: 64px; }
+  .f-night { gap: 34px; } .f-line { font-size: 22px; }
+  .f-air { gap: 14px; } .f-spot { gap: 10px; } .f-cloud { width: 56px; } .f-near { --pw: min(11.5vw, calc(7.5 * var(--dvh))); } .f-near .f-first { --pw: min(22vw, calc(13.2 * var(--dvh))); }
 }
 /* What an open keyboard leaves of a phone: the people, the headline and the pill. */
 @media (max-width: 599px) and (max-height: 440px) { .f-corner, .f-clockline { display: none; } }
@@ -155,7 +156,7 @@
 @media (max-width: 359px) { .f-big { font-size: 16px; } }
 /* A very narrow phone: the name on top, the code and the button under it. */
 @media (max-width: 339px) {
-  .front { --foot: calc(160px + var(--safe-b)); } .f-column { margin-top: -8px; } .f-clockline { margin-top: 14px; }
+  .front { --foot: calc(162px + var(--safe-b)); } .f-column { margin-top: -8px; } .f-clockline { margin-top: 14px; }
   .f-pill { grid-template: 52px 1px 52px / minmax(0, 1fr) auto; height: auto; padding: 2px 4px; } .f-pill.f-big { grid-template: 56px 1px 56px / minmax(0, 1fr) auto; border-radius: 30px; } .f-pill .f-name { grid-column: 1 / -1; } .f-divide { grid-column: 1 / -1; width: auto; height: 1px; margin: 0 14px; }
 }
 
@@ -182,6 +183,9 @@
   .f-near { --pw: min(8vw, calc(14.5 * var(--dvh))); gap: calc(var(--pw) * .5); } .f-near .f-first { --pw: min(12.500vw, calc(22 * var(--dvh))); }
   .f-start { padding: 0; } .f-big { font-size: 19px; height: 76px; padding: 0 7px; border-radius: 38px; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 9em) auto; } .f-big input, .f-big button { height: 62px; border-radius: 31px; font-size: inherit; } .f-big .f-name input { padding-left: 26px; } .f-big button { min-width: 128px; }
 }
+
+/* A phone on its side: the headline leaves the wordmark its line. */
+@media (min-width: 600px) and (min-aspect-ratio: 3/2) and (max-height: 480px) { .f-room h1 { font-size: calc(15.5 * var(--dvh)); } }
 
 /* Room enough: the party stands right beside Start. */
 @media (min-width: 1200px) and (min-height: 481px) {

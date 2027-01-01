@@ -8,6 +8,7 @@ import { emit, on } from '../../core/bus.js';
 import { S, can, people } from '../../core/state.js';
 import { ask, socket } from '../../core/socket.js';
 import { serverNow } from '../../core/clock.js';
+import { covers } from '../../ui/over.js';
 import { toast } from '../../ui/toast.js';
 import { nameColor } from '../../ui/faces.js';
 import { loneLight } from '../../ui/capsules.js';
@@ -62,6 +63,7 @@ function company() {
 function show(yes) {
   open = yes;
   view.hidden = !yes;
+  covers(view, yes);
   document.body.classList.toggle('reels-on', yes);
   emit('hall:move');
   clearInterval(watch);

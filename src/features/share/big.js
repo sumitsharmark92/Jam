@@ -2,7 +2,8 @@
 // no larger than in the room. Only the picture is turned, never the phone: an iPhone
 // can't be, and Android leaves it lying when the page lets go of it again.
 // Two fingers or a double tap make it larger still, one finger moves it. The page's own box is used, never the browser's player.
-import { $, btn, el, setText } from '../../ui/dom.js';
+import { btn, el, setText } from '../../ui/dom.js';
+import { covers } from '../../ui/over.js';
 import { isPhone } from '../../utils/links.js';
 import { store } from '../../utils/storage.js';
 
@@ -53,7 +54,7 @@ export function bigView({ box, video, row, open: key, back }) {
     document.body.append(box);
     box.classList.add('big');
     box.setAttribute('role', 'dialog');
-    $('.app').inert = true;
+    covers(box, true);
     key.hidden = true; shut.hidden = false; turn.hidden = !isPhone;
     video.play().catch(() => {});
     history.pushState({ ...history.state, big: true }, ''); // the phone's back button closes it
@@ -72,7 +73,7 @@ export function bigView({ box, video, row, open: key, back }) {
     box.classList.remove('big', 'turned', 'resting');
     box.removeAttribute('role');
     video.style.transform = '';
-    $('.app').inert = false;
+    covers(box, false);
     key.hidden = false; shut.hidden = turn.hidden = tip.hidden = true;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (step && history.state?.big) history.back();

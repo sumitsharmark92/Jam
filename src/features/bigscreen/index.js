@@ -8,6 +8,7 @@ import { go } from '../../core/views.js';
 import { cover } from '../../ui/art.js';
 import { capsules } from '../../ui/capsules.js';
 import { fitTitle } from '../../ui/fit.js';
+import { covers } from '../../ui/over.js';
 import { pidBlocked } from '../safety/index.js';
 import { changed } from '../../utils/changed.js';
 import { nowPlaying, position } from '../../engine/index.js';
@@ -34,6 +35,7 @@ async function toggle(show = !open) {
     document.documentElement.requestFullscreen?.().catch(() => {});
     try { lock = await navigator.wakeLock?.request('screen'); } catch { /* the display may sleep */ }
   } else {
+    covers(big, false);
     lock?.release().catch(() => {}); lock = null;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -41,6 +43,7 @@ async function toggle(show = !open) {
 function draw() {
   if (!open || !S.room) return;
   const m = nowPlaying(), size = [innerWidth, innerHeight, open];
+  covers(big, m?.type !== 'youtube'); // (a YouTube video stays in its own player, in the room)
   setText($('#bigTitle'), m ? (m.hidden ? 'Guess the song' : m.title) : S.room.name);
   setText($('#bigBy'), m ? (m.hidden ? '' : m.author) : 'Scan the code and add the first song');
   if (changed('big-title', [$('#bigTitle').textContent, ...size])) fitTitle($('#bigTitle'));

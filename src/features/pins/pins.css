@@ -10,4 +10,4 @@
 
 /* Chat: the pin button, what's pinned, and the time in front of a remark. */
 #pinBtn[hidden] { display: none; }
-.m-at { display: inline-grid; place-items: center; min-height: 28px; font-size: var(--fs-xs); font-weight: 600; padding: 0 .6rem; margin-right: .4rem; border-radius: 14px; background: color-mix(in srgb, var(--live) 16%, transparent); color: var(--live); vertical-align: middle; }
+.m-at { position: relative; display: inline-grid; place-items: center; min-height: 28px; font-size: var(--fs-xs); font-weight: 600; padding: 0 .6rem; margin-right: .4rem; border-radius: 14px; background: color-mix(in srgb, var(--live) 16%, transparent); color: var(--text); vertical-align: middle; } .m-at::after { content: ''; position: absolute; inset: -8px 0; }

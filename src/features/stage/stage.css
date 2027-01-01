@@ -17,7 +17,7 @@
 @media (min-width: 900px) { .room.video :is(.yt, #fileVideo) { border-radius: var(--r-s); } }
 
 /* Its name. */
-.now-text { display: flex; align-items: flex-start; gap: 2px; min-width: 0; --title: 42; --lines: 2; }
+.now-text { display: flex; align-items: flex-start; gap: 4px; min-width: 0; --title: 42; --lines: 2; }
 .now-text h2 { font-size: 42px; line-height: 1.06; letter-spacing: -.035em; margin: -.06em -.05em 0; padding: .06em .05em .14em; text-wrap: wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: var(--lines); -webkit-box-orient: vertical; overflow: hidden; }
 #likeBtn { width: 44px; height: 44px; margin-right: -10px; color: var(--muted); } #likeBtn[aria-pressed="true"] { color: var(--live); } #likeBtn[aria-pressed="true"] .i { fill: currentColor; }
 /* Its sleeve, who made it and who brought it, and the key that's only for this phone. */
@@ -53,7 +53,7 @@
 
 /* ---------- less height, or more width ---------- */
 @container room (max-aspect-ratio: 999 / 1000) and (max-height: 720px) { .now-text { --title: 36; } .controls { --play: 68px; margin-top: 0; padding-bottom: 27px; } .key:not(.play) { height: 54px; } }
-@container room (max-aspect-ratio: 999 / 1000) and (max-height: 600px) { .now-text { --title: 30; } .now-line { min-height: 46px; margin-top: 2px; } .sleeve .cover { width: 46px; } .controls { --play: 58px; padding-bottom: 24px; } .key:not(.play) { height: 48px; } .key .i { width: 24px; height: 24px; } .play::after { top: calc(100% + 4px); font-size: .8rem; } .notice { min-height: 48px; } .room.video .now-text, .now-info:has(:is(.notice, .late-line):not([hidden])) .now-text { --lines: 1; } }
+@container room (max-aspect-ratio: 999 / 1000) and (max-height: 600px) { .now-text { --title: 30; } .now-line { min-height: 46px; margin-top: 2px; } .sleeve .cover { width: 46px; } .controls { --play: 58px; padding-bottom: 24px; } .key:not(.play) { height: 48px; } .key .i { width: 24px; height: 24px; } .play::after { top: calc(100% + 4px); font-size: .8rem; } .notice { min-height: 48px; } .room.video .now-info { padding-top: 7px; } .room.video .now-text, .now-info:has(:is(.notice, .late-line):not([hidden])) .now-text { --lines: 1; } }
 @container room (max-aspect-ratio: 999 / 1000) and (min-width: 600px) { .now-info { justify-self: center; align-self: center; width: min(100%, 680px); } .now-text { --title: 56; } .controls { margin-inline: 40px; } }
 @container room (min-aspect-ratio: 1 / 1) {
   .now-text { --title: 56; } .now-line { margin-top: 14px; } .line { margin-top: 14px; }

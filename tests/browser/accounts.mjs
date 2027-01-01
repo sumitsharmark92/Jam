@@ -44,7 +44,9 @@ async function signUp(p, id, password, { done = true } = {}) {
   return code;
 }
 const signedIn = p => p.until(J(() => document.body.dataset.account === 'in'), `${p.name} signed in`);
-const row = (p, name) => p.run(J(n => { [...document.querySelectorAll('.row-item, .lib-item, .hist-msg')].find(l => l.innerText.includes(n)).querySelector('.hit').click(); }), name);
+const row = (p, name) => p.run(J(n => { [...document.querySelectorAll('#meRows li, .hist-msg')].find(l => l.innerText.includes(n)).querySelector('.hit').click(); }), name);
+/** "You" on the first screen, and there their name: the page with everything about the account. */
+const me = async p => { await p.tap('#frontMe'); await p.tap('#youMe'); await p.until(J(() => document.querySelector('#meDialog').open), 'the page about them'); };
 const button = async (p, name, inside = 'body') => { await p.until(J(`() => [...document.querySelectorAll('${inside} button')].some(b => b.offsetParent && (b.textContent.trim() === ${JSON.stringify(name)} || b.getAttribute('aria-label') === ${JSON.stringify(name)}))`), `a “${name}” button`); await p.run(J((n, box) => [...document.querySelectorAll(`${box} button`)].find(b => b.offsetParent && (b.textContent.trim() === n || b.getAttribute('aria-label') === n)).click()), name, inside); await wait(250); };
 async function section(name, fn) {
   if (only && !only.toLowerCase().split('|').some(o => name.toLowerCase().includes(o))) return;
@@ -75,7 +77,7 @@ const say = async (p, words) => { await p.run(J(t => { document.querySelector('#
 await section('Making an account', async () => {
   const p = await open('new', { url: BASE });
   await p.until(J(() => document.body.dataset.account === 'out'), 'the page to know');
-  check(await shown(p, '#signUpBtn') && await shown(p, '#signInBtn') && !(await shown(p, '#startBtn')) && !(await shown(p, '#nameFirst')), 'a visitor is offered an account first, and nothing else');
+  check(await shown(p, '#signUpBtn') && await shown(p, '#signInBtn') && !(await shown(p, '#startBtn')) && !(await shown(p, '#nameInput')), 'a visitor is offered an account first, and nothing else');
   await shot(p, '01-home-visitor');
   await p.tap('#signUpBtn');
   await shot(p, '02-sign-up');
@@ -103,7 +105,7 @@ await section('Making an account', async () => {
   await audit(p, 'the recovery code');
   await p.tap('#accDone');
   await signedIn(p);
-  check(await shown(p, '#startBtn') && !(await shown(p, '#signUpBtn')), 'and now rooms can be started');
+  check(await shown(p, '#startBtn') && await p.run(J(() => document.querySelector('#nameInput').value === window.__jam.S.myName)) && !(await shown(p, '#signUpBtn')), 'and now rooms can be started, with their name in the field');
   await shot(p, '05-home-member');
   const kept = await p.run(J(() => JSON.stringify(Object.fromEntries(Object.entries(localStorage)))));
   check(!kept.includes('mango') && !kept.includes(await p.run(J(() => window.__jam.S.account.user === 'Rahul.K' ? 'never' : ''))), 'the password isn’t kept on the phone');
@@ -183,8 +185,8 @@ await section('A forgotten password', async () => {
 
 await section('You: details, password, signing out', async () => {
   const p = await member('Meera');
-  await p.tap('#homeMe');
-  await p.until(J(() => document.querySelector('#meRows .row-item')), 'the account rows');
+  await me(p);
+  await p.until(J(() => document.querySelector('#meRows li')), 'the account rows');
   await shot(p, '10-you');
   await audit(p, 'the You page');
   await p.type('#meName', 'Meera K');
@@ -202,7 +204,7 @@ await section('You: details, password, signing out', async () => {
   await p.open(BASE);
   await p.until(J(() => JSON.parse(localStorage.getItem('jam:library')).liked.length === 0), 'the like gone here too');
   check(true, 'and a song that’s taken off one device doesn’t come back from another');
-  await p.tap('#homeMe');
+  await me(p);
   await row(p, 'Password and sign-in');
   await shot(p, '11-security');
   await audit(p, 'the password page');
@@ -212,7 +214,7 @@ await section('You: details, password, signing out', async () => {
   await p.type('#secOld', 'meera-pass-1'); await p.tap('#secGo');
   await p.until(J(() => !document.querySelector('#securityDialog').open), 'the change');
   check(!!(await s.signin('meera', 'a new one 99')).access_token, 'the password is changed');
-  await p.tap('#homeMe');
+  await me(p);
   await row(p, 'Password and sign-in');
   await p.tap('#secCode');
   await p.until(J(() => document.querySelector('#againDialog').open), 'the password question');
@@ -223,7 +225,7 @@ await section('You: details, password, signing out', async () => {
   check((await s.recover('meera', c, 'the third one 3')).ok, 'a new recovery code can be made, with the password');
   const t = await member('Dev');
   await t.run(J(() => window.__jam.like({ src: 'audius', ref: 'fake2', title: 'Marigold', author: 'The Terrace' })));
-  await t.tap('#homeMe');
+  await me(t);
   await t.run(J(() => localStorage.setItem('gone', '1')));
   await row(t, 'Sign out');
   await t.until(J(() => document.body.dataset.account === 'out'), 'signing out');
@@ -246,8 +248,8 @@ await section('History: rooms, chats and songs', async () => {
   await say(asha, 'that one is for the end of the night');
   const { rooms: [r] } = await until(async () => { const x = await s.api(kabir.token, 'history.rooms'); return x.rooms?.[0]?.messages === 3 && x.rooms[0].songs >= 4 && x; }, { what: 'the room to be saved' });
   check(r.name === 'Diwali night', 'the room is in the account a moment later');
-  await kabir.run(J(() => document.querySelector('[data-go="library"]').click()));
-  await button(kabir, 'Open Your rooms');
+  await kabir.run(J(() => window.__jam.go('library')));
+  await button(kabir, 'Your rooms', '#libraryView');
   await kabir.until(J(() => document.querySelector('.hist-room b')?.textContent === 'Diwali night'), 'the room in the list');
   await shot(kabir, '12-history');
   await audit(kabir, 'the list of rooms');
@@ -279,7 +281,7 @@ await section('History: rooms, chats and songs', async () => {
   await asha.until(J(() => ![...document.querySelectorAll('.m-text')].some(m => /Marigold again/.test(m.textContent))), 'the message to leave the room too', 15000);
   check(true, 'deleting my message in the history takes it out of the room that’s still open');
   const dev = await member('Chitra');
-  await dev.run(J(() => document.querySelector('#homeMe').click()));
+  await me(dev);
   await row(dev, 'History');
   await dev.until(J(() => /No rooms yet/.test(document.querySelector('#histBody').textContent)), 'an empty history');
   await shot(dev, '16-history-empty');
@@ -326,7 +328,7 @@ await section('Reporting, blocking and the admin', async () => {
 
   const boss = await open('boss', { before: `try { localStorage.getItem('jam:account') || localStorage.setItem('jam:account', ${JSON.stringify(JSON.stringify({ url: s.url, id: t.user.id, user: 'Sumit', admin: true, access: t.access_token, refresh: t.refresh_token, until: Date.now() + 3500000 }))}); } catch {}` });
   await signedIn(boss);
-  await boss.tap('#homeMe');
+  await me(boss);
   await boss.until(J(() => /1 report is waiting/.test(document.querySelector('#meRows').textContent)), 'the admin to hear about it');
   await shot(boss, '20-you-admin');
   await row(boss, 'Admin');
@@ -380,7 +382,8 @@ await section('Reporting, blocking and the admin', async () => {
   await until(() => boss.run(J(c => [...document.querySelectorAll('#adminBody .row-item')].some(r => r.textContent.includes(c) && /Ended\./.test(r.textContent))), hers), { what: 'the list to say so' });
   check(true, 'the admin closes a room, and everyone in it is told');
   const guest = await member('Chitra');
-  check(!(await guest.run(J(() => { document.querySelector('#homeMe').click(); return /Admin/.test(document.querySelector('#meRows').textContent); }))), 'nobody else sees the admin’s page');
+  await me(guest);
+  check(!(await guest.run(J(() => /Admin/.test(document.querySelector('#meRows').textContent)))), 'nobody else sees the admin’s page');
 });
 
 await section('Abusive words', async () => {
@@ -399,8 +402,8 @@ await section('Abusive words', async () => {
   await bilal.until(has(`you ${dotted}, my turn`), 'the message');
   await shot(bilal, '26-dotted-out');
   check(!(await bilal.run(J(w => document.body.innerHTML.includes(w), ), word)) && !(await asha.run(J(w => document.querySelector('#messages').innerHTML.includes(w)), word)), 'an abusive word is dotted out for everyone, also for the one who wrote it');
-  await asha.tap('#homeMe').catch(() => {});
-  await asha.run(J(() => document.querySelector('#meDialog').open || document.querySelector('#homeMe').click()));
+  await asha.run(J(() => document.querySelector('#row .seat.me').click())); // herself, among the people in the room
+  await asha.until(J(() => document.querySelector('#meDialog').open), 'the page about her');
   await asha.type('#meName', `Miss ${word}`);
   await asha.run(J(() => document.querySelector('#meForm, #meDialog form').requestSubmit()));
   await asha.until(J(() => /can’t be used/.test(document.querySelector('#toasts, .toasts, .toast')?.textContent || document.body.textContent)), 'being told');
@@ -411,7 +414,7 @@ await section('Abusive words', async () => {
 await section('Deleting an account', async () => {
   const p = await member('Farah');
   await p.run(J(() => localStorage.setItem('gone', '1')));
-  await p.tap('#homeMe');
+  await me(p);
   await p.run(J(() => { document.querySelector('#meData').open = true; }));
   await p.tap('#wipeBtn');
   await button(p, 'Delete my account', '.confirm');
@@ -469,8 +472,8 @@ await section('While sign-in is out of reach', async () => {
   s.state.down = true;
   await say(p, 'still talking');
   check(true, 'a room goes on as before');
-  await p.run(J(() => document.querySelector('[data-go="library"]').click()));
-  await button(p, 'Open Your rooms');
+  await p.run(J(() => window.__jam.go('library')));
+  await button(p, 'Your rooms', '#libraryView');
   await p.until(J(() => /Couldn’t load that|Couldn’t/.test(document.querySelector('#histBody').textContent)), 'an explanation');
   await shot(p, '26-history-trouble');
   const q = await open('newcomer');

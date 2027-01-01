@@ -9,6 +9,7 @@ import { S, people } from '../../core/state.js';
 import { ask, reply, socket } from '../../core/socket.js';
 import { serverNow } from '../../core/clock.js';
 import { loneLight } from '../../ui/capsules.js';
+import { covers } from '../../ui/over.js';
 import { toast } from '../../ui/toast.js';
 import { changed } from '../../utils/changed.js';
 import { nowPlaying, refreshLoud } from '../../engine/index.js';
@@ -51,7 +52,7 @@ on('room:entered', async () => {
   if (S.room?.loud) { loud.on = false; joinLoud(); } else stopLoud();
 });
 on('room:rejoined', () => { if (loud.on) ask('loud:join').then(r => { if (!r?.ok) leaveLoud({ tell: false }); }); });
-on('room:left', () => { leaveLoud({ tell: false }); view.hidden = true; });
+on('room:left', () => { leaveLoud({ tell: false }); view.hidden = true; covers(view, false); });
 $('#loudClose').onclick = () => leaveLoud();
 
 // ---------- what this phone shows ----------
@@ -68,6 +69,7 @@ function draw() {
   if (member && loud.on && S.room && !l && socket.connected) return leaveLoud({ tell: false }); // the host switched it off
   if (loud.on && mine >= 0) member = true;
   view.hidden = !loud.on || mine < 0;
+  covers(view, !view.hidden);
   document.body.classList.toggle('loud-on', !view.hidden);
   offer(l);
   if (!loud.on || mine < 0) return;

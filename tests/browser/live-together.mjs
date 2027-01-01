@@ -46,10 +46,11 @@ export async function together({ chrome, site, check, shot, songs, find = 'love'
   await phone.tap('.knock .primary');
   await host.until(J(() => document.querySelector('#toast').textContent === 'You and Priya are friends now'), 'the yes', 12000);
   await phone.run(J(() => window.__jam.go('home')));
-  await phone.until(J(() => document.querySelector('#friendCards .grow span')?.textContent === 'Here with you'), 'the friend on Home', 15000);
-  check(true, 'two people become friends, and Home shows where the other is');
+  await phone.tap('#frontMe');
+  await phone.until(J(() => document.querySelector('#friendCards .line')?.textContent === 'Here with you'), 'the friend behind “You”', 15000);
+  check(true, 'two people become friends, and “You” shows where the other is');
   await shot(phone, 'friends');
-  await phone.run(J(() => window.__jam.go('room')));
+  await phone.run(J(() => { document.querySelector('#youDialog').close(); window.__jam.go('room'); }));
 
   // ---------- a guest who only adds songs ----------
   const guest = await chrome.person(`${site}/r/${code}?guest=1`, { name: 'Zoya', phone: true });
@@ -151,7 +152,7 @@ export async function withoutInternet({ site, check, shot, files, bypass, cut = 
       await eye.run(J(s => new Promise(done => { const i = new Image(); i.onload = () => { window.__see = i; done(); }; i.src = `data:image/svg+xml,${encodeURIComponent(s)}`; })), svg);
     };
     for (const p of [host, friend]) { await p.open(site); await p.run(camera); }
-    check(gone === 'gone' && await host.run(J(() => !window.__jam.socket.connected && !!document.querySelector('#navStart')?.offsetParent)), 'with the internet switched off, the site still opens');
+    check(gone === 'gone' && await host.run(J(() => !window.__jam.socket.connected && !!document.querySelector('#startBtn')?.offsetParent)), 'with the internet switched off, the site still opens');
     await host.start('No internet'); await host.tap('#offStart');
     await host.until(J(() => window.__jam.S.offline && window.__jam.S.roomCode && !document.querySelector('[data-step="show"]').hidden), 'the host’s code', 20000);
     await shot(host, 'offline');

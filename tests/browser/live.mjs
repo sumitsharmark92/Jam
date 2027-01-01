@@ -62,15 +62,19 @@ async function accounts() {
   await setUpRight({ site: SITE, live, people, check });
   await comesAndGoes({ site: SITE, chrome, people, check, playing });
 }
-/** The first visitor after a quiet spell: one tap on a song, and then patience. */
+/** The first visitor after a quiet spell: one tap on Start, and a song while their room opens. */
 async function firstVisitor() {
-  const p = await chrome.person(SITE, { name: 'Asha', phone: true }), seconds = () => ((Date.now() - p.from) / 1000).toFixed(0);
-  await p.until(() => document.querySelectorAll('.strip .card .hit').length > 12, 'shelves', 30000);
-  await p.tap('#shelves .shelf .card .hit');
+  const p = await chrome.person(`${SITE}/jam`, { name: 'Asha', phone: true }), seconds = () => ((Date.now() - p.from) / 1000).toFixed(0);
+  await p.until(() => window.__jam && document.querySelector('#startBtn').disabled === false, 'the first screen', 30000);
+  await p.tap('#startBtn');
   const told = await until(() => p.run(() => !document.querySelector('#wakePill').hidden), { what: 'the waking message', timeout: 5000 }).then(() => true, () => false);
-  if (told) { check(true, 'the live server is asleep, and the page says it’s waking up', `after ${seconds()} s`); await shot(p, 'waking'); } else console.log('     the live server was awake, so there was nothing to see');
+  if (told) {
+    check(true, 'the live server is asleep, and the page says it’s waking up', `after ${seconds()} s`);
+    const song = await until(() => p.run(() => { const j = window.__jam; return !j.S.room && !j.audio.paused && j.audio.currentTime > 0.4; }), { what: 'a song', timeout: 20000 }).then(() => true, () => false);
+    check(song, 'and a song plays while they wait', `after ${seconds()} s`); await shot(p, 'waking');
+  } else console.log('     the live server was awake, so there was nothing to see');
   await p.until(playing, 'music', 130000);
-  check(await p.run(() => document.querySelector('#wakePill').hidden), 'one tap was enough: the song starts by itself', `${seconds()} s after opening the page`);
+  check(await p.run(() => document.querySelector('#wakePill').hidden), 'one tap was enough: the room opens by itself', `${seconds()} s after opening the page`);
   await wait(1500); await shot(p, 'woken');
   check(!p.errors.length, 'no errors on the page', p.errors.join(' | ').slice(0, 300));
 }
@@ -100,42 +104,51 @@ try {
   const kinds = ['trending', 'desi', 'mood:chill', 'mood:focus', 'mood:party', 'mood:romance', 'genre:lofi', 'genre:electronic', 'genre:hiphop', 'radio:bollywood', 'radio:punjabi', 'radio:tamil', 'radio:india'];
   const full = [];
   for (let i = 0; i < kinds.length; i += 4) full.push(...await Promise.all(kinds.slice(i, i + 4).map(async s => [s, (await json(`/api/browse?shelf=${s}`).catch(() => ({}))).items?.length || 0]))); // a few at a time, as they load when you scroll
-  check(full.every(([, n]) => n >= 6), 'every shelf on Home has music', full.map(([s, n]) => `${s} ${n}`).join(', '));
+  check(full.every(([, n]) => n >= 6), 'every shelf has music', full.map(([s, n]) => `${s} ${n}`).join(', '));
 
   // ---------- somebody who has never been here ----------
   if (!people) {
     const nova = await chrome.person(SITE, { phone: true });
-    const first = await nova.run(() => ({ says: document.querySelector('h1')?.textContent.trim(), scenes: document.querySelectorAll('.scene').length, app: !!window.__jam }));
+    const first = await nova.run(() => ({ says: document.querySelector('h1')?.textContent.trim(), scenes: document.querySelectorAll('.f-scene').length, app: !!window.__jam }));
     check(first.says === 'Same song, same second.' && first.scenes === 5 && !first.app, 'somebody new finds the homepage', first.says);
     await wait(1200); await shot(nova, 'homepage');
-    await nova.type('.room [data-is=name]', 'Nova');
-    await nova.tap('.room .pill button');
+    await nova.type('#nameInput', 'Nova');
+    await nova.tap('#startBtn');
     await nova.until(() => window.__jam?.S.roomCode, 'a room of their own', 130000);
     check(await nova.run(() => window.__jam.S.myName === 'Nova'), 'a name and Start: they’re in a room of their own', `${((Date.now() - nova.from) / 1000).toFixed(1)} s after opening the page`);
-    for (const words of ['?source=app', '?app=80000', '?title=x&text=y']) check(!/id="scenes"/.test(await (await fetch(`${SITE}/${words}`)).text()), `${words} leads to the app`);
+    // Which of the two pages somebody gets: the homepage is small and has no room in it. Some browsers want a tap on every page before it may sound, so there the app comes first (shared/door.js).
+    const app = async (words, agent) => /id="roomView"/.test(await (await fetch(`${SITE}/${words}`, { headers: { 'user-agent': agent } })).text());
+    const ANDROID = 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+    for (const words of ['?source=app', '?app=90000', '?title=x&text=y']) check(await app(words, ANDROID), `${words} leads to the app`);
+    check(!await app('', ANDROID) && await app('', IPHONE), 'an Android phone gets the homepage, an iPhone the app’s own first screen');
     await send(nova, 'room:leave', {}); await nova.quit();
   }
 
   // ---------- a first visit on a phone ----------
   const priya = await signedIn('Priya'), t0 = Date.now();
   const phone = await chrome.tab(SITE, { before: `localStorage.setItem('jam:name','Priya');${priya}` });
-  await phone.until(() => document.querySelectorAll('.strip .card .hit').length > 12, 'shelves', 30000);
-  check(true, 'Home fills with music', `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  await phone.until(() => window.__jam && document.querySelector('#nameInput').value === 'Priya' && !document.querySelector('#startBtn').disabled, 'the first screen', 30000);
+  check(true, 'somebody this phone knows finds their name there, and can start', `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  await wait(900); await shot(phone, 'home');
+  const t4 = Date.now();
+  await phone.run(() => window.__jam.go('search'));
+  await phone.until(() => document.querySelectorAll('#searchStart .card .hit').length > 12, 'shelves', 30000);
+  check(true, 'the page for finding songs fills with music', `${((Date.now() - t4) / 1000).toFixed(1)} s`);
   await wait(7000);
-  const shelves = await phone.run(() => [...document.querySelectorAll('#shelves .shelf')].map(s => `${s.querySelector('h2').textContent}: ${s.querySelectorAll('.card').length}`));
+  const shelves = await phone.run(() => [...document.querySelectorAll('#searchStart .shelf')].map(s => `${s.querySelector('h2').textContent}: ${s.querySelectorAll('.card').length}`));
   console.log(`     ${shelves.join(' | ')}`);
   // Covers live on many small servers. How many come from the first one named, and how many after trying the spare ones?
   const arts = (await json('/api/browse?shelf=trending')).items.map(t => t.art).filter(Boolean);
   const covers = await phone.run(async list => {
     const load = url => new Promise(done => { const i = new Image(), end = v => { i.src = ''; done(v); }; i.onload = () => done(true); i.onerror = () => done(false); setTimeout(end, 6000, false); i.src = url; });
     const tries = await Promise.all(list.map(async art => { const [url, spare] = art.split('#'); let n = 1; for (const u of [url, ...(spare ? spare.split(',').map(h => url.replace(/^https:\/\/[^/]+/, `https://${h}`)) : [])]) { if (await load(u)) return n; n++; } return 0; }));
-    return { all: list.length, first: tries.filter(n => n === 1).length, some: tries.filter(Boolean).length, spare: list.filter(a => a.includes('#')).length, seen: [...document.querySelectorAll('#shelves .strip:not(.stations) .card')].slice(0, 3).filter(c => c.querySelector('img')?.naturalWidth > 0).length };
+    return { all: list.length, first: tries.filter(n => n === 1).length, some: tries.filter(Boolean).length, spare: list.filter(a => a.includes('#')).length, seen: [...document.querySelectorAll('#searchStart .strip:not(.stations) .card')].slice(0, 3).filter(c => c.querySelector('img')?.naturalWidth > 0).length };
   }, arts);
   check(covers.some >= covers.all * 0.9 && covers.seen === 3, 'covers load', `${covers.some} of ${covers.all}, ${covers.first} of them from the first server; ${covers.spare} have spare ones`);
-  await shot(phone, 'home');
+  await shot(phone, 'songs');
 
   const t1 = Date.now();
-  await phone.tap('#shelves .shelf .card .hit');
+  await phone.tap('#searchStart .shelf .card .hit');
   await phone.until(playing, 'music', 130000);
   check(true, 'one tap on a song: a room, with real music', `${((Date.now() - t1) / 1000).toFixed(1)} s to first sound`);
   await wait(2500);

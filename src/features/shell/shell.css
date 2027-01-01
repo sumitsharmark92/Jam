@@ -54,7 +54,8 @@ body:not(.in-room) .mini, .room-shown .mini { display: none; }
   .side.dragging, .sheet .side.dragging { transition: none; } .sheet .side, .side.dragging { visibility: visible; } .sheet .side { transform: translateY(var(--drag, 0px)); transition: transform var(--go), visibility 0s, height var(--go); }
   body:not([data-view="room"]) .side { display: none; }
   .side-top { display: block; padding: 0 .6rem; cursor: grab; touch-action: none; } .side-x { display: none; }
-  .grab { display: grid; place-items: center; width: 100%; height: 28px; } .grab i { width: 40px; height: 4px; border-radius: 2px; background: rgb(244 241 234 / .36); }
+  /* (as tall as a thumb: a part of it reaches out over the sheet's edge, but never over a video) */
+  .side { overflow: visible; } .grab { display: grid; justify-items: center; align-items: start; width: 100%; height: 44px; margin-top: -14px; padding-top: 24px; } .watching .grab { margin-top: 0; padding-top: 10px; } .grab i { width: 40px; height: 4px; border-radius: 2px; background: rgb(244 241 234 / .36); }
 }
 /* A phone on its side: messages below, questions over the people. */
 @media (max-width: 899px) and (min-aspect-ratio: 1 / 1) { body.room-shown:not(.sheet) { --toast-at: initial; --toast-from: 10px; --toast-b: 12px; } .room-shown .knocks { left: auto; width: min(100%, 384px); } }
