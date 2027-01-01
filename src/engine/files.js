@@ -48,11 +48,11 @@ export function fetchFile(item) {
   const job = { got: 0, size: item.size || 1 };
   loading.set(item.ref, job);
   job.promise = (async () => {
-    let found = false;
+    let found = '', lost = false;
     for (let round = 0; round < 3; round++) {
       const r = await ask('file:find', { id: item.ref });
       for (const from of r?.from || []) {
-        found = true;
+        found = S.room?.users.find(u => u.id === from)?.name || 'a friend';
         for (const route of S.offline ? [relayed] : [direct, relayed]) { // without internet we already have a line between the phones
           job.got = 0;
           try {
@@ -63,9 +63,13 @@ export function fetchFile(item) {
           } catch (e) { console.info('file', route.name, e.message); }
         }
       }
+      // Nobody here has it, and whoever brought it isn't here either: it can't come any more.
+      if ((lost = !!r?.ok && !r.from.length && !S.room?.users.some(u => u.pid === item.byPid))) break;
       await new Promise(done => setTimeout(done, 1500 * (round + 1)));
     }
-    throw new Error(found ? 'Couldn’t get that song from your friend’s device. It may work when you’re both on Wi-Fi.' : 'Nobody here has that song any more.');
+    const mine = item.byPid === S.myPid, its = `${item.by || 'a friend'}’s phone`;
+    throw Object.assign(new Error(`This phone doesn’t have the song${mine ? ' any more' : ''}. ${mine ? 'Pick it again from your files.' : found ? `It didn’t get here from ${found}’s phone.${S.offline ? '' : ' It may work when you’re both on Wi-Fi.'}`
+      : S.room?.users.some(u => u.pid === item.byPid) ? `It’s on ${its}, which doesn’t answer.` : `It was on ${its}, and they’ve left.`}`), { lost });
   })().finally(() => loading.delete(item.ref));
   return job.promise;
 }

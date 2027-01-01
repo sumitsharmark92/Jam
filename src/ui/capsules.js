@@ -77,7 +77,7 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
     const kept = new Set(shown.map(p => p.pid)), first = !all.size, { at, free } = places(shown, n, more && rest);
     for (const [pid, s] of all) if (!kept.has(pid)) { s.felt?.forEach(a => a.cancel()); s.node.remove(); all.delete(pid); }
     shown.forEach((p, k) => {
-      const i = at.get(p.pid), dim = ['stopped', 'away', 'offline'].includes(p.status), talks = talking.includes(p.pid) && !dim;
+      const i = at.get(p.pid), dim = ['stopped', 'away', 'offline', 'missing', 'failed'].includes(p.status), talks = talking.includes(p.pid) && !dim;
       let s = all.get(p.pid);
       const fresh = !s;
       if (fresh) { all.set(p.pid, s = { node: make(p), look: lookOf(p) }); box.append(s.node); }
@@ -88,10 +88,10 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
       node.style.setProperty('--c', lightFor(p, p.pid === me));
       node.className = `seat ${p.status || ''}${dim ? ' dim' : ''}${p.pid === me ? ' me' : ''}${talks ? ' talks' : ''}`;
       setText(node.querySelector('.who'), short);
-      const mark = sign(p) || (own != null ? '' : p.status === 'pocket' ? 'lock' : p.status === 'stopped' ? 'pause' : '');
+      const mark = sign(p) || (own != null ? '' : { pocket: 'lock', stopped: 'pause', missing: 'warn', failed: 'warn' }[p.status] || '');
       if ((node.dataset.sign || '') !== mark) { node.dataset.sign = mark; node.querySelector('.seat-sign')?.remove(); if (mark) node.append(quiet('seat-sign', icon(mark, mark === 'pause' ? 'fill' : ''))); }
       if ((node.dataset.note || '') !== points) { node.dataset.note = points; node.querySelector('.seat-note')?.remove(); if (points) node.append(quiet('seat-note num', points)); }
-      if (tap) setText(node.querySelector('.sr'), `${name}${{ pocket: ', listening with the phone locked', stopped: ', paused for themselves', away: ', away', muted: ', sound off' }[p.status] || ''}${points ? `, ${points} points` : ''}`);
+      if (tap) setText(node.querySelector('.sr'), `${name}${{ pocket: ', listening with the phone locked', stopped: ', paused for themselves', away: ', away', muted: ', sound off', missing: ', without this song', failed: ', can’t play this song' }[p.status] || ''}${points ? `, ${points} points` : ''}`);
       if (!calm() && !document.hidden) {
         if (fresh) lightUp(s, first ? k * 40 : kick.wait());
         else if (was !== s.x) node.animate([{ transform: `translateX(${was - s.x}px)` }, { transform: 'none' }], { duration: 200, easing: EASE });

@@ -6,6 +6,7 @@ import { reportPlay } from '../sources/radio.js';
 import { clean, decent } from '../text.js';
 import { log, count } from '../log.js';
 import { LEAD_NEW_MS, LEAD_RESUME_MS, endsAt, positionAt, project } from '../../shared/timeline.js';
+import { lacks, phonesOf } from '../../shared/phones.js';
 import { net, rooms, allUsers, canControl, can, exclusive, gameOn, hooks, newItemId, peopleIn, tally, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { groupPicks } from './taste.js';
@@ -77,8 +78,8 @@ export function startMedia(room, item, by = '', { at = Date.now() + LEAD_NEW_MS 
 }
 
 /** Next in line: people's songs, then autoplay. Returns false when there's nothing left. */
-export function playNext(room, by = '') {
-  if (room.settings.repeat === 'all' && room.media && !room.media.auto) room.queue.push({ ...room.media, votes: [], pinned: false });
+export function playNext(room, by = '', { again = true } = {}) {
+  if (again && room.settings.repeat === 'all' && room.media && !room.media.auto) room.queue.push({ ...room.media, votes: [], pinned: false });
   const next = room.queue.shift() || room.auto.shift();
   if (!next) return false;
   startMedia(room, next, by);
@@ -288,6 +289,17 @@ export function register(on) {
     touch(r); arm(r); broadcast(r, 'info', 'play'); reply({ ok: true });
   });
 
+  /** A song from somebody's phone that nobody here has, and whoever brought it has gone: it can't ever play. */
+  const lost = (item, users) => item?.src === 'file' && !users.some(u => u.pid === item.byPid || u.files?.includes(item.ref));
+  /** Why a song was skipped, in one sentence, with the phones that don't have it by name. */
+  const whySkipped = (m, playing, more) => {
+    const without = m.src === 'file' ? playing.filter(u => !u.files?.includes(m.ref)) : [];
+    if (!without.length) return `“${m.title}” couldn’t play, so it was skipped`;
+    if (without.length === playing.length) return `“${m.title}”${more ? ` and ${more} more ${more === 1 ? 'song' : 'songs'}` : ''} ${more ? 'aren’t' : 'isn’t'} on any phone here, so ${more ? 'they were' : 'it was'} skipped`;
+    const names = [...new Map(without.map(u => [u.clientId, u.name])).values()];
+    return `${phonesOf(names)} ${lacks(names)} “${m.title}”, so it was skipped`;
+  };
+
   // A song that won't play for most of the room is skipped, whoever is host. If it's only one phone, the others keep it.
   on('media:failed', async (r, p, reply, user) => {
     const m = r.media;
@@ -296,15 +308,21 @@ export function register(on) {
     r.failed.by.add(user.clientId);
     reply({ ok: true });
     const failed = await store.tally(r.code, `failed:${m.id}`, user.clientId).catch(() => null) ?? r.failed.by.size;
-    const playing = (await allUsers(r)).filter(u => u.status !== 'remote' && !u.dropped);
+    const users = await allUsers(r), playing = users.filter(u => u.status !== 'remote' && !u.dropped);
     if (failed <= peopleIn(playing) / 2) return;
     log.info('song_skipped', { src: m.src, why: clean(p.why, 40) });
     await haveNext(r);
     await exclusive(r, () => {
       if (r.media?.id !== m.id || gameOn(r)) return;
       count('songs_failed');
-      systemMsg(r, `“${m.title}” couldn’t play, so it was skipped`);
-      if (!playNext(r)) stopAt(r, 0);
+      const gone = lost(m, users), before = r.queue.length;
+      while (gone && lost(r.queue[0], users)) r.queue.shift(); // the next ones went with the same phone: no silence for each of them
+      const text = whySkipped(m, playing, before - r.queue.length);
+      systemMsg(r, text);
+      net.io.to(r.code).emit('player:by', { did: 'skipped', text });
+      if (playNext(r, '', { again: !gone })) return;
+      if (gone) r.media = null; // (it would stand there as if it could be played)
+      stopAt(r, 0);
     });
   }, { own: true });
 }

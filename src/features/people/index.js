@@ -13,7 +13,7 @@ import { airItem } from '../show/index.js';
 import { friends } from '../friends/store.js';
 import { isBlocked, safetyItems } from '../safety/index.js';
 
-const STATUS = { listening: 'Listening', pocket: 'Listening in the background', stopped: 'Paused for themselves', muted: 'Sound off', remote: 'Using their phone as a remote', away: 'Away', offline: 'Reconnecting' };
+const STATUS = { listening: 'Listening', pocket: 'Listening in the background', stopped: 'Paused for themselves', muted: 'Sound off', remote: 'Using their phone as a remote', away: 'Away', offline: 'Reconnecting', missing: 'Doesn’t have this song', failed: 'Can’t play this song' };
 const RANK = { owner: 0, host: 1, cohost: 2, member: 3 };
 on('status:send', p => socket.emit('presence:status', p));
 
@@ -38,12 +38,12 @@ function draw() {
   const seen = new Set();
   const list = [...r.users].sort((a, b) => (b.id === r.hostId) - (a.id === r.hostId) || RANK[a.role] - RANK[b.role] || a.joined - b.joined).filter(u => !seen.has(u.pid) && seen.add(u.pid));
   $('#peopleCount').textContent = list.length;
-  if (!changed('people', [list, r.voice, r.show, r.sharerId, r.sharer, r.hostId, S.role, friends().map(f => f.pid), S.account?.blocked])) return;
+  if (!changed('people', [list, r.media?.src, r.voice, r.show, r.sharerId, r.sharer, r.hostId, S.role, friends().map(f => f.pid), S.account?.blocked])) return;
   $('#peopleList').replaceChildren(...list.map(u => {
     const me = u.pid === S.myPid;
     const extra = [(u.id === r.sharerId || u.pid === r.sharer?.pid) && 'Sharing their screen', r.show?.air.includes(u.id) && 'On air', r.show?.asks.includes(u.id) && 'Wants to speak', r.voice.includes(u.id) && 'On voice', u.muted && 'Muted by the host'].filter(Boolean);
     const role = u.id === r.hostId ? 'Host' : { owner: 'Owner', cohost: 'Co-host' }[u.role];
-    const does = isBlocked(u) ? 'Blocked by you' : extra.length ? extra.join(', ') : me && u.status === 'stopped' ? 'Paused for you' : STATUS[u.status] || 'Here';
+    const does = isBlocked(u) ? 'Blocked by you' : extra.length ? extra.join(', ') : me && u.status === 'stopped' ? 'Paused for you' : u.status === 'missing' && r.media?.src === 'copy' ? 'Doesn’t have this film yet' : STATUS[u.status] || 'Here';
     const li = el('li', 'person', face(u, 40), el('span', 'grow', el('b', 'cut', me ? `${u.name} (you)` : u.name, u.user && u.user.toLowerCase() !== u.name.toLowerCase() ? el('span', 'uid', u.user) : null), el('span', 'cut', role ? `${role}, ${does[0].toLowerCase()}${does.slice(1)}` : does)));
     li.dataset.id = u.id;
     if (!me) { const b = btn('icon', '', () => openMenu(b, personMenu(u), { label: `Options for ${u.name}` }), { icon: 'dots', aria: `Options for ${u.name}` }); b.setAttribute('aria-haspopup', 'menu'); li.append(b); }

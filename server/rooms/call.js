@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { bucket, mayKeep, sharedLimit } from '../limits.js';
 import * as store from '../store.js';
 import * as push from '../push.js';
-import { allUsers, canControl } from './model.js';
+import { allUsers, canControl, gameOn } from './model.js';
 import { guestKey } from './lifecycle.js';
 
 const MOST = 60, BROWSERS = 4;
@@ -53,8 +53,9 @@ export function register(on, socket, ctx) {
     const list = (await people(r, user)).filter(x => x.to && (!want || want.has(x.id)) && !x.to.blocks?.includes((user.user || '').toLowerCase()));
     if (!list.length) return reply({ ok: false, error: 'Nobody there has turned calls on yet.' });
     if (!await mayCall(host)) return reply({ ok: false, error: 'You’ve just called. Give them ten minutes.' });
-    const now = r.media && !r.media.hidden && r.playing ? `${r.media.title}${r.media.author ? `, ${r.media.author}` : ''}` : '';
-    const note = { title: `${user.name} is jamming`, body: `${r.name}${now ? `: ${now}` : ''}. Tap to join.`, url: `/?room=${r.code}`, tag: `call-${r.code}` };
+    // What's on is the reason to come. (While songs are being guessed, the note must not give one away.)
+    const song = gameOn(r) ? null : r.media || r.queue[0];
+    const note = { title: song ? `${user.name} is playing` : `${user.name} is jamming`, body: song ? song.title : r.name, url: `/?room=${r.code}`, tag: `call-${r.code}` };
     let sent = 0, rest = 0;
     const ring = async x => {
       if (!await mayDisturb(`${host}|${x.who}`)) { rest++; return; }

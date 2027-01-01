@@ -1,7 +1,8 @@
 // A jam without internet: on a hotspot, in a train, up a mountain. The host's phone runs the room itself (the live
 // server's own code, src/offline), and friends are brought in by scanning two codes: the host's, then theirs.
 // From there on it's an ordinary room: queue, chat, loud mode, dance floor and all.
-// Listens: offline:open, offline:add, room:left, app:ready
+// It takes three taps: "Jam without internet", "Start on this phone", "Now scan theirs". A friend needs two.
+// Listens: offline:open, offline:add, room:left. Sends: offline:lost, room:joining, room:create, room:join, room:leave
 import './offline.css';
 import { $, $$, dialogSetup, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -27,17 +28,23 @@ async function load() {
   });
   return window.JamOffline;
 }
-function step(name, error = '') {
+const TITLE = 'Jam without internet';
+/** One step at a time. Its title says what to do now. */
+function step(name, { title = TITLE, error = '' } = {}) {
   $$('.off-step').forEach(s => { s.hidden = s.dataset.step !== name; });
+  setText($('#offlineTitle'), title);
   setText($('#offError'), error);
   if (name !== 'scan') { stopScan?.(); stopScan = null; }
 }
+const wait = title => step('wait', { title });
+/** It can't go on. Whoever already has a jam on this phone keeps it: the first page could only start another one. */
+const stuck = error => (line?.host ? step('wait', { title: 'Add a phone', error }) : step('intro', { error }));
 /** The camera reads the codes. Allowing it also lets the browser use this phone's address on the hotspot. */
 async function openCamera() {
   if (camera?.active) return true;
   try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } } }); } catch (e) {
     camera = null;
-    step('intro', e.name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this page in your browser’s settings: the phones find each other by scanning codes.' : 'No camera here. The phones find each other by scanning codes.');
+    stuck(e.name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this page in your browser’s settings: the phones find each other by scanning codes.' : 'No camera here. The phones find each other by scanning codes.');
     return false;
   }
   video.srcObject = camera;
@@ -46,68 +53,66 @@ async function openCamera() {
 }
 function closeCamera() { stopScan?.(); stopScan = null; camera?.getTracks().forEach(t => t.stop()); camera = null; video.srcObject = null; }
 /** Shows the camera until it sees a code that `read` can use. */
-function scan(text, read) {
-  setText($('#offScanText'), text);
-  step('scan');
+function scan(read) {
+  step('scan', { title: 'Scan your friend’s code' });
   video.play().catch(() => {});
   return new Promise(done => { stopScan = kit.scan(video, code => { if (!code.startsWith('JAM1')) { setText($('#offError'), 'That’s not a OneMeet code for a jam without internet.'); return false; } done(read(code)); return true; }); });
 }
-function show(code, text, next) {
+function show(code, { title, text, next = null, error = '' }) {
   $('#offQr').replaceChildren(qr(code, 'L'));
   setText($('#offShowText'), text);
   $('#offNext').hidden = !next;
   $('#offNext').onclick = next;
-  step('show');
+  step('show', { title, error });
 }
 const me = () => ({ n: S.profile?.name || S.myName, f: S.myFace });
 
 // ---------- the host's phone ----------
 $('#offStart').onclick = () => needName('Friends will see this name.', async () => {
   emit('room:joining'); // inside the tap, so music can start later
-  try { kit = await load(); } catch (e) { return step('intro', e.message); }
+  try { kit = await load(); } catch (e) { return step('intro', { error: e.message }); }
   if (S.roomCode) emit('room:leave');
   line = kit.hostLine(fromLine);
   attachLine(line);
   emit('room:create', { then: () => add() });
 }, { guest: true });
-/** Brings one more phone in: my code, then theirs. */
-async function add() {
+/** Brings one more phone in: my code, then theirs. `error`: why the last try didn't work (each try needs a new code). */
+async function add(error = '') {
   if (!line?.host) return;
-  setText($('#offlineTitle'), 'Add a phone');
   if (!dialog.open) dialog.showModal();
-  setText($('#offWaitText'), 'One moment…');
-  step('wait');
+  wait('One moment…');
   if (!await openCamera()) return;
   link?.cancel();
   link = await kit.invite({ ...me(), c: S.roomCode });
-  const mine = link;
-  show(mine.code, 'On your friend’s phone: open OneMeet, choose “Jam without internet”, then “Join a friend’s”, and point it at this code.', async () => {
-    const friend = await scan('Now point this phone at the code on your friend’s phone.', code => mine.accept(code));
+  const mine = link, page = { title: 'Let a friend scan this', text: 'On their phone: OneMeet, “Jam without internet”, “Scan a friend’s code”.', next };
+  async function next() {
+    const friend = await scan(code => mine.accept(code));
     if (link !== mine) return;
-    if (!friend) return step('show', 'That wasn’t the right code. Your friend’s phone should show one after scanning yours.');
-    setText($('#offWaitText'), `Connecting to ${friend.n || 'your friend'}…`);
-    step('wait');
+    if (!friend) return show(mine.code, { ...page, error: 'That wasn’t the right code. Their phone shows one after scanning yours.' });
+    wait(`Connecting to ${friend.n || 'your friend'}…`);
     try {
-      const ch = await Promise.race([mine.open, new Promise((_, no) => setTimeout(() => no(new Error('The phones can’t reach each other. Check that both are on the same hotspot or Wi-Fi.')), 12000))]);
+      const ch = await Promise.race([mine.open, new Promise((_, no) => setTimeout(() => no(new Error()), 12000))]);
       line.add(mine.pc, ch, () => {});
       link = null;
       closeCamera();
       dialog.close();
-      toast(`${friend.n || 'Your friend'} is in`, { action: { label: 'Add another', run: add } });
-    } catch (e) { mine.cancel(); link = null; closeCamera(); step('intro', e.message); setText($('#offlineTitle'), 'Jam without internet'); }
-  });
+      toast(`${friend.n || 'Your friend'} is in`, { action: { label: 'Add another', run: () => add() } });
+    } catch { if (link === mine) add(`${friend.n ? `${friend.n}’s phone and this one` : 'The phones'} can’t reach each other. Put both on the same hotspot or Wi-Fi, then let them scan this new code.`); }
+  }
+  show(mine.code, { ...page, error });
 }
-on('offline:add', add);
+on('offline:add', () => add());
 
 // ---------- a friend's phone ----------
 $('#offJoin').onclick = () => needName('Friends will see this name.', async () => {
   emit('room:joining');
-  try { kit = await load(); } catch (e) { return step('intro', e.message); }
+  try { kit = await load(); } catch (e) { return step('intro', { error: e.message }); }
   if (!await openCamera()) return;
-  const host = await scan('Point this phone at the code on your friend’s phone.', code => kit.answer(code, me()));
-  if (!host) return step('intro', 'That code didn’t work. Ask your friend to make a new one.');
+  const host = await scan(code => kit.answer(code, me()));
+  if (!host) return step('intro', { error: 'That code didn’t work. Ask your friend to make a new one.' });
   link = host;
-  show(host.code, `Now let ${host.note.n || 'your friend'} scan this one.`, null);
+  const whose = `${host.note.n || 'your friend'}’s phone`;
+  show(host.code, { title: `Hold this up to ${whose}`, text: 'Once it has read the code, you’re in.' });
   try {
     const ch = await host.open, mine = await kit.guestLine(host.pc, ch, fromLine);
     if (link !== host) return mine.close();
@@ -118,7 +123,7 @@ $('#offJoin').onclick = () => needName('Friends will see this name.', async () =
     attachLine(line);
     dialog.close();
     emit('room:join', host.note.c);
-  } catch (e) { host.cancel(); link = null; closeCamera(); step('intro', e.message); }
+  } catch { if (link !== host) return; host.cancel(); link = null; closeCamera(); step('intro', { error: `This phone can’t reach ${whose}. Put both on the same hotspot or Wi-Fi, then scan again.` }); }
 }, { guest: true });
 
 // ---------- the end ----------
@@ -127,5 +132,4 @@ on('room:left', hangUp);
 socket.on('disconnect', why => { if (why !== 'offline jam over' || !S.roomCode || !line) return; line = null; attachLine(null); emit('offline:lost'); });
 dialog.addEventListener('close', () => { link?.cancel(); link = null; closeCamera(); });
 
-function open() { setText($('#offlineTitle'), 'Jam without internet'); step('intro'); dialog.showModal(); }
-on('offline:open', open);
+on('offline:open', () => { step('intro'); dialog.showModal(); });

@@ -209,7 +209,7 @@ export const inviteHandler = route('invite', { fields: object({ code: orNothing(
   const extra = ['loud', 'guest'].filter(k => q[k]).map(k => `&${k}=1`).join('') + (songOf(q.song) ? `&song=${q.song}` : ''); // "Add a phone", "Scan to add songs", and the song to begin with
   const rest = party ? `&${new URLSearchParams(party)}` : '';
   const target = code.length === 6 ? `/?room=${code}${rest}${extra}` : '/';
-  const head = card({ title, desc, image: cover || `${origin}/og.jpg?3`, url: `${origin}/r/${code}${rest.replace('&', '?')}` }), page = await builtPage();
+  const head = card({ title, desc, image: cover || `${origin}/og.jpg?4`, url: `${origin}/r/${code}${rest.replace('&', '?')}` }), page = await builtPage();
   // An invite is for whoever gets it, not for search engines.
   send(res, 200, HTML, page ? write(page, { code, head, room, guest: !!q.guest, cover }) : leadOn(head, target), { 'Cache-Control': `public, max-age=0, s-maxage=${room ? 60 : 5}`, 'X-Robots-Tag': 'noindex' });
 });

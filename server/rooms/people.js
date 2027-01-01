@@ -10,7 +10,7 @@ import * as saving from '../saving.js';
 
 // listening: sound on, app open. pocket: sound on, phone locked or in another app.
 // stopped: paused just for themselves. remote: controls only, no sound here. away: not listening.
-export const STATUSES = ['listening', 'pocket', 'stopped', 'muted', 'remote', 'away'];
+export const STATUSES = ['listening', 'pocket', 'stopped', 'muted', 'remote', 'away', 'missing', 'failed']; // missing: the song isn't on their phone. failed: it can't play there
 
 export function register(on, socket, { room, me }) {
   const find = async (r, id) => (await allUsers(r)).find(u => u.id === id);

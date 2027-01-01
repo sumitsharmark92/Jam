@@ -30,7 +30,7 @@ function together() {
     (boss || S.room.loud) && ['speaker', 'Loud mode', 'All phones as one speaker', away(() => emit('loud:open'))],
     ['big', 'Big screen', 'The room for a TV or laptop', away(() => emit('big:toggle'))],
     boss && ['mic', live ? 'End the show' : 'Go on air', live ? 'You’re on air' : 'Talk between the songs', live ? endShow : startShow],
-    boss && !S.offline && !$('#inviteCall').hidden && ['bell', 'Call people back', 'Tell those who left and want to know', () => emit('call:open')],
+    boss && !S.offline && !$('#inviteCall').hidden && ['bell', 'Call them back', 'Those who left and want to know', () => emit('call:open')],
   ].filter(Boolean);
 }
 function rest() {

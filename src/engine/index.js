@@ -236,7 +236,7 @@ function change(p, want, key, now) {
   if (item.src === 'file' && !getFile(item.ref)) {
     // A friend's file that's still on its way.
     if (deck?.playing()) deck.pause();
-    fetchFile(item).then(() => tick()).catch(e => { if (nowPlaying()?.id === item.id) fail(item, e.message); });
+    fetchFile(item).then(() => tick()).catch(e => { if (nowPlaying()?.id === item.id) fail(item, e.message, e.lost ? 'lost' : ''); });
     lockScreen(p);
     return;
   }
@@ -346,7 +346,7 @@ function fail(item, message, why = '') {
   if (!item || failedId === item.id) return;
   failedId = item.id;
   problem = why || message;
-  emit('engine:failed', { item, message });
+  emit('engine:failed', { item, message, why });
   emit('engine:change');
   if (!gameRunning() && item.src !== 'copy') setTimeout(() => { if (S.room?.media?.id === item.id) ask('media:failed', { id: item.id, why }); }, 2500);
 }

@@ -3,3 +3,5 @@
 .off-camera { position: relative; width: min(100%, 340px); aspect-ratio: 1; margin: 0 auto; border-radius: 26px; overflow: hidden; background: var(--well); }
 .off-camera video { width: 100%; height: 100%; object-fit: cover; }
 .off-camera::after { content: ''; position: absolute; inset: 14%; border: 2px solid var(--text); border-radius: 26px; }
+/* What went wrong takes the place of the light that says: wait. */
+.offline .error:empty, .offline [data-step="wait"]:has(~ .error:not(:empty)) { display: none; }

@@ -32,8 +32,14 @@ async function send(list, mode) {
 }
 /** Adds songs. mode: 'now', 'next' or 'queue'. Resolves true when it worked. */
 export async function addSongs(songs, mode = 'queue', { this: exact = false } = {}) {
-  const list = Array.isArray(songs) ? songs : [songs];
+  let list = Array.isArray(songs) ? songs : [songs];
   if (!list.length) return false;
+  if (S.offline) {
+    const away = list.filter(t => !ownFile(t));
+    list = list.filter(ownFile);
+    if (away.length) toast(`${names(away)} ${away.length === 1 ? 'isn’t' : 'aren’t'} on this phone. Without internet, only songs on your phones can play.`, { ms: 7000 });
+    if (!list.length) return false;
+  }
   if (list.length > 50 || list.some(unknown)) return bringIn(list, mode, exact || list.length === 1);
   if (!S.roomCode) { startRoomWith(list); return true; }
   const r = await send(list, mode);

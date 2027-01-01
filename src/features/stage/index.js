@@ -20,13 +20,14 @@ import { isPhone } from '../../utils/links.js';
 import { store } from '../../utils/storage.js';
 import { ownFile } from '../../utils/media.js';
 import { getCopy } from '../../engine/copies.js';
-import { amOut, canSetVolume, failed, goLive, heldBack, isPlaying, listening, local, needsTap, nowPlaying, pressEveryone, pressMe, pressNext, pressPrevious, setVolume, toggleMute } from '../../engine/index.js';
+import { lacks, phonesOf } from '../../../shared/phones.js';
+import { again, amOut, canSetVolume, failed, goLive, heldBack, isPlaying, listening, local, needsTap, nowPlaying, pressEveryone, pressMe, pressNext, pressPrevious, setVolume, toggleMute } from '../../engine/index.js';
 import { fileProgress, getFile } from '../../engine/files.js';
 import { react } from '../reactions/index.js';
 import { isLiked, toggleLike } from '../library/store.js';
 
-let failMessage = '';
-on('engine:failed', ({ message }) => { failMessage = message; });
+let trouble = { message: '', why: '' };
+on('engine:failed', e => { trouble = e; });
 
 let whole = false; // the sleeve is open: all of it, where the people stand
 function drawStage(m) {
@@ -66,6 +67,7 @@ function drawTag(m) {
   $('#nowTag').replaceChildren(...tags);
 }
 
+let heard = ''; // whose phone is without which song, once somebody has read it
 /** One message at a time, the most useful one. Never drawn over a video. */
 function notice(m) {
   const n = (text, ...actions) => ({ text, actions: actions.filter(Boolean) });
@@ -75,8 +77,14 @@ function notice(m) {
   if (local.stopped === 'system') return { ...n('Your phone paused the sound.', btn('btn primary', 'Jump back in', goLive, { icon: 'repeat' })), jump: true };
   if (local.stopped && isPlaying()) return n('Paused just for you.', btn('btn primary small', 'Join back in', goLive));
   if (local.remote) return n('This device is a remote. Sound comes from the others.', btn('btn small', 'Play here too', () => emit('listening:sound')));
-  if (failed()) return n(failMessage || 'This song can’t play here.', can('play') ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
+  if (failed()) {
+    return n(trouble.message || 'This song can’t play here.', m.src === 'file' && trouble.why !== 'lost' ? btn('btn small', 'Try again', again)
+      : can('play') ? btn('btn small', 'Next song', () => ask('media:next').then(reply)) : btn('btn small', 'Vote to skip', () => ask('media:voteSkip').then(reply)));
+  }
   if (m.src === 'file' && !getFile(m.ref)) return n(`Getting this song from ${m.by || 'a friend'}… ${Math.round(fileProgress(m.ref) * 100)}%`);
+  // A song from somebody's phone that didn't reach everybody: whose phone is without it?
+  const without = m.src === 'file' ? people().filter(u => u.status === 'missing' && u.pid !== S.myPid).map(u => u.name) : [], about = `${m.id}|${without}`;
+  if (without.length && heard !== about) return n(`${phonesOf(without)} ${lacks(without)} this song.`, btn('icon', '', () => { heard = about; draw(); }, { icon: 'x', aria: 'Got it' }));
   if (!isPlaying() && !can('play')) return n('The host paused the music.');
   // The one thing people have to know about YouTube, once: and in the app, the way round it.
   if (m.type === 'youtube' && isPhone && isPlaying() && store.get('jam:ythint') !== '1') return n('YouTube stops when you switch apps.', inOneMeetApp() && m.videoId ? btn('btn small', 'Small window', () => emit('video:keep')) : can('play') ? btn('btn small', 'Find another', () => emit('search:songs', m)) : null, btn('icon', '', () => { store.set('jam:ythint', '1'); draw(); }, { icon: 'x', aria: 'Got it' }));
@@ -127,7 +135,7 @@ function draw() {
   if (!S.room) return;
   const m = nowPlaying(), game = gameRunning();
   drawStage(m);
-  const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : waiting() ? S.room.name : performance.now() < coming ? 'A song is coming' : 'Pick the first song';
+  const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : waiting() ? S.room.name : performance.now() < coming ? 'A song is coming' : S.room.history?.length ? 'Pick the next song' : 'Pick the first song';
   if (changed('title', title)) { setText($('#nowTitle'), title); fitTitle($('#nowTitle')); }
   setText($('#barTitle'), title);
   setText($('#barBy'), m && !m.hidden ? m.author || S.room.name : S.room.name);
@@ -175,7 +183,8 @@ on('room:left', () => { whole = false; coming = 0; meant.clear(); document.body.
 let sent = '';
 export function reportStatus() {
   if (!S.room) return;
-  const status = local.remote ? 'remote' : amOut() ? 'stopped' : document.hidden ? (listening() || !isPlaying() ? 'pocket' : 'away') : local.muted ? 'muted' : 'listening';
+  const m = nowPlaying(), missing = (m?.src === 'copy' && !getCopy(m.ref)) || (failed() && m.src === 'file' && !getFile(m.ref));
+  const status = local.remote ? 'remote' : amOut() ? 'stopped' : missing ? 'missing' : failed() ? 'failed' : document.hidden ? (listening() || !isPlaying() ? 'pocket' : 'away') : local.muted ? 'muted' : 'listening';
   const position = status === 'stopped' ? Math.round(local.stoppedAt * 10) / 10 : undefined;
   const key = `${S.myId}|${status}|${position}`;
   if (key === sent) return;

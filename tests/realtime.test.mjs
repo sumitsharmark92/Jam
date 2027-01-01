@@ -80,8 +80,21 @@ describe('rooms', () => {
     const { state } = await a.create();
     await b.join(state.code);
     assert.equal((await b.ask('room:end')).ok, false);
-    const ended = new Promise(r => b.socket.once('room:ended', r));
+    const ended = new Promise(r => b.socket.once('room:ended', r)), c = who('Chris'), d = who('Dev'), names = r => r.who.map(p => p.name).sort();
+    // What the picture at the end is made of: the songs in the order they were heard, and everybody who was there.
+    await a.ask('song:add', { tracks: [fake(2), fake(0)], mode: 'now' });
+    await c.join(a.room.code, { face: '💚' }); await d.join(a.room.code);
+    await a.ask('media:next');
+    await a.sees(r => r.media?.ref === 'fake0' && r.users.length === 4, 'four people, the second song');
+    await c.ask('room:leave');
+    assert.deepEqual(names((await a.ask('room:recap')).recap), ['Asha', 'Bilal', 'Chris', 'Dev'], 'also who left early');
+    assert.ok((await a.ask('user:kick', { id: d.socket.id })).ok);
+    assert.deepEqual(names((await a.ask('room:recap')).recap), ['Asha', 'Bilal', 'Chris'], 'not somebody who was thrown out');
     assert.ok((await a.ask('room:end')).ok);
+    const { recap } = await ended;
+    assert.deepEqual(recap.played.map(s => s[0]), ['Marigold', 'Slow Rain'], 'everybody gets it, in the order the songs were heard');
+    assert.deepEqual(names(recap), ['Asha', 'Bilal', 'Chris']);
+    assert.ok(![a, b, c].some(p => JSON.stringify(recap).includes(p.clientId)), 'names and lights, nothing else');
     assert.equal((await ended).by, 'Asha');
     assert.equal((await b.join(state.code)).reason, 'not_found');
   });
@@ -199,6 +212,38 @@ describe('playback runs on the server', () => {
     assert.equal(b.room.media.ref, 'fake0');
     await c.ask('media:failed', { id });
     await b.sees(r => r.media.ref === 'fake1', 'the skip');
+  });
+  test('a song from a phone that didn’t reach everybody: the phones without it are named, and nothing fails in silence', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris'), said = [];
+    const { state } = await a.create();
+    await a.ask('room:settings', { autoplay: false, repeat: 'all' });
+    await b.join(state.code); await c.join(state.code);
+    a.socket.on('player:by', x => said.push([x.did, x.text]));
+    await b.ask('song:add', { tracks: [own(1), own(2), own(3), own(4)], mode: 'now' });
+    b.socket.emit('file:have', { ids: [1, 2, 3, 4].map(i => own(i).ref) });
+    await a.sees(r => r.media?.title === 'My song 1' && r.queue.length === 3, 'songs from Bilal’s phone');
+    const on = () => a.room.media.title, fails = (...people) => Promise.all(people.map(p => p.ask('media:failed', { id: a.room.media.id })));
+    // One phone is without it: everybody can see whose, and the others keep the song.
+    c.socket.emit('presence:status', { status: 'missing' });
+    await a.sees(r => r.users.find(u => u.name === 'Chris').status === 'missing', 'whose phone it is');
+    await fails(c); await wait(150);
+    assert.equal(on(), 'My song 1');
+    // Two of three: it's skipped, and the reason has their names.
+    await fails(a);
+    await a.sees(r => r.media?.title === 'My song 2', 'the next one');
+    await until(() => said.length);
+    assert.deepEqual(said, [['skipped', 'Asha’s and Chris’s phones don’t have “My song 1”, so it was skipped']]);
+    assert.ok(a.room.queue.some(q => q.title === 'My song 1'), 'the list repeats, and Bilal still has the song');
+    // He goes, and his songs with him: one sentence for all of them, not one silence after the other. What Asha added plays on.
+    await a.ask('song:add', { track: fake(2) });
+    b.close();
+    await a.sees(r => r.users.length === 2, 'Bilal gone', 20000);
+    await fails(a, c);
+    await a.sees(r => r.media?.ref === 'fake2' && r.playing, 'a song that can play');
+    await until(() => said.length > 1);
+    assert.deepEqual(said[1], ['skipped', '“My song 2” and 3 more songs aren’t on any phone here, so they were skipped']);
+    assert.deepEqual(a.room.queue, [], 'and they don’t come round again');
+    assert.ok(a.chat.some(m => m.system && m.text === said[1][1]), 'the chat says it too');
   });
   test('friends control the music too, until the host says otherwise', async () => {
     const a = who('Asha'), b = who('Bilal');
@@ -1045,7 +1090,7 @@ describe('calling people back', () => {
       const open = crypto.createDecipheriv('aes-128-gcm', kdf(salt, ikm, Buffer.from('Content-Encoding: aes128gcm\0'), 16), kdf(salt, ikm, Buffer.from('Content-Encoding: nonce\0'), 12));
       open.setAuthTag(body.subarray(-16));
       const note = JSON.parse(Buffer.concat([open.update(body.subarray(86, -16)), open.final()]).subarray(0, -1).toString());
-      assert.deepEqual([note.title, note.body, note.url], ['Asha is jamming', 'Rooftop: Marigold, The Terrace. Tap to join.', `/?room=${state.code}`]);
+      assert.deepEqual([note.title, note.body, note.url], ['Asha is playing', 'Marigold', `/?room=${state.code}`], 'the song is the reason to come');
       const [, jwt] = /^vapid t=([^,]+), k=/.exec(head.authorization), [h, p, sig] = jwt.split('.'), pub = pair.getPublicKey();
       assert.ok(crypto.verify('sha256', Buffer.from(`${h}.${p}`), { key: crypto.createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: pub.subarray(1, 33).toString('base64url'), y: pub.subarray(33).toString('base64url') } }), dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')), 'signed by this site');
       assert.equal(JSON.parse(Buffer.from(p, 'base64url')).aud, 'http://localhost:4397');
@@ -1351,6 +1396,7 @@ describe('what the live server knows about somebody', () => {
     await b.ask('song:add', { tracks: [{ src: 'audius', ref: 'fake3' }] });
     const mine = await b.ask('me:data', { rooms: [state.code] });
     assert.equal(mine.ok, true);
+    assert.equal(mine.rooms[0].pictured, true, 'the picture at the end would have them on it');
     assert.deepEqual(mine.rooms.map(r => [r.code, r.role, r.messages.map(m => m.text)]), [[state.code, 'member', ['from Bilal']]]);
     assert.ok(!JSON.stringify(mine).includes('from Chris') && !JSON.stringify(mine).includes(c.clientId), 'nothing of anybody else');
     // Somebody who was never there learns nothing, not even that the room exists.
@@ -1359,6 +1405,7 @@ describe('what the live server knows about somebody', () => {
     const told = new Promise(r => a.socket.on('state', x => x.reason === 'forget' && r(true)));
     assert.equal((await b.ask('me:forget', { rooms: [state.code] })).ok, true);
     assert.ok(await Promise.race([told, wait(3000)]), 'the others’ screens hear of it');
+    assert.deepEqual((await a.ask('room:recap')).recap.who.map(p => p.name).sort(), ['Asha', 'Chris'], 'and the picture at the end goes without them');
     assert.deepEqual((await b.ask('me:data', { rooms: [state.code] })).rooms.flatMap(r => r.messages), []);
     const again = await a.ask('me:data', { rooms: [state.code] });
     assert.equal(again.rooms[0].role, 'owner', 'the room goes on for the others');

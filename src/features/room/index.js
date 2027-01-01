@@ -214,8 +214,8 @@ socket.on('disconnect', reason => {
 });
 window.addEventListener('online', () => { if (!socket.connected) socket.connect(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !socket.connected) socket.connect(); });
-// Everyone may touch the music, so the others hear who it was.
-socket.on('player:by', ({ name, did } = {}) => { if (S.room && name) toast(did === 'pause' ? `${name} paused the music` : `${name} went to the next song`); });
+// Everyone may touch the music, so the others hear who it was. And a song that was skipped because it can't play says why.
+socket.on('player:by', ({ name, did, text } = {}) => { if (S.room && text) toast(text, { ms: 7000 }); else if (S.room && name) toast(did === 'pause' ? `${name} paused the music` : `${name} went to the next song`); });
 socket.on('hello', ({ version }) => {
   if (version && version !== __VERSION__) toast('OneMeet has been updated.', { action: { label: 'Refresh', run: () => location.reload() }, ms: 15000 });
 });
