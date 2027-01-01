@@ -22,6 +22,8 @@ import { lookUp, whyNot } from './lookup.js';
 
 const short = t => (t.length > 42 ? `${t.slice(0, 40)}…` : t);
 export const silent = () => !isPlaying() || !nowPlaying();
+/** In a room: may a song play right away, or would that cut off what friends are listening to? Then it waits its turn. */
+export const atOnce = () => can('play') && !gameRunning() && !waiting() && (alone() || silent());
 /** Sends up to 50 songs to the room. Covers of songs from this phone follow by themselves: all in one message would be too much. */
 async function send(list, mode) {
   const quiet = mode === 'now' && silent(), { tracks, follow } = await nameCovers(list.slice(0, 50).map(forServer));
@@ -126,9 +128,7 @@ function startRoomWith(list) {
 export function tapSong(t, after = []) {
   const rest = typeof after === 'function' ? after() : after;
   if (!S.roomCode) return [t, ...rest].some(unknown) ? addSongs([t, ...rest], 'now', { this: true }) : startRoomWith([t, ...rest]);
-  if (waiting()) return addSongs(t, 'queue');
-  if (can('play') && !gameRunning() && (alone() || silent())) return addSongs([t, ...rest], 'now', { this: true });
-  return addSongs(t, 'queue');
+  return atOnce() ? addSongs([t, ...rest], 'now', { this: true }) : addSongs(t, 'queue');
 }
 
 /** From a list of mine: Spotify may have the real one. It plays there, outside the room, and only for me. */

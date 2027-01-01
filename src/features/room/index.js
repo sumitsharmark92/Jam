@@ -20,7 +20,7 @@ import { afterPicture } from '../../utils/frame.js';
 import { positionAt } from '../../../shared/timeline.js';
 import { songOf } from '../../../shared/invite.js';
 import { unpack } from '../../../shared/parcel.js';
-import { nowPlaying, whereAmI } from '../../engine/index.js';
+import { earlySong, nowPlaying, whereAmI } from '../../engine/index.js';
 import { toBeginWith } from '../library/store.js';
 import { linkFor, partyParams } from '../party/store.js';
 
@@ -112,6 +112,7 @@ function enter(res, { then = null, code = '', opening = false } = {}) {
   if (then) then();
 }
 const CANCELLED = { ok: false, reason: 'cancelled', error: '' };
+/** `payload`: what to send, or a function that says it once the live server answers. `song`: what they tapped (see features/wake). */
 async function knock(event, payload, song = null) {
   emit('room:joining'); // inside the tap: this is what lets the browser play sound later
   emit('live:song', song);
@@ -120,18 +121,31 @@ async function knock(event, payload, song = null) {
   const me = await introduce();
   if (me !== true) return me;
   early = [];
-  let r = await ask(event, { ...identity(), ...payload });
-  if (r?.reason === 'sign_in' && await introduce({ again: true }) === true) r = await ask(event, { ...identity(), ...payload }); // it had forgotten us
+  const what = typeof payload === 'function' ? payload() : payload;
+  let r = await ask(event, { ...identity(), ...what });
+  if (r?.reason === 'sign_in' && await introduce({ again: true }) === true) r = await ask(event, { ...identity(), ...what }); // it had forgotten us
   return r?.offline ? OFFLINE : r;
 }
 /** Everyone in a room has an account. Whoever doesn't makes one first, and then goes where they were going. */
 const withAccount = (why, code, then) => (mayJoin() ? then() : emit('account:open', { why, then, cancelled: () => emit('room:error', { ...CANCELLED, message: '', code }) }));
 /** Friends have to see who it is, so a room starts with a name. */
 const named = then => (S.myName || S.profile || S.offline ? then() : emit('me:open', { why: 'What should friends call you? Any name works.', then }));
+/** The live server may be asleep, for up to a minute, and the website isn't: this song of mine, or something popular, so that a new room
+ *  has music meanwhile (features/wake). */
+async function openingSong(mine) {
+  const get = async path => { try { return await (await fetch(path)).json(); } catch { return {}; } };
+  const { track } = mine ? await get(`/api/match?${new URLSearchParams({ title: mine.title, artist: mine.author || '' })}`) : {};
+  if (track) return track;
+  const { items = [] } = await get('/api/browse?shelf=trending');
+  return items[Math.floor(Math.random() * Math.min(10, items.length))] || null;
+}
 /** Nobody walks into silence (server/rooms/opening.js). With `opening`, a new room begins with a song this person likes, or what's
  *  popular; and whoever comes by a link brings the song that's in it, for when nothing is on. Not somebody who scanned a television:
  *  that phone only adds songs. */
-on('room:create', (o = {}) => withAccount('to start a room', '', () => named(async () => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan, ...(o.opening ? { opening: true, song: toBeginWith() } : {}) }, o.song), o))));
+on('room:create', (o = {}) => withAccount('to start a room', '', () => named(async () => {
+  const mine = o.opening && toBeginWith(), first = () => { const t = earlySong() || mine; return t ? { src: t.src, ref: t.ref } : null; };
+  enter(await knock('room:create', () => ({ roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan, ...(o.opening ? { opening: true, song: first() } : {}) }), o.song || (o.opening ? () => openingSong(mine) : null)), o);
+})));
 on('room:join', code => withAccount('to join', code, async () => {
   const link = new URLSearchParams(location.search), here = link.get('room') === code, opening = !S.offline && !(here && link.get('guest') === '1');
   enter(await knock('room:join', { code, party: partyParams(code), ...(opening ? { opening, song: here ? songOf(link.get('song')) : null } : {}) }), { code, opening });

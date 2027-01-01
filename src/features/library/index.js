@@ -16,7 +16,7 @@ import { nowPlaying } from '../../engine/index.js';
 import { stepOut } from '../songs/spotify.js';
 import { listInSpotify } from '../../utils/spotify.js';
 import { adoptFile, getFile, readFile } from '../../engine/files.js';
-import { addSongs, songRow, songRows } from '../songs/index.js';
+import { addSongs, atOnce, songRow, songRows } from '../songs/index.js';
 import { saveSong, savedSongs, removeSong } from './files-db.js';
 import { addHistory, clearHistory, createPlaylist, deletePlaylist, library, movePlaylistSong, noMatch, playlist, removeFromPlaylist, renamePlaylist, toggleLike } from './store.js';
 import { unwatch, watch } from './matching.js';
@@ -201,7 +201,8 @@ async function addFiles(files) {
   if (!good.length) return toast(problem || 'Couldn’t read those files.', { ms: 6000 });
   if (S.offline && S.roomCode) return addSongs(good); // without internet these are the only songs there are
   const what = good.length === 1 ? `“${good[0].title}”` : `${good.length} songs`;
-  toast(problem || `Added ${what}`, S.roomCode ? { action: { label: 'Play in the room', run: () => addSongs(good) } } : { action: { label: 'Play', run: () => addSongs(good, 'now') } });
+  const now = !S.roomCode || atOnce();
+  toast(problem || `Added ${what}`, { action: { label: !S.roomCode ? 'Play' : now ? 'Play in the room' : 'Add to the queue', run: () => addSongs(good, now ? 'now' : 'queue') } });
 }
 on('app:ready', () => setTimeout(loadMine, 1200));
 

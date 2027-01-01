@@ -9,7 +9,7 @@ import { recentRooms, setRecentRooms, store } from '../../utils/storage.js';
 import { friends, setFriends } from '../friends/store.js';
 import { parties, setParties } from '../party/store.js';
 import { keyOf, listed, ownFile, playsLocked, slim, unknown } from '../../utils/media.js';
-import { songOf, songWord } from '../../../shared/invite.js';
+import { songWord } from '../../../shared/invite.js';
 import { toFind } from '../bring/read.js';
 import { toast } from '../../ui/toast.js';
 
@@ -54,7 +54,7 @@ export function addHistory(t) {
 /** What a room of mine can begin with: a song I like, or what I heard last. Anybody can play it, and with the phone locked. */
 export function toBeginWith() {
   const fits = t => songWord(t) && playsLocked(t) && !t.live, liked = lib.liked.filter(fits);
-  return songOf(songWord(liked[Math.floor(Math.random() * liked.length)] || lib.history.find(fits)));
+  return liked[Math.floor(Math.random() * liked.length)] || lib.history.find(fits) || null;
 }
 export const clearHistory = () => { lib.history = []; save(); };
 

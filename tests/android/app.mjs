@@ -523,7 +523,7 @@ await part('The site inside the app', async () => {
   await shell('input keyevent HOME'); await wait(1200); await icon();
   await inFront('the room, from the icon');
   check((await front()) !== 'com.android.settings', 'whoever goes to the home screen from there and taps the app’s icon is in the room, not on that page again');
-  await finger('#roomMenuBtn'); await finger('#moreRows b', 'Listening options'); await finger('#lockHint'); await finger('#lockOpen');
+  await finger('#roomMenuBtn'); await finger('#moreRows b', 'Listening options'); await finger('#lockHelp summary'); await finger('#lockHint'); await finger('#lockOpen');
   await until(async () => (await front()) === 'com.android.settings', { what: 'Android’s own page again', timeout: 20000 });
   await wait(1500); await shell('input keyevent BACK');
   await inFront('the room, with Back');

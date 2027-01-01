@@ -20,7 +20,7 @@ dialog.join[open] { animation: fade var(--go); } dialog.join.still[open] { anima
 .join-song { display: flex; align-items: flex-start; gap: 12px; margin-top: 8px; } #joinLine { color: var(--muted); line-height: 1.35; text-wrap: pretty; }
 #joinCover { position: relative; inset: auto; flex: none; width: 60px; height: 60px; } #joinCover:empty { display: none; } #joinCover .pic > * { width: 100%; box-shadow: none; }
 /* A party: its day, and who said yes. */
-.join .date-sign { display: flex; width: auto; height: auto; gap: .32em; margin-bottom: 2px; color: var(--live); font: 560 1.6rem/1.2 var(--display); letter-spacing: -.02em; } .join .date-sign[hidden] { display: none; } .join .date-sign b { font: inherit; }
+.join .date-sign { display: flex; width: auto; height: auto; gap: .32em; margin-bottom: 2px; box-shadow: none; color: var(--live); font: 560 1.6rem/1.2 var(--display); letter-spacing: -.02em; } .join .date-sign[hidden] { display: none; } .join .date-sign b { font: inherit; color: inherit; }
 .join .party-coming { min-height: 34px; margin-top: 12px; }
 
 .join-dock { position: relative; z-index: 3; max-width: 460px; margin-top: 20px; }

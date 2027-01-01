@@ -124,7 +124,8 @@ export function playEarly(song) {
   applyVolume(audioDeck);
   return true;
 }
-export function stopEarly() { if (!tapped) return; tapped = null; if (loadedKey === 'early') unload(); }
+export function stopEarly() { if (!tapped) return; tapped = null; if (loadedKey === 'early') unload(); emit('early:over'); }
+export const earlySong = () => tapped?.song || null;
 /** The room is there. If it plays the same song, the room goes where the song is, not the other way round, and nothing is
  *  heard of it. True: leave the sound alone for now. */
 function takeOver(p, now) {

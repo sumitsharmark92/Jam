@@ -64,7 +64,7 @@ export const youtubeDeck = {
   /** If nothing has started after a few seconds, the browser wants a tap first. */
   expectStart() { clearTimeout(startTimer); startTimer = setTimeout(() => { if (want && ![1, 3].includes(state())) handlers.blocked(); }, 4000); },
   play() { want = true; quiet(1200); yt?.playVideo?.(); this.expectStart(); },
-  pause() { want = false; quiet(1200); clearTimeout(startTimer); yt?.pauseVideo?.(); },
+  pause() { want = false; clearTimeout(startTimer); if (state() === 2) return; quiet(1200); yt?.pauseVideo?.(); }, // (a second click may come right after the first)
   seek(t) { quiet(1200); yt?.seekTo?.(t, true); },
   time() { return yt?.getCurrentTime?.() || 0; },
   duration() { return yt?.getDuration?.() || 0; },

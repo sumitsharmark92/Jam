@@ -54,6 +54,7 @@ const opening = (pc, ch) => new Promise((ok, no) => {
 });
 const start = () => new RTCPeerConnection({ iceServers: [] });
 
+// The host's code names the room (`note.c`), a friend's doesn't: so neither phone takes the wrong one for what it waits for.
 /** The host's side: a code to show, and what to do with the one that comes back. */
 export async function invite(note) {
   const pc = start(), ch = pc.createDataChannel('jam', { ordered: true });
@@ -64,14 +65,14 @@ export async function invite(note) {
   await gathered(pc);
   return {
     code: pack(pc.localDescription.sdp, note), pc, open,
-    async accept(code) { const a = unpack(code, 'answer'); if (!a) return null; await pc.setRemoteDescription({ type: 'answer', sdp: a.sdp }); return a.note; },
+    async accept(code) { const a = unpack(code, 'answer'); if (!a || a.note.c) return null; await pc.setRemoteDescription({ type: 'answer', sdp: a.sdp }); return a.note; },
     cancel() { pc.close(); },
   };
 }
 /** The friend's side: from the host's code to one of their own. */
 export async function answer(code, note) {
   const o = unpack(code, 'offer');
-  if (!o) return null;
+  if (!o?.note.c) return null;
   const pc = start(), channel = new Promise(done => { pc.ondatachannel = e => { e.channel.binaryType = 'arraybuffer'; done(e.channel); }; });
   const open = Promise.race([channel.then(ch => opening(pc, ch)), new Promise((_, no) => { pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'failed') no(new Error('The phones can’t reach each other.')); }); })]);
   open.catch(() => {});

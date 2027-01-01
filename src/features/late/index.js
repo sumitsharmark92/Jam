@@ -1,10 +1,12 @@
 // Within 150 ms of the room's clock a phone says nothing. Further off for a few seconds, one quiet line says so, and the setting
-// that helps is already open under it: how late this phone's Bluetooth speaker is. And after a lost connection, or when the live
-// server has started again, "Caught up" stands on the line for half a second, as soon as the sound here is in step again.
+// that helps is already open under it: how late this phone's Bluetooth speaker is. The only device in a room isn't late for
+// anybody, and says nothing. And after a lost connection, or when the live server has started again, "Caught up" stands on
+// the line for half a second, as soon as the sound here is in step again.
 // Listens: tick, room:rejoined, room:left
 import './late.css';
 import { $, setText } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
+import { S } from '../../core/state.js';
 import { isPlaying, listening, local, nowPlaying, setDelay, syncInfo } from '../../engine/index.js';
 import { flash } from '../line/index.js';
 
@@ -44,7 +46,7 @@ on('tick', () => {
     return;
   }
   fine = 0; since ||= t;
-  if (box.hidden && t - since > LASTS && closed !== m.id) show(true);
+  if (box.hidden && S.room.users.length > 1 && t - since > LASTS && closed !== m.id) show(true);
   if (!box.hidden) setText($('#lateSay'), by < 0 ? 'This phone is late' : 'This phone is early');
 });
 on('room:rejoined', () => { away = true; });

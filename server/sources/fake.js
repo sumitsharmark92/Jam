@@ -25,8 +25,12 @@ const videos = () => remember(['Kesariya', 'Tum Hi Ho', 'Pasoori', 'Levitating',
   art: `https://i.ytimg.com/vi/FAKEVIDEO0${i}/mqdefault.jpg`, artBig: '', url: `https://www.youtube.com/watch?v=FAKEVIDEO0${i}`, alt: [], page: '',
 })));
 
-const match = (list, q) => { const w = q.toLowerCase(); const hit = list.filter(t => `${t.title} ${t.author}`.toLowerCase().includes(w)); return hit.length ? hit : list; };
-export const search = async q => (/^nothing/.test(q) ? { songs: [], radio: [], videos: [] } : { songs: match(songs(), q), radio: match(stations(), q).slice(0, 3), videos: match(videos(), q) });
+const has = (list, q) => list.filter(t => `${t.title} ${t.author}`.toLowerCase().includes(q.toLowerCase())), match = (list, q) => { const hit = has(list, q); return hit.length ? hit : list; };
+export async function search(q) {
+  if (/^nothing/.test(q)) return { songs: [], radio: [], videos: [] };
+  if (has(videos(), q).length && !has([...songs(), ...stations()], q).length) return { songs: [], radio: [], videos: has(videos(), q) }; // ("Pasoori": only YouTube has it)
+  return { songs: match(songs(), q), radio: match(stations(), q).slice(0, 3), videos: match(videos(), q) };
+}
 export const allSongs = async () => songs();
 export const allRadio = async () => stations();
 export const allShorts = async (topic, page) => (/^nothing/.test(topic) ? [] : Array.from({ length: 12 }, (_, i) => `SHORT${page ? 'B' : 'A'}${String(i).padStart(5, '0')}`).map((ref, i) => ({ src: 'youtube', ref, title: `${topic} ${page ? 'more ' : ''}${i + 1}`, author: 'Test Channel', duration: 25.4 })));

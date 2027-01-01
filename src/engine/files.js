@@ -48,9 +48,12 @@ export function fetchFile(item) {
   const job = { got: 0, size: item.size || 1 };
   loading.set(item.ref, job);
   job.promise = (async () => {
-    let found = '', lost = false;
-    for (let round = 0; round < 3; round++) {
+    // Nobody here has it, and whoever brought it isn't here either: it can't come any more.
+    let found = '', none = false;
+    const lost = () => none && !S.room?.users.some(u => u.pid === item.byPid);
+    for (let round = 0; round < 3 && !lost(); round++) {
       const r = await ask('file:find', { id: item.ref });
+      none = !!r?.ok && !r.from.length;
       for (const from of r?.from || []) {
         found = S.room?.users.find(u => u.id === from)?.name || 'a friend';
         for (const route of S.offline ? [relayed] : [direct, relayed]) { // without internet we already have a line between the phones
@@ -63,13 +66,11 @@ export function fetchFile(item) {
           } catch (e) { console.info('file', route.name, e.message); }
         }
       }
-      // Nobody here has it, and whoever brought it isn't here either: it can't come any more.
-      if ((lost = !!r?.ok && !r.from.length && !S.room?.users.some(u => u.pid === item.byPid))) break;
-      await new Promise(done => setTimeout(done, 1500 * (round + 1)));
+      if (!lost()) await new Promise(done => setTimeout(done, 1500 * (round + 1)));
     }
     const mine = item.byPid === S.myPid, its = `${item.by || 'a friend'}’s phone`;
     throw Object.assign(new Error(`This phone doesn’t have the song${mine ? ' any more' : ''}. ${mine ? 'Pick it again from your files.' : found ? `It didn’t get here from ${found}’s phone.${S.offline ? '' : ' It may work when you’re both on Wi-Fi.'}`
-      : S.room?.users.some(u => u.pid === item.byPid) ? `It’s on ${its}, which doesn’t answer.` : `It was on ${its}, and they’ve left.`}`), { lost });
+      : S.room?.users.some(u => u.pid === item.byPid) ? `It’s on ${its}, which doesn’t answer.` : `It was on ${its}, and they’ve left.`}`), { lost: lost() });
   })().finally(() => loading.delete(item.ref));
   return job.promise;
 }
