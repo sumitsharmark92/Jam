@@ -7,7 +7,7 @@
 import './room.css';
 import { $, $$, setText } from '../../ui/dom.js';
 import { on, emit, request } from '../../core/bus.js';
-import { S, can, people, waiting } from '../../core/state.js';
+import { lightPicked, S, can, people, waiting } from '../../core/state.js';
 import { socket, ask, introduce, live } from '../../core/socket.js';
 import { loadMe, mayJoin } from '../../core/account.js';
 import { forgetClock, serverNow, syncClock } from '../../core/clock.js';
@@ -26,7 +26,7 @@ import { linkFor, partyParams } from '../party/store.js';
 
 const HOME_TITLE = 'OneMeet: same song, same second, every phone'; // (an invite link's page has its own at first)
 const OFFLINE = { ok: false, reason: 'offline', error: 'Can’t reach OneMeet. Check your connection and try again.' };
-const identity = () => ({ name: S.profile?.name || S.myName || 'Guest', face: S.myFace, clientId, session: S.session, packed: 1 });
+const identity = () => ({ name: S.profile?.name || S.myName || 'Guest', face: S.myFace, ...(lightPicked() ? {} : { any: true }), clientId, session: S.session, packed: 1 });
 let revs = {}, pass = '';
 const known = new Map(); // what the server has sent us once (see shared/parcel.js)
 let early = null;        // news that arrives while we're still on our way in

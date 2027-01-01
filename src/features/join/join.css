@@ -29,7 +29,7 @@ dialog.join[open] { animation: fade var(--go); } dialog.join.still[open] { anima
 .join-pill label { flex: 1; min-width: 0; } .join-pill label[hidden] { display: none; }
 .join-pill input { display: block; width: 100%; min-height: 48px; padding: 0 8px 0 18px; border: 0; border-radius: 24px; background: none; color: var(--bone); } .join-pill input:focus-visible { outline-offset: -3px; }
 #joinGo { min-width: 84px; height: 48px; padding: 0 22px; border-radius: 24px; background: var(--text); color: var(--ink); font-weight: 600; text-align: center; white-space: nowrap; transition: opacity var(--go); } #joinGo:disabled { opacity: .5; } .join-pill label[hidden] + #joinGo { flex: 1; } @media (hover: hover) { #joinGo:hover:not(:disabled) { background: #fff; } }
-.join-note { min-height: 16px; padding-left: 20px; font-size: 12px; line-height: 16px; color: var(--muted); } .join-note.wrong { color: var(--bone); font-size: var(--fs-sm); }
+.join-note { min-height: 16px; padding-left: 20px; font-size: 12px; line-height: 16px; color: var(--muted); text-wrap: pretty; } .join-note.wrong { color: var(--bone); font-size: var(--fs-sm); }
 .join-form > .link { justify-self: start; margin: -8px 0 0 20px; color: var(--text); } .join-form .row .link { padding-inline: 12px; }
 .join-help { display: flex; gap: 10px; flex-wrap: wrap; } .join-help:empty { display: none; } .join-help .btn { flex: 1; min-height: 56px; }
 .join.closed .row-of { filter: grayscale(1) brightness(.5); }

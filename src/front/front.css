@@ -65,7 +65,9 @@
 .f-pill button[aria-busy=true] { cursor: progress; }
 /* What stands with the pill: a line under its first field, and a party, right beside Start. */
 .f-dock { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; } .f-dock > :is(.f-pill, .mini) { grid-column: 1 / -1; }
-.f-note { min-height: 16px; padding: 0 0 0 20px; font-size: 12px; line-height: 16px; color: var(--muted); } .f-note.wrong { color: var(--bone); } .f-note button { min-height: 44px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.f-note { min-height: 16px; padding: 0 0 0 20px; font-size: 12px; line-height: 16px; color: var(--muted); text-wrap: pretty; } .f-note.wrong { color: var(--bone); } .f-note button { min-height: 44px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+/* The whole line is a key as tall as a thumb, and takes no more room than the words. */
+.to-safari { position: relative; font: inherit; line-height: 16px; text-align: inherit; color: var(--text); } .to-safari::before { content: ''; position: absolute; inset: -14px -8px; } .to-safari u { text-underline-offset: 3px; } .f-note .to-safari { min-height: 0; text-decoration: none; }
 .f-plan, .f-key { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: none; color: var(--text); font-weight: 500; white-space: nowrap; cursor: pointer; }
 .f-key { box-shadow: inset 0 0 0 1px rgb(244 241 234 / .3); }
 /* On a phone the pill stays under the thumb in every scene but the last, which has its own. */
@@ -135,7 +137,7 @@
 
 /* ---------- 5. start ---------- */
 .f-start { display: grid; place-items: center; padding: 0 var(--side); }
-.f-last { width: 100%; max-width: 640px; } .f-last .f-note { text-align: center; }
+.f-last { width: 100%; max-width: 640px; } .f-last .f-note { margin-top: 10px; text-align: center; }
 .f-big { font-size: 17px; height: 64px; padding: 0 5px; border-radius: 32px; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 6.6em) auto; } .f-big input, .f-big button { height: 54px; border-radius: 27px; } .f-big input { font-size: inherit; }
 
 /* A short phone: the height goes to the pictures, and the clocks stay behind in the room. */

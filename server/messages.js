@@ -19,7 +19,7 @@ const picture = orNothing(text(30000)); // a small cover as text, or its address
 const thing = object({ id: number });   // one song in the queue
 
 /** Who's asking (see identity in rooms/lifecycle.js). */
-const who = { name: maybe(name), clientId: maybe(text(200)), session: maybe(text(4000)), face: maybe(face), packed: maybe(either(yesNo, number)) };
+const who = { name: maybe(name), clientId: maybe(text(200)), session: maybe(text(4000)), face: maybe(face), any: maybe(yesNo), packed: maybe(either(yesNo, number)) };
 /** The end of a party's invite link (see rooms/plan.js). */
 const party = maybe(object({ t: maybe(name), n: maybe(name), o: maybe(name), h: maybe(name), z: maybe(name), s: maybe(name) }));
 const time = { at: maybe(number), tz: maybe(text(80)) };

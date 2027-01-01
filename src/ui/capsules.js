@@ -151,10 +151,16 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
     says.append(p);
     const half = p.offsetWidth / 2, x = Math.max(12 + half, Math.min(W - 12 - half, s.x + s.w / 2));
     p.style.setProperty('--x', `${Math.round(x - half)}px`);
+    // Never over the room's bar: that's how far down `says` is padded. What has no more room between the two goes.
+    const list = [...says.querySelectorAll('p:not(.gone)')].reverse(), tight = says.clientHeight < 200, high = says.clientHeight - parseFloat(getComputedStyle(says).paddingTop);
     let up = 0;
-    const list = [...says.querySelectorAll('p:not(.gone)')].reverse(), tight = says.clientHeight < 200;
-    for (const b of list) { up = Math.max(up, tight ? 6 : Number(b.dataset.h) + 6); b.style.setProperty('--up', `${up}px`); up += b.offsetHeight + 6; }
-    list.slice(tight ? 1 : 3).forEach(end);
+    list.forEach((b, i) => {
+      up = Math.max(up, tight ? 6 : Number(b.dataset.h) + 6);
+      if (i && (i >= (tight ? 1 : 3) || up + b.offsetHeight > high)) return end(b);
+      up = Math.max(0, Math.min(up, high - b.offsetHeight));
+      b.style.setProperty('--up', `${up}px`);
+      up += b.offsetHeight + 6;
+    });
     setTimeout(() => end(p), ms);
   }
   const end = p => { p.classList.add('gone'); setTimeout(() => p.remove(), 220); };

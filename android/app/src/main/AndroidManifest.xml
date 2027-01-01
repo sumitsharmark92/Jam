@@ -100,6 +100,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Opened by the room's page, once: where Android keeps how much the browser may do with the phone locked. It's gone before it's seen. -->
+        <activity
+            android:name=".BatteryActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="humtaal" android:host="battery" />
+            </intent-filter>
+        </activity>
+
         <service android:name=".ScreenService" android:exported="false" android:foregroundServiceType="mediaProjection" />
 
         <!-- The site's notifications (someone wrote your name) come from this app instead of from the browser. -->

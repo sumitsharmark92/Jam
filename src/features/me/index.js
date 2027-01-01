@@ -1,10 +1,11 @@
 // You: name, face, and everything about your account: history, password, blocked people, your data, signing out.
 // On a site without accounts: a name, a face, and optional Google sign-in.
-// Sends: me:change, me:signedin, account:open, account:security, account:blocked, history:open, admin:open. Listens: me:open ({ why, then })
+// Sends: me:change, me:signedin, account:open, account:security, account:blocked, history:open, admin:open.
+// Listens: me:open ({ why, then }), room:entered
 import './me.css';
 import { $, btn, confirmDialog, dialogSetup, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S } from '../../core/state.js';
+import { lightPicked, S } from '../../core/state.js';
 import { ask } from '../../core/socket.js';
 import { configReady } from '../../core/config.js';
 import { colourOf, FACES, face, faceName, lookOf } from '../../ui/faces.js';
@@ -45,8 +46,9 @@ $('#faceGrid').append(...FACES.map(f => {
   b.style.setProperty('--p', `url(/stage/who-${lookOf({ face: f }) + 1}.webp)`);
   return b;
 }));
-/** Everybody has a light from the start, the same one everywhere, until they pick another. */
-if (!FACES.includes(S.myFace) && !S.profile?.photo) { S.myFace = FACES[lookOf(S.myFace ? { face: S.myFace } : { pid: clientId })]; store.set('jam:face', S.myFace); }
+/** Everybody has a light from the start. It's kept once they've picked one. */
+if (!FACES.includes(S.myFace) && !S.profile?.photo) S.myFace = FACES[lookOf(S.myFace ? { face: S.myFace } : { pid: clientId })];
+on('room:entered', () => { const mine = S.room.users.find(u => u.pid === S.myPid)?.face; if (mine && !lightPicked()) S.myFace = mine; }); // (the one they got there)
 $('#faceGrid').addEventListener('keydown', e => {
   const all = [...$('#faceGrid').children], i = all.indexOf(document.activeElement);
   const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key];

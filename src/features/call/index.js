@@ -28,7 +28,7 @@ async function tell() {
   return (await ask('call:me', { sub: sub.toJSON(), clientId }))?.ok;
 }
 async function turnOn() {
-  if (!able()) { toast(isIOS && !isInstalled() ? 'On an iPhone, first add OneMeet to your Home Screen: Share, then “Add to Home Screen”.' : 'This browser can’t receive calls.', { ms: 7000 }); return false; }
+  if (!able()) { toast(isIOS && !isInstalled() ? 'An iPhone only rings for a Home Screen icon: in Safari tap Share, “Add to Home Screen”, and turn this on there. For the music, stay in Safari.' : 'This browser can’t receive calls.', { ms: 9000 }); return false; }
   if (await Notification.requestPermission() !== 'granted') { toast('Notifications are blocked. Allow them in your browser’s site settings.', { ms: 6000 }); return false; }
   const ok = await tell().catch(() => false);
   if (ok) store.set('jam:calls', '1');

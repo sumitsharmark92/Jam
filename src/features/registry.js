@@ -48,4 +48,5 @@ import './bigscreen/index.js';
 import './floor/index.js';
 import './reels/index.js';
 import './call/index.js';
+import './lock/index.js';
 import './shortcuts/index.js';

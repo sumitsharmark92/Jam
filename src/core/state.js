@@ -1,4 +1,5 @@
 // The app's shared state. Features read it; only features/room writes S.room.
+import { HEARTS } from '../../shared/looks.js';
 import { store } from '../utils/storage.js';
 
 export const S = {
@@ -16,6 +17,9 @@ export const S = {
   config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], googleClientId: '', analytics: false, turn: false, sources: { youtube: false }, sync: false },
 };
 
+/** Until somebody picks a light they have one by chance, and a room where a friend already stands in it gives them the next that's
+ *  free (server/rooms/lifecycle.js). */
+export const lightPicked = () => HEARTS.includes(store.get('jam:face'));
 export const gameRunning = () => !!S.room?.game && S.room.game.status !== 'over';
 /** A planned party that hasn't started: songs wait, and a countdown is where the cover would be. */
 export const waiting = () => !!S.room?.plan && !S.room.plan.started;

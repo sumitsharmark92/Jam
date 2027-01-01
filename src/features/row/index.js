@@ -5,6 +5,7 @@
 import { $ } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, gameRunning, people, userById, waiting } from '../../core/state.js';
+import { phone } from '../../core/views.js';
 import { capsules } from '../../ui/capsules.js';
 import { openMenu } from '../../ui/menu.js';
 import { changed } from '../../utils/changed.js';
@@ -12,6 +13,7 @@ import { nextFrame } from '../../utils/frame.js';
 import { beat } from '../../engine/beat.js';
 import { pidBlocked } from '../safety/index.js';
 import { personMenu } from '../people/index.js';
+import { panelVisible } from '../shell/index.js';
 
 const box = $('#row'), room = $('#roomView');
 /** The room is as wide as it's high, or wider: the people stand on the right, and each light is whole (see room.css). */
@@ -53,7 +55,7 @@ on('room:left', () => row.clear());
 on('tick', () => box.clientWidth && S.room && row.move(beat())); // in step with the song: the same kick at the same moment for everybody
 
 // ---------- words, reactions, voices ----------
-on('chat:message', ({ m, history }) => { if (history || m.system || pidBlocked(m.pid)) return; row.over(m.pid, m.text.replace(/\s+/g, ' ')); row.hop(m.pid); });
+on('chat:message', ({ m, history }) => { if (history || m.system || pidBlocked(m.pid)) return; if (!phone.matches || !panelVisible('chat')) row.over(m.pid, m.text.replace(/\s+/g, ' ')); row.hop(m.pid); });
 on('react:seen', ({ pid, emoji, big }) => { row.hop(pid); if (!big) row.pop(pid, emoji); });
 const speaking = new Map(); // where from (voice, show) -> socket ids
 on('talking', ({ from, ids }) => { speaking.set(from, ids); row.talk([...new Set([...speaking.values()].flat().map(id => userById(id)?.pid).filter(Boolean))]); });

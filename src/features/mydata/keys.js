@@ -27,6 +27,8 @@ export const KEYS = {
   'jam:notify': ['Settings', 'Tell me when I’m mentioned', '', onOff], 'jam:calls': ['Settings', 'Call me when they jam again', '', onOff],
   'jam:pushkey': ['Settings', 'Which server may send notifications', 'Its public key.'],
   'jam:callask': ['Small reminders', 'You were asked about calls', 'So that it’s asked only once.', () => 'Yes'],
+  'jam:told': ['Small reminders', 'You’ve read what happens to your name', 'So that it’s said only once.', () => 'Yes'],
+  'jam:lock': ['Small reminders', 'You’ve read how the music goes on with the phone locked', 'So that it’s said only once.', () => 'Yes'],
   'jam:ythint': ['Small reminders', 'You’ve read the note about YouTube', 'So that it doesn’t come back.', () => 'Yes'],
   'jam:swipehint': ['Small reminders', 'You know how to swipe to the next song', 'So that the hint doesn’t come back.', () => 'Yes'],
   'jam:app': ['Small reminders', 'You use the Android app', 'So that the page can hand over to it.'],

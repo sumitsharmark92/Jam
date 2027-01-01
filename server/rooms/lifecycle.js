@@ -10,7 +10,7 @@ import { LEAD_RESUME_MS } from '../../shared/timeline.js';
 import {
   rooms, net, AMONG_FRIENDS, PERMS, THEMES, EMPTY_KEEP_MS, agree, allUsers, canControl, defaultName, exclusive, forget, freshStats, gameOn, getRoom, moment, newCode, newRoom, peopleIn, refresh, roleOf, touch,
 } from './model.js';
-import { HEARTS, lookOf } from '../../shared/looks.js';
+import { freeLight, HEARTS, lookOf } from '../../shared/looks.js';
 import { HOST_GRACE_MS, broadcast, outsideView, systemMsg, wholeRoom } from './state.js';
 import { arm, makeItem, onlyPocket, settle, topUp, wantOf } from './playback.js';
 import { endGame, ensureClock } from './game.js';
@@ -459,9 +459,11 @@ export function register(on, socket, ctx) {
       if (r.bans.includes(user.clientId)) return reply({ ok: false, reason: 'banned', error: 'You were removed from this room.' });
       if (user.user && r.blocked.includes(user.user.toLowerCase())) return reply({ ok: false, reason: 'banned', error: 'You can’t join this room.' });
       if (r.settings.locked && !r.members.includes(user.clientId)) return reply({ ok: false, reason: 'locked', error: 'This room is locked. Ask the host to unlock it.' });
-      const others = new Set((await allUsers(r)).map(u => u.clientId).filter(c => c !== user.clientId));
+      const here = await allUsers(r), others = new Set(here.map(u => u.clientId).filter(c => c !== user.clientId));
       if (others.size >= r.settings.capacity && !canControl(r, user.clientId)) return reply({ ok: false, reason: 'full', error: 'This room is full right now. Try again later.' });
       const known = back?.known?.slice(0, 1000) || [];
+      // `any`: they never picked a light, so they get one that nobody here has. (Their other phone is them, too.)
+      if (p.any && !user.photo) user.face = here.find(u => u.clientId === user.clientId)?.face || freeLight(user.face, here.map(u => HEARTS[lookOf(u)]));
       await enter(socket, r, user, reply, { quiet: !!back, resume: back?.now || null, was: clean(back?.was, 40), known, seen: clean(back?.seen, 40) });
     });
     if (p.opening && !back && r.users.has(socket.id)) firstSong(r, user, p.song);

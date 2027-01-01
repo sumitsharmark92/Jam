@@ -12,6 +12,7 @@
 /* Whose room it is, over the upper ends of the lights. */
 .room-bar { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; gap: 2px; padding: calc(6px + var(--safe-t)) 12px 40px 6px; background: linear-gradient(rgb(7 6 11 / .86), rgb(7 6 11 / .62) 54%, transparent); pointer-events: none; }
 .room-bar > * { pointer-events: auto; }
+.says { padding-top: calc(58px + var(--safe-t)); } .room.video .says { padding-top: 0; } /* (what friends write stays below it: see ui/capsules.js) */
 .room-id { flex: 1; min-width: 0; min-height: 48px; display: grid; align-content: center; border-radius: var(--r-s); }
 .room-id b { font-weight: 500; line-height: 1.25; } .room-id span { font-size: var(--fs-sm); line-height: 1.3; color: var(--muted); }
 .room-id .in-sheet { display: none; } #inviteBtn { min-height: 44px; padding: 0 1.1rem 0 .85rem; }
@@ -40,7 +41,7 @@
 /* ---------- as wide as high, or wider ---------- */
 @container room (min-aspect-ratio: 1 / 1) {
   .room-in, .room.video .room-in { --side: clamp(28px, 4cqw, 72px); --lamp: min(8.3cqw, 15.2cqh); --top: clamp(4px, 2.4cqh, 22px); display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto auto; align-items: center; height: 100%; min-height: 0; padding-top: calc(var(--top) + var(--safe-t)); }
-  .room-bar { display: contents; }
+  .room-bar { display: contents; } .says { padding-top: 0; }
   #roomDown { grid-area: 1 / 1; margin-left: calc(var(--side) - 13px); } .room-id { grid-area: 1 / 2; padding-right: 12px; } .dock { grid-area: 1 / 3; gap: 2px; padding: 0 10px 0 0; border: 0; } .dock button { min-height: 48px; padding: 0 12px; } #inviteBtn { grid-area: 1 / 4; margin-right: var(--side); min-height: 48px; }
   .room-id span { font-size: .94rem; }
   .now { grid-area: 2 / 1 / auto / -1; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-bottom: clamp(0px, 9cqh - 37px, 58px); }

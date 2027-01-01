@@ -4,7 +4,7 @@
 import './join.css';
 import { $, btn, dialogSetup, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
-import { S } from '../../core/state.js';
+import { lightPicked, S } from '../../core/state.js';
 import { ask, canSleep, introduce, socket } from '../../core/socket.js';
 import { tint } from '../../ui/art.js';
 import { capsules } from '../../ui/capsules.js';
@@ -12,8 +12,9 @@ import { FACES, lookOf } from '../../ui/faces.js';
 import { fitTitle } from '../../ui/fit.js';
 import { copyOf, hanger } from '../../ui/glow.js';
 import { beat } from '../../engine/beat.js';
-import { clientId, session as tabSession } from '../../utils/storage.js';
+import { clientId, session as tabSession, store } from '../../utils/storage.js';
 import { setMe } from '../me/index.js';
+import { freeLight } from '../../../shared/looks.js';
 import { accountsOn, mayJoin } from '../../core/account.js';
 import { serverNow, syncClock } from '../../core/clock.js';
 import { calendarMenu, comingLine, dateSign } from '../party/index.js';
@@ -21,15 +22,21 @@ import { linkFor, partyFor, partyParams, rememberParty } from '../party/store.js
 import { starts } from '../party/when.js';
 import { setRemote } from '../../engine/index.js';
 import { go } from '../../core/views.js';
-import { comingFirst, inviteButton, inviteWords } from '../../../shared/invite.js';
+import { comingFirst, inviteButton, inviteWords, quietLine, TRUST } from '../../../shared/invite.js';
+import { fromIcon, safariLine } from '../../front/icon.js';
+import { toast } from '../../ui/toast.js';
 
 const dialog = dialogSetup($('#joinDialog'));
 // ---------- a look inside ----------
 const wide = matchMedia('(min-width: 900px), (min-width: 600px) and (min-aspect-ratio: 3/2)'); // (the same as in front.css)
 const row = capsules($('#joinBars'), { widest: () => (wide.matches ? Math.min(innerWidth * 0.083, innerHeight * 0.152) : 140), whole: () => wide.matches, spare: () => 5, most: () => 5 }), sleeve = hanger($('#joinCover'));
 let inside = []; // the lights of up to four people in there
-const NOTE = 'Any name. Nothing to remember.';
-function say(text = NOTE, wrong = false) { const p = $('#joinError'); p.classList.toggle('wrong', wrong); setText(p, text); }
+const wasTold = () => store.get('jam:told') === '1';
+function say(text = '', wrong = false) {
+  const p = $('#joinError');
+  p.classList.toggle('wrong', wrong);
+  if (text || !fromIcon) setText(p, text || quietLine(wasTold())); else p.replaceChildren(safariLine(say));
+}
 /** You're an outline until there's a name. Then your light goes on, and a tap on it makes you somebody else. */
 function drawMe() {
   const name = $('#joinNameField').hidden ? S.profile?.name || S.myName || '' : $('#joinNameInput').value.trim(), was = $('.seat.me', dialog)?.classList.contains('dim');
@@ -112,6 +119,7 @@ async function openInvite(c) {
     if (err || !r?.ok) return; // the button still works; this was only a preview
     if (!r.exists) return problem('not_found');
     inside = r.lights?.length ? r.lights : FACES.slice(0, Math.min(4, r.people)); // an older server only knows how many
+    if (!lightPicked() && S.myFace) S.myFace = freeLight(S.myFace, inside);
     hang(r.now && !(r.plan && !r.plan.started) ? { ...r.now, artBig: '' } : null);
     drawMe();
     tint(r.now || { title: r.name }, r.theme);
@@ -190,7 +198,10 @@ on('room:error', ({ message, reason, code: c }) => {
   problem(reason, message);
 });
 on('room:entered', () => {
+  const read = dialog.open && !fromIcon;
   if (dialog.open) dialog.close();
+  // The first room that isn't their own. Whoever came by an invitation has just read it there.
+  if (!wasTold() && !S.offline && S.role !== 'owner') { store.set('jam:told', '1'); if (!read) toast(TRUST, { ms: 9000 }); }
   if (!guest) return;
   guest = false; // only for the room it was scanned for
   setRemote(true, { keep: false });

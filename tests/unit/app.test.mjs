@@ -31,6 +31,13 @@ test('the link that opens and closes the small window for a video is one the app
   assert.match(kotlin, /appendQueryParameter\("app", BuildConfig\.VERSION_CODE/, 'the page learns the app’s version from its address');
 });
 
+test('the link to Android’s battery page is one the app listens to, and the page offers it only to an app that can', () => {
+  const site = read('src/utils/android.js'), [, host, scheme] = /`intent:\/\/(\w+)#Intent;scheme=(\w+);/.exec(site);
+  assert.match(manifest, new RegExp(`BatteryActivity"[\\s\\S]*?android:scheme="${scheme}" android:host="${host}"`));
+  const since = Number(/BATTERY = (\d+)/.exec(site)[1]), [a, b, c] = JSON.parse(read('package.json')).version.split('.').map(Number);
+  assert.ok(since <= a * 10000 + b * 100 + c * 10, 'this version of the app has it');
+});
+
 test('“Share” in other apps reaches the site’s search', () => {
   const { action, params } = JSON.parse(read('public/manifest.webmanifest')).share_target, app = JSON.parse(/<string name="share_target"[^>]*>(.*)<\/string>/.exec(read('android/app/src/main/res/values/strings.xml'))[1].replaceAll('\\"', '"'));
   assert.equal(app.action, `https://sumit-labs.me${action}`);

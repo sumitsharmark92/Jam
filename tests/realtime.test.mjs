@@ -98,6 +98,17 @@ describe('rooms', () => {
     assert.equal((await ended).by, 'Asha');
     assert.equal((await b.join(state.code)).reason, 'not_found');
   });
+  test('everybody has a light of their own, until somebody picks one that’s taken', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chen'), d = who('Divya'), other = who('Bilal'), face = p => a.room.users.find(u => u.id === p.socket.id)?.face, has = (p, f) => a.sees(r => r.users.find(u => u.id === p.socket.id)?.face === f, `${p.name} in ${f}`);
+    const { state } = await a.create({ face: HEARTS[2] });
+    await b.join(state.code, { face: HEARTS[2], any: true, clientId: 'bilal-light' }); await has(b, HEARTS[3]);
+    await c.join(state.code, { face: HEARTS[2], any: true }); await has(c, HEARTS[4]);
+    await d.join(state.code, { face: HEARTS[3] }); await has(d, HEARTS[3]); // (picked: that’s the one they get)
+    await other.join(state.code, { face: HEARTS[0], any: true, clientId: 'bilal-light' }); await has(other, HEARTS[3]); // the same person, on their laptop
+    assert.equal(face(b), HEARTS[3]);
+    for (const p of [a, b, c, d, other]) p.close();
+  });
+
   test('faces: one emoji, nothing else', async () => {
     const a = who('Asha');
     await a.create({ face: '🦊' });

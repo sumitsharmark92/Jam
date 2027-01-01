@@ -39,12 +39,17 @@ Android 8 or newer. Package name `me.sumitlabs.humtaal`. The version is the one 
 - **Any page can make such a link,** so only a video's ID and a time get through. Nothing else can be opened with it.
 - **The page knows the app's version** (`?app=70600` in the address the app opens), so an app from before 7.6.0 doesn't offer it.
 
+## Android's battery page
+
+With the phone locked, Android may stop the browser after a while to save battery, and the music with it. *Unrestricted*, on Android's own page about the browser, prevents that. A web page can't open it, so the room's sheet (once, after the first song that plays locked) asks the app to: `humtaal://battery` (`BatteryActivity.kt`). It opens the page of whichever browser plays the music, and Back leads to the room. The link carries nothing, so nobody can open anything else with it. Apps from before 9.0.0 don't have it: there the sheet says where the setting is.
+
 ## The files
 
 | File | What it does |
 |---|---|
 | `App.kt` | The site, full screen (Google's helper library does it, from what the manifest says) |
 | `WatchActivity.kt` | A room's video in a window that comes along to other apps |
+| `BatteryActivity.kt` | Opens Android's page about the browser, where *Unrestricted* is |
 | `ScreenActivity.kt` | The question before anything is shown |
 | `ScreenService.kt` | Keeps a share going while you're in other apps, with the notice |
 | `Show.kt` | One share, from its ticket to its end |

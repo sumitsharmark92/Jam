@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import com.google.androidbrowserhelper.trusted.LauncherActivity
 import com.google.androidbrowserhelper.trusted.TwaLauncher
+import com.google.androidbrowserhelper.trusted.TwaProviderPicker
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
@@ -14,6 +15,11 @@ class App : Application() {
     val http: OkHttpClient by lazy { OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(70, TimeUnit.SECONDS).build() }
 }
 val Context.http get() = (applicationContext as App).http
+
+private const val CHROME = "com.android.chrome"
+private fun Context.hasChrome() = runCatching { packageManager.getApplicationInfo(CHROME, 0).enabled && packageManager.queryIntentServices(Intent("android.support.customtabs.action.CustomTabsService").setPackage(CHROME), 0).isNotEmpty() }.getOrDefault(false)
+/** The browser that shows the site, and plays the music. */
+fun Context.browser(): String? = if (hasChrome()) CHROME else TwaProviderPicker.pickProvider(packageManager).provider
 
 /**
  * The site, full screen, in the phone's own browser. The helper library does all of it, from what the manifest says: it opens
@@ -25,8 +31,4 @@ class HomeActivity : LauncherActivity() {
 
     /** The site is told which version it's in, so that it offers only what this one can do. */
     override fun getLaunchingUrl(): Uri = super.getLaunchingUrl().buildUpon().appendQueryParameter("app", BuildConfig.VERSION_CODE.toString()).build()
-
-    private fun hasChrome() = runCatching { packageManager.getApplicationInfo(CHROME, 0).enabled && packageManager.queryIntentServices(Intent("android.support.customtabs.action.CustomTabsService").setPackage(CHROME), 0).isNotEmpty() }.getOrDefault(false)
-
-    private companion object { const val CHROME = "com.android.chrome" }
 }

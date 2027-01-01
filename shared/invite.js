@@ -15,6 +15,9 @@ export function inviteWords(r, guest = false) {
       : [r.description, r.now ? `${r.now.playing ? 'Playing' : 'Paused on'} ${r.now.title}${r.now.author ? ` by ${r.now.author}` : ''}.` : 'No music yet.', people, r.play && 'You can play, pause and change songs there too.'].filter(Boolean).join(' '),
   };
 }
+/** The line under the name. The first time somebody joins a room it's what becomes of their name, their voice and their screen. */
+export const TRUST = 'Your name stays in this room. Voice and screen go phone to phone. Nothing is sold.';
+export const quietLine = told => (told ? 'Any name. Nothing to remember.' : TRUST);
 /** What the big button says. Ten minutes before a party starts, it's an ordinary room. */
 export const comingFirst = (plan, now) => !!plan && !plan.started && plan.at - now >= 10 * 60000;
 export const inviteButton = (coming, guest) => (coming ? 'I’m coming' : guest ? 'Add songs' : 'Join');

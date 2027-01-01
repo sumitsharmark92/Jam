@@ -1,0 +1,11 @@
+<dialog id="lockDialog" aria-labelledby="lockTitle">
+  <div class="dlg-head"><h2 id="lockTitle">Lock your phone. The music goes on.</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <div class="rows">
+      <div><svg class="i"><use href="#i-lock"/></svg><span><b>Lock-screen controls</b><span class="line">Play, pause and next are on your lock screen.</span></span></div>
+      <div><svg class="i"><use href="#i-battery"/></svg><span><b>Unrestricted battery</b><span class="line" id="lockHow"></span></span></div>
+    </div>
+    <button type="button" class="btn primary wide" id="lockOpen" hidden>Open battery settings</button>
+    <button type="button" class="btn primary wide" id="lockDone" data-close>Got it</button>
+  </div>
+</dialog>

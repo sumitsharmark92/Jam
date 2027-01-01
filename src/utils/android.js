@@ -21,5 +21,9 @@ export async function hasApp() {
   if (inApp()) return true;
   try { return (await navigator.getInstalledRelatedApps()).some(a => a.id === APP); } catch { return false; }
 }
+const BATTERY = 90000; // 9.0.0, the first app that can
+/** Android's own page about the browser that plays the music, two taps from "Unrestricted". Only the app can open it, after a tap. */
+export const canOpenBattery = () => appVersion() >= BATTERY;
+export const openBattery = () => { location.href = `intent://battery#Intent;scheme=humtaal;package=${APP};end`; };
 /** Hands the app a ticket from the live server. Soon after a tap: Chrome opens another app only when a person asked for it. */
 export const openScreen = ticket => { location.href = `intent://screen?ticket=${encodeURIComponent(ticket)}#Intent;scheme=humtaal;package=${APP};end`; };

@@ -92,6 +92,7 @@ on('room:left', () => { if (dialog.open) dialog.close(); if (listen.open) listen
 const listen = dialogSetup($('#listenDialog'));
 $$('.ios-only').forEach(x => { x.hidden = !isIOS; });
 $$('.android-only').forEach(x => { x.hidden = !/Android/i.test(navigator.userAgent); });
+$('#lockHint').onclick = () => { listen.close(); emit('lock:open'); };
 $('#pauseMe').onclick = () => { stopForMe('me'); listen.close(); };
 function drawListen() {
   $('#pauseMe').disabled = !!local.stopped || local.remote || !isPlaying();

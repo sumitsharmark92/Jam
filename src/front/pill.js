@@ -3,6 +3,7 @@
 // What Start and Join really do is said by whoever shows this screen: the homepage goes on to the app (src/welcome/main.js), the app
 // does it on the spot (src/features/home/index.js).
 import { roomCodeIn } from '../utils/links.js';
+import { fromIcon, safariLine } from './icon.js';
 import { $, $$ } from './dom.js';
 
 /** The code in whatever was typed or pasted: the bare six letters, or a whole invite link. */
@@ -20,7 +21,7 @@ export function pills({ live = '', start, join, wear = () => {}, touched = () =>
   /** A line under the pill. `key`: [what it says, what it does]. Without words it's the quiet one again. */
   function say(text = '', { wrong = false, key = null } = {}) {
     for (const f of forms) {
-      f.note.textContent = text || f.quiet;
+      if (text || !fromIcon) f.note.textContent = text || f.quiet; else f.note.replaceChildren(safariLine(say));
       f.note.classList.toggle('wrong', wrong);
       if (!key) continue;
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: key[0] });
@@ -81,6 +82,7 @@ export function pills({ live = '', start, join, wear = () => {}, touched = () =>
   // What a browser has filled in by itself, or somebody typed while this program was still on its way.
   const refill = () => { const f = forms.find(x => x.name.value || x.code.value); if (f) { name = f.name.value; code = f.code.value; } show(); if (code) look(); };
   addEventListener('pageshow', e => { if (e.persisted) busy(false); refill(); });
+  say();
   refill();
 
   // An iPhone lays its keyboard over the page instead of making room for it. So the pill is lifted by as much as it covers.

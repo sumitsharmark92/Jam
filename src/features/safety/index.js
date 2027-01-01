@@ -52,7 +52,7 @@ export const canReport = () => !S.offline && (accountsOn() ? !!S.account : !!S.c
 /** Without accounts a report is a letter to the owner. It says only what whoever reports can see themselves. */
 const letter = (w, reason, note) => toOwner([
   `REPORT: ${REASONS.find(r => r[0] === reason)[1]}`, `About: ${w.kind === 'message' ? `a message by ${w.name}: “${String(w.text || '').slice(0, 600)}”` : w.kind === 'person' ? w.name : 'the whole room'}`,
-  `Room: ${S.room?.name || '?'}${S.room?.settings.public ? ` (${S.roomCode})` : ''}`, w.pid && `Person: ${w.pid}`, note && `Note: ${note.slice(0, 600)}`, `From: ${S.myName || 'somebody'}`,
+  `Room: ${S.room?.name || '?'} (${S.roomCode || '?'})`, w.pid && `Person: ${w.pid}`, note && `Note: ${note.slice(0, 600)}`, `From: ${S.myName || 'somebody'}`,
 ].filter(Boolean).join('\n'));
 const dialog = dialogSetup($('#reportDialog'));
 let what = null;
@@ -60,7 +60,7 @@ $('#reportReasons').append(...REASONS.map(([id, label]) => { const i = el('input
 const danger = 'If someone is in danger right now, call the police first. In India that’s 112.';
 function where() {
   const r = $('#reportForm').elements.reason.value;
-  setText($('#reportWhere'), ['child', 'violence'].includes(r) ? danger : `The person who runs OneMeet sees this${what?.kind === 'message' ? ', with the message and the few before it' : what?.kind === 'person' ? ', with their last few messages here' : ', with the room’s last few messages'}. ${what?.name && what.kind !== 'room' ? `${what.name} isn’t told.` : 'Nobody in the room is told.'}`);
+  setText($('#reportWhere'), ['child', 'violence'].includes(r) ? danger : `The person who runs OneMeet gets ${what?.kind === 'message' ? 'this message, both names and the room' : what?.kind === 'person' ? 'both names and the room' : 'the room and your name'}${accountsOn() ? ', with the last few messages before it' : ''}. ${what?.name && what.kind !== 'room' ? `${what.name} isn’t told.` : 'Nobody in the room is told.'}`);
 }
 $('#reportForm').addEventListener('change', where);
 on('report:open', w => {
@@ -83,8 +83,8 @@ $('#reportForm').addEventListener('submit', async e => {
   $('#reportSend').disabled = true;
   const r = !accountsOn() ? await letter(w, reason, note) : w.old ? await api('report', { message_id: w.id, reason, note }) : await ask('report', { kind: w.kind, id: w.id, reason, note });
   $('#reportSend').disabled = false;
-  if (!r?.ok) return setText($('#reportError'), r?.error || 'Couldn’t send that. Try again.');
+  if (!r?.ok) return setText($('#reportError'), `Not sent. ${r?.error || 'Try again in a minute.'}`);
   dialog.close();
   if ($('#reportBlock').checked && (w.user || w.pid)) await blockThem(w);
-  toast('Thanks. Your report was sent.', { ms: 4500 });
+  toast('Sent');
 });
