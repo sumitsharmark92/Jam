@@ -29,6 +29,17 @@
   "rewrites": [
     {
       "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(?:iPhone|iPad|iPod|Firefox|Macintosh.*Version).*"
+        }
+      ],
+      "destination": "/jam"
+    },
+    {
+      "source": "/",
       "missing": [
         {
           "type": "query",

@@ -9,6 +9,7 @@ import { net } from './rooms/model.js';
 import { calendarFile, cleanZone } from './rooms/plan.js';
 import { googleClientId, readSession, same } from './auth.js';
 import { builtPage, card, leadOn, write } from './invite.js';
+import { TAPS_AGAIN } from '../shared/door.js';
 import { songOf } from '../shared/invite.js';
 import { accountsOn } from './accounts.js';
 import { savingState } from './saving.js';
@@ -49,10 +50,11 @@ export const securityHeaders = {
 };
 
 /** What / shows. Somebody new gets the homepage (src/welcome). The app is there for an address that says something to it: a room, the
- *  installed app, a song somebody shared from another app, a letter about an account. (The same list is in vercel.json.) So it is
- *  where people need an account: a page that asks for nothing but a name is no use there. */
+ *  installed app, a song somebody shared from another app, a letter about an account. So it is for browsers that want a tap on each
+ *  page (shared/door.js). (The same lists are in vercel.json.) And so it is where people need an account: a page that asks for nothing
+ *  but a name is no use there. */
 export const APP_WORDS = ['room', 'app', 'source', 'title', 'text', 'url', 'account'];
-export const pageFor = query => (accountsOn || APP_WORDS.some(w => w in query) ? 'jam' : 'welcome');
+export const pageFor = (query, agent = '') => (accountsOn || APP_WORDS.some(w => w in query) || TAPS_AGAIN.test(agent) ? 'jam' : 'welcome');
 
 /** Lets the website call this server when it lives at another address (SITE_URL). Returns true when the request is done. */
 export function crossSite(req, res) {

@@ -8,6 +8,7 @@ import { isoToSeconds, playlistId } from '../../server/sources/youtube.js';
 import { looksCopied, withoutArtist } from '../../server/sources/audius.js';
 import { bucket, windowLimit } from '../../server/limits.js';
 import { APP_WORDS, cleanLibrary, pageFor, securityHeaders } from '../../server/http.js';
+import { TAPS_AGAIN } from '../../shared/door.js';
 import { card, leadOn, write } from '../../server/invite.js';
 import { blend, cleanLikes } from '../../server/rooms/taste.js';
 
@@ -120,11 +121,24 @@ test('Vercel sends the same security headers as the server', () => {
   assert.deepEqual(Object.fromEntries(v.map(h => [h.key, h.value])), securityHeaders);
 });
 test('the first address shows the homepage to somebody new and the app to who comes from one, on Vercel as on the server', () => {
-  const [first, second] = JSON.parse(readFileSync('vercel.json', 'utf8')).rewrites;
+  const [own, first, second] = JSON.parse(readFileSync('vercel.json', 'utf8')).rewrites;
+  assert.deepEqual(own, { source: '/', has: [{ type: 'header', key: 'user-agent', value: `.*(?:${TAPS_AGAIN.source}).*` }], destination: '/jam' });
   assert.deepEqual(first, { source: '/', missing: APP_WORDS.map(key => ({ type: 'query', key })), destination: '/welcome' });
   assert.deepEqual(second, { source: '/', destination: '/jam' });
   for (const query of [{}, { utm_source: 'x' }, { fbclid: 'x' }]) assert.equal(pageFor(query), 'welcome');
   for (const query of [{ room: 'ABC234' }, { app: '80000' }, { source: 'app' }, { title: '', text: 'https://youtu.be/x' }, { account: 'forgot' }]) assert.equal(pageFor(query), 'jam');
+  // A browser that wants a tap on each page before it may sound gets the app at once, or Start would lead into a silent room.
+  const moz = 'Mozilla/5.0', webkit = 'AppleWebKit/605.1.15 (KHTML, like Gecko)', chrome = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0';
+  for (const [agent, page] of Object.entries({
+    [`${moz} (iPhone; CPU iPhone OS 18_5 like Mac OS X) ${webkit} Version/18.5 Mobile/15E148 Safari/604.1`]: 'jam',
+    [`${moz} (iPhone; CPU iPhone OS 18_5 like Mac OS X) ${webkit} CriOS/140.0 Mobile/15E148 Safari/604.1`]: 'jam',
+    [`${moz} (Macintosh; Intel Mac OS X 10_15_7) ${webkit} Version/18.5 Safari/605.1.15`]: 'jam', // a Mac, or an iPad
+    [`${moz} (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0`]: 'jam',
+    [`${moz} (Linux; Android 15; Pixel 9) ${chrome} Mobile Safari/537.36`]: 'welcome',
+    [`${moz} (Linux; Android 15; SM-S921B) ${chrome.replace('Chrome', 'SamsungBrowser/28.0 Chrome')} Mobile Safari/537.36`]: 'welcome',
+    [`${moz} (Macintosh; Intel Mac OS X 10_15_7) ${chrome} Safari/537.36`]: 'welcome',
+    [`${moz} (Windows NT 10.0; Win64; x64) ${chrome} Safari/537.36 Edg/140.0`]: 'welcome',
+  })) { assert.equal(pageFor({}, agent), page, agent); assert.equal(new RegExp(`^${own.has[0].value}$`).test(agent), page === 'jam', agent); }
   // What the installed app and other apps open has one of those words in it.
   const { start_url: start, share_target: share, shortcuts = [] } = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')), asked = url => Object.fromEntries(new URL(url, 'https://x').searchParams);
   for (const url of [start, ...shortcuts.map(s => s.url)].filter(u => new URL(u, 'https://x').pathname === '/')) assert.equal(pageFor(asked(url)), 'jam', url);

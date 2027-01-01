@@ -36,7 +36,7 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
   return {
     /** A different person: their own window, storage and (optionally) a phone-sized touch screen. `sheet`: an Android phone shows
      *  the sheet about its lock screen (features/lock), which comes by itself after twelve seconds of music; otherwise it has been read. */
-    async person(url, { name = '', face = '', sheet = false, phone = false, width = phone ? 390 : 1440, height = phone ? 844 : 900, before = '', scale = 1 } = {}) {
+    async person(url, { name = '', face = '', sheet = false, phone = false, agent = phone ? ANDROID : LAPTOP, width = phone ? 390 : 1440, height = phone ? 844 : 900, before = '', scale = 1 } = {}) {
       const { browserContextId } = await browser.send('Target.createBrowserContext');
       const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true, width, height });
       const page = await connect(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
@@ -60,7 +60,7 @@ export async function startChrome({ port = 9333, userAgent = ANDROID, size = '43
           await (internet ? page.send('Fetch.disable') : stop()); };
       };
       await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: phone });
-      await page.send('Emulation.setUserAgentOverride', { userAgent: phone ? ANDROID : LAPTOP });
+      await page.send('Emulation.setUserAgentOverride', { userAgent: agent });
       if (phone) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
       const set = (k, v) => (v ? `localStorage.getItem('${k}') || localStorage.setItem('${k}', ${JSON.stringify(v)});` : '');
       await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { ${set('jam:name', name)} ${set('jam:face', face)} ${set('jam:lock', sheet ? '' : '1')} } catch {} ${before}` });

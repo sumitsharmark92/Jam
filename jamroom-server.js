@@ -35,7 +35,7 @@ for (const [address, handler] of Object.entries({
 })) app.all(address, (req, res) => handler(req, res, req.params.code));
 app.use('/api', (req, res) => refuse(res, no(404)));
 const page = (res, name) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dir, 'dist', `${name}.html`)); };
-app.get('/', (req, res) => page(res, h.pageFor(req.query))); // the homepage or the app
+app.get('/', (req, res) => page(res, h.pageFor(req.query, req.headers['user-agent']))); // the homepage or the app
 app.use(express.static(path.join(dir, 'dist'), {
   index: false,
   extensions: ['html'], // /privacy, /terms, /jam and /welcome

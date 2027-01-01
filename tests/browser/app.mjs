@@ -96,7 +96,7 @@ async function room(names = [], { songs = [song(4), song(9)], hostPhone = false,
   return { host, friends, code: c };
 }
 
-await homepage({ section, join, check, room, wait, BASE, code, accounts });
+await homepage({ section, join, check, room, wait, playing, BASE, code, accounts });
 
 await section('First visit', async () => {
   const a = await join(accounts ? 'Asha' : '', { phone: true });

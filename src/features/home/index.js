@@ -1,7 +1,8 @@
 // The app's first page: the same dark room as on the homepage (src/front), for everybody, also for people who've been here before.
 // It asks one thing, a name, and leads into a room. What's already theirs is behind the word "You" (features/you).
 // Sends: room:create, room:join, join:open, party:plan, offline:open, you:open, account:open
-// Listens: app:ready, room:entered, room:left, room:error, me:change, account:change, account:gone, calm:change, rooms:news, friends:seen
+// Listens: app:ready, room:entered, room:left, room:error, live:waiting, me:change, account:change, account:gone, calm:change,
+//          rooms:news, friends:seen
 import './home.css';
 import { again, figure, hush, pills } from '../../front/index.js';
 import { $, $$, btn, el, setText } from '../../ui/dom.js';
@@ -41,6 +42,7 @@ const arrived = () => { page.classList.remove('going'); pill.busy(false); };
 on('room:entered', () => { arrived(); hush(); pill.fill({ code: '' }); again(); setText(home, `Back to ${S.room.name}`); });
 on('room:left', () => { $('#frontBack').hidden = true; again(); });
 on('calm:change', again);
+on('live:waiting', () => page.classList.remove('going')); // the live server has to get up first: a song plays meanwhile, and they can look around
 const NO_NET = 'No internet?';
 const offline = () => pill.say(NO_NET, { key: ['Start without it', first(() => emit('offline:open'))] });
 on('room:error', ({ message, reason, code }) => {
