@@ -18,7 +18,7 @@ const big = $('#big');
 let open = false, lock = null;
 const wide = () => innerWidth > innerHeight;
 // Nobody is "You" on a television: everybody stands in the light their friends know.
-const row = capsules($('#bigFaces'), { says: $('#bigSays'), most: () => (wide() ? 12 : 8), widest: () => Math.max(92, innerHeight * 0.17), whole: wide, side: 0 });
+const row = capsules($('#bigFaces'), { says: $('#bigSays'), more: $('#bigFaces').appendChild(el('span', 'row-more')), most: () => (wide() ? 12 : 8), widest: () => Math.max(92, innerHeight * 0.17), whole: wide, side: 0 });
 async function toggle(show = !open) {
   if (show === open || (show && !S.roomCode)) return;
   open = show;

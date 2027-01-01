@@ -2,7 +2,8 @@
 //   Not in a room: starts one with that song. Alone: plays it now.
 //   With friends and music on: adds it to the queue, so nobody's song gets cut off.
 //   Whoever ends the silence in a room is taken there, to see it light up. Adding with + leaves you where you are.
-import { $, btn, confirmDialog, el, icon } from '../../ui/dom.js';
+// Sends: room:create, swap:open, search:for, playlist:new
+import { $, btn, el, icon } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S, alone, can, gameRunning, waiting } from '../../core/state.js';
 import { go } from '../../core/views.js';
@@ -12,12 +13,12 @@ import { cover } from '../../ui/art.js';
 import { openMenu } from '../../ui/menu.js';
 import { toast } from '../../ui/toast.js';
 import { fmt } from '../../utils/format.js';
-import { forServer, keyOf, ownFile, playsLocked } from '../../utils/media.js';
+import { forServer, keyOf, listed, ownFile, playsLocked, unknown } from '../../utils/media.js';
 import { isPlaying, nowPlaying } from '../../engine/index.js';
-import { isLiked, library, toggleLike, addToPlaylist } from '../library/store.js';
+import { isLiked, library, noMatch, toggleLike, addToPlaylist } from '../library/store.js';
 import { songInSpotify } from '../../utils/spotify.js';
-import { inSpotify } from './spotify.js';
-import { lookUp, setVideosToo, unknown, unsure, whyNot } from './lookup.js';
+import { inSpotify, stepOut } from './spotify.js';
+import { lookUp, whyNot } from './lookup.js';
 
 const short = t => (t.length > 42 ? `${t.slice(0, 40)}…` : t);
 export const silent = () => !isPlaying() || !nowPlaying();
@@ -33,7 +34,7 @@ async function send(list, mode) {
 export async function addSongs(songs, mode = 'queue', { this: exact = false } = {}) {
   const list = Array.isArray(songs) ? songs : [songs];
   if (!list.length) return false;
-  if (list.length > 50 || list.some(unsure)) return bringIn(list, mode, exact || list.length === 1);
+  if (list.length > 50 || list.some(unknown)) return bringIn(list, mode, exact || list.length === 1);
   if (!S.roomCode) { startRoomWith(list); return true; }
   const r = await send(list, mode);
   if (!r?.ok) { toast(r?.error || 'Couldn’t add that song.'); return false; }
@@ -52,46 +53,40 @@ export async function addSongs(songs, mode = 'queue', { this: exact = false } = 
 // The first song that can be found starts. The others follow a few at a time, while the queue has room: a long playlist
 // doesn't bury what friends add, and only songs somebody gets to hear are looked up.
 const AHEAD = 6;
-let feed = null; // { songs, code, missing }
+let feed = null; // { songs, code, missing: those without a match, videos: how many a Pocket room refused }
+const called = t => `“${short(t.title)}”`;
+const names = list => (list.length > 2 ? `${list.slice(0, 2).map(called).join(', ')} and ${list.length - 2} more` : list.map(called).join(' and '));
+/** What doesn't play, and why. No song goes missing without a word. */
+const leftOut = ({ missing, videos }) => [missing.length && `${names(missing)} ${missing.length === 1 ? 'has no match, so it was' : 'have no match, so they were'} left out.`,
+  videos && `${videos === 1 ? 'One video was' : `${videos} videos were`} left out, because this is a Pocket room.`].filter(Boolean).join(' ');
 /** `exact`: somebody tapped the first one, so no other song may play in its place. */
 async function bringIn(list, mode, exact = false) {
-  const rest = [...list], first = unknown(list[0]) || list.length === 1 ? list[0] : null, left = [];
-  if (first && unknown(first)) toast(`Looking for “${short(first.title)}”…`, { ms: 12000 });
+  if (!S.roomCode) emit('room:joining'); // inside the tap: the music may start once the song is found
+  const videos = exact || S.room?.settings.source !== 'audio' ? 0 : list.filter(t => !playsLocked(t)).length, rest = videos ? list.filter(playsLocked) : [...list], left = { missing: [], videos };
+  if (rest.length && unknown(rest[0]) && !noMatch(rest[0])) toast(`Looking for ${called(rest[0])}…`, { ms: 12000 });
   let track = null, why = '';
-  for (let tries = 0; rest.length && !track && tries < (exact ? 1 : 25); tries++) {
-    const t = rest.shift(), r = await lookUp(t);
-    track = r.track; why ||= r.why;
-    if (r.why === 'tube') left.push(t); else if (r.why && r.why !== 'none') break;
+  for (let asked = 0; rest.length && !track && asked < (exact ? 1 : 25);) {
+    const t = rest.shift();
+    if (exact || !noMatch(t)) asked++;
+    ({ track = null, why = '' } = await lookUp(t));
+    if (why === 'none') left.missing.push(t); else if (why) break;
   }
-  if (!track && left.length) return elsewhere(list, left, mode);
-  if (!track) { toast(`“${short(list[0].title)}” ${whyNot[why] || whyNot.none}.`, { ms: 7000 }); return false; }
+  if (!track && why === 'none' && (exact || list.length === 1)) { // then they choose what it should be
+    $('#toast').classList.remove('show');
+    emit('swap:open', { song: list[0], then: song => addSongs([song, ...rest], mode, { this: true }) });
+    return false;
+  }
+  if (!track) { toast(why && why !== 'none' ? `${called(list[0])} ${whyNot[why]}.` : left.missing.length ? 'None of these songs has a match on Audius. Tap one to choose something else for it.' : leftOut(left), { ms: 7000 }); return false; }
   const start = async () => {
     const r = await send([track], mode);
     if (!r?.ok && !r?.duplicate) { toast(r?.error || 'Couldn’t add that song.'); return false; }
-    if (rest.length) { feed = { songs: rest, code: S.roomCode, missing: 0, left }; toast(`${r.started ? 'Playing' : 'Added'} “${short(r.title || track.title)}”. ${rest.length === 1 ? 'One more follows' : `${rest.length} more follow`}.`); fill(); } else toast(r.started ? `Playing “${short(r.title)}”` : r.ok ? `Added “${short(r.title)}” to the queue` : r.error);
+    const now = !r.ok ? r.error : r.started ? `Playing “${short(r.title)}”` : `Added “${short(r.title)}” to the queue`;
+    if (rest.length) { feed = { songs: rest, code: S.roomCode, ...left }; toast(`${r.ok ? `${now}.` : now} ${rest.length === 1 ? 'One more follows' : `${rest.length} more follow`}.`); fill(); } else toast(leftOut(left) ? `${now}. ${leftOut(left)}` : now, leftOut(left) ? { ms: 7000 } : {});
     return true;
   };
   if (S.roomCode) return start();
   emit('room:create', { then: start, song: track });
   return true;
-}
-/** Nothing of it plays in the background here. Whoever taps a song in a room wants it in the room, so its YouTube video comes first.
- *  Spotify's app is the other way, and says what it is: outside the room, for one person. */
-async function elsewhere(list, left, mode) {
-  $('#toast').classList.remove('show');
-  const one = left.length === 1 || list.length === 1, t = left[0];
-  const say = await confirmDialog({
-    title: one ? `Play the video of “${short(t.title)}”?` : 'Play the videos of these songs?',
-    text: one ? 'It plays here for everyone in the room, while the screen is on. The Spotify app plays the song with the phone locked too, but outside the room, and only you hear it.'
-      : 'They play here for everyone in the room, while the screen is on. The Spotify app plays the songs with the phone locked too, but outside the room, and only you hear them.',
-    yes: mode === 'now' ? 'Play here for everyone' : 'Add it here for everyone', other: 'Leave for the Spotify app',
-  });
-  if (say === 'other') return inSpotify(songInSpotify(t)), false;
-  if (!say) return false;
-  if (!one) { setVideosToo(true); emit('library:change'); return addSongs(list, mode); }
-  const { track, why } = await lookUp(t, { video: true });
-  if (!track) { toast(`“${short(t.title)}” ${whyNot[why] || whyNot.none}.`, { ms: 7000 }); return false; }
-  return addSongs({ ...track, was: undefined }, mode);
 }
 let filling = false;
 async function fill() {
@@ -101,18 +96,15 @@ async function fill() {
     while (feed && feed.code === S.roomCode && feed.songs.length && (S.room?.queue?.length || 0) < AHEAD) {
       const f = feed, t = f.songs[0], { track, why } = await lookUp(t);
       if (feed !== f || f.code !== S.roomCode) break;
-      if (!track && !['none', 'off', 'tube'].includes(why)) { toast(`${why === 'later' ? 'YouTube’s free searches are used up for today' : 'No connection'}, so ${f.songs.length === 1 ? 'one song waits' : `${f.songs.length} songs wait`} in your playlist.`, { ms: 7000 }); feed = null; break; }
+      if (!track && why !== 'none') { toast(`${why === 'later' ? 'Audius isn’t answering right now' : 'No connection'}, so ${f.songs.length === 1 ? 'one song waits' : `${f.songs.length} songs wait`} in your playlist.`, { ms: 7000 }); feed = null; break; }
       f.songs.shift();
-      if (!track) { if (why === 'tube') f.left.push(t); else f.missing++; continue; }
+      if (!track) { f.missing.push(t); continue; }
       const r = await send([track], 'queue');
-      if (!r?.ok && !r?.duplicate) { if (!/up to|full/.test(r?.error || '')) feed = null; else f.songs.unshift(t); break; } // no room in the queue: later
+      if (r?.reason === 'pocket') f.videos++;
+      else if (!r?.ok && !r?.duplicate) { if (!/up to|full/.test(r?.error || '')) feed = null; else f.songs.unshift(t); break; } // no room in the queue: later
       await new Promise(done => setTimeout(done, 250));
     }
-    if (feed && !feed.songs.length && feed.left.length) {
-      const { left } = feed;
-      toast(`${left.length === 1 ? 'One song' : `${left.length} songs`} of that list ${left.length === 1 ? 'isn’t' : 'aren’t'} on Audius.`, { ms: 9000, action: { label: left.length === 1 ? 'Play its video' : 'Play their videos', run: () => { setVideosToo(true); emit('library:change'); addSongs(left); } } });
-      feed = null;
-    } else if (feed && !feed.songs.length) { if (feed.missing) toast(feed.missing === 1 ? 'One song of that list couldn’t be found.' : `${feed.missing} songs of that list couldn’t be found.`, { ms: 6000 }); feed = null; }
+    if (feed && !feed.songs.length) { const said = leftOut(feed); if (said) toast(said, { ms: 8000 }); feed = null; }
   } finally { filling = false; }
 }
 on('render', () => { if (feed) { if (feed.code !== S.roomCode) feed = null; else if ((S.room?.queue?.length || 0) < AHEAD / 2) fill(); } });
@@ -124,14 +116,17 @@ export const stopFollowing = () => { feed = null; emit('render'); };
 function startRoomWith(list) {
   emit('room:create', { then: () => send(list, 'now').then(reply), song: list[0] });
 }
-/** A plain tap on a song. `rest` are the songs after it in the same list, queued behind it when it plays now. */
-export function tapSong(t, rest = []) {
-  if (!S.roomCode) return [t, ...rest].some(unsure) ? addSongs([t, ...rest], 'now', { this: true }) : startRoomWith([t, ...rest]);
+/** A plain tap on a song. `rest` are the songs after it in the same list (or what gives them), queued behind it when it plays now. */
+export function tapSong(t, after = []) {
+  const rest = typeof after === 'function' ? after() : after;
+  if (!S.roomCode) return [t, ...rest].some(unknown) ? addSongs([t, ...rest], 'now', { this: true }) : startRoomWith([t, ...rest]);
   if (waiting()) return addSongs(t, 'queue');
   if (can('play') && !gameRunning() && (alone() || silent())) return addSongs([t, ...rest], 'now', { this: true });
   return addSongs(t, 'queue');
 }
 
+/** From a list of mine: Spotify may have the real one. It plays there, outside the room, and only for me. */
+const inSpotifyToo = t => t.sp || unknown(t) || (t.want && t.byPid === S.myPid);
 export function songMenu(anchor, t, extra = []) {
   const lists = library().playlists.slice(0, 6), inRoom = !!S.roomCode;
   openMenu(anchor, [
@@ -144,28 +139,45 @@ export function songMenu(anchor, t, extra = []) {
     !ownFile(t) && { label: 'Add to a new playlist', icon: 'plus', run: () => emit('playlist:new', t) },
     ...(extra.length ? ['-', ...extra] : []),
     unknown(t) && { label: 'Search for it', icon: 'search', run: () => emit('search:for', `${t.title} ${t.author || ''}`.trim()) },
-    (t.sp || unknown(t)) && { label: 'Leave for the Spotify app', icon: 'link', run: () => inSpotify(songInSpotify(t)) },
+    inSpotifyToo(t) && { label: 'Open in Spotify', icon: 'link', run: () => inSpotify(songInSpotify(t.want || t)) },
     t.page && { label: 'Open the original', icon: 'link', run: () => window.open(t.page, '_blank', 'noopener') },
   ], { label: `Options for ${t.title}` });
 }
 
-/** Does it go on with the phone locked? A small lock says yes; YouTube needs the screen. Not known yet: nothing. */
-const screenOn = t => {
-  if (unknown(t)) return null;
+/** Does it go on with the phone locked? A small lock says yes; YouTube says what it needs before anybody adds it. A song that's
+ *  known only by its name says when there's no match for it. */
+export const sign = t => {
+  if (unknown(t)) return el('span', `tag match${noMatch(t) ? ' none' : ''}`, noMatch(t) ? 'No match' : '');
   if (!playsLocked(t)) return el('span', 'tag needs-screen', icon('eye'), 'Screen on');
   const lock = el('span', 'tag lock', icon('lock'), el('span', 'sr', 'Plays with the phone locked'));
   lock.title = 'Plays with the phone locked';
   return lock;
 };
-/** One line in a list. Options: rest for "play from here", extra menu items, note for a line about why it's there. */
-export function songRow(t, { rest = [], add = true, extra = [], number = null, note = '' } = {}) {
-  const li = el('li', 'song');
+/** What a song is, for any row: its cover, title, artist, length, and what it needs. `why`: one more line. */
+export const songFace = (t, why = '') => [cover(t, { small: true }), el('span', 'what', el('b', null, t.title),
+  el('span', 'sub', el('span', null, t.author || (t.live ? 'Live radio' : '')), t.live ? el('span', 'tag live', 'Live') : t.duration ? el('span', 'num time', fmt(t.duration)) : null, sign(t)),
+  why ? el('span', 'why', why) : null)];
+/** A song from a list somebody brought along: the way out of a wrong match, and to the real one, in Spotify, for themselves alone. */
+function listKeys(t, spotify) {
+  const keys = el('span', 'keys', btn('word-key', 'Swap', () => emit('swap:open', { song: t }), { aria: `Swap ${t.title} for another song` }));
+  if (spotify || t.sp) {
+    const a = el('a', 'word-key', 'Open in Spotify');
+    Object.assign(a, { href: songInSpotify(t), target: '_blank', rel: 'noopener' });
+    a.setAttribute('aria-label', `Open ${t.title} in Spotify`);
+    a.addEventListener('click', stepOut);
+    keys.append(a);
+  }
+  return keys;
+}
+/** One line in a list. Options: rest for "play from here" (songs, or what gives them), extra menu items, note for a line about why it's there, spotify when
+ *  the list came from there. */
+export function songRow(t, { rest = [], add = true, extra = [], note = '', spotify = false } = {}) {
+  const li = el('li', 'song'), brought = listed(t), why = note || (t.plays ? `Plays “${t.plays[0]}”${t.plays[1] ? ` by ${t.plays[1]}` : ''}` : '');
   li.dataset.key = keyOf(t);
-  const sub = el('span', 'sub', el('span', null, t.author || (t.live ? 'Live radio' : '')), t.live ? el('span', 'tag live', 'Live') : t.duration ? el('span', 'num time', fmt(t.duration)) : null, screenOn(t));
-  li.append(cover(t, { small: true }), el('span', 'what', el('b', null, t.title), sub, note ? el('span', 'why', note) : null),
-    btn('hit', '', () => tapSong(t, rest), { aria: `${S.roomCode && !can('play') ? 'Add' : 'Play'} ${t.title}${t.author ? ` by ${t.author}` : ''}` }));
+  li.append(...songFace(t, why), btn('hit', '', () => tapSong(t, rest), { aria: `${noMatch(t) ? 'Choose something for' : S.roomCode && !can('play') ? 'Add' : 'Play'} ${t.title}${t.author ? ` by ${t.author}` : ''}` }));
+  if (brought) { li.classList.add('brought'); li.dataset.listed = brought; li.append(listKeys(t, spotify)); }
   const acts = el('span', 'acts');
-  if (add) {
+  if (add && !brought) {
     const b = btn('icon', '', async () => { if (await addSongs(t)) { b.replaceChildren(icon('check')); b.classList.add('on'); } }, { icon: 'plus', aria: `Add ${t.title} to the queue` });
     b.classList.add('add');
     acts.append(b);
@@ -174,10 +186,11 @@ export function songRow(t, { rest = [], add = true, extra = [], number = null, n
   more.setAttribute('aria-haspopup', 'menu');
   acts.append(more);
   li.append(acts);
-  if (number != null) li.dataset.n = number;
+  markRow(li);
   return li;
 }
-export const songList = (items, opts = {}) => { const ul = el('ul', 'songs', ...items.map((t, i) => songRow(t, { ...opts, rest: opts.playAll ? items.slice(i + 1, i + (items.some(unknown) ? 500 : 40)) : [] }))); mark(ul); return ul; };
+export const songRows = rows => el('ul', 'songs', ...rows);
+export const songList = (items, opts = {}) => songRows(items.map((t, i) => songRow(t, { ...opts, rest: opts.playAll ? items.slice(i + 1, i + 40) : [] })));
 /** A cover in a shelf. */
 export function songCard(t) {
   const li = el('li', 'card', cover(t), el('b', null, t.title), el('span', 'by cut', t.author));
@@ -185,24 +198,27 @@ export function songCard(t) {
   const more = btn('icon more', '', () => songMenu(more, t), { icon: 'dots', aria: `Options for ${t.title}` });
   more.setAttribute('aria-haspopup', 'menu');
   li.append(btn('hit', '', () => tapSong(t), { aria: `Play ${t.title}${t.author ? ` by ${t.author}` : ''}` }), more);
+  markRow(li);
   return li;
 }
 export const skeletonRows = (n = 6) => el('ul', 'songs arriving', ...Array.from({ length: n }, () => el('li', 'song', el('span', 'cover skeleton'), el('span', 'what', bar('62%'), bar('38%')))));
 const bar = w => { const s = el('span', 'skeleton'); s.style.cssText = `height:13px;width:${w};margin:.2rem 0`; return s; };
 export const skeletonCards = (n = 8) => Array.from({ length: n }, () => el('li', 'card', el('span', 'cover skeleton'), bar('80%'), bar('50%')));
 
-// Little moving bars on the cover of whatever is playing, everywhere it appears.
+// A still dot in the song's colour on the cover of whatever is playing, everywhere it appears. (Only people move to the beat.)
 let playingKey = '';
-function mark(root = document) {
-  root.querySelectorAll('[data-key]').forEach(li => {
-    const on_ = li.dataset.key === playingKey, c = li.querySelector('.cover');
-    li.classList.toggle('on', on_);
-    const had = c?.querySelector('.bars');
-    if (on_ && c && !had) c.append(el('span', `bars${isPlaying() ? ' go' : ''}`, el('i'), el('i'), el('i')));
-    else if (!on_) had?.remove(); else had.classList.toggle('go', isPlaying());
-  });
+function markRow(li) {
+  const on_ = li.dataset.key === playingKey;
+  if (li.classList.contains('on') === on_) return;
+  li.classList.toggle('on', on_);
+  if (on_) li.querySelector('.cover')?.append(el('span', 'on-mark')); else li.querySelector('.on-mark')?.remove();
 }
-const update = () => { const m = nowPlaying(); playingKey = m && !m.hidden ? keyOf(m) : ''; mark($('#view')); };
+const update = () => {
+  const m = nowPlaying(), key = m && !m.hidden ? keyOf(m) : '';
+  if (key === playingKey) return; // (rows that are drawn meanwhile look for themselves)
+  playingKey = key;
+  $('#view').querySelectorAll('[data-key]').forEach(markRow);
+};
 on('engine:change', update);
 on('render', update);
 on('view:change', update);

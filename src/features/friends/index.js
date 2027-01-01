@@ -81,7 +81,7 @@ async function note(f, { kind, from, code, room }) {
     if (code) { toast(`${f.name} said yes`); return S.roomCode === code ? undefined : emit('room:join', code); }
     // They want to jam: make a room, or bring them into mine.
     const bring = () => send(f, from, 'invite', { code: S.roomCode, room: S.room.name });
-    return S.roomCode ? bring() : emit('room:create', { then: bring });
+    return S.roomCode ? bring() : emit('room:create', { opening: true, then: bring });
   }
   if (kind === 'invite') {
     if (jamming === f.key && code) { jamming = ''; return emit('room:join', code); } // I just said yes to them

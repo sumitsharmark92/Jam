@@ -117,22 +117,25 @@ export async function connect(wsUrl) {
     painted: () => page.until(() => performance.getEntriesByName('first-contentful-paint').length > 0, 'the first picture of the page', 15000),
     /** A real tap: it counts as a person touching the page. */
     async tap(selector) {
-      let before = null;
+      let before = null, under = '';
       await page.painted();
       const at = await until(async () => {
         const p = await page.run(async s => {
           await Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise(r => setTimeout(r, 200))]); // a busy computer draws late: look at two pictures, not twice at the same one
-          const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null && !x.disabled && getComputedStyle(x).pointerEvents !== 'none');
+          const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden' && !x.disabled && getComputedStyle(x).pointerEvents !== 'none');
           if (!e) return null;
           e.scrollIntoView({ block: 'nearest', inline: 'center' });
           const r = e.getBoundingClientRect();
           const x = r.x + r.width / 2, y = r.y + r.height / 2;
-          return r.width && x > 0 && y > 0 && x < innerWidth && y < innerHeight ? { x, y } : null; // nobody can tap what hasn't slid in yet
+          if (!(r.width && x > 0 && y > 0 && x < innerWidth && y < innerHeight)) return null; // nobody can tap what hasn't slid in yet
+          const top = document.elementFromPoint(x, y); // nor what lies under something else
+          return e.contains(top) || top?.contains(e) || top?.closest('label')?.contains(e) ? { x, y } : { over: `${top?.tagName.toLowerCase()}${top?.id ? `#${top.id}` : ''}.${String(top?.className.baseVal ?? top?.className).replace(/ /g, '.')}` };
         }, selector);
+        if (p?.over) { under = ` (under ${p.over})`; before = null; return null; }
         const still = p && before && Math.hypot(p.x - before.x, p.y - before.y) < 1; // wait for it to stop moving, as a person would
         before = p;
         return still ? p : null;
-      }, { what: `something to tap at ${selector}` });
+      }, { what: () => `something to tap at ${selector}${under}` });
       for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
       await wait(120);
     },

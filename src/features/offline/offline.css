@@ -2,4 +2,4 @@
 .offline .qr { width: min(100%, 330px); margin: 0 auto; }
 .off-camera { position: relative; width: min(100%, 340px); aspect-ratio: 1; margin: 0 auto; border-radius: 26px; overflow: hidden; background: var(--well); }
 .off-camera video { width: 100%; height: 100%; object-fit: cover; }
-.off-camera::after { content: ''; position: absolute; inset: 14%; border: 3px solid #fff; border-radius: 26px; opacity: .8; }
+.off-camera::after { content: ''; position: absolute; inset: 14%; border: 2px solid var(--text); border-radius: 26px; }

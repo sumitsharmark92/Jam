@@ -20,10 +20,12 @@ const wide = () => room.clientWidth >= room.clientHeight;
 // ---------- the score of a game ----------
 const game = () => (gameRunning() && S.room.game.status !== 'loading' ? S.room.game : null);
 const pointsOf = p => game()?.scores?.find(s => s.pid === p.pid)?.points || 0;
-const most = () => (wide() && !room.matches('.video') ? 12 : box.clientWidth < 380 ? 6 : 7);
+/** As many as a thumb can tell apart: 47 px from one to the next. */
+const most = () => Math.max(3, Math.min(box.clientWidth < 430 ? 7 : 12, Math.floor((box.clientWidth - 20) / 47)));
 const row = capsules(box, {
   says: $('#says'), more: $('#rowMore'), most, spare: () => (S.offline || game() ? 0 : 5),
   whole: () => wide() || waiting() || room.matches('.video'),
+  widest: () => (wide() && !room.matches('.video') ? (box.clientWidth - 24) / 5.64 : 140), // as large as on the first screen (room.css), also when only two are here
   rise: p => (game() ? pointsOf(p) / Math.max(10, ...game().scores.map(s => s.points)) : null),
   note: p => (game() ? String(pointsOf(p)) : ''),
   sign: p => (game()?.guessed.includes(p.pid) ? 'check' : game()?.answered?.includes(p.pid) ? 'x' : ''),

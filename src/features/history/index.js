@@ -7,7 +7,7 @@ import { emit, on } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { api, signedIn } from '../../core/account.js';
 import { ask } from '../../core/socket.js';
-import { currentView, go } from '../../core/views.js';
+import { currentView, go, pageOf } from '../../core/views.js';
 import { cover } from '../../ui/art.js';
 import { face, nameColor } from '../../ui/faces.js';
 import { openMenu } from '../../ui/menu.js';
@@ -83,7 +83,7 @@ async function drawList() {
     return page(n, body, seg, 'history.songs', {}, 'songs', x => songLine(x, { withRoom: true }), 'songs', 'No songs yet', 'Every song you hear in a room shows up here, for a year.');
   }
   const fill = () => {
-    const ul = el('ul', 'lib-list', ...rooms.map(r => el('li', 'lib-item hist-room', mosaic(r), el('span', 'grow', el('b', 'cut', r.name), el('span', 'cut', `${dayName(r.last)}, ${withWhom(r)}`), el('span', 'cut', `${many(r.songs, 'song', 'songs')}, ${many(r.messages, 'message', 'messages')}`)), btn('hit', '', () => openRoom(r.id), { aria: `Open ${r.name}, ${dayName(r.last)}` }))));
+    const ul = el('ul', 'rows', ...rooms.map(r => el('li', 'hist-room', mosaic(r), el('span', 'grow', el('b', 'cut', r.name), el('span', 'line cut', `${dayName(r.last)}, ${withWhom(r)}`), el('span', 'line cut', `${many(r.songs, 'song', 'songs')}, ${many(r.messages, 'message', 'messages')}`)), btn('hit', '', () => openRoom(r.id), { aria: `Open ${r.name}, ${dayName(r.last)}` }))));
     body.replaceChildren(seg, rooms.length ? ul : empty('No rooms yet', 'Rooms you start or join show up here, with their chat and songs, for a year.'), ...(moreRooms ? [older(async () => { const r = await api('history.rooms', { before: rooms.at(-1).last }); if (r.ok) { rooms.push(...r.rooms); moreRooms = r.more; } else toast(r.error); if (n === turn) fill(); })] : []));
     $('#histMore').hidden = !rooms.length;
   };
@@ -128,7 +128,7 @@ $('#histSearch').addEventListener('submit', e => { e.preventDefault(); clearTime
 
 // ---------- one room ----------
 async function openRoom(id, { tab: which = 'chat', until = null, quiet = false } = {}) {
-  if (!quiet) { history.pushState({ view: 'history', room: id }, ''); $('#view').scrollTop = 0; }
+  if (!quiet) { history.pushState({ view: 'history', room: id, deep: true }, ''); pageOf('history').scrollTop = 0; }
   tab = which;
   const n = ++turn, body = $('#histBody'), known = rooms?.find(r => r.id === id);
   $('#histSearch').hidden = true;
@@ -161,7 +161,7 @@ async function openRoom(id, { tab: which = 'chat', until = null, quiet = false }
     const got = await api('history.chat', { room: id, ...(last ? { before: last.at, before_id: last.id } : {}) });
     if (n !== turn) return;
     if (!got.ok) { if (first) body.replaceChildren(head, trouble(got, () => openRoom(id, { tab, quiet: true }))); else { toast(got.error); button.disabled = false; button.textContent = 'Show older'; } return; }
-    const rows = got.messages.map(m => message(m)), box = $('#view'), from = box.scrollHeight;
+    const rows = got.messages.map(m => message(m)), box = pageOf('history'), from = box.scrollHeight;
     rows.forEach((row, i) => { row.dataset.day = day(got.messages[i].at); });
     if (first) {
       body.replaceChildren(head, got.messages.length ? ul : empty('No messages', 'Nobody wrote anything while you were here.'));
@@ -185,7 +185,6 @@ function drawDays(ul) {
 }
 
 // ---------- the bar on top ----------
-$('#histBack').onclick = () => history.back();
 $('#histMore').onclick = e => openMenu(e.currentTarget, room ? [
   !room.ended && room.code !== S.roomCode && { label: 'Go to this room', icon: 'room', run: () => emit('join:open', room.code) },
   { label: 'Remove from my history', icon: 'trash', danger: true, run: forget },

@@ -39,19 +39,20 @@
 
 /* ---------- as wide as high, or wider ---------- */
 @container room (min-aspect-ratio: 1 / 1) {
-  .room-in, .room.video .room-in { --side: clamp(24px, 4cqw, 72px); --top: clamp(4px, 2.4cqh, 22px); display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto auto; align-items: center; height: 100%; min-height: 0; padding-top: calc(var(--top) + var(--safe-t)); }
+  .room-in, .room.video .room-in { --side: clamp(28px, 4cqw, 72px); --lamp: min(8.3cqw, 15.2cqh); --top: clamp(4px, 2.4cqh, 22px); display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto auto; align-items: center; height: 100%; min-height: 0; padding-top: calc(var(--top) + var(--safe-t)); }
   .room-bar { display: contents; }
   #roomDown { grid-area: 1 / 1; margin-left: calc(var(--side) - 13px); } .room-id { grid-area: 1 / 2; padding-right: 12px; } .dock { grid-area: 1 / 3; gap: 2px; padding: 0 10px 0 0; border: 0; } .dock button { min-height: 48px; padding: 0 12px; } #inviteBtn { grid-area: 1 / 4; margin-right: var(--side); min-height: 48px; }
   .room-id span { font-size: .94rem; }
-  .now { grid-area: 2 / 1 / auto / -1; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); padding-bottom: clamp(0px, 9cqh - 24px, 70px); }
-  .now-info { grid-area: 1 / 1; align-self: center; padding: 0 0 0 var(--side); } .now-info > :is(.on-air, .notice, .late-line) { margin-bottom: 20px; max-width: 560px; }
-  .hall { grid-area: 1 / 2; margin: 0 var(--side) 0 clamp(20px, 3.4cqw, 60px); }
+  .now { grid-area: 2 / 1 / auto / -1; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-bottom: clamp(0px, 9cqh - 37px, 58px); }
+  .now-info { grid-area: 1 / 1; align-self: center; padding: 0 0 0 var(--side); } .now-info > * { max-width: 640px; } .now-info > :is(.on-air, .notice, .late-line) { margin-bottom: 20px; }
+  .hall { grid-area: 1 / 2; width: calc(5.64 * var(--lamp) + 24px); margin: 0 calc(var(--side) - 12px) 0 clamp(16px, 2cqw, 28px); } /* (five lights, what is between them, and 12 px on both sides: see row/index.js) */
   .now-foot { position: absolute; z-index: 4; left: calc(var(--side) - 13px); bottom: var(--top); padding: 0; }
   /* A video takes what it can get: the song beside it, the people under it. */
-  .room.video .now { grid-template-columns: minmax(0, 1fr) clamp(290px, 27cqw, 400px); padding: clamp(4px, 1.6cqh, 16px) 0 clamp(0px, 9cqh - 40px, 64px); } .room.video .hall { grid-area: 1 / 1; margin: 0 0 0 var(--side); } .room.video .now-info { grid-area: 1 / 2; padding: 0 var(--side) 0 clamp(16px, 2.4cqw, 36px); }
+  .room.video .now { grid-template-columns: minmax(0, 1fr) clamp(290px, 27cqw, 400px); padding: clamp(4px, 1.6cqh, 16px) 0 clamp(8px, 9cqh - 40px, 64px); } .room.video .hall { grid-area: 1 / 1; width: auto; margin: 0 0 0 var(--side); } .room.video .now-info { grid-area: 1 / 2; padding: 0 var(--side) 0 clamp(16px, 2.4cqw, 36px); }
+  .room.video .now-foot { left: auto; right: calc(var(--side) - 13px); } .room.video .volume { width: clamp(96px, 11cqw, 168px); } /* (the corner under the keys: the people stand in the other one) */
 }
 /* Not wide enough for both: the video above, the song below. */
-@container room (min-aspect-ratio: 1 / 1) and (max-aspect-ratio: 13 / 10) { .room.video .now { display: flex; padding-bottom: 8px; } .room.video .hall { align-self: stretch; margin: 0 var(--side); } .room.video .now-info { padding: 12px var(--side) 0; align-self: stretch; } }
+@container room (min-aspect-ratio: 1 / 1) and (max-aspect-ratio: 13 / 10) { .room.video .now { display: flex; padding-bottom: 8px; } .room.video .hall { align-self: stretch; width: auto; margin: 0 var(--side); } .room.video .now-info { padding: 12px var(--side) 0; align-self: stretch; } .room.video .room-in { grid-template-rows: auto minmax(0, 1fr) auto; } .room.video .now-foot { position: relative; inset: auto; grid-area: 3 / 1 / auto / -1; justify-self: start; margin-left: calc(var(--side) - 13px); } }
 @container room (min-aspect-ratio: 1 / 1) and (max-width: 760px) { .dock button { padding: 0 7px; font-size: .9rem; } .dock { padding-right: 4px; } #inviteBtn { padding: 0 .9rem; font-size: .9rem; } #inviteBtn .i { display: none; } }
 @media (max-width: 899px) { @container room (min-aspect-ratio: 1 / 1) { .sheet .room:not(.video) .hall { align-self: start; height: calc(var(--sheet-top) - 64px); } .sheet .dock { display: none; } } }
 /* On a laptop the panel's own words take over from these. */

@@ -36,6 +36,7 @@ function leaveLoud({ tell = true } = {}) {
   if (!loud.on) return;
   stopLoud();
   tuning = null; member = false;
+  offered = S.roomCode; // they know about it: no line that says it's going on
   if (tell) ask('loud:leave');
   refreshLoud();
   draw();

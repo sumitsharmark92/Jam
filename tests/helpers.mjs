@@ -9,7 +9,7 @@ export async function until(fn, { timeout = 8000, what = 'condition' } = {}) {
   for (;;) {
     const v = await fn();
     if (v) return v;
-    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`);
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${typeof what === 'function' ? what() : what}`);
     await wait(25);
   }
 }

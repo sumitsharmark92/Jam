@@ -11,10 +11,15 @@ import { needName } from '../me/index.js';
 import { when } from '../party/when.js';
 import { face } from '../../ui/faces.js';
 import { friendsOnline, invite } from '../friends/index.js';
+import { songWord } from '../../../shared/invite.js';
 
 const dialog = dialogSetup($('#inviteDialog'));
-/** A party's link carries its time and name, so it still works if the server forgets the room before then. */
-export const inviteLink = ({ short = false, guest = false } = {}) => `${location.origin}/r/${S.roomCode}${guest ? '?guest=1' : S.room?.plan && !short ? `?${S.room.plan.link}` : ''}`;
+/** A party's link carries its time and name, so it still works if the server forgets the room before then. Any other link carries
+ *  the song that's on: if nothing plays when a friend gets there, it's the one they hear. */
+export function inviteLink({ short = false, guest = false } = {}) {
+  const song = songWord(S.room?.media), more = guest ? 'guest=1' : short ? '' : S.room?.plan ? S.room.plan.link : song && `song=${song}`;
+  return `${location.origin}/r/${S.roomCode}${more ? `?${more}` : ''}`;
+}
 let guests = false; // the link in the dialog is for people who only add songs
 /** A QR code as an SVG element. ecc: how much damage it survives; codes with a lot in them use 'L' to stay readable. */
 export function qr(text, ecc = 'M') {

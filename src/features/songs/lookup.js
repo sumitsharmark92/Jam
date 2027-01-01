@@ -1,33 +1,28 @@
-// Songs known only by name (src 'find'), from playlists people brought along. Each is looked up when it's about to be
-// played, once: from then on the playlist holds the real song, under the name it always had.
+// Songs known only by name, from lists people brought along. Each is looked up once, when it's about to be played or when somebody
+// looks at its row. From then on the list holds the real song, under the name it always had. Only Audius is asked, where music goes
+// on with the phone locked; a wrong song is worse than none, so when it isn't there the list says "No match", and whoever brought
+// it can choose something else (features/swap).
 import { S } from '../../core/state.js';
-import { keyOf } from '../../utils/media.js';
-import { store } from '../../utils/storage.js';
-import { foundSong } from '../library/store.js';
+import { keyOf, unknown } from '../../utils/media.js';
+import { asListed, foundSong, noMatch } from '../library/store.js';
 
 const asked = new Map(); // key -> { at, answer }
-export const unknown = t => t?.src === 'find';
-// YouTube stops when the phone does something else, so a playlist doesn't go there by itself. Whoever wants the videos says so.
-export const videosToo = () => store.get('jam:listvideos') === '1';
-export const setVideosToo = yes => store.set('jam:listvideos', yes ? '1' : '0');
-/** A song of a brought playlist that was found on YouTube only. (A video somebody chose themselves isn't one.) */
-export const onlyVideo = t => t?.src === 'youtube' && !!t.was;
-/** Has to be looked at before it can go into the queue. */
-export const unsure = t => unknown(t) || (onlyVideo(t) && !videosToo());
-/** { track } or { why }: 'tube' (nothing that plays in the background), 'none', 'later' (YouTube's searches are used up for
- *  today), 'off' (it isn't set up) or 'offline'. */
-export function lookUp(t, { video = videosToo() } = {}) {
-  if (onlyVideo(t) && !video) return Promise.resolve({ why: 'tube' });
+/** { track } or { why }: 'none' (Audius doesn't have it), 'later' (Audius doesn't answer just now) or 'offline'. */
+export function lookUp(t) {
   if (!unknown(t)) return Promise.resolve({ track: t });
+  if (noMatch(t)) return Promise.resolve({ why: 'none' });
   if (S.offline) return Promise.resolve({ why: 'offline' });
-  const key = keyOf(t), id = `${video ? 'v' : ''}${key}`, had = asked.get(id);
+  const key = keyOf(t), had = asked.get(key);
   if (had && Date.now() - had.at < 10 * 60000) return had.answer;
-  const answer = fetch(`/api/match?${new URLSearchParams({ title: t.title, artist: t.author || '', ...(video ? {} : { bg: 1 }) })}`).then(r => r.json()).then(r => {
-    if (!r.ok) { asked.delete(id); return { why: 'later' }; }
-    if (r.track) foundSong(key, r.track);
-    return r;
-  }).catch(() => { asked.delete(id); return { why: 'offline' }; });
-  asked.set(id, { at: Date.now(), answer });
+  const answer = fetch(`/api/match?${new URLSearchParams({ title: t.title, artist: t.author || '' })}`).then(r => r.json()).then(r => {
+    const why = r.ok && (r.track || r.why === 'none') ? 'none' : 'later';
+    if (why === 'later') asked.delete(key); else foundSong(key, r.track || null);
+    return r.ok && r.track ? { track: { ...r.track, ...asListed(t, r.track) } } : { why };
+  }).catch(() => { asked.delete(key); return { why: 'offline' }; });
+  asked.set(key, { at: Date.now(), answer });
   return answer;
 }
-export const whyNot = { none: 'couldn’t be found', tube: 'isn’t on Audius', later: 'has to wait: the free searches are used up for now', off: 'isn’t on Audius, and YouTube search isn’t set up here yet', offline: 'can’t be looked up without internet' };
+/** What else it could be, the likeliest first: { list }, or { why } as above. */
+export const others = ({ title, author = '' }) => fetch(`/api/match?${new URLSearchParams({ title, artist: author, more: 1 })}`).then(r => r.json())
+  .then(r => (r.ok && r.why !== 'later' ? { list: r.candidates } : { why: 'later' })).catch(() => ({ why: 'offline' }));
+export const whyNot = { none: 'has no match on Audius', later: 'has to wait: Audius isn’t answering right now', offline: 'can’t be looked up without internet' };

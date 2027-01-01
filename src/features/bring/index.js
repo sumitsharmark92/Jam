@@ -1,6 +1,6 @@
 // Bring your playlists: Spotify's own "Download your data" file, lists from other apps, or plain text. Choose a file, paste,
 // or drop anything on the window. They're kept just as they were, and each song is found when it's about to play.
-// Listens: bring:open ({ note }). Sends: search:for, files:add
+// Listens: bring:open ({ note }). Sends: search:for, files:add, library:show
 import './bring.css';
 import { $, dialogSetup, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -64,7 +64,7 @@ function show(lists, where) {
     box.addEventListener('change', () => { l.on = box.checked; sum(); });
     return el('li', null, el('label', null, box, el('span', 'grow', el('b', 'cut', l.liked ? 'Liked songs' : l.name), el('span', 'cut', `${count(l.songs.length)}: ${names}`))));
   }));
-  setText($('#bringWhere'), from === 'Spotify' ? 'These are the names of your songs. Spotify’s own music plays only in the Spotify app, so in a room OneMeet looks for each song on Audius, and on YouTube if you want the video.' : 'OneMeet finds each song on Audius when it’s about to play.');
+  setText($('#bringWhere'), `${from === 'Spotify' ? 'Names, artists and order come from Spotify, and nothing else. ' : ''}The music comes from Audius. A song without a match says so, and a wrong one can be swapped.`);
   sum();
 }
 function sum() {
@@ -77,12 +77,12 @@ function sum() {
 }
 function keep() {
   const on_ = found.filter(l => l.on);
-  bringPlaylists(on_.map(l => ({ name: l.name, liked: l.liked, sp: l.sp, items: l.songs.map(toFind) })), from);
+  const made = bringPlaylists(on_.map(l => ({ name: l.name, liked: l.liked, sp: l.sp, items: l.songs.map(toFind) })), from);
   dialog.close();
-  return on_;
+  return { on_, made };
 }
-$('#bringKeep').onclick = () => { const l = keep(); go('library'); toast(l.length === 1 ? `“${l[0].name}” is in your library` : `${l.length} playlists are in your library`); };
-$('#bringPlay').onclick = () => { const [l] = keep(); addSongs(l.songs.map(toFind), S.roomCode && !can('play') ? 'queue' : 'now'); };
+$('#bringKeep').onclick = () => { const { on_: l, made } = keep(); if (l.length === 1 && made.length) emit('library:show', made[0].id); else go('library'); toast(l.length === 1 ? `“${l[0].name}” is in your library` : `${l.length} playlists are in your library`); };
+$('#bringPlay').onclick = () => { const [l] = keep().on_; addSongs(l.songs.map(toFind), S.roomCode && !can('play') ? 'queue' : 'now'); };
 $('#bringPick').onclick = () => $('#bringFile').click();
 $('#bringFile').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) take(files); };
 $('#bringRead').onclick = () => { const [l] = readText($('#bringText').value); if (!l.songs.length) return say('Write one song on each line, like this: Tum Hi Ho - Arijit Singh'); $('#bringText').value = ''; show([l], 'paste'); };

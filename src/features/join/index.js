@@ -78,7 +78,7 @@ function problem(reason, message) {
   sleeve.show(null);
   $('#joinForm').hidden = true;
   const again = ['offline', 'accounts_down', 'full', 'slow_down', 'locked'].includes(reason) || !PROBLEMS[reason];
-  $('#joinHelp').replaceChildren(...(again ? [btn('btn outline', 'Try again', () => openInvite(code))] : []), btn('btn primary', 'Start your own room', () => { dialog.close(); emit('room:create', {}); }));
+  $('#joinHelp').replaceChildren(...(again ? [btn('btn outline', 'Try again', () => openInvite(code))] : []), btn('btn primary', 'Start your own room', () => { dialog.close(); emit('room:create', { opening: true }); }));
 }
 async function openInvite(c) {
   code = c;

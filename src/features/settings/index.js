@@ -16,17 +16,6 @@ import { setTaste, tasteOn } from '../picks/index.js';
 import { openness, setFriendPrefs, showing } from '../friends/store.js';
 
 const dialog = dialogSetup($('#settingsDialog'));
-const NOTES = { private: 'Anyone who has the link or the code.', public: 'Listed under “Open rooms” on Home, so strangers can come in. The music stays with you, unless you change that below.', locked: 'Only people who’ve been in this room before.' };
-const privacy = () => $('input[name="privacy"]:checked')?.value || 'private';
-const showNote = () => setText($('#privacyNote'), NOTES[privacy()]);
-// Friends may do everything with the music. Strangers may not, unless the host says so: these follow the choice until Save.
-let wasPublic = false;
-$$('input[name="privacy"]').forEach(r => r.addEventListener('change', () => {
-  showNote();
-  const strangers = privacy() === 'public';
-  if (strangers !== wasPublic) for (const k of ['play', 'reorder', 'games']) $(`[data-perm="${k}"]`).checked = !strangers;
-  wasPublic = strangers;
-}));
 
 const calm = v => document.body.classList.toggle('calm', v);
 calm(store.get('jam:calm') === '1');
@@ -48,31 +37,33 @@ function diag() {
   const rows = [['Server', socket.connected ? 'Connected' : 'Reconnecting'], ['Round trip', c.rtt != null ? `${c.rtt} ms` : 'Not measured yet'], ['Clock difference', `${c.offset} ms`], ['Distance from the room', i.kind ? `${i.drift} ms` : 'Nothing playing'], ['Next song', i.ready ? 'Loaded on this device' : 'Not loaded yet'], ['Call relay (TURN)', S.config.turn ? 'On' : 'Off']];
   $('#diag').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', null, k), el('dd', 'num', v)]));
 }
-function open() {
-  const r = S.room;
-  if (!r) return;
-  $('.host-part').hidden = !S.isCtl;
-  $('#settingsGuest').hidden = S.isCtl;
-  setText($('#settingsTitle'), S.isCtl ? 'Room settings' : 'Settings');
+/** What the room says: only for a host. */
+function drawRoom(r) {
   $('#setName').value = r.name;
   $('#setDesc').value = r.settings.description;
-  const p = r.settings.locked ? 'locked' : r.settings.public ? 'public' : 'private';
-  $$('input[name="privacy"]').forEach(x => { x.checked = x.value === p; });
+  $('#setLocked').checked = r.settings.locked;
   $$('input[name="theme"]').forEach(x => { x.checked = x.value === r.theme; });
-  showNote();
-  wasPublic = p === 'public';
   $('#setPocket').checked = r.settings.source === 'audio';
   $('#setAutoplay').checked = r.settings.autoplay;
   $('#setTurns').checked = r.settings.turns;
   $('#setApproval').checked = r.settings.approval;
   $$('[data-perm]').forEach(x => { x.checked = r.settings.perms[x.dataset.perm] === 'everyone'; });
   $('#setCapacity').value = r.settings.capacity;
+  bans();
+}
+/** In a room its host finds the room's settings first. Everybody, and anybody outside a room, finds their own. */
+function open() {
+  const host = !!S.room && S.isCtl;
+  $('.host-part').hidden = !host;
+  $('#settingsGuest').hidden = host || !S.room;
+  $('.danger-zone').hidden = !S.room || S.role !== 'owner';
+  setText($('#settingsTitle'), host ? 'Room settings' : 'Settings');
+  if (host) drawRoom(S.room);
   $('#prefCalm').checked = store.get('jam:calm') === '1';
   $('#prefTaste').checked = tasteOn();
   $('#prefShow').checked = showing();
   $('#prefOpen').checked = openness() === 'join';
   $('#prefNotify').checked = store.get('jam:notify') === '1';
-  if (S.isCtl) bans();
   diag();
   dialog.showModal();
 }
@@ -82,17 +73,17 @@ $$('input[name="theme"]').forEach(x => x.addEventListener('change', () => tint(n
 dialog.addEventListener('close', () => { if (S.room) tint(nowPlaying(), S.room.theme); });
 $('#settingsForm').addEventListener('submit', async e => {
   e.preventDefault();
-  if (!S.isCtl) return dialog.close();
-  const p = privacy(), theme = $('input[name="theme"]:checked')?.value || 'auto';
+  if (!S.room || !S.isCtl) return dialog.close();
+  const theme = $('input[name="theme"]:checked')?.value || 'auto';
   const r = await ask('room:settings', {
-    name: $('#setName').value.trim(), description: $('#setDesc').value.trim(), theme, public: p === 'public', locked: p === 'locked', source: $('#setPocket').checked ? 'audio' : 'any',
+    name: $('#setName').value.trim(), description: $('#setDesc').value.trim(), theme, public: false, locked: $('#setLocked').checked, source: $('#setPocket').checked ? 'audio' : 'any',
     autoplay: $('#setAutoplay').checked, turns: $('#setTurns').checked, approval: $('#setApproval').checked, capacity: Number($('#setCapacity').value) || 50,
     perms: Object.fromEntries($$('[data-perm]').map(x => [x.dataset.perm, x.checked ? 'everyone' : 'hosts'])),
   });
   if (!r?.ok) return reply(r);
   S.room.theme = theme;
   dialog.close();
-  toast('Room settings saved');
+  toast(r.gone ? `Room settings saved. ${r.gone === 1 ? 'One YouTube video is' : `${r.gone} YouTube videos are`} out of the queue: ${r.gone === 1 ? 'it needs' : 'they need'} the screen on.` : 'Room settings saved', r.gone ? { ms: 7000 } : {});
 });
 $('#endRoom').onclick = async () => { if (await confirmDialog({ title: 'End this room?', text: 'Everyone is sent home and the code stops working.', yes: 'End room', danger: true })) ask('room:end').then(reply); };
 on('room:left', () => { if (dialog.open) dialog.close(); if (listen.open) listen.close(); });

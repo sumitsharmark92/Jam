@@ -1,13 +1,11 @@
 <dialog id="settingsDialog" aria-labelledby="settingsTitle">
   <div class="dlg-head"><h2 id="settingsTitle">Room settings</h2><button type="button" class="icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
   <form class="dlg-body settings" id="settingsForm" autocomplete="off">
-    <p class="muted" id="settingsGuest" hidden>Only hosts can change this room. These are yours:</p>
+    <p class="muted" id="settingsGuest" hidden>Only hosts can change this room.</p>
     <div class="host-part">
       <label class="field"><span>Room name</span><input id="setName" maxlength="40"></label>
       <label class="field"><span>About this room</span><input id="setDesc" maxlength="140" placeholder="Shown on invites"></label>
-      <fieldset class="field"><legend>Who can join</legend>
-        <div class="seg"><label><input type="radio" name="privacy" value="private">With the link</label><label><input type="radio" name="privacy" value="public">Everyone</label><label><input type="radio" name="privacy" value="locked">Nobody new</label></div>
-        <small id="privacyNote"></small></fieldset>
+      <label class="switch"><b>Nobody new</b><small>Only people who’ve been in this room before can come in. The link stops working for everybody else.</small><input type="checkbox" id="setLocked"></label>
       <fieldset class="field"><legend>Colour</legend>
         <div class="swatches" role="radiogroup" aria-label="Colour">
           <label><input type="radio" name="theme" value="auto"><span class="sw auto"></span>From the cover</label>
@@ -17,7 +15,7 @@
           <label><input type="radio" name="theme" value="forest"><span class="sw" style="--sw:155"></span>Forest</label>
         </div></fieldset>
       <h3>Music</h3>
-      <label class="switch"><b>Pocket room</b><small>Only songs that keep playing with the phone locked. Leaves out YouTube.</small><input type="checkbox" id="setPocket"></label>
+      <label class="switch"><b>Pocket room</b><small>Only songs that keep playing with the phone locked. YouTube is refused.</small><input type="checkbox" id="setPocket"></label>
       <label class="switch"><b>Autoplay</b><small>When the queue runs out, carry on with similar songs.</small><input type="checkbox" id="setAutoplay"></label>
       <label class="switch"><b>Take turns</b><small>One song from each person in rotation, instead of most votes first.</small><input type="checkbox" id="setTurns"></label>
       <label class="switch"><b>Approve songs first</b><small>Guests’ songs wait until a host says yes.</small><input type="checkbox" id="setApproval"></label>

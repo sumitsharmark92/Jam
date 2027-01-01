@@ -10,7 +10,7 @@
 .line-bar:has(.line-input:not(:disabled)) .knob { transform: translateX(calc((100cqw - 100%) * var(--p))); transition: none; } .line.smooth .knob { transition: transform .26s linear !important; }
 .line.drag .knob { box-shadow: 0 0 0 8px color-mix(in srgb, var(--live) 24%, transparent); }
 .line-faces .late { position: absolute; top: var(--y); left: 0; transform: translate(calc((100cqw - 100%) * var(--at)), -50%); transition: transform var(--go), opacity var(--go); opacity: .8; } .line-faces .late .face { box-shadow: 0 0 0 2.5px var(--bg); }
-.line-input { position: absolute; inset: 0; height: 100% !important; opacity: 0; } .line-input:disabled { pointer-events: none; }
+.line-input { position: absolute; left: 0; top: calc(var(--y) - 22px); height: 44px !important; opacity: 0; } .line-input:disabled { pointer-events: none; }
 .line-bar:has(.line-input:focus-visible) { outline: 2px solid var(--bone); outline-offset: 2px; border-radius: 10px; }
 .line-foot { position: relative; display: flex; justify-content: space-between; align-items: center; min-height: 18px; font-size: .8rem; line-height: 18px; color: var(--muted); }
 .sync:empty { visibility: hidden; }

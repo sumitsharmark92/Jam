@@ -20,12 +20,17 @@
 .g-form { flex: none; width: 100%; max-width: 480px; display: flex; gap: 8px; } .g-form[hidden] { display: none; }
 .g-say { flex: none; min-height: 1.5rem; font-size: 1.06rem; font-weight: 600; }
 .room:has(.game-stage:not([hidden])) .now-info { display: none; }
+/* On a laptop the song's half would stand empty: the game takes the middle. */
+@container room (min-aspect-ratio: 1 / 1) { .room:has(.game-stage:not([hidden])) .now { grid-template-columns: minmax(0, 1fr); } .room:has(.game-stage:not([hidden])) .hall { grid-area: 1 / 1; justify-self: center; width: min(100% - 2 * var(--side), 860px); margin: 0; } }
 .room:has(.game-stage:not([hidden])) .hall .row-of { inset: auto 0 10px; height: clamp(96px, 27cqh, 260px); }
-@container hall (max-height: 600px) { .game-stage { gap: 7px; padding-top: calc(62px + var(--safe-t)); padding-bottom: calc(var(--score) + 14px); } .g-choices { gap: 8px; } .g-choices button { min-height: 60px; padding-block: 5px; border-radius: 22px; } .g-choices b { font-size: .97rem; line-height: 1.12; } .g-top h2 { font-size: 1.05rem; } .g-top p { display: none; } .g-clock { gap: 8px; } .g-clock b { font-size: min(15cqh, 30cqw); } .g-tube { height: 12px; } .g-answer b { font-size: 26px; } .g-answer p { font-size: .95rem; } #gWho { margin-top: 2px; } .g-hint { font-size: 1.2rem; } .g-say { min-height: 1.3rem; font-size: 1rem; } }
+@container hall (max-height: 600px) { .game-stage { gap: 7px; padding-top: calc(62px + var(--safe-t)); padding-bottom: calc(var(--score) + 14px); } .g-choices { gap: 8px; } .g-choices button { min-height: 60px; padding-block: 5px; border-radius: 22px; } .g-choices b { font-size: .97rem; line-height: 1.12; } .g-top h2 { font-size: 1.05rem; } .g-top p { display: none; } .g-clock { gap: 8px; } .g-clock b { font-size: min(15cqh, 30cqw); } .g-answer b { font-size: 26px; } .g-answer p { font-size: .95rem; } #gWho { margin-top: 2px; } .g-hint { font-size: 1.2rem; } .g-say { min-height: 1.3rem; font-size: 1rem; } }
 /* A phone on its side: the seconds and the score on the left, the answers on the right. */
 @container hall (max-height: 420px) and (min-aspect-ratio: 3 / 2) {
   .game-stage { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; column-gap: 24px; align-items: center; padding: calc(16px + var(--safe-t)) 24px 12px; } .g-wall { padding-bottom: var(--score); height: 100%; } .g-choices, .g-form { grid-column: 2; grid-row: 1; padding-top: 48px; } .g-say { grid-column: 2; grid-row: 2; }
   .room:has(.game-stage:not([hidden])) .hall .row-of { right: 50%; } .g-top { padding-top: 40px; }
+}
+@container room (min-aspect-ratio: 1 / 1) and (min-height: 521px) { /* nothing lies over its upper end here, and the volume stands in the corner below */
+  .game-stage { --score: clamp(84px, 22cqh, 230px); padding: 8px 20px calc(var(--score) + 52px); } .room:has(.game-stage:not([hidden])) .hall .row-of { bottom: 44px; height: clamp(84px, 22cqh, 230px); }
 }
 @media (max-width: 899px) { .sheet .game-stage :is(.g-answer, .g-hint, .g-choices, .g-form, .g-say) { display: none; } .sheet .g-wall { justify-content: flex-start; } }
 

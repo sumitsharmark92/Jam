@@ -108,6 +108,13 @@ test('playlists from elsewhere are kept with their songs known by name', () => {
   assert.deepEqual(p.items.slice(0, 2), [['Tum Hi Ho', 'Arijit Singh', 262], ['Pasoori', '']]);
   assert.equal(p.items[2].was, 'find:tum hi ho~arijit singh');
 });
+test('and with what the way out to Spotify and Swap need: where a song is there, what was chosen by hand, and what had no match', () => {
+  const SP = '4uLU6hMCjMI75M1A2tKUQC', [p] = cleanLibrary({ playlists: [{ id: 'a', name: 'Road trip', from: 'Spotify', sp: SP, items: [
+    ['Tum Hi Ho', 'Arijit Singh', 262, SP, 20820], ['Pasoori', 'Ali Sethi', 224, 'javascript:alert(1)'], { src: 'audius', ref: 'x', title: 'Found', was: 'find:a~b', picked: true, plays: ['Found (Live)', 'Somebody', 'else'], sp: SP }, { src: 'audius', ref: 'y', title: 'Found', sp: '<b>' }] }] }).playlists;
+  assert.equal(p.sp, SP);
+  assert.deepEqual(p.items.slice(0, 2), [['Tum Hi Ho', 'Arijit Singh', 262, SP, 20820], ['Pasoori', 'Ali Sethi', 224]]);
+  assert.deepEqual([p.items[2].picked, p.items[2].plays, p.items[2].sp, p.items[3].sp], [1, ['Found (Live)', 'Somebody'], SP, undefined]);
+});
 test('Vercel sends the same security headers as the server', () => {
   const v = JSON.parse(readFileSync('vercel.json', 'utf8')).headers.find(h => h.source === '/(.*)').headers;
   assert.deepEqual(Object.fromEntries(v.map(h => [h.key, h.value])), securityHeaders);

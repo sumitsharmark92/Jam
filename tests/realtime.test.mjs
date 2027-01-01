@@ -490,6 +490,23 @@ describe('the queue', () => {
     await a.create();
     await a.ask('room:settings', { source: 'audio' });
     assert.equal((await a.ask('song:add', { track: { src: 'youtube', ref: 'FAKEVIDEO00' } })).reason, 'pocket');
+    // Turned on while videos are on and waiting: they go, and something that plays with the phone locked takes over.
+    await a.ask('room:settings', { source: 'any', autoplay: false });
+    await a.ask('song:add', { tracks: [{ src: 'youtube', ref: 'FAKEVIDEO00' }, { src: 'youtube', ref: 'FAKEVIDEO01' }, fake(5)], mode: 'now' });
+    await a.sees(r => r.media?.src === 'youtube' && r.queue.length === 2, 'the videos');
+    assert.equal((await a.ask('room:settings', { source: 'audio' })).gone, 1);
+    await a.sees(r => r.media?.ref === 'fake5' && r.playing && !r.queue.length, 'the song that waited');
+    assert.equal((await a.ask('media:prev')).ok, false, 'the way back leads to no video either');
+    await a.ask('room:settings', { source: 'any' });
+    await a.ask('song:add', { track: { src: 'youtube', ref: 'FAKEVIDEO02' }, mode: 'now' });
+    await a.ask('room:settings', { source: 'audio' });
+    await a.sees(r => r.media?.src === 'audius' && r.playing, 'nothing waited, so the room finds one');
+    await a.ask('room:settings', { source: 'any' });
+    await a.ask('song:add', { track: { src: 'youtube', ref: 'FAKEVIDEO02' }, mode: 'now' });
+    await a.ask('player:pause');
+    await a.ask('room:settings', { source: 'audio' });
+    await wait(400);
+    assert.equal(a.room.playing, false, 'what somebody paused stays paused');
     assert.ok((await a.ask('song:add', { track: fake(1) })).ok);
     const file = { src: 'file', ref: 'a'.repeat(32), title: 'Mine', duration: 100, size: 5000, mime: 'audio/mpeg', art: '' };
     assert.ok((await a.ask('song:add', { track: file })).ok);
@@ -555,6 +572,29 @@ describe('nobody walks into silence', () => {
     await c.create({ opening: true, song: fake(6), plan: { at: Date.now() + 3600e3, tz: 'Asia/Kolkata' } });
     await wait(400);
     assert.equal(c.room.media, null);
+  });
+  test('nobody is talked over: while somebody is on air no song starts because a friend walks in', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris'), code = await codeOf(a);
+    assert.ok((await a.ask('show:start')).ok);
+    await b.join(code, { opening: true, song: fake(6) });
+    await b.sees(r => r.show, 'somebody on air');
+    await a.sees(r => r.queue.length === 1, 'the song in the link waits');
+    await wait(400);
+    assert.equal(b.room.media, null);
+    await a.ask('show:end');
+    for (const p of [a, b]) await p.sees(r => r.media?.ref === 'fake6' && r.playing && !r.queue.length, 'and begins when the show is over');
+    await c.join(code, { opening: true, song: fake(7) });
+    await a.sees(r => r.media.ref === 'fake6' && r.queue[0]?.ref === 'fake7', 'the next one waits for this one');
+  });
+  test('a song that waits while nothing is on begins as soon as somebody walks in', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris'), code = await codeOf(a);
+    await a.ask('screen:start');
+    await b.join(code, { opening: true, song: fake(6) });
+    await a.sees(r => r.queue.length === 1, 'the song in the link waits');
+    a.socket.emit('screen:stop');
+    await a.sees(r => !r.sharerId, 'no screen any more');
+    await c.join(code, { opening: true, song: fake(7) });
+    for (const p of [a, b, c]) await p.sees(r => r.media?.ref === 'fake6' && r.playing && r.queue[0]?.ref === 'fake7', 'the first one plays, theirs is next');
   });
 });
 

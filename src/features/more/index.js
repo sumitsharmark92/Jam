@@ -25,7 +25,7 @@ function together() {
     can('skip') && !S.offline && ['reels', 'Reels together', 'One swipe moves everyone', away(() => emit('reels:open'))],
     can('games') && !S.room.game && ['game', 'Guess the song', 'Who knows it first?', () => emit('game:setup')],
     can('add') && ['film', 'Watch a film together', 'Everyone plays their own copy', () => emit('film:open')],
-    can('add') && !S.offline && ['youtube', 'A YouTube video', 'Find one, or paste its link. Screens have to stay on', () => { go('search'); $('#searchKinds [data-kind="videos"]').click(); $('#searchInput').focus({ preventScroll: true }); }],
+    can('add') && !S.offline && S.room.settings.source !== 'audio' && ['youtube', 'A YouTube video', 'Find one, or paste its link. Screens have to stay on', () => { go('search'); $('#searchKinds [data-kind="videos"]').click(); $('#searchInput').focus({ preventScroll: true }); }],
     ['dance', 'Dance floor', 'Everybody moves to the beat', away(() => emit('floor:open'))],
     (boss || S.room.loud) && ['speaker', 'Loud mode', 'All phones as one speaker', away(() => emit('loud:open'))],
     ['big', 'Big screen', 'The room for a TV or laptop', away(() => emit('big:toggle'))],

@@ -11,7 +11,7 @@ import './engine/index.js';
 import './features/registry.js';
 
 installErrorReporting();
-store.del('jam:gl'); // whether the graphics chip was fast enough: nothing needs one since 8.0
+for (const old of ['gl', 'listvideos', 'cover', 'pocket']) store.del(`jam:${old}`); // what older versions kept and nothing needs any more
 startViews();
 const waiting = window.early?.(); // what somebody pressed before all this was here (src/early.js)
 emit('app:ready');

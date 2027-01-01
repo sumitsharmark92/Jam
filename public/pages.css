@@ -1,21 +1,22 @@
-/* The small pages around the app: privacy, terms, not found, offline. Same type and colours, no scripts. */
-@font-face { font-family: Archivo; src: url(/fonts/archivo-latin.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
-body { margin: 0; min-height: 100vh; background: #080a16 radial-gradient(70% 460px at 50% -60px, rgb(61 116 255 / .34), transparent) no-repeat; color: #fff; font: 450 1.05rem/1.55 Archivo, system-ui, sans-serif; }
-main { max-width: 66ch; margin: 0 auto; padding: clamp(1.4rem, 6vw, 4rem) 1.3rem 5rem; }
-h1 { font-stretch: 110%; font-weight: 800; font-size: clamp(2.3rem, 8vw, 3.8rem); line-height: 1.04; letter-spacing: -.028em; margin: 2.4rem 0 1rem; }
-h2 { font-size: 1.35rem; font-stretch: 112%; font-weight: 700; letter-spacing: -.015em; margin: 2.2rem 0 .4rem; } p, li { color: #c9cddf; } b { color: #fff; } li { margin: .35rem 0; }
-a { color: #fff; text-underline-offset: 3px; } a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.home { display: inline-flex; align-items: center; min-height: 44px; font-stretch: 122%; font-weight: 780; font-size: 1.6rem; letter-spacing: -.045em; text-decoration: none; color: #fff; }
-.btn { display: inline-block; margin-top: 1rem; padding: .95rem 1.6rem; border-radius: 99px; background: #fff; color: #070914; font-weight: 680; text-decoration: none; }
+/* The small pages around the app: privacy, terms, contact, not found, offline. The same dark, the same two faces, no scripts. */
+@font-face { font-family: Fraunces; src: url(/fonts/fraunces-560.woff2) format('woff2'); font-weight: 560; font-display: swap; }
+@font-face { font-family: Geist; src: url(/fonts/geist.woff2) format('woff2'); font-weight: 400 600; font-display: swap; }
+html { background: #07060b; color-scheme: dark; }
+body { margin: 0; min-height: 100vh; color: #f4f1ea; font: 400 1.05rem/1.6 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 64ch; margin: 0 auto; padding: clamp(1.4rem, 6vw, 4rem) 1.3rem 5rem; }
+h1, h2 { font-family: Fraunces, Georgia, serif; font-weight: 560; text-wrap: balance; } h1 { font-size: clamp(2.5rem, 9vw, 4rem); line-height: 1; letter-spacing: -.04em; margin: 2.6rem 0 1.2rem; }
+h2 { font-size: 1.5rem; line-height: 1.15; letter-spacing: -.025em; margin: 2.4rem 0 .5rem; } p, li { color: rgb(244 241 234 / .74); } b { color: #f4f1ea; font-weight: 600; } li { margin: .4rem 0; }
+a { color: #f4f1ea; text-underline-offset: 3px; } :focus-visible { outline: 2px solid #f3e7cf; outline-offset: 3px; }
+.btn { display: inline-flex; align-items: center; min-height: 52px; margin-top: 1rem; padding: 0 1.6rem; border-radius: 99px; background: #f4f1ea; color: #07060b; font-weight: 600; text-decoration: none; }
 form { display: grid; gap: 1.1rem; margin: 2rem 0 1.4rem; max-width: 30rem; }
-label { display: grid; gap: .35rem; color: #c9cddf; font-size: .95rem; }
-input:not([type=checkbox]), textarea { font: inherit; font-size: 1rem; color: #fff; background: #1a1e34; border: 1.5px solid transparent; border-radius: 18px; min-height: 52px; padding: .7rem 1.1rem; box-sizing: border-box; width: 100%; }
-textarea { resize: vertical; } input:focus, textarea:focus { outline: none; border-color: #fff; } ::placeholder { color: #9aa0b8; opacity: 1; }
-.tick { display: flex; align-items: center; gap: .7rem; min-height: 46px; } .tick input { width: 24px; height: 24px; accent-color: #fff; }
-form .btn { margin: 0; border: 0; font: inherit; font-weight: 680; cursor: pointer; justify-self: start; min-height: 52px; } .btn:disabled { opacity: .5; } .btn.danger { background: #ff8078; color: #2c0502; }
-.say { margin: 0; color: #ff9d95; } .say:empty { display: none; } .done { font-size: 1.2rem; color: #fff; }
-.home { display: inline-flex; align-items: center; gap: .55rem; } .home { font-size: 0 !important; } .home::before { content: ''; width: 54px; height: 54px; margin: -8px -4px -8px -6px; background: url(/icons/mark.webp) center / cover; } .home::after { content: ''; width: 118px; height: 21px; background: url(/icons/word.svg) center / contain no-repeat; }
-/* Nobody's here yet: empty glasses, and one light that's on. */
-.lights { display: flex; align-items: flex-end; gap: 11px; margin: 2.6rem 0 -.6rem; } .lights i { width: 60px; height: 128px; border-radius: 30px; background: linear-gradient(90deg, rgb(255 255 255 / .16), rgb(255 255 255 / .05) 24% 76%, rgb(255 255 255 / .14)); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .34); }
-.lights i:first-child { height: 196px; } .lights i:last-child { height: 184px; } .lights i:nth-child(3) { height: 119px; }
-.lights .on { background: url(/stage/bar-8.webp) 0 0 / 100% auto no-repeat, #1fcbff; box-shadow: 0 0 24px #1fcbff, 0 0 80px rgb(31 203 255 / .5); }
+label { display: grid; gap: .4rem; color: rgb(244 241 234 / .74); font-size: .95rem; }
+input:not([type=checkbox]), textarea { font: inherit; font-size: 1rem; color: #f4f1ea; background: #121115; border: 1px solid rgb(244 241 234 / .12); border-radius: 14px; min-height: 52px; padding: .7rem 1rem; box-sizing: border-box; width: 100%; }
+textarea { resize: vertical; } ::placeholder { color: rgb(244 241 234 / .62); opacity: 1; }
+.tick { display: flex; align-items: center; gap: .7rem; min-height: 46px; } .tick input { width: 24px; height: 24px; accent-color: #ff4d2e; }
+form .btn { margin: 0; border: 0; font: inherit; font-weight: 600; cursor: pointer; justify-self: start; } .btn:disabled { opacity: .5; } .btn.danger { background: #ff8a80; color: #2c0502; }
+.say { margin: 0; color: #ff8a80; } .say:empty { display: none; } .done { font-size: 1.2rem; color: #f4f1ea; }
+.home { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; font-size: 0; text-decoration: none; } .home::before { content: ''; width: 54px; height: 54px; margin: -8px -4px -8px -6px; background: url(/icons/mark.webp) center / cover; } .home::after { content: ''; width: 118px; height: 21px; background: url(/icons/word.svg) center / contain no-repeat; }
+/* Nobody's here but you: five places, and your light in the middle. */
+.places { display: flex; gap: 11px; margin: 3rem 0 -.4rem; } .places i { width: 52px; height: 234px; border-radius: 99px; box-shadow: inset 0 0 0 1px rgb(244 241 234 / .2); }
+.places .you { background: url(/stage/me-4.webp) 50% 100% / 100% auto no-repeat, #2e2b28; box-shadow: inset 0 0 9px rgb(243 231 207 / .46), inset 0 0 0 1px rgb(243 231 207 / .34), 0 0 90px rgb(243 231 207 / .2); }
+@media (max-width: 359px) { .places { gap: 8px; } .places i { width: 46px; height: 207px; } }

@@ -7,6 +7,7 @@
 //   row.hop(pid)              the light flares up on the next beat        row.pop(pid, '😂')   and an emoji stands over it
 //   row.over(pid, text)       words over somebody's head                  row.talk(pids)       who speaks: their light stays up
 //   you: p => …               the word under your own
+//   more                      an element that takes the last place and says how many others there are, when there are more than fit
 //   whole: () => true         the whole tube is in the picture (a laptop); otherwise it reaches out of the top of the screen
 //   rise, note, sign: p => …  in a game: how high somebody's light stands (0…1), the number in it, and an icon at its foot
 import './capsules.css';
@@ -15,7 +16,7 @@ import { calm } from './effects.js';
 import { lightFor, lookOf } from './faces.js';
 import { EASE, feel, follow } from './kick.js';
 
-const GAP = 0.145, TALL = 4.5, NAME = 24; // NAME: the line under a tube
+const TALL = 4.5, NAME = 24; // NAME: the line under a tube
 /** You (or whoever is first) stand in the middle, the next ones beside you, and so on outwards. */
 export const slotOf = (k, n) => { const by = (k + 1) >> 1; return ((n - 1) >> 1) + (k % 2 === n % 2 ? -by : by); };
 
@@ -50,8 +51,8 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
     if (asks) { node.removeAttribute('aria-hidden'); node.setAttribute('aria-label', 'Invite a friend'); node.tabIndex = 0; } else { node.setAttribute('aria-hidden', 'true'); node.removeAttribute('aria-label'); node.tabIndex = -1; }
   };
   /** Who stands where. Whoever is here keeps their place when somebody comes or goes; only a longer row moves them along. */
-  function places(shown, n) {
-    const at = new Map(), free = Array.from({ length: n }, (_, k) => slotOf(k, n)), take = (pid, i) => { at.set(pid, i); free.splice(free.indexOf(i), 1); };
+  function places(shown, n, rest) {
+    const at = new Map(), free = Array.from({ length: n }, (_, k) => slotOf(k, n)).filter(i => !rest || i < n - 1), take = (pid, i) => { at.set(pid, i); free.splice(free.indexOf(i), 1); };
     const mine = shown.find(p => p.pid === me);
     if (mine) take(me, free[0]);
     if (n === seats) for (const p of shown) { const i = all.get(p.pid)?.i; if (!at.has(p.pid) && free.includes(i)) take(p.pid, i); }
@@ -65,14 +66,15 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
     const W = box.clientWidth, room = box.clientHeight - NAME, fits = whole();
     box.classList.toggle('none', room < 44);
     if (!W || room < 44) return;
-    const shown = [...list.filter(p => p.pid === me), ...list.filter(p => p.pid !== me)].slice(0, Math.max(1, most()));
-    const n = Math.max(shown.length, spare()), game = shown.some(p => rise(p) != null);
+    const fit = Math.max(1, most()), shown = [...list.filter(p => p.pid === me), ...list.filter(p => p.pid !== me)].slice(0, more && list.length > fit ? fit - 1 : fit);
+    const rest = list.length - shown.length, n = Math.max(shown.length + (more && rest ? 1 : 0), spare()), game = shown.some(p => rise(p) != null);
+    const GAP = fits ? 0.16 : 0.145; // as on the first screen: a laptop, a phone
     const w = 2 * Math.floor(Math.min(widest(), (W - 2 * side) / (n + GAP * (n - 1)), fits || game ? room / 2.4 : 999) / 2), gap = Math.round(w * GAP), x0 = Math.round((W - (n * w + (n - 1) * gap)) / 2);
     const full = Math.round(fits || game ? Math.min(room, w * TALL) : Math.max(w * TALL, room + w * 0.5)), up = fits ? Math.round((room - full) / 2) : 0, low = Math.min(full, Math.round(w * 1.62));
     const stand = (node, i, h) => { node.style.cssText = `--x:${x0 + i * (w + gap)};--y:${up};--w:${w};--h:${h};`; return x0 + i * (w + gap); };
     box.style.setProperty('--name', `${w < 50 ? 11 : 12}px`);
 
-    const kept = new Set(shown.map(p => p.pid)), first = !all.size, { at, free } = places(shown, n);
+    const kept = new Set(shown.map(p => p.pid)), first = !all.size, { at, free } = places(shown, n, more && rest);
     for (const [pid, s] of all) if (!kept.has(pid)) { s.felt?.forEach(a => a.cancel()); s.node.remove(); all.delete(pid); }
     shown.forEach((p, k) => {
       const i = at.get(p.pid), dim = ['stopped', 'away', 'offline'].includes(p.status), talks = talking.includes(p.pid) && !dim;
@@ -108,10 +110,11 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
     left.forEach(x => x.remove());
     if (asked && invite) empty[0]?.node.focus({ preventScroll: true });
     if (!more) return;
-    const rest = list.length - shown.length;
-    more.hidden = rest <= 0;
+    more.hidden = !rest;
+    if (!rest) return;
+    stand(more, n - 1, game ? low : full);
     setText(more, `+${rest}`);
-    more.setAttribute('aria-label', `${rest} more ${rest === 1 ? 'person' : 'people'} here`);
+    if (more.type) more.setAttribute('aria-label', `${rest} more ${rest === 1 ? 'person' : 'people'} here`);
   }
   /** Somebody comes in: their light goes on. */
   function lightUp({ node }, delay) {

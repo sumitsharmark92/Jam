@@ -1,7 +1,9 @@
 // A radio show: the host talks between the songs and everyone hears it, without joining anything.
 // Listeners ask to speak; a host lets up to three of them on air. The voices go straight from browser to browser
 // (see share.js, rtc:signal). The server only keeps who is on air and who is waiting.
-import { canControl, net, touch } from './model.js';
+import { canControl, gameOn, net, touch } from './model.js';
+import { playNext } from './playback.js';
+import { waiting } from './plan.js';
 import { broadcast, systemMsg } from './state.js';
 
 const MAX_AIR = 4, MAX_ASKS = 30;
@@ -32,7 +34,12 @@ export function register(on, socket) {
     reply({ ok: true });
   }, { control: true });
   on('show:end', async (r, p, reply, user) => {
-    if (r.show) { r.show = null; systemMsg(r, `${user.name} ended the show`); news(r); }
+    if (r.show) {
+      r.show = null;
+      systemMsg(r, `${user.name} ended the show`);
+      news(r);
+      if (!r.media && r.queue.length && !gameOn(r) && !waiting(r)) playNext(r); // a song that came with a friend meanwhile
+    }
     reply({ ok: true });
   }, { control: true });
 

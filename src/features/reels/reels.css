@@ -23,19 +23,19 @@
   .reels-sides > .reels-side { --w: inherit; grid-area: auto; align-self: auto; justify-self: center; gap: 12px; width: auto; max-width: none; margin: 0 !important; padding: 0; } .reels-side li:nth-child(n+3) { display: none; }
 }
 @container (max-aspect-ratio: 65 / 100) { .reel-frame > .reel-box { justify-self: center; margin: 0; } .reels-sides { display: none; } }
-.reels-deck { grid-area: deck; position: relative; display: grid; gap: .6rem; padding: .8rem 1rem calc(.8rem + var(--safe-b)); touch-action: none; transform: translateY(var(--pull, 0)); transition: transform var(--go); }
+.reels-deck { grid-area: deck; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: .8rem 1rem calc(.8rem + var(--safe-b)); touch-action: none; transform: translateY(var(--pull, 0)); transition: transform var(--go); }
 .reels-what { display: flex; align-items: center; gap: .8rem; } .reels-what h2 { font-size: 1.3rem; line-height: 1.25; } .reels-what p { font-size: var(--fs-sm); }
 .reels-line { min-height: 1.5em; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reels-keys { display: flex; align-items: center; gap: .6rem; } .reels-keys .btn { flex: 1; min-width: 0; min-height: 54px; } .reels-keys .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .reels-keys .key:disabled { opacity: .35; }
 .reels-reacts { display: flex; } .reels-reacts button { width: 44px; height: 54px; font-size: 1.45rem; border-radius: 22px; } .reels-reacts button:active { opacity: .6; }
 .reels-say { display: flex; align-items: center; border-radius: 26px; background: rgb(244 241 234 / .1); padding-left: 1.1rem; } .reels-say input { flex: 1; min-width: 0; min-height: 50px; padding: 0; } .reels .reels-say input { background: none !important; padding: 0 !important; border: 0; box-shadow: none !important; outline: 0; } .reels-say:focus-within { box-shadow: 0 0 0 2px var(--bone); }
 .reels-floats { position: absolute; inset: 0 34px 0 52%; overflow: hidden; pointer-events: none; }
-.reels-back { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(var(--toast-b, 24px) + 58px + var(--safe-b)); }
+.reels-back { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); inset-block: var(--knock-at, auto calc(var(--toast-b, 24px) + 58px + var(--safe-b))); }
 @media (max-width: 400px) { .reels-reacts button:nth-child(4) { display: none; } } @media (max-width: 350px) { .reels-reacts button:nth-child(3) { display: none; } }
 @media (max-height: 620px) and (max-width: 899px) { .reels-line { position: absolute; left: 1rem; right: 1rem; top: -1.6rem; pointer-events: none; display: none; } .reels-deck { gap: .4rem; padding-top: .5rem; } }
 /* A laptop, or a phone on its side: the panel stands beside the reel. */
 @media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
   .reels { grid-template: "reel top" auto "reel deck" minmax(0, 1fr) / minmax(0, 1fr) minmax(300px, 400px); }
-  .reel-frame { padding: 18px; } .reels-deck { align-content: end; } .reels-topics { flex-wrap: wrap; overflow: visible; -webkit-mask: none; mask: none; padding: 0; } .reels-top { align-items: flex-start; padding: 1.1rem 1rem; }
+  .reel-frame { padding: 18px; } .reels-deck { align-content: end; } .reels-keys { flex-wrap: wrap; } .reels-reacts { flex: 1 0 100%; justify-content: space-between; order: -1; } .reels-topics { flex-wrap: wrap; overflow: visible; -webkit-mask: none; mask: none; padding: 0; } .reels-top { align-items: flex-start; padding: 1.1rem 1rem; }
 }
 @media (orientation: landscape) and (max-height: 520px) { .reel-frame { padding: 6px; } .reels-topics { flex-wrap: nowrap; overflow-x: auto; } .reels-top { padding: .4rem 1rem; } }

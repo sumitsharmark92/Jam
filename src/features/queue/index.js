@@ -1,5 +1,5 @@
 // Up next: votes, drag to reorder (finger or mouse), approvals, autoplay picks and what's been played.
-// Listens: render, engine:change
+// Sends: swap:open, files:pick. Listens: render, engine:change
 import './queue.css';
 import { $, btn, confirmDialog, el, icon, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
@@ -25,9 +25,10 @@ function by(q, who) {
   return b;
 }
 function row(q, acts, { hit } = {}) {
-  const mine = q.byPid && q.byPid === S.myPid;
-  const who = q.auto ? '' : q.by ? (mine ? 'You' : q.by) : '';
-  const li = el('li', 'song q', cover(q, { small: true }), el('span', 'what', el('b', null, q.title), el('span', 'sub', q.author ? el('span', null, q.author) : null, who ? by(q, who) : null, q.live ? el('span', 'tag live', 'Live') : q.duration ? el('span', 'num', fmt(q.duration)) : null, playsLocked(q) ? null : el('span', 'tag', icon('eye'), 'Screen on'))), el('span', 'acts', ...acts));
+  const mine = q.byPid && q.byPid === S.myPid, swap = q.want && (can('play') || mine);
+  const who = q.auto || (mine && swap) ? '' : q.by ? (mine ? 'You' : q.by) : ''; // (on a phone there's no room for both)
+  const li = el('li', 'song q', cover(q, { small: true }), el('span', 'what', el('b', null, q.title), el('span', 'sub', q.author ? el('span', null, q.author) : null, who ? by(q, who) : null, q.live ? el('span', 'tag live', 'Live') : q.duration ? el('span', 'num', fmt(q.duration)) : null, playsLocked(q) ? null : el('span', 'tag needs-screen', icon('eye'), 'Screen on'),
+    swap ? btn('word', 'Swap', () => emit('swap:open', { song: q }), { aria: `Swap ${q.want.title} for another song` }) : null)), el('span', 'acts', ...acts));
   li.dataset.id = q.id;
   if (hit) li.insertBefore(btn('hit', '', hit.run, { aria: hit.aria }), li.lastChild);
   return li;

@@ -84,6 +84,20 @@ export function playNext(room, by = '') {
   startMedia(room, next, by);
   return true;
 }
+/** A Pocket room keeps only what plays with the phone locked. Everything else goes, also a video that's on right now: once the
+ *  phones are locked it would stop, and nothing could follow it. `quiet`: music was on, and nothing else waits. */
+export function onlyPocket(room) {
+  const was = room.queue.length + room.pending.length, { playing } = room;
+  for (const k of ['queue', 'pending', 'auto']) room[k] = room[k].filter(t => t.bg);
+  const gone = was - room.queue.length - room.pending.length;
+  if (!room.media || room.media.bg || gameOn(room)) return { gone, quiet: false };
+  const next = room.queue.shift() || room.auto.shift();
+  if (next) startMedia(room, next); else { room.media = null; room.skipVotes = new Set(); }
+  if (!next || !playing) Object.assign(room, { playing: false, position: 0, at: Date.now() }); // (what was paused stays paused)
+  touch(room); arm(room);
+  broadcast(room, 'pocket', 'play', 'meta', 'queue', 'history');
+  return { gone, quiet: !next && playing };
+}
 /** Before moving on: if nothing is waiting, find autoplay picks first (that takes a lookup, so it's outside the room's turn). */
 const haveNext = async room => { if (room.settings.autoplay && !room.queue.length && !room.auto.length && room.settings.repeat === 'off') await topUp(room); };
 
@@ -232,7 +246,7 @@ export function register(on) {
       touch(r); arm(r); broadcast(r, 'seek', 'play');
       return reply({ ok: true });
     }
-    const prev = r.history.find(h => h.key !== r.media?.key);
+    const prev = r.history.find(h => h.key !== r.media?.key && (h.bg || r.settings.source !== 'audio'));
     if (!prev) return reply({ ok: false, error: 'No earlier song in this room yet.' });
     startMedia(r, { ...prev, id: newItemId(), votes: [], by: user.name, byPid: user.pid, auto: false }, user.name);
     reply({ ok: true });

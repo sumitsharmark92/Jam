@@ -119,17 +119,23 @@ export const browseHandler = route('browse', { fields: object({ shelf: maybe(tex
 });
 
 // ---------- library sync for signed-in people ----------
+const inSpotify = id => typeof id === 'string' && /^[A-Za-z0-9]{22}$/.test(id);
 const slim = t => (t && typeof t === 'object' && typeof t.ref === 'string' && ['audius', 'radio', 'youtube', 'jamendo', 'link', 'find'].includes(t.src) ? {
   src: t.src, ref: clean(t.ref, 1000), title: clean(t.title, 200), author: clean(t.author, 100), duration: Math.max(0, Number(t.duration) || 0),
   art: /^https:\/\//.test(t.art || '') ? String(t.art).slice(0, 600) : '', live: !!t.live, at: Number(t.at) || 0, ...(t.was ? { was: clean(t.was, 260) } : {}),
+  ...(Array.isArray(t.plays) ? { plays: [clean(t.plays[0], 200), clean(t.plays[1], 100)] } : {}), ...(t.picked ? { picked: 1 } : {}), ...(inSpotify(t.sp) ? { sp: t.sp } : {}),
 } : null);
-/** A song known only by its name travels as [title, artist, seconds]. */
-const byName = t => (Array.isArray(t) && typeof t[0] === 'string' && t[0] ? [clean(t[0], 200), clean(t[1], 100), ...(Number(t[2]) > 0 ? [Math.round(Number(t[2]))] : [])] : null);
+/** A song known only by its name travels as [title, artist, seconds, where it is in Spotify, the day there was no match]. */
+const byName = t => {
+  if (!Array.isArray(t) || typeof t[0] !== 'string' || !t[0]) return null;
+  const long = Math.max(0, Math.round(Number(t[2]) || 0)), sp = inSpotify(t[3]) ? t[3] : '', none = Math.max(0, Math.round(Number(t[4]) || 0));
+  return [clean(t[0], 200), clean(t[1], 100), ...(long || sp || none ? [long] : []), ...(sp || none ? [sp] : []), ...(none ? [none] : [])];
+};
 const songs = (list, max) => (Array.isArray(list) ? list : []).slice(0, max).map(t => byName(t) || slim(t)).filter(Boolean);
 export function cleanLibrary(b) {
   return {
     liked: songs(b.liked, 1000), history: songs(b.history, 200), at: Number(b.at) || Date.now(),
-    playlists: (Array.isArray(b.playlists) ? b.playlists : []).slice(0, 200).map(p => ({ id: clean(p?.id, 24), name: clean(p?.name, 60) || 'Playlist', at: Number(p?.at) || 0, ...(p?.from ? { from: clean(p.from, 20) } : {}), items: songs(p?.items, 2000) })).filter(p => p.id),
+    playlists: (Array.isArray(b.playlists) ? b.playlists : []).slice(0, 200).map(p => ({ id: clean(p?.id, 24), name: clean(p?.name, 60) || 'Playlist', at: Number(p?.at) || 0, ...(p?.from ? { from: clean(p.from, 20) } : {}), ...(inSpotify(p?.sp) ? { sp: p.sp } : {}), items: songs(p?.items, 2000) })).filter(p => p.id),
   };
 }
 const LIBRARY = object({ liked: maybe(list(anything, 1000)), history: maybe(list(anything, 200)), playlists: maybe(list(anything, 200)), at: orNothing(number) }); // (what's in them is looked at by cleanLibrary)

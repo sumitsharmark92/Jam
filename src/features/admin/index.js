@@ -198,7 +198,6 @@ function closeRoom(code, name, why, done) {
   if (!dialog.open) dialog.showModal();
 }
 
-$('#adminBack').onclick = () => history.back();
 on('admin:open', () => { if (S.account?.admin) go('admin', { focus: true }); });
 on('view:change', v => { if (v === 'admin') { if (S.account?.admin) draw(); else go('home', { replace: true }); } else turn++; });
 on('account:change', () => { if (currentView() === 'admin' && !S.account?.admin) go('home', { replace: true }); });

@@ -2,8 +2,8 @@
 //
 // Two keys pause, and they can't be taken for each other: "Everyone" is the large one and moves the room's clock, "Just me" is an
 // outline beside the song and only ever stops this phone. Whoever may not pause the room has one key, "Just me".
-// Sends: video:keep, hall:move (the sleeve was opened or put back), status:send. Listens: render, engine:change, engine:failed,
-//        file:progress, library:change, view:change, screen:placed, room:left
+// Sends: video:keep, hall:move (the sleeve was opened or put back), status:send, swap:open. Listens: render, engine:change, engine:failed,
+//        file:progress, library:change, view:change, screen:placed, room:opening, room:left
 import './stage.css';
 import { $, btn, el, setIcon, setText } from '../../ui/dom.js';
 import { paintCover } from '../../ui/art.js';
@@ -37,6 +37,7 @@ function drawStage(m) {
   if (!plain) whole = false;
   $('#roomView').classList.toggle('video', video || screen);
   document.body.classList.toggle('watching', type === 'youtube');
+  document.body.classList.toggle('gaming', type === 'game' && !screen);
   $('#ytHolder').hidden = type !== 'youtube';
   $('#fileVideo').hidden = type !== 'video' || (m.src === 'copy' && !getCopy(m.ref));
   $('#gameStage').hidden = type !== 'game' || screen;
@@ -57,7 +58,10 @@ function drawTag(m) {
     if (m.live) tags.push(el('span', 'tag live', 'Live radio'));
     if (m.src === 'copy') tags.push(el('span', null, 'Everyone plays their own copy'));
     if (m.auto) tags.push(el('span', null, m.group ? 'Picked for all of you' : 'Picked by autoplay')); else if (m.by && people().length > 1) tags.push(el('span', null, `Added by ${m.byPid === S.myPid ? 'you' : m.by}`));
-    if (isPhone && m.bg !== false && m.src !== 'copy') tags.push(el('span', null, 'Screen can be off'));
+    // From somebody's list, and perhaps the wrong one: the way out is right here.
+    const swap = m.want && (can('play') || m.byPid === S.myPid);
+    if (isPhone && m.bg !== false && m.src !== 'copy' && !swap) tags.push(el('span', null, 'Screen can be off'));
+    if (swap) tags.splice(1, 0, btn('word', 'Swap', () => emit('swap:open', { song: m }), { aria: `Swap ${m.want.title} for another song` }));
   }
   $('#nowTag').replaceChildren(...tags);
 }
@@ -116,11 +120,14 @@ function drawKeys(m, game) {
 onTap($('#playBtn'), () => { if (can('play')) pressEveryone().then(reply); else pressMe(); });
 onTap($('#meBtn'), pressMe);
 
+/** A room that has just been started gets its first song from the server, a moment later. Until then nobody is asked to pick one. */
+let coming = 0;
+on('room:opening', () => { coming = performance.now() + 6500; setTimeout(draw, 6600); });
 function draw() {
   if (!S.room) return;
   const m = nowPlaying(), game = gameRunning();
   drawStage(m);
-  const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : waiting() ? S.room.name : 'Pick the first song';
+  const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : waiting() ? S.room.name : performance.now() < coming ? 'A song is coming' : 'Pick the first song';
   if (changed('title', title)) { setText($('#nowTitle'), title); fitTitle($('#nowTitle')); }
   setText($('#barTitle'), title);
   setText($('#barBy'), m && !m.hidden ? m.author || S.room.name : S.room.name);
@@ -130,7 +137,7 @@ function draw() {
     else if (!m) by.replaceChildren(btn('btn primary', S.offline ? 'Pick songs from this phone' : 'Find music', () => (S.offline ? emit('files:pick') : go('search'))));
     else if (S.room.media?.page && m.id === S.room.media.id && !m.hidden) { const a = el('a', null, m.author || 'Open the original'); a.href = S.room.media.page; a.target = '_blank'; a.rel = 'noopener noreferrer'; by.replaceChildren(a); } else by.replaceChildren(m.hidden ? 'Listen closely' : m.author || '');
   }
-  if (changed('tag', [m?.id, m?.hidden, m?.by, people().length, m?.auto])) drawTag(m);
+  if (changed('tag', [m?.id, m?.hidden, m?.by, people().length, m?.auto, m?.want, can('play')])) drawTag(m);
   drawNotice(m);
   drawKeys(m, game);
 
@@ -162,7 +169,7 @@ on('library:change', draw);
 on('file:progress', () => S.room && drawNotice(nowPlaying()));
 on('view:change', draw);
 on('screen:placed', draw);
-on('room:left', () => { whole = false; meant.clear(); });
+on('room:left', () => { whole = false; coming = 0; meant.clear(); document.body.classList.remove('watching', 'gaming'); });
 
 // ---------- what I'm doing, for the faces on the line and the People list ----------
 let sent = '';

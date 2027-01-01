@@ -1,5 +1,5 @@
 /* The account page: two fields in the same night as the rest. */
-dialog.join.account { background: radial-gradient(90% 46% at 0 -6%, color-mix(in oklab, var(--me) 36%, transparent), transparent), radial-gradient(80% 42% at 100% -8%, color-mix(in oklab, var(--with) 28%, transparent), transparent), var(--bg); }
+dialog.join.account { background: var(--bg); }
 .account .join-body { justify-content: flex-end; padding-top: 5rem; } .account .join-text { text-align: left; } .account .join-text h2:focus { outline: none; }
 .account .field small { min-height: 1.2em; color: var(--muted); padding-left: .3rem; }
 .account .field small.good { color: var(--good); } .account .field small.bad { color: var(--danger); }

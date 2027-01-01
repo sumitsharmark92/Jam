@@ -1,17 +1,23 @@
 <section id="searchView" class="search" data-panel-view="search" aria-label="Search" hidden>
-  <h1 class="page-title">Search</h1>
-  <form class="search-box" id="searchForm" role="search" autocomplete="off">
-    <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
-    <label class="sr" for="searchInput">Search for music, or paste a link</label>
-    <input id="searchInput" type="search" placeholder="Songs, artists or a link" enterkeyhint="search" maxlength="500">
-    <button type="button" class="icon" id="searchClear" aria-label="Clear search" hidden><svg class="i"><use href="#i-x"/></svg></button>
-  </form>
-  <div class="chips scroll" id="searchKinds" role="group" aria-label="Show">
-    <button type="button" class="chip" data-kind="all" aria-pressed="true">All</button>
-    <button type="button" class="chip" data-kind="videos" aria-pressed="false">YouTube</button>
-    <button type="button" class="chip" data-kind="songs" aria-pressed="false">Songs</button>
-    <button type="button" class="chip" data-kind="radio" aria-pressed="false">Radio</button>
-  </div>
+  <h1 class="sr">Search</h1>
+  <header class="search-head">
+    <div class="search-row">
+      <button type="button" class="icon" data-back aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+      <form class="search-box" id="searchForm" role="search" autocomplete="off">
+        <svg class="i s" aria-hidden="true"><use href="#i-search"/></svg>
+        <label class="sr" for="searchInput">Search for music, or paste a link</label>
+        <input id="searchInput" type="search" placeholder="Songs, artists or a link" enterkeyhint="search" maxlength="500">
+        <button type="button" class="icon" id="searchClear" aria-label="Clear search" hidden><svg class="i"><use href="#i-x"/></svg></button>
+      </form>
+    </div>
+    <!-- What plays with the phone locked comes first, YouTube last. -->
+    <div class="chips" id="searchKinds" role="group" aria-label="Show">
+      <button type="button" class="chip" data-kind="all" aria-pressed="true">All</button>
+      <button type="button" class="chip" data-kind="songs" aria-pressed="false">Songs</button>
+      <button type="button" class="chip" data-kind="radio" aria-pressed="false">Radio</button>
+      <button type="button" class="chip" data-kind="videos" aria-pressed="false">YouTube</button>
+    </div>
+  </header>
   <div id="searchResults" class="results" aria-live="polite"></div>
   <div id="searchStart" class="search-start"></div>
 </section>

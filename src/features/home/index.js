@@ -26,7 +26,7 @@ const takeName = (name = pill.name()) => { if (name && !S.profile && name !== S.
 const pill = pills({
   live: liveUrl,
   wear: art => { if (!S.roomCode) tint(art ? { art } : null); },
-  start(name) { takeName(name); hush(); emit('room:create', {}); },
+  start(name) { takeName(name); hush(); emit('room:create', { opening: true }); },
   // Both inside the tap, so that the music may start. Without a name the invitation asks for it.
   join(code, name) { takeName(name); hush(); if (name) return emit('room:join', code); pill.busy(false); emit('join:open', code); },
 });
@@ -55,7 +55,7 @@ function fromHomepage() {
   const what = session.get('jam:go');
   session.del('jam:go');
   if (S.room || !what) return;
-  if (what === 'party') emit('party:plan'); else if (what === 'offline') emit('offline:open'); else if (myName()) emit('room:create', {}); else arrived();
+  if (what === 'party') emit('party:plan'); else if (what === 'offline') emit('offline:open'); else if (myName()) emit('room:create', { opening: true }); else arrived();
 }
 
 // ---------- you ----------

@@ -12,7 +12,7 @@ import {
 } from './model.js';
 import { HEARTS, lookOf } from '../../shared/looks.js';
 import { HOST_GRACE_MS, broadcast, outsideView, systemMsg, wholeRoom } from './state.js';
-import { arm, makeItem, settle, topUp, wantOf } from './playback.js';
+import { arm, makeItem, onlyPocket, settle, topUp, wantOf } from './playback.js';
 import { endGame, ensureClock } from './game.js';
 import { bestMoment } from './pins.js';
 import { swapPhone } from './loud.js';
@@ -482,14 +482,15 @@ export function register(on, socket, ctx) {
   // A browser noticed that it missed something (see shared/parcel.js).
   on('room:state', async (r, p, reply, user) => { count('catch_ups'); reply({ ok: true, state: await wholeRoom(r, 'sync', { packed: !!user.packed }) }); }, { own: true });
 
-  on('room:settings', async (r, p, reply) => {
+  on('room:settings', async (r, p, reply, user) => {
     if (clean(p.name, 40) && decent(p.name, 40) !== r.name) { r.name = decent(p.name, 40); r.autoName = false; }
     if (THEMES.includes(p.theme)) r.theme = p.theme;
     applySettings(r, p);
-    if (r.settings.source === 'audio') { r.auto = r.auto.filter(a => a.bg); }
+    const { gone, quiet } = r.settings.source === 'audio' ? onlyPocket(r) : {};
     touch(r); arm(r); topUp(r);
     broadcast(r, 'settings', 'meta', 'queue');
-    reply({ ok: true });
+    reply({ ok: true, gone: gone || undefined });
+    if (quiet) firstSong(r, user);
   }, { control: true });
 
   on('room:end', async (r, p, reply, user) => {

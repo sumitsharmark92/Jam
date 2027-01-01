@@ -1,8 +1,9 @@
 // Room: create, join, leave and reconnect, and the shared room state every other feature draws from.
 //
 // Sends:   room:joining (inside the tap), room:entering, state, render, room:entered, room:rejoined,
-//          room:over ({ by, recap }), room:left ({ message }), room:error ({ message, reason, code }), tick (4 times a second)
-// Listens: room:create ({ roomName, privacy, source, then }), room:join (code), room:leave, leave:request
+//          room:opening (the first song is on its way), room:over ({ by, recap }), room:left ({ message }),
+//          room:error ({ message, reason, code }), tick (4 times a second)
+// Listens: room:create ({ opening, roomName, privacy, source, plan, song, then }), room:join (code), room:leave, leave:request
 import './room.css';
 import { $, $$, setText } from '../../ui/dom.js';
 import { on, emit, request } from '../../core/bus.js';
@@ -17,8 +18,10 @@ import { clientId, session as tabSession, rememberRoom } from '../../utils/stora
 import { resetChanged } from '../../utils/changed.js';
 import { afterPicture } from '../../utils/frame.js';
 import { positionAt } from '../../../shared/timeline.js';
+import { songOf } from '../../../shared/invite.js';
 import { unpack } from '../../../shared/parcel.js';
 import { nowPlaying, whereAmI } from '../../engine/index.js';
+import { toBeginWith } from '../library/store.js';
 import { linkFor, partyParams } from '../party/store.js';
 
 const HOME_TITLE = 'OneMeet: same song, same second, every phone'; // (an invite link's page has its own at first)
@@ -84,7 +87,7 @@ function recolor() {
 on('engine:change', () => S.room && recolor());
 
 // ---------- in and out ----------
-function enter(res, { then = null, code = '' } = {}) {
+function enter(res, { then = null, code = '', opening = false } = {}) {
   if (!res?.ok) { mergeEarly(); return emit('room:error', { message: res?.error ?? 'Something went wrong. Try again.', reason: res?.reason || '', code }); }
   S.roomCode = res.state.code;
   S.myPid = res.pid;
@@ -100,6 +103,7 @@ function enter(res, { then = null, code = '' } = {}) {
   if (!S.offline) rememberRoom(S.roomCode, S.room.name);
   const party = linkFor(S.roomCode);
   history.replaceState(history.state, '', S.offline ? '/' : `/?room=${S.roomCode}${party ? `&${party}` : ''}`);
+  if (opening && !S.room.media && !waiting()) emit('room:opening');
   go('room', { focus: true });
   emit('room:entered', res);
   // Drawing a whole room takes a slow phone a moment, and a song that's started before that comes out late. So the picture
@@ -124,8 +128,14 @@ async function knock(event, payload, song = null) {
 const withAccount = (why, code, then) => (mayJoin() ? then() : emit('account:open', { why, then, cancelled: () => emit('room:error', { ...CANCELLED, message: '', code }) }));
 /** Friends have to see who it is, so a room starts with a name. */
 const named = then => (S.myName || S.profile || S.offline ? then() : emit('me:open', { why: 'What should friends call you? Any name works.', then }));
-on('room:create', (o = {}) => withAccount('to start a room', '', () => named(async () => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan }, o.song), o))));
-on('room:join', code => withAccount('to join', code, async () => enter(await knock('room:join', { code, party: partyParams(code) }), { code })));
+/** Nobody walks into silence (server/rooms/opening.js). With `opening`, a new room begins with a song this person likes, or what's
+ *  popular; and whoever comes by a link brings the song that's in it, for when nothing is on. Not somebody who scanned a television:
+ *  that phone only adds songs. */
+on('room:create', (o = {}) => withAccount('to start a room', '', () => named(async () => enter(await knock('room:create', { roomName: o.roomName || '', privacy: o.privacy || 'private', source: o.source, plan: o.plan, ...(o.opening ? { opening: true, song: toBeginWith() } : {}) }, o.song), o))));
+on('room:join', code => withAccount('to join', code, async () => {
+  const link = new URLSearchParams(location.search), here = link.get('room') === code, opening = !S.offline && !(here && link.get('guest') === '1');
+  enter(await knock('room:join', { code, party: partyParams(code), ...(opening ? { opening, song: here ? songOf(link.get('song')) : null } : {}) }), { code, opening });
+}));
 
 function goOut(message = '') {
   entering = false;
@@ -157,7 +167,7 @@ socket.on('room:sync', ({ state, messages, unsaid }) => { if (S.room && state.co
 const mySide = () => ({ pass, was: S.myId, now: whereAmI(), seen, known: [...known.keys()].slice(-400) });
 /** The whole room as we know it. A server that lost it (a restart, or its storage is gone) sets it up again from this. */
 function ourRoom() {
-  const r = S.room, keep = t => t && { id: t.id, src: t.src, ref: t.ref, type: t.type, url: t.url, videoId: t.videoId, title: t.title, author: t.author, duration: t.duration, live: t.live, art: t.art, artBig: t.artBig, by: t.by, byPid: t.byPid, auto: t.auto, size: t.size, mime: t.mime };
+  const r = S.room, keep = t => t && { id: t.id, src: t.src, ref: t.ref, type: t.type, url: t.url, videoId: t.videoId, title: t.title, author: t.author, duration: t.duration, live: t.live, art: t.art, artBig: t.artBig, by: t.by, byPid: t.byPid, auto: t.auto, size: t.size, mime: t.mime, want: t.want };
   const at = whereAmI();
   const all = [r.media, ...r.queue, ...r.auto].filter(Boolean);
   const i = Math.max(0, all.findIndex(t => t.id === at?.id)), gone = new Set(all.slice(0, i + 1).map(t => t.id));

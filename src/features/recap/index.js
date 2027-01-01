@@ -36,12 +36,15 @@ function cut(x, text, most) {
   while (t && x.measureText(`${t}…`).width > most) t = t.slice(0, -1);
   return `${t.trimEnd()}…`;
 }
+/** The light somebody throws around them. All of it comes before the first tube: it must not fall on anybody's figure. */
+function spill(x, u, left, foot, w) {
+  const c = colourOf(u), light = x.createRadialGradient(left + w / 2, foot - w, 0, left + w / 2, foot - w, w * 2.1);
+  light.addColorStop(0, `${c}80`); light.addColorStop(0.46, `${c}2e`); light.addColorStop(1, `${c}00`);
+  x.fillStyle = light; x.fillRect(left - w * 2, foot - w * 3.2, w * 5, w * 4.4);
+}
 /** A tube of light with somebody in it, as in the room: it hangs in from the top of the picture. */
 function tube(x, u, figure, left, foot, w) {
   const c = colourOf(u), high = Math.max(w * 4.5, foot + w * 0.5), top = foot - high;
-  const spill = x.createRadialGradient(left + w / 2, foot - w, 0, left + w / 2, foot - w, w * 2.1);
-  spill.addColorStop(0, `${c}80`); spill.addColorStop(0.46, `${c}2e`); spill.addColorStop(1, `${c}00`);
-  x.fillStyle = spill; x.fillRect(left - w * 2, foot - w * 3.2, w * 5, w * 4.4);
   x.save();
   x.beginPath(); x.roundRect(left, top, w, high, w / 2); x.clip();
   x.fillStyle = '#050407'; x.fillRect(left, top, w, high); x.fillStyle = `${c}30`; x.fillRect(left, top, w, high);
@@ -64,6 +67,7 @@ async function draw(r) {
   x.fillStyle = dark; x.fillRect(0, 0, W, H);
   // Everybody who was there
   const w = Math.min(148, wide / Math.max(1, n + 0.16 * (n - 1))), gap = w * 0.16, x0 = (W - (n * w + (n - 1) * gap)) / 2, at = i => x0 + slotOf(i, n) * (w + gap);
+  who.forEach((u, i) => spill(x, u, at(i), FOOT, w));
   who.forEach((u, i) => tube(x, u, figures[i], at(i), FOOT, w));
   x.textAlign = 'center'; x.fillStyle = INK; sans(Math.min(30, w * 0.215), 500);
   who.forEach((u, i) => x.fillText(cut(x, u.name.split(/\s+/)[0], w + gap * 0.6), at(i) + w / 2, FOOT + 44));

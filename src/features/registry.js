@@ -20,6 +20,7 @@ import './party/index.js';
 import './search/index.js';
 import './library/index.js';
 import './bring/index.js';
+import './swap/index.js';
 import './history/index.js';
 import './admin/index.js';
 import './me/index.js';
