@@ -3,7 +3,7 @@
 import * as store from '../store.js';
 import * as sources from '../sources/index.js';
 import { reportPlay } from '../sources/radio.js';
-import { clean } from '../text.js';
+import { clean, decent } from '../text.js';
 import { log, count } from '../log.js';
 import { LEAD_NEW_MS, LEAD_RESUME_MS, endsAt, positionAt, project } from '../../shared/timeline.js';
 import { net, rooms, allUsers, canControl, can, exclusive, gameOn, hooks, newItemId, peopleIn, tally, touch, PERM_ERRORS } from './model.js';
@@ -20,6 +20,9 @@ const MOST_SONGS = 400; // that a room's statistics remember. One that never emp
 export function makeItem(track, by = null, extra = {}) {
   return { ...track, key: `${track.src}:${track.ref}`, id: newItemId(), by: by?.name || '', byPid: by?.pid || '', votes: [], addedAt: Date.now(), ...extra };
 }
+
+/** What a song was looked for as, when it was found for a name on somebody's list. If it's the wrong one, it can be swapped. */
+export const wantOf = w => (w?.title ? { title: decent(w.title, 160), author: decent(w.author, 100) } : undefined);
 
 function noteStart(room, item) {
   room.skipVotes = new Set();
@@ -38,6 +41,23 @@ function noteStart(room, item) {
   count('songs_started');
   if (item.src === 'radio') reportPlay(item.ref);
   saving.played(room, item);
+}
+
+/** It was the wrong song: as if it had never been on. */
+function takeBack(room, item) {
+  const { songs, djs } = room.stats, s = songs[item.key];
+  room.history = room.history.filter(h => h.key !== item.key);
+  if (s && --s.plays < 1) delete songs[item.key];
+  room.stats.plays = Math.max(0, room.stats.plays - 1);
+  if (item.by && !item.auto && djs[item.by] > 0) djs[item.by]--;
+}
+/** Another song in the place of this one: it keeps its turn, its votes and the name of whoever added it. */
+export function swapSong(room, old, track, by = '') {
+  const item = makeItem(track, null, { by: old.by, byPid: old.byPid, votes: old.votes, pinned: old.pinned, addedAt: old.addedAt, want: old.want || wantOf(old) });
+  if (room.media === old) { takeBack(room, old); return startMedia(room, item, by); }
+  for (const k of ['queue', 'pending']) room[k] = room[k].map(q => (q === old ? item : q));
+  touch(room);
+  broadcast(room, 'queue', 'queue');
 }
 
 export function startMedia(room, item, by = '', { at = Date.now() + LEAD_NEW_MS } = {}) {

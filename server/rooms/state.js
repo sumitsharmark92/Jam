@@ -25,6 +25,7 @@ export function publicItem(item, { full = false } = {}) {
   if (item.pinned) out.pinned = true;
   if (item.auto) out.auto = true;
   if (item.group) out.group = true;
+  if (item.want) out.want = item.want;
   if (item.videoId) out.videoId = item.videoId;
   if (item.alt?.length) out.alt = item.alt;
   if (item.src === 'file') Object.assign(out, { size: item.size, mime: item.mime });

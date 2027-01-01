@@ -508,6 +508,91 @@ describe('the queue', () => {
   });
 });
 
+describe('nobody walks into silence', () => {
+  const codeOf = async p => (await p.create()).state.code;
+  test('a room that’s started begins with a song; an app from before this decides for itself', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris'), d = who('Dev'), old = who('Olga');
+    await old.create();
+    await a.create({ opening: true });
+    await a.sees(r => r.media?.ref === 'fake0' && r.playing && r.media.auto && !r.media.by, 'what’s popular');
+    await b.create({ opening: true, song: fake(4) });
+    await b.sees(r => r.media?.ref === 'fake4' && r.media.by === 'Bilal' && !r.media.auto, 'a song they like');
+    await c.create({ opening: true, song: fake(99) });
+    await c.sees(r => r.media?.ref === 'fake0', 'another one, when theirs is gone');
+    await d.create({ opening: true, source: 'audio', song: { src: 'youtube', ref: 'FAKEVIDEO00' } });
+    await d.sees(r => r.media?.ref === 'fake0', 'no video in a Pocket room');
+    assert.equal(old.room.media, null);
+  });
+  test('a friend hears the song in the link when nothing is on; music that’s on is never cut', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris'), d = who('Dev'), e = who('Esha'), code = await codeOf(a);
+    await b.join(code, { opening: true, song: fake(6) });
+    for (const p of [a, b]) await p.sees(r => r.media?.ref === 'fake6' && r.playing, 'the song in the link');
+    await c.join(code, { opening: true, song: fake(6) });
+    await d.join(code, { opening: true, song: fake(7) });
+    await a.sees(r => r.queue.length === 1 && r.queue[0].ref === 'fake7' && r.queue[0].by === 'Dev', 'another one waits its turn');
+    await d.ask('room:leave');
+    await d.join(code, { opening: true, song: fake(8) });
+    await a.ask('player:pause');
+    await e.join(code, { opening: true });
+    await wait(400);
+    assert.deepEqual([a.room.media.ref, a.room.playing, a.room.queue.map(q => q.ref).join()], ['fake6', false, 'fake7'], 'one song from each, and what somebody paused stays paused');
+  });
+  test('without a song in the link the last one comes again', async () => {
+    const a = who('Asha'), b = who('Bilal'), code = await codeOf(a);
+    await a.ask('room:settings', { autoplay: false });
+    await a.ask('song:add', { track: fake(3), mode: 'now' });
+    await a.ask('player:seek', { position: DURATIONS[3] - 1 });
+    await a.sees(r => !r.playing && r.media, 'the end', 5000);
+    const { id } = a.room.media;
+    await b.join(code, { opening: true });
+    await b.sees(r => r.media.ref === 'fake3' && r.playing && r.media.id !== id, 'the same song from the start');
+  });
+  test('where only hosts add songs, a link can’t bring a new one; a party waits for its time', async () => {
+    const a = who('Asha'), b = who('Bilal'), c = who('Chris'), code = await codeOf(a);
+    await a.ask('room:settings', { perms: { add: 'hosts' } });
+    await b.join(code, { opening: true, song: fake(6) });
+    await a.sees(r => r.media?.ref === 'fake0', 'the room’s own choice');
+    await c.create({ opening: true, song: fake(6), plan: { at: Date.now() + 3600e3, tz: 'Asia/Kolkata' } });
+    await wait(400);
+    assert.equal(c.room.media, null);
+  });
+});
+
+describe('a wrong match can be swapped', () => {
+  const want = { title: 'Tum Hi Ho', author: 'Arijit Singh' };
+  test('while it waits: same place, same votes, same name', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    await b.join((await a.create()).state.code);
+    await a.ask('room:settings', { perms: { play: 'hosts' } });
+    await a.ask('song:add', { track: fake(0), mode: 'now' });
+    await b.ask('song:add', { tracks: [{ ...fake(1), want }, fake(2)] });
+    await a.ask('song:add', { track: { ...fake(3), want } });
+    await b.sees(r => r.queue.length === 3, 'the songs');
+    assert.deepEqual(b.room.queue.map(q => q.want), [want, undefined, want], 'what was looked for');
+    await a.ask('queue:vote', { id: b.room.queue[0].id });
+    await b.sees(r => r.queue[0].votes === 1, 'the vote');
+    assert.ok((await b.ask('queue:swap', { id: b.room.queue[0].id, track: fake(5) })).ok);
+    await a.sees(r => r.queue[0].ref === 'fake5', 'the other song');
+    assert.deepEqual([a.room.queue[0].by, a.room.queue[0].votes, a.room.queue[0].want, a.room.queue[1].ref], ['Bilal', 1, want, 'fake2']);
+    assert.equal((await b.ask('queue:swap', { id: a.room.queue[2].id, track: fake(6) })).ok, false, 'not somebody else’s, where only hosts choose');
+    assert.equal((await b.ask('queue:swap', { id: a.room.queue[0].id, track: fake(99) })).ok, false);
+    assert.equal((await b.ask('queue:swap', { id: 1, track: fake(6) })).ok, false);
+  });
+  test('while it plays: everybody hears the other one, and the wrong one was never on', async () => {
+    const a = who('Asha'), b = who('Bilal');
+    await b.join((await a.create()).state.code);
+    await b.ask('song:add', { track: { ...fake(1), want }, mode: 'now' });
+    await a.sees(r => r.media?.ref === 'fake1' && r.media.want?.title === want.title, 'the wrong song');
+    await a.ask('room:settings', { source: 'audio' });
+    assert.equal((await a.ask('queue:swap', { id: a.room.media.id, track: { src: 'youtube', ref: 'FAKEVIDEO01' } })).reason, 'pocket');
+    assert.ok((await a.ask('queue:swap', { id: a.room.media.id, track: fake(5) })).started);
+    await b.sees(r => r.media?.ref === 'fake5' && r.playing && r.media.by === 'Bilal' && r.media.want.title === want.title, 'the right one');
+    const { recap } = await a.ask('room:recap');
+    assert.deepEqual([recap.played.map(s => s[0]), recap.songs, recap.topDj], [['Chai at Four'], 1, 'Bilal']);
+    assert.ok(!b.room.history.some(h => h.ref === 'fake1'));
+  });
+});
+
 describe('chat and people', () => {
   test('messages, replies, reactions and deleting', async () => {
     const a = who('Asha'), b = who('Bilal');
@@ -1140,6 +1225,10 @@ describe('HTTP', () => {
     assert.equal((await get(`/api/match?${new URLSearchParams({ title: 'Marigold', artist: 'The Terrace' })}`)).body.track.ref, 'fake2');
     assert.deepEqual((await get(`/api/match?${new URLSearchParams({ title: 'A Song Nobody Has', artist: 'No One' })}`)).body, { ok: true, track: null, why: 'none' });
     assert.equal((await get('/api/match')).status, 400);
+    // YouTube is never a match by itself: that's for people to choose. And there's always something to choose from.
+    assert.equal((await get(`/api/match?${new URLSearchParams({ title: 'Pasoori', artist: 'Ali Sethi' })}`)).body.why, 'none');
+    const others = (await get(`/api/match?${new URLSearchParams({ title: 'Marigold', artist: 'The Terrace', more: 1 })}`)).body.candidates;
+    assert.ok(others.length > 3 && others[0].ref === 'fake2' && others.every(t => t.src === 'audius'), JSON.stringify(others.map(t => t.ref)));
     assert.ok((await get('/api/browse?shelf=trending')).body.items.length >= 10);
     const ready = (await get('/readyz')).body;
     assert.ok(ready.ok && ready.version && ready.up >= 0 && ready.memory > 30, JSON.stringify(ready));

@@ -1,5 +1,11 @@
 // The words of an invitation. The page that an invite link brings has them in it already (server/invite.js), and the program
 // writes the same ones once it's there (src/features/join), so nothing changes in front of anybody.
+// And the song an invite link can carry: /r/CODE?song=audius.D7KyD. Whoever comes to a room where nothing is on hears that one.
+// (With a dot, because messengers end a link at other signs.) Never somebody's own file: that's only on their phone.
+const SONG = /^(audius|radio|youtube|jamendo)\.([\w-]{1,60})$/;
+export const songOf = text => { const [, src, ref] = SONG.exec(text || '') || []; return src ? { src, ref } : null; };
+export const songWord = t => (t && !t.hidden && songOf(`${t.src}.${t.ref}`) ? `${t.src}.${t.ref}` : '');
+
 /** `r`: a room as strangers may see it. (A live server that's a version behind leaves some of it out.) */
 export function inviteWords(r, guest = false) {
   const people = r.people == null ? '' : r.people ? `${r.people} ${r.people === 1 ? 'person is' : 'people are'} listening.` : 'Nobody’s here right now.';

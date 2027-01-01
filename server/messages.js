@@ -27,8 +27,11 @@ const settings = {
   locked: maybe(yesNo), approval: maybe(yesNo), public: maybe(yesNo), autoplay: maybe(yesNo), turns: maybe(yesNo), source: maybe(oneOf(['any', 'audio'])),
   repeat: maybe(oneOf(['off', 'one', 'all'])), description: maybe(title), capacity: maybe(number), perms: maybe(object(Object.fromEntries(Object.entries(PERMS).map(([k, who]) => [k, maybe(oneOf(who))])))),
 };
-/** A song as a browser names it. Where it can, the server looks it up again itself. */
-const song = { src: text(20), ref: maybe(either(link, number)), url: maybe(link), title: maybe(title), author: maybe(title), duration: maybe(number), size: maybe(number), mime: maybe(name), art: picture };
+/** A song as a browser names it. Where it can, the server looks it up again itself. want: what it was looked for as, when it was found for a name on a list. */
+const song = { src: text(20), ref: maybe(either(link, number)), url: maybe(link), title: maybe(title), author: maybe(title), duration: maybe(number), size: maybe(number), mime: maybe(name), art: picture,
+  want: orNothing(object({ title, author: maybe(title) })) };
+/** The song to begin with when nothing is on, see rooms/opening.js. */
+const opening = { opening: maybe(yesNo), song: orNothing(object({ src: text(20), ref: either(name, number) })) };
 /** The same in a room that has to be set up again from what a phone still knows. */
 const known = object({ ...song, id: maybe(number), type: maybe(text(20)), videoId: maybe(text(40)), live: maybe(yesNo), auto: maybe(yesNo), hidden: maybe(yesNo), artBig: picture, by: maybe(name), byPid: maybe(text(40)) });
 const restore = object({
@@ -62,8 +65,8 @@ export const MESSAGES = {
   'me:blocks': list(id, 2000),
 
   // rooms
-  'room:create': object({ ...who, roomName: maybe(name), privacy: maybe(oneOf(['private', 'public', 'locked'])), source: settings.source, plan: maybe(object(time)) }),
-  'room:join': object({ ...who, code, party, restore: maybe(restore) }),
+  'room:create': object({ ...who, roomName: maybe(name), privacy: maybe(oneOf(['private', 'public', 'locked'])), source: settings.source, plan: maybe(object(time)), ...opening }),
+  'room:join': object({ ...who, code, party, restore: maybe(restore), ...opening }),
   'room:peek': object({ code, party }),
   'room:rsvp': object({ ...who, code, party, coming: maybe(yesNo) }),
   'room:plan': object({ ...time, start: maybe(yesNo), off: maybe(yesNo) }),
@@ -80,6 +83,7 @@ export const MESSAGES = {
   'media:failed': object({ id: number, why: maybe(name) }),
   'queue:vote': thing, 'queue:pin': thing, 'queue:play': thing, 'queue:keep': thing, 'queue:remove': thing,
   'queue:move': object({ id: number, to: number }),
+  'queue:swap': object({ id: number, track: object(song) }),
   'queue:approve': object({ id: maybe(number), all: maybe(yesNo), reject: maybe(yesNo) }),
   'covers:get': object({ names: list(orNothing(text(40)), 100), again: maybe(list(orNothing(text(40)), 100)) }),
   'covers:put': object({ covers: list(orNothing(text(30000)), 8) }),

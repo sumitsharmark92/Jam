@@ -5,7 +5,6 @@
 // set the party up again: time, name, host. It's sealed by the server, so nobody can write their own.
 import { seal, sealFits } from '../auth.js';
 import { accountsOn, NEEDS_ACCOUNT } from '../accounts.js';
-import * as sources from '../sources/index.js';
 import * as store from '../store.js';
 import { clean, decent } from '../text.js';
 import { sharedLimit } from '../limits.js';
@@ -14,7 +13,7 @@ import { LEAD_NEW_MS } from '../../shared/timeline.js';
 import { rooms, allUsers, exclusive, gameOn, getRoom, newRoom, touch } from './model.js';
 import { broadcast, systemMsg } from './state.js';
 import { makeItem, startMedia } from './playback.js';
-import { groupPicks } from './taste.js';
+import { opener } from './opening.js';
 import { endGame } from './game.js';
 import { answering, identity, scheduleHandOver } from './lifecycle.js';
 
@@ -90,13 +89,6 @@ export function armPlan(room) {
   delete room.timers.plan;
   if (!waiting(room)) return;
   room.timers.plan = setTimeout(() => begin(room).catch(e => { log.error('party', e); }), Math.max(0, Math.min(2 ** 31 - 1, room.plan.at - WARM_MS - Date.now())));
-}
-/** When nobody put a song in the queue: something people here like, or what's popular. */
-async function opener(room) {
-  const [pick] = (await groupPicks(room, 1).catch(() => ({ picks: [] }))).picks;
-  if (pick) return pick;
-  const list = await sources.browse('trending').catch(() => []) || [];
-  return list[Math.floor(Math.random() * Math.min(10, list.length))] || null;
 }
 export async function begin(room, by = '') {
   if (rooms.get(room.code) !== room || !waiting(room)) return;

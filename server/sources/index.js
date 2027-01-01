@@ -190,4 +190,4 @@ export async function nameFromLink(url) {
   return clean(j.title, 100);
 }
 export { httpsUrl };
-export { match } from './match.js';
+export { match, candidates } from './match.js';

@@ -12,13 +12,14 @@ import {
 } from './model.js';
 import { HEARTS, lookOf } from '../../shared/looks.js';
 import { HOST_GRACE_MS, broadcast, outsideView, systemMsg, wholeRoom } from './state.js';
-import { arm, makeItem, settle, topUp } from './playback.js';
+import { arm, makeItem, settle, topUp, wantOf } from './playback.js';
 import { endGame, ensureClock } from './game.js';
 import { bestMoment } from './pins.js';
 import { swapPhone } from './loud.js';
 import { swapSpeaker } from './show.js';
 import { met } from './call.js';
 import { armPlan, findRoom, newPlan, partyOn, readLink as readParty, waiting } from './plan.js';
+import { breakSilence } from './opening.js';
 import { readLink } from '../sources/index.js';
 import { accountsOn, NEEDS_ACCOUNT } from '../accounts.js';
 import * as saving from '../saving.js';
@@ -313,7 +314,7 @@ function rebuild(code, user, s, party = null) {
     return makeItem({
       src: t.src, ref: clean(t.ref, 64), type: t.type === 'youtube' ? 'youtube' : t.src === 'copy' ? 'video' : 'audio', bg: t.src !== 'youtube', live: !!t.live, title: said(t.title, 200), author: said(t.author, 100),
       duration: Math.max(0, Math.min(86400, Number(t.duration) || 0)), art: rebuiltArt(t.art), artBig: rebuiltArt(t.artBig || t.art), url: t.url.slice(0, 1000),
-      alt: [], page: '', genre: '', videoId: /^[\w-]{11}$/.test(t.videoId || '') ? t.videoId : undefined, size: Number(t.size) || undefined, mime: clean(t.mime, 30) || undefined,
+      alt: [], page: '', genre: '', videoId: /^[\w-]{11}$/.test(t.videoId || '') ? t.videoId : undefined, size: Number(t.size) || undefined, mime: clean(t.mime, 30) || undefined, want: wantOf(t.want),
     }, { name: decent(t.by, 24), pid: clean(t.byPid, 12) }, { id: Number(t.id) || undefined, auto: !!t.auto });
   };
   r.name = decent(s.name, 40) || 'OneMeet';
@@ -402,6 +403,9 @@ export function sendHome(r) {
   net.io.local.in(r.code).socketsLeave(r.code);
 }
 
+/** Nobody waits for it: the room is there already, and the song comes as soon as it's been found. */
+const firstSong = (...of) => { breakSilence(...of).catch(e => log.warn('first_song', { message: e.message })); };
+
 /** For events that work outside a room: runs the handler and always answers. */
 export const answering = (socket, { ack }) => (event, handler) => socket.on(event, async (p, cb) => {
   let answer = { ok: false };
@@ -428,6 +432,7 @@ export function register(on, socket, ctx) {
     rooms.set(r.code, r);
     count('rooms_created');
     await exclusive(r, () => enter(socket, r, user, reply));
+    if (p.opening) firstSong(r, user, p.song, { starting: true });
   });
 
   wrap('room:join', async (p, reply) => {
@@ -459,6 +464,7 @@ export function register(on, socket, ctx) {
       const known = back?.known?.slice(0, 1000) || [];
       await enter(socket, r, user, reply, { quiet: !!back, resume: back?.now || null, was: clean(back?.was, 40), known, seen: clean(back?.seen, 40) });
     });
+    if (p.opening && !back && r.users.has(socket.id)) firstSong(r, user, p.song);
   });
 
   wrap('room:leave', async (p, reply) => { await leaveRoom(socket); reply({ ok: true }); });

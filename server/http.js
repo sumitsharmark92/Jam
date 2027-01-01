@@ -9,6 +9,7 @@ import { net } from './rooms/model.js';
 import { calendarFile, cleanZone } from './rooms/plan.js';
 import { googleClientId, readSession, same } from './auth.js';
 import { builtPage, card, leadOn, write } from './invite.js';
+import { songOf } from '../shared/invite.js';
 import { accountsOn } from './accounts.js';
 import { savingState } from './saving.js';
 import { carefully } from './breaker.js';
@@ -92,12 +93,18 @@ export const searchHandler = route('search', {
   if (r.down.length === 3) throw no(502, 'Search isn’t available right now. Try again in a minute, or paste a link.');
   json(res, 200, { ok: true, ...r, youtube: sources.status().youtube }, r.down.length ? 'no-store' : kind === 'videos' && r.videos.length ? LONG : 'public, s-maxage=600, stale-while-revalidate=3600');
 });
-/** /api/match?title=…&artist=…(&bg=1: only what plays with the phone locked): one particular song, for a list somebody brought along. { track } or { track: null, why } */
-export const matchHandler = route('match', { fields: object({ title: maybe(text(500)), artist: maybe(text(500)), bg: flag }), limit: maySearch }, async ({ res, q }) => {
-  const title = clean(q.title, 160), artist = clean(q.artist, 100);
-  if (!title) throw no(400, 'Which song?');
-  const r = await sources.match({ title, artist, bg: q.bg === '1' });
-  json(res, 200, { ok: true, ...r }, r.track ? LONG : 'no-store');
+const mayMatch = sharedLimit('match', 120, 60 * 1000); // (apart from searches: a long list is looked up row by row)
+/** /api/match?title=…&artist=…: one particular song, for a list somebody brought along. { track }, or { track: null, why }.
+ *  With more=1: { candidates }, what else it could be. */
+export const matchHandler = route('match', { fields: object({ title: maybe(text(500)), artist: maybe(text(500)), more: flag }), limit: mayMatch }, async ({ res, q }) => {
+  const asked = { title: clean(q.title, 160), artist: clean(q.artist, 100) };
+  if (!asked.title) throw no(400, 'Which song?');
+  if (q.more === '1') {
+    const list = await sources.candidates(asked);
+    return json(res, 200, { ok: true, candidates: list || [], ...(list ? {} : { why: 'later' }) }, list?.length ? LONG : 'no-store');
+  }
+  const r = await sources.match(asked);
+  json(res, 200, { ok: true, ...r }, r.track ? LONG : r.why === 'none' ? 'public, s-maxage=86400' : 'no-store');
 });
 /** /api/browse?shelf=trending | desi | genre:lofi | mood:party | radio:hindi */
 export const browseHandler = route('browse', { fields: object({ shelf: maybe(text(40)) }), limit: maySearch }, async ({ res, q }) => {
@@ -183,7 +190,7 @@ export const calendarHandler = route('calendar', { fields: object({ code: orNoth
 });
 const HTML = 'text/html; charset=utf-8';
 /** /r/CODE: the app with this invitation already in it, and a card for WhatsApp, Instagram and others (see invite.js). */
-export const inviteHandler = route('invite', { fields: object({ code: orNothing(text(20)), loud: orNothing(oneOf(['1'])), guest: orNothing(oneOf(['1'])), ...PARTY }) }, async ({ req, res, q, param }) => {
+export const inviteHandler = route('invite', { fields: object({ code: orNothing(text(20)), loud: orNothing(oneOf(['1'])), guest: orNothing(oneOf(['1'])), song: orNothing(text(80)), ...PARTY }) }, async ({ req, res, q, param }) => {
   const code = codeOf(q, param), party = partyIn(q), { origin } = siteOf(req);
   const room = await lookAt(code, party, req.headers['sec-fetch-mode'] === 'navigate' ? 1200 : 2500); // a person sees nothing until this answers; WhatsApp's preview can wait
   // The live server may be asleep. Then the time is taken from the link, but not its names: those could be anyone's words.
@@ -193,7 +200,7 @@ export const inviteHandler = route('invite', { fields: object({ code: orNothing(
   const desc = soon ? `${room?.host ? `${room.host} is throwing a listening party.` : 'A listening party on OneMeet.'} Say you’re coming and add songs. It starts by itself, for everyone at once.`
     : room?.now ? `Playing now: ${room.now.title}${room.now.author ? ` by ${room.now.author}` : ''}. Tap to listen together, in sync.` : 'Listen together, in sync. Lock your phone and it keeps playing.';
   const art = (room?.now?.art || '').split('#')[0], cover = art.startsWith('https:') || (config.fakeMusic && art.startsWith(config.fakeMusic)) ? art : ''; // (covers of people's own songs have no address)
-  const extra = ['loud', 'guest'].filter(k => q[k]).map(k => `&${k}=1`).join(''); // "Add a phone", "Scan to add songs"
+  const extra = ['loud', 'guest'].filter(k => q[k]).map(k => `&${k}=1`).join('') + (songOf(q.song) ? `&song=${q.song}` : ''); // "Add a phone", "Scan to add songs", and the song to begin with
   const rest = party ? `&${new URLSearchParams(party)}` : '';
   const target = code.length === 6 ? `/?room=${code}${rest}${extra}` : '/';
   const head = card({ title, desc, image: cover || `${origin}/og.jpg?3`, url: `${origin}/r/${code}${rest.replace('&', '?')}` }), page = await builtPage();

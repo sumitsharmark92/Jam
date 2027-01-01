@@ -4,7 +4,7 @@ import { decent } from '../text.js';
 import { takeTurns } from '../../shared/timeline.js';
 import { can, canControl, exclusive, gameOn, touch, PERM_ERRORS } from './model.js';
 import { broadcast, systemMsg } from './state.js';
-import { makeItem, startMedia, topUp } from './playback.js';
+import { makeItem, startMedia, swapSong, topUp, wantOf } from './playback.js';
 import { waiting } from './plan.js';
 import { anyCover, nameCovers } from './covers.js';
 
@@ -31,6 +31,7 @@ function copyTrack(p) {
   return { src: 'copy', ref, type: 'video', bg: true, title: decent(p.title, 120) || 'A film', author: '', duration, art: '', artBig: '', url: '', alt: [], page: '', genre: '' };
 }
 
+const POCKET = { ok: false, reason: 'pocket', error: 'This is a Pocket room: only songs that play with the phone locked. YouTube needs the screen on.' };
 const BUSY = Symbol('too many lookups');
 const TOO_MANY = 'That’s a lot of songs at once. Wait a minute, then add the rest.';
 /** The trusted version of what the browser asked to add: looked up again from the source when it can be. */
@@ -40,7 +41,8 @@ async function trusted(p) {
   if (p.src === 'copy') return copyTrack(p);
   if (p.src === 'link') return sources.readLink(p.ref || p.url).track || null;
   if (!sources.KNOWN_SOURCES.includes(p.src)) return null;
-  return sources.track(p.src, String(p.ref || '')).catch(e => (e.busy ? BUSY : null));
+  const t = await sources.track(p.src, String(p.ref || '')).catch(e => (e.busy ? BUSY : null)), want = wantOf(p.want);
+  return t && t !== BUSY && want ? { ...t, want } : t;
 }
 
 /** One pasted link: a song, a playlist, or something we can only search for. */
@@ -66,7 +68,7 @@ async function fromLink(raw) {
 }
 
 const seconds = n => (n === 1 ? '1 song' : `${n} songs`);
-function order(room) {
+export function order(room) {
   if (!room.settings.turns) return;
   const pinned = room.queue.filter(q => q.pinned);
   room.queue = [...pinned, ...takeTurns(room.queue.filter(q => !q.pinned), room.media?.byPid)];
@@ -102,7 +104,7 @@ export function register(on) {
       // Room rules: background-only rooms, and no personal files where strangers can join.
       if (r.settings.source === 'audio') {
         const ok = tracks.filter(t => t.bg);
-        if (!ok.length) return reply({ ok: false, reason: 'pocket', error: 'This room plays only songs that work with the phone locked. YouTube videos need the screen on.' });
+        if (!ok.length) return reply(POCKET);
         tracks = ok;
       }
       if (r.settings.public && tracks.some(t => t.src === 'file')) {
@@ -149,6 +151,22 @@ export function register(on) {
       else { touch(r); broadcast(r, 'queue', 'queue'); }
       if (list && added > 1) systemMsg(r, `${user.name} added ${seconds(added)}`, 'add');
       reply({ ok: true, started, added, title, duplicates: dupes, skipped: fresh.length - added, waiting: waiting(r) || undefined });
+    });
+  }, { own: true });
+
+  // It was found for a name on somebody's list, and it's the wrong one: another song takes its place, also while it's playing.
+  on('queue:swap', async (r, p, reply, user) => {
+    const t = await trusted({ ...p.track, want: null });
+    if (!t || t === BUSY) return reply({ ok: false, error: t ? TOO_MANY : 'That song isn’t available any more.' });
+    if (!r.settings.public) await nameCovers(r, [t]);
+    await exclusive(r, () => {
+      const old = [r.media, ...r.queue, ...r.pending].find(q => q?.id === p.id);
+      if (!old || gameOn(r)) return reply({ ok: false, error: 'That song isn’t in the queue any more.' });
+      if (old.byPid !== user.pid && !can(r, user.clientId, 'play')) return reply({ ok: false, error: 'You can swap only songs you added.' });
+      if (r.settings.source === 'audio' && !t.bg) return reply(POCKET);
+      if (r.settings.public && t.src === 'file') return reply({ ok: false, error: 'Your own files can be played only in private rooms.' });
+      swapSong(r, old, t, user.name);
+      reply({ ok: true, title: t.title, started: r.media?.key === `${t.src}:${t.ref}` });
     });
   }, { own: true });
 
