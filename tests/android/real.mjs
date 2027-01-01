@@ -16,7 +16,7 @@ try {
   await shell('svc power stayon true; input keyevent MENU; echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; am force-stop com.android.chrome');
   await adb('logcat', '-b', 'all', '-c').catch(() => {});
   await shell(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${APP}/.HomeActivity`);
-  await sees(/^(Start a room|Create your account)$/, 'the real site in the app', 90000);
+  await sees(/^(Start a room|Create your account|Same song, same second\.?)$/, 'the real site in the app', 90000);
   await picture(`${out}/real-site.png`);
   check((await look()).some(n => /sumit-labs\.me/.test(n.text)), 'the app opens the real site');
   // The live server on the free plan may be asleep, and an older one doesn't know tickets yet.

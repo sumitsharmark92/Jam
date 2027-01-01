@@ -446,6 +446,17 @@ await part('A quick swipe with the small window', async () => {
   check(quick === 4, 'straight into another app: it comes along', `${quick} of 4 times`);
 });
 
+/** Whose page is in front on the phone. */
+const front = async () => /ResumedActivity[:=]?\s*ActivityRecord\{\S+ \S+ ([\w.]+)\//.exec(await shell('dumpsys activity activities'))?.[1] || '';
+await part('Android’s battery page', async () => {
+  const chrome_ = /package:com\.android\.chrome\b/.test(await shell('pm list packages'));
+  await shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'humtaal://battery'");
+  if (chrome_) await until(async () => (await front()) === 'com.android.settings', { what: 'Android’s own page', timeout: 20000 }); else await wait(4000);
+  await wait(1500); await shot('the-battery-page');
+  const words = (await look()).map(n => n.text).filter(Boolean).join(' | ');
+  check(chrome_ ? /Chrome/.test(words) : await front() !== APP, chrome_ ? 'the link opens Android’s own page about Chrome' : 'without Chrome there’s no page about it, and the app leaves nothing behind', words.slice(0, 160));
+});
+
 const browser = (await shell('dumpsys package com.android.chrome')).match(/versionName=(\d+)/)?.[1];
 await part('The site inside the app', async () => {
   if (!browser || Number(browser) < 111) return console.log(`  --   this phone’s Chrome is ${browser || 'missing'}, too old for the site. Skipped`);
@@ -476,21 +487,35 @@ await part('The site inside the app', async () => {
     const at = await place();
     await tapAt(web[0] + at[0], web[1] + at[1]);
   };
-  await page.run(J(() => { localStorage.setItem('jam:name', 'Priya'); window.__jam.S.myName = 'Priya'; }));
+  check(await page.run(J(() => document.querySelector('#startBtn').disabled)), 'Start waits for a name');
+  await page.run(J(() => { const i = document.querySelector('#nameInput'); i.value = 'Priya'; i.dispatchEvent(new Event('input', { bubbles: true })); }));
   await finger('#startBtn');
   await page.until(J(() => window.__jam.S.roomCode), 'a room', 20000);
   await wait(2000); await shot('a-new-room');
-  // Her own bar of light, in the colour that the page says it has. (A virtual phone may show a new page some seconds after the
+  // Her own light, in the colour that the page says it has: bone, as everybody's own is on their own phone. Just above her head,
+  // where it's brightest. (A virtual phone may show a new page some seconds after the
   // page itself is ready, and one with another graphics chip once turned all colours blue.)
-  const bar_ = await page.run(J(() => { const b = document.querySelector('#row .seat.me .glass').getBoundingClientRect(), c = getComputedStyle(document.querySelector('#row .seat.me')).getPropertyValue('--fc'), x = document.createElement('canvas').getContext('2d');
-    x.fillStyle = c; x.fillRect(0, 0, 1, 1); return { x: (b.x + b.width * 0.12) / innerWidth, y: (b.bottom - b.height * 0.3) / innerHeight, colour: [...x.getImageData(0, 0, 1, 1).data].slice(0, 3) }; }));
+  const bar_ = await page.run(J(() => { const b = document.querySelector('#row .seat.me .tube').getBoundingClientRect(), c = getComputedStyle(document.querySelector('#row .seat.me')).getPropertyValue('--c'), x = document.createElement('canvas').getContext('2d');
+    x.fillStyle = c; x.fillRect(0, 0, 1, 1); return { x: (b.x + b.width / 2) / innerWidth, y: (b.bottom - b.width * 1.4) / innerHeight, colour: [...x.getImageData(0, 0, 1, 1).data].slice(0, 3) }; }));
   web = (await look()).find(n => n.kind === 'android.webkit.WebView').box; // where on the screen the page is
   const wide = (await shell('wm size')).match(/(\d+)x(\d+)/), order = c => [0, 1, 2].sort((a, b) => c[b] - c[a]).join('');
   let seen = [];
-  const lit = async () => { seen = await colourAt((web[0] + (web[2] - web[0]) * bar_.x) / wide[1], (web[1] + (web[3] - web[1]) * bar_.y) / wide[2]); return Math.max(...seen) > 140 && order(seen) === order(bar_.colour); };
-  check(await until(lit, { what: 'the light', timeout: 20000 }).catch(() => false), 'she stands in her new room as a bar of light, in her colour', `${seen.join(', ')} on the screen, ${bar_.colour.join(', ')} in the page`);
+  const lit = async () => { seen = await colourAt((web[0] + (web[2] - web[0]) * bar_.x) / wide[1], (web[1] + (web[3] - web[1]) * bar_.y) / wide[2]); return Math.max(...seen) > 125 && order(seen) === order(bar_.colour); };
+  check(await until(lit, { what: 'the light', timeout: 20000 }).catch(() => false), 'she stands in her new room, in her own light', `${seen.join(', ')} on the screen, ${bar_.colour.join(', ')} in the page`);
   await page.run(J(() => window.__jam.socket.emitWithAck('song:add', { tracks: [{ src: 'audius', ref: 'fake4' }, { src: 'audius', ref: 'fake9' }], mode: 'now' })));
   await page.until(J(() => !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.5), 'music on the phone', 20000);
+  // Once, after the first song that plays with the phone locked: what keeps Android from stopping it. Its key opens the right page.
+  await page.until(J(() => document.querySelector('#lockDialog').open), 'the sheet about the lock screen', 40000);
+  await wait(800); await shot('the-battery-sheet');
+  check(await page.run(J(() => !document.querySelector('#lockOpen').hidden && document.querySelector('#lockHow').textContent.startsWith('Chrome plays the music'))), 'once, the room says what keeps the music going with the phone locked');
+  await finger('#lockOpen');
+  await until(async () => (await front()) === 'com.android.settings', { what: 'Android’s own page', timeout: 20000 });
+  await wait(1500); await shot('the-battery-page-from-the-room');
+  const words = (await look()).map(n => n.text).filter(Boolean).join(' | ');
+  check(/Chrome/.test(words), 'its key opens Android’s own page about Chrome', words.slice(0, 160));
+  await shell('input keyevent BACK');
+  await page.until(J(() => !document.hidden && !!window.__jam.S.roomCode && !document.querySelector('#lockDialog').open && !window.__jam.audio.paused), 'the room again', 20000);
+  check((await front()) !== 'com.android.settings', 'and Back leads to the room, where the music is still on');
   const kabir = await inRoom('Kabir', await page.run(J(() => window.__jam.S.roomCode)));
   await shot('a-room-in-the-app');
   await finger('#roomMenuBtn');
