@@ -96,8 +96,8 @@ function draw() {
   drawClock(clock, plan.at);
   setText($('#partyWhen'), when(plan.at));
   if (changed('coming', [plan.coming, plan.count, S.myPid])) $('#partyComing').replaceChildren(...comingLine(plan));
-  const n = S.room.queue.length;
-  setText($('#partyNote'), n ? `${n} ${n === 1 ? 'song is' : 'songs are'} waiting. The first starts at ${when(plan.at).split(', ').pop()}, even with your phone locked.` : 'Add songs for the night. If nobody does, OneMeet picks the first one.');
+  const n = S.room.queue.length + (S.opening ? 1 : 0); // (in the last two seconds the first song has left the queue for the stage)
+  setText($('#partyNote'), n ? `${n === 1 ? '1 song is waiting. It' : `${n} songs are waiting. The first`} starts at ${when(plan.at).split(', ').pop()}, even with your phone locked.` : 'Add songs for the night. If nobody does, OneMeet picks the first one.');
 }
 on('render', draw);
 on('screen:placed', draw);

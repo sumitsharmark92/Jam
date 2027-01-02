@@ -100,6 +100,7 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
       }
       feelIt(s);
     });
+    settle();
     // Whoever comes in takes the place of one outline, and the others stay where they are.
     const had = [...box.querySelectorAll('.spare')], asked = had.includes(document.activeElement), empty = shown.length < spare() ? free.slice(0, spare() - shown.length).map(i => ({ i, node: had.find(x => x.dataset.at === `${i}`) })) : [];
     const left = had.filter(x => !empty.some(e => e.node === x));
@@ -152,26 +153,32 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
 
   // ---------- words and reactions ----------
   const head = s => Math.round((Number(s.node.style.getPropertyValue('--y')) || 0) + NAME + s.w * 1.5); // how high the top of a head is
-  /** The newest lowest, older ones move up, three at most. */
   function over(pid, text, ms = 5200) {
     const s = all.get(pid);
     if (!s || !says?.offsetParent) return;
-    const p = el('p', null, text.length > 120 ? `${text.slice(0, 118)}…` : text), W = says.clientWidth;
-    p.style.setProperty('--c', lightFor(s.who, pid === me)); p.dataset.h = head(s);
+    const p = el('p', null, text.length > 120 ? `${text.slice(0, 118)}…` : text);
+    p.style.setProperty('--c', lightFor(s.who, pid === me)); p.dataset.who = pid;
     says.append(p);
-    const half = p.offsetWidth / 2, x = Math.max(12 + half, Math.min(W - 12 - half, s.x + s.w / 2));
-    p.style.setProperty('--x', `${Math.round(x - half)}px`);
+    settle();
+    setTimeout(() => end(p), ms);
+  }
+  /** Each above its own light, and inside the stage: again whenever the lights move, for example because the chat opens beside them.
+   *  The newest lowest, older ones move up, three at most. */
+  function settle() {
+    const list = says?.offsetParent ? [...says.querySelectorAll('p:not(.gone)')].reverse() : [];
+    if (!list.length) return;
     // Never over the room's bar: that's how far down `says` is padded. What has no more room between the two goes.
-    const list = [...says.querySelectorAll('p:not(.gone)')].reverse(), tight = says.clientHeight < 200, high = says.clientHeight - parseFloat(getComputedStyle(says).paddingTop);
+    const W = says.clientWidth, tight = says.clientHeight < 200, high = says.clientHeight - parseFloat(getComputedStyle(says).paddingTop);
     let up = 0;
     list.forEach((b, i) => {
+      const s = all.get(b.dataset.who), w = b.offsetWidth;
+      if (s) { b.dataset.h = head(s); b.style.setProperty('--x', `${Math.round(Math.max(12, Math.min(W - 12 - w, s.x + s.w / 2 - w / 2)))}px`); }
       up = Math.max(up, tight ? 6 : Number(b.dataset.h) + 6);
       if (i && (i >= (tight ? 1 : 3) || up + b.offsetHeight > high)) return end(b);
       up = Math.max(0, Math.min(up, high - b.offsetHeight));
       b.style.setProperty('--up', `${up}px`);
       up += b.offsetHeight + 6;
     });
-    setTimeout(() => end(p), ms);
   }
   const end = p => { p.classList.add('gone'); setTimeout(() => p.remove(), 220); };
   return {

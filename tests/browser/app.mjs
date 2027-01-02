@@ -604,6 +604,14 @@ await section('Chat', async () => {
   await phone.type('#chatInput', xss); await phone.key('Enter');
   await host.until(J(() => [...document.querySelectorAll('.m-text')].some(m => m.textContent.startsWith('<img'))), 'the odd message');
   check(!(await host.run(J(() => window.hacked))), 'code in messages is shown as text, never run');
+  // On a laptop the chat opens beside the lights: the words that stand over them move along.
+  await sheetDown(host); await sheetDown(phone);
+  await phone.tab('chat'); await phone.type('#chatInput', 'a long line about the song that is on right now'); await phone.key('Enter');
+  await host.until(J(() => document.querySelector('#says p')), 'their words over their light');
+  const edge = J(() => { const p = document.querySelector('#says p')?.getBoundingClientRect(), b = document.querySelector('#says').getBoundingClientRect(), l = [...document.querySelectorAll('#row .seat')].find(x => x.textContent.includes('Priya')).getBoundingClientRect(); return p && { left: Math.round(p.left - b.left), right: Math.round(b.right - p.right), off: Math.round(Math.abs(p.left + p.width / 2 - l.left - l.width / 2)), stage: Math.round(b.width) }; }), before = await host.run(edge);
+  await host.tap('#chatBtn'); await host.until([w => document.querySelector('#says').clientWidth < w - 200, before.stage], 'the chat beside them'); await wait(60);
+  const after = await host.run(edge);
+  check(after && [before, after].every(x => x.left >= 0 && x.right >= 0 && x.off < 4), 'when the chat opens beside the lights, words over them move along and stay whole', JSON.stringify([before, after]));
 });
 
 await section('Pins on the line', async () => {

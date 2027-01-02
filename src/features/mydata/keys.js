@@ -10,7 +10,7 @@ export const KEYS = {
   'jam:cid': ['You', 'Your random number', 'Made up by this browser once. A room knows you by it after a lost signal, and a host stays the host. It works like a key, so don’t show it to anybody.', () => 'Hidden', 'secret'],
   'jam:session': ['You', 'Google sign-in', 'Keeps you signed in.', () => 'Hidden', 'secret'],
   'jam:profile': ['You', 'Google name and picture', 'What Google told us when you signed in.', v => v?.name || ''],
-  'jam:library': ['Music', 'Your library', 'Liked songs, playlists and the last 200 songs you heard.', v => `${v?.liked?.length || 0} liked, ${v?.playlists?.length || 0} playlists, ${v?.history?.length || 0} heard lately`],
+  'jam:library': ['Music', 'Your library', 'Liked songs, playlists and the last 200 songs you heard.', v => `${v?.liked?.length || 0} liked, ${many('playlist', 'playlists')(v?.playlists)}, ${v?.history?.length || 0} heard lately`],
   'jam:searches': ['Music', 'Your last searches', 'Shown when you open the search.', v => (v || []).join(', ')],
   'jam:shelves': ['Music', 'Songs shown in Search', 'What the first shelves held last time, in case they don’t load.', many('shelf', 'shelves')],
   'jam:taste': ['Music', 'Your likes for group picks', 'Whether rooms may use them to find songs for everyone.', onOff],
