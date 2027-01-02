@@ -989,11 +989,14 @@ await section('A planned party', async () => {
   // Bring the time closer, then watch it start by itself.
   const at = await host.run(J(async () => { const now = await window.__jam.socket.emitWithAck('time:ping'), t = now + 9000; await window.__jam.socket.emitWithAck('room:plan', { at: t, tz: 'Asia/Kolkata' }); return t; }));
   await phone.until(J(() => document.querySelector('#partyClock').classList.contains('last')), 'the last ten seconds');
+  await phone.run(J(() => { const box = document.querySelector('#partyClock'), seen = window.__counted = []; new MutationObserver(() => { const n = box.hidden ? 'gone' : document.querySelector('#clockBig').textContent; if (seen.at(-1)?.[0] !== n) seen.push([n, Date.now(), document.querySelector('#nowTitle').textContent]); }).observe(box, { attributes: true, childList: true, characterData: true, subtree: true }); }));
   if (process.env.SHOTS) { await wait(3000); await phone.shot(`${process.env.SHOTS}/party-last.png`); }
   await Promise.all([playing(host), playing(phone)]);
   await wait(2500);
   const [a, b] = await Promise.all([host, phone].map(startedAt)), late = Math.round((a + b) / 2 - at);
   check(Math.abs(late) < 60 && Math.abs(a - b) < 60, 'at that second the music starts on both, by itself', `${late} ms from the time, ${Math.round(Math.abs(a - b))} ms apart`);
+  const counted = await phone.run(J(() => window.__counted)), gone = counted.find(c => c[0] === 'gone');
+  check(counted.map(c => c[0]).join(' ').endsWith('3 2 1 gone') && Math.abs(gone[1] - at) < 250 && counted.at(-2)[2] === 'Diwali night', 'the countdown goes all the way to 1, and the room opens with the first beat', `${counted.map(c => c[0]).join(' ')}, ${gone ? gone[1] - at : '?'} ms from the time`);
   check(await phone.run(J(() => document.querySelector('#party').hidden && document.querySelector('#partyClock').hidden && document.querySelector('#nowTitle').textContent === 'Neon Autorickshaw' && !!document.querySelector('#playBtn').offsetParent)), 'and the clock makes way for the song');
 });
 

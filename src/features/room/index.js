@@ -21,6 +21,7 @@ import { positionAt } from '../../../shared/timeline.js';
 import { songOf } from '../../../shared/invite.js';
 import { unpack } from '../../../shared/parcel.js';
 import { earlySong, nowPlaying, whereAmI } from '../../engine/index.js';
+import { wakeIn } from '../../engine/ticker.js';
 import { toBeginWith } from '../library/store.js';
 import { linkFor, partyParams } from '../party/store.js';
 
@@ -49,9 +50,17 @@ function merge(msg, fresh = false) {
   const me = S.room.users?.find(u => u.id === socket.id);
   if (me) { S.role = me.role; S.isCtl = me.role !== 'member'; S.myPid = me.pid; }
   S.myId = socket.id;
+  opening();
   draw();
   emit('render');
   if (!entering) emit('state', S.room);
+}
+/** The server opens a planned party a moment early, so that every phone has the first song ready. The countdown stays until that song is
+ *  heard: "2, 1", and the music. (A video comes at once: its player needs the place.) */
+function opening() {
+  const { plan, media } = S.room, left = plan?.started && media?.type === 'audio' ? plan.at - serverNow() : 0;
+  S.opening = left > 0 && left < 2000;
+  if (S.opening) wakeIn('party', left + 5, () => { S.opening = false; if (S.room) { draw(); emit('render'); } });
 }
 /** A list named something we never got (it was lost on the way): ask for the room as it is now. */
 let catching = false;

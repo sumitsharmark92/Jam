@@ -135,7 +135,7 @@ let coming = 0;
 on('room:opening', () => { coming = performance.now() + 6500; setTimeout(draw, 6600); });
 function draw() {
   if (!S.room) return;
-  const m = nowPlaying(), game = gameRunning();
+  const m = waiting() ? null : nowPlaying(), game = gameRunning(); // (its song may be here already, for the first beat: see waiting())
   drawStage(m);
   if (m) coming = 0; // it's there
   const title = game && m?.hidden ? 'Guess the Song' : m ? m.title : waiting() ? S.room.name : performance.now() < coming ? 'A song is coming' : S.room.history?.length ? 'Pick the next song' : 'Pick the first song';

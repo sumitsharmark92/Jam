@@ -13,6 +13,7 @@ export const S = {
   profile: store.json('jam:profile', null),
   role: 'member',
   offline: false,      // in a jam without internet: the room lives on a friend's phone (or this one)
+  opening: false,      // a planned party's first song is ready on every phone, and the countdown has its last second to go
   isCtl: false,        // owner, host or co-host: may do everything in the room
   config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], googleClientId: '', analytics: false, turn: false, sources: { youtube: false }, sync: false },
 };
@@ -22,7 +23,7 @@ export const S = {
 export const lightPicked = () => HEARTS.includes(store.get('jam:face'));
 export const gameRunning = () => !!S.room?.game && S.room.game.status !== 'over';
 /** A planned party that hasn't started: songs wait, and a countdown is where the cover would be. */
-export const waiting = () => !!S.room?.plan && !S.room.plan.started;
+export const waiting = () => !!S.room?.plan && (!S.room.plan.started || S.opening);
 export const userById = id => S.room?.users?.find(u => u.id === id);
 export const nameOf = id => userById(id)?.name || 'Someone';
 /** People, counted once even when they use two devices. */
