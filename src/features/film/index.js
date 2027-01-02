@@ -12,9 +12,10 @@ import { isIOS } from '../../utils/links.js';
 import { again, isPlaying, local, nowPlaying, pressEveryone, pressMe } from '../../engine/index.js';
 import { filmTitle, getCopy, lookAtFilm, toVtt, useCopy } from '../../engine/copies.js';
 import { songId } from '../../engine/file-info.js';
+import { fileVideo as video } from '../../engine/video.js';
 import { addSongs } from '../songs/index.js';
 
-const dialog = dialogSetup($('#filmDialog')), input = $('#filmFile'), video = $('#fileVideo'), stage = $('#stage');
+const dialog = dialogSetup($('#filmDialog')), input = $('#filmFile'), stage = $('#stage');
 let wanted = null; // the film I'm picking my copy of; null when I'm starting one
 
 const film = () => { const m = nowPlaying(); return m?.src === 'copy' ? m : null; };

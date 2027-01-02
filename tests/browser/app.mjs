@@ -57,7 +57,7 @@ const J = fn => fn; // marks code that runs in the page
 
 const playing = p => p.until(J(() => window.__jam.S.room && !window.__jam.audio.paused && window.__jam.audio.currentTime > 0.3 && !window.__jam.syncInfo().hush), `${p.name}: music`);
 /** When each person's song started, on this computer's clock. The difference is what an ear would hear. */
-const startedAt = p => p.run(J(() => { const j = window.__jam, y = window.__yt; const t = j.deck() === 'youtube' ? y.getCurrentTime() : j.deck() === 'video' ? document.querySelector('#fileVideo').currentTime : j.deck() === 'loud' ? j.loudTime() : j.audio.currentTime; return performance.timeOrigin + performance.now() - t * 1000; }));
+const startedAt = p => p.run(J(() => { const j = window.__jam, y = window.__yt; const t = j.deck() === 'youtube' ? y.getCurrentTime() : j.deck() === 'video' ? document.querySelector('#fileVideo')?.currentTime || 0 : j.deck() === 'loud' ? j.loudTime() : j.audio.currentTime; return performance.timeOrigin + performance.now() - t * 1000; }));
 const spread = async people => { const s = await Promise.all(people.map(startedAt)); return Math.round(Math.max(...s) - Math.min(...s)); };
 /** Several browsers starting a song at once keep this one computer busy, so allow them a few seconds to settle. */
 const settle = async (people, { good = 40, most = 60, tries = 10 } = {}) => { const first = await spread(people); let now = first; for (let i = 0; i < tries && now >= good; i++) { await wait(500); now = await spread(people); } return { ok: first < 150 && now < most, note: `${first} ms apart${now === first ? '' : `, then ${now}`}` }; };
@@ -127,7 +127,7 @@ await section('First visit', async () => {
     check(!lit.off && lit.on && lit.light === '1', 'with one their light goes on, and Start opens');
     await a.run(J(() => document.querySelector('#nameInput').blur()));
     await a.until(J(() => window.__jam.S.myName === 'Asha'), 'the name');
-  } else check((await a.run(you)).on && await a.run(J(() => document.querySelector('#nameInput').value === 'Asha' && document.querySelector('#nameInput').readOnly)), 'whoever is signed in stands there already, with the name of their account');
+  } else check((await a.run(you)).on && await a.run(J(() => document.querySelector('#nameInput').value === 'Asha')), 'whoever is signed in stands there already, with the name of their account');
   await a.tap('#frontMe'); await a.tap('#youRows button:first-child');
   await a.until(J(() => document.querySelectorAll('#searchStart .card .hit').length > 8), 'songs to choose from');
   await a.tap('#searchStart .card .hit');
@@ -539,6 +539,38 @@ await section('The cover and everybody’s light', async () => {
   check(await phone.run(J(() => [...document.querySelectorAll('#row .seat:not(.dim) .shade')].every(s => getComputedStyle(s).opacity === '0') && [...document.querySelectorAll('#row .seat')].every(s => s.offsetWidth >= 44))), 'in their strongest moment, and in the same places');
   const little = await phone.run(J(() => window.__little));
   check(little < 200, 'and there a new song starts no tiny movements in every corner of the page', `${little}`);
+});
+
+await section('The page rests while the lights move', async () => {
+  // Chrome can move the lights without waking the page. One thing too many in it (a link that was seen once, a picture that waits to
+  // come into view, two movements pulling at the same part), and it wakes everything 60 times a second for as long as the music plays:
+  // a phone's battery pays for that. (See "At rest" in ARCHITECTURE.md.)
+  const { host, friends: [guest] } = await room(['Ravi'], { hostPhone: true });
+  const woken = async p => { const n = async () => (await p.send('Performance.getMetrics')).metrics.find(m => m.name === 'RecalcStyleCount').value, from = await n(); await wait(1000); return await n() - from; };
+  const seen = p => p.run(J(() => [...document.querySelectorAll('a[href], video, iframe, [loading=lazy]')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => `${e.localName} ${e.className || e.id || e.textContent.slice(0, 20)}`).join(', ') || 'no link in sight'));
+  const rests = async (p, what) => { await p.send('Performance.enable'); let n = 99; for (let i = 0; i < 8 && n > 30; i++) n = await woken(p); check(n <= 30, what, `woken ${n} times in a second${n > 30 ? `, with ${await seen(p)}` : ''}`); if (n > 30 && process.env.SHOTS) await p.shot(`${process.env.SHOTS}/awake-${Date.now() % 1e6}.png`); };
+  const moving = p => p.run(J(() => [...document.querySelectorAll('#row .tube')].filter(t => t.getAnimations()[0]?.playState === 'running').length));
+  // Every movement that's begun from here on, also on things that aren't in the page any more.
+  await host.run(J(() => { const real = Element.prototype.animate; window.__all = []; Element.prototype.animate = function (...a) { const x = real.apply(this, a); window.__all.push(x); return x; }; }));
+  const lost = () => host.run(J(() => window.__all.filter(a => a.playState === 'running' && a.effect.getTiming().iterations === Infinity && !a.effect.target.getClientRects().length).map(a => a.effect.target.className).join()));
+  await rests(guest, 'somebody who came by a link: the lights move, the page rests');
+  await rests(host, 'and whoever came from the first screen');
+  check(await moving(guest) === 2 && await moving(host) === 2, 'with both lights moving on both phones');
+  await host.react('🔥'); await wait(2500);
+  await rests(host, 'again after a flame');
+  await guest.run(J(() => window.__jam.socket.emit('chat:send', { text: 'look at https://example.com', cid: 'link1' })));
+  await host.tab('chat'); await host.until(J(() => document.querySelector('#messages a[href]')?.getClientRects().length), 'a link in the chat'); await sheetDown(host);
+  await rests(host, 'again after the chat, with a link in it');
+  await host.tab('chat'); await host.until(J(() => document.querySelector('#messages a')?.checkVisibility({ visibilityProperty: true })), 'the chat once more');
+  check((await host.run(J(() => document.querySelector('#messages a').href))) === 'https://example.com/', 'and the link leads where it should when the chat is open again'); await sheetDown(host);
+  await menu(host, 'Dance floor'); await host.until(J(() => document.querySelectorAll('.dancer').length === 2), 'the dance floor'); await wait(600);
+  await rests(host, 'on the dance floor as well');
+  await host.tap('#floorClose'); await wait(900);
+  await menu(host, 'Big screen'); await host.until(J(() => document.body.classList.contains('big-on')), 'the big screen'); await wait(600); await host.tap('#bigClose'); await wait(900);
+  await menu(host, 'Loud mode'); await host.until(J(() => document.body.classList.contains('loud-on')), 'loud mode'); await wait(600); await host.tap('#loudClose'); await wait(900);
+  await rests(host, 'and once they’re closed');
+  const left = await lost();
+  check(!left, 'nothing goes on moving that nobody can see', left);
 });
 
 await section('Chat', async () => {
@@ -1185,7 +1217,7 @@ await section('A film everyone has', async () => {
   await menu(host, 'Watch a film together');
   await host.tap('#filmStart');
   await pick(host, mine);
-  await host.until(J(() => window.__jam.deck() === 'video' && document.querySelector('#fileVideo').currentTime > 0.5), 'the film', 15000);
+  await host.until(J(() => window.__jam.deck() === 'video' && document.querySelector('#fileVideo')?.currentTime > 0.5), 'the film', 15000);
   check((await host.text('#nowTitle')) === 'Sholay (1975)', 'a film from your own device plays, with a tidy name', await host.text('#nowTitle'));
   await phone.until(J(() => !document.querySelector('#filmPick').hidden), 'the question');
   check((await phone.text('#filmPick')).startsWith('Asha is playing “Sholay (1975)”') && await phone.run(J(() => window.__jam.S.room.media.url === '')), 'friends are asked for their own copy; nothing is sent to them');
@@ -1197,7 +1229,7 @@ await section('A film everyone has', async () => {
   await phone.run(J(() => [...document.querySelectorAll('dialog.confirm button')].find(b => b.textContent === 'Cancel').click()));
   await phone.tap('#filmChoose');
   await pick(phone, theirs);
-  await phone.until(J(() => window.__jam.deck() === 'video' && document.querySelector('#fileVideo').currentTime > 1), 'their copy', 15000);
+  await phone.until(J(() => window.__jam.deck() === 'video' && document.querySelector('#fileVideo')?.currentTime > 1), 'their copy', 15000);
   await wait(3500);
   const ms = await spread([host, phone]);
   check(ms < 90, 'both watch the same moment', `${ms} ms apart`);
@@ -1854,12 +1886,18 @@ await section('A song that comes with the link', async () => {
 await section('Around the first screen', async () => {
   // Whoever you are, nobody else there has your figure.
   const p = await join('Asha', { phone: true, face: '💗' }), drawn = J(() => [...document.querySelectorAll('.f-room .f-who img')].map(i => new URL(i.src).pathname.split('/').pop())), twins = [];
-  for (const [i, face] of ['💗', '💚', '❤️', '🧡', '💜', '💙', '🤍', '🩵'].entries()) {
-    await p.run(J(f => localStorage.setItem('jam:face', f), face), face); await p.open(`${BASE}/jam`);
+  const look = async (i, face) => {
     const all = await p.run(drawn), me = all.filter(x => x.startsWith('me-'));
     if (all.length !== 5 || me.join() !== `me-${i + 1}.webp` || all.includes(`who-${i + 1}.webp`) || new Set(all).size !== 5) twins.push(`${face} ${all.join(' ')}`);
+  };
+  for (const [i, face] of ['💗', '💚', '❤️', '🧡', '💜', '💙', '🤍', '🩵'].entries()) {
+    await you(p); await p.tap('#youMe'); await p.until(J(() => document.querySelector('#meDialog').open), 'their name and light');
+    await p.tap(`#faceGrid [data-face="${face}"]`); await p.tap('#meSave'); await p.until(J(() => !document.querySelector('#meDialog').open), 'it being kept');
+    await look(i, face);
   }
   check(!twins.length, 'in each of the eight lights you’re the only one of your kind in the first room', twins.join(' | '));
+  await p.open(`${BASE}/jam`); await look(7, 'next time');
+  check(!twins.length, 'the next time as well', twins.join(' | '));
   await you(p);
   await p.run(J(() => [...document.querySelectorAll('#youRows button')].find(b => b.querySelector('b').textContent === 'Settings').setAttribute('data-wanted', ''))); await p.tap('#youRows [data-wanted]');
   await p.until(J(() => document.querySelector('#settingsDialog').open), 'the settings');

@@ -52,7 +52,7 @@ const soon = nextFrame(draw);
 for (const e of ['render', 'engine:change', 'view:change', 'screen:placed', 'hall:move']) on(e, soon);
 new ResizeObserver(draw).observe(box);
 on('room:left', () => row.clear());
-on('tick', () => box.clientWidth && S.room && row.move(beat())); // in step with the song: the same kick at the same moment for everybody
+on('tick', () => { if (S.room) box.clientWidth ? row.move(beat()) : row.rest(); }); // in step with the song: the same kick at the same moment for everybody
 
 // ---------- words, reactions, voices ----------
 on('chat:message', ({ m, history }) => { if (history || m.system || pidBlocked(m.pid)) return; if (!phone.matches || !panelVisible('chat')) row.over(m.pid, m.text.replace(/\s+/g, ' ')); row.hop(m.pid); });

@@ -2,8 +2,10 @@
 import { el } from './dom.js';
 import { hueOf } from './faces.js';
 import { loadPicture } from '../utils/pictures.js';
+import { nearly } from '../core/near.js';
 import { fromHue, strongest } from './light.js';
 
+const near = nearly({ margin: '600px' }); // (not the browser's own loading="lazy": that's watching too, see core/near.js)
 /** A square cover. Without a picture (or if it fails to load) it shows initials on a colour of its own. */
 export function cover(item, { big = false, small = false, lazy = true } = {}) {
   const c = el('span', 'cover');
@@ -25,9 +27,9 @@ export function paintCover(c, item, { big = false, small = false, lazy = true } 
   if (!src) return;
   const img = el('img');
   img.alt = ''; img.decoding = 'async'; img.draggable = false;
-  if (lazy) img.loading = 'lazy';
   c.append(img);
-  loadPicture(img, src, () => img.remove());
+  const load = () => loadPicture(img, src, () => img.remove());
+  if (lazy) near(img, load); else load();
 }
 
 // ---------- colour ----------

@@ -4,10 +4,9 @@
 .line-bar { container-type: inline-size; position: relative; height: 38px; --y: 26px; } /* pins above, the track at --y */
 .line-track { position: absolute; inset: var(--y) 0 auto; height: 2px; margin-top: -1px; border-radius: 1px; background: rgb(244 241 234 / .22); overflow: hidden; }
 .line-track i { position: absolute; inset: 0; background: var(--live); transform-origin: 0 50%; transform: scaleX(var(--p)); }
-.line.smooth .line-track i { transition: transform .26s linear; }
 .line-faces { position: absolute; inset: 0; pointer-events: none; }
-.line-faces .knob { position: absolute; left: 0; top: var(--y); width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--live); transform: translateX(calc((100cqw - 100%) * var(--p))) scale(0); transition: transform var(--go); }
-.line-bar:has(.line-input:not(:disabled)) .knob { transform: translateX(calc((100cqw - 100%) * var(--p))); transition: none; } .line.smooth .knob { transition: transform .26s linear !important; }
+.line-faces .knob { position: absolute; left: 0; top: var(--y); width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--live); transform: translateX(calc((100cqw - 100%) * var(--p))); scale: 0; transition: scale var(--go); }
+.line-bar:has(.line-input:not(:disabled)) .knob { scale: 1; }
 .line.drag .knob { box-shadow: 0 0 0 8px color-mix(in srgb, var(--live) 24%, transparent); }
 .line-faces .late { position: absolute; top: var(--y); left: 0; transform: translate(calc((100cqw - 100%) * var(--at)), -50%); transition: transform var(--go), opacity var(--go); opacity: .8; } .line-faces .late .face { box-shadow: 0 0 0 2.5px var(--bg); }
 .line-input { position: absolute; left: 0; top: calc(var(--y) - 22px); height: 44px; opacity: 0; } .line-input:disabled { pointer-events: none; }

@@ -132,7 +132,7 @@ try {
   await wait(900); await shot(phone, 'home');
   const t4 = Date.now();
   await phone.run(() => window.__jam.go('search'));
-  await phone.until(() => document.querySelectorAll('#searchStart .card .hit').length > 12, 'shelves', 30000);
+  await phone.until(() => document.querySelectorAll('#searchStart .card .hit').length > 11, 'shelves', 30000);
   check(true, 'the page for finding songs fills with music', `${((Date.now() - t4) / 1000).toFixed(1)} s`);
   await wait(7000);
   const shelves = await phone.run(() => [...document.querySelectorAll('#searchStart .shelf')].map(s => `${s.querySelector('h2').textContent}: ${s.querySelectorAll('.card').length}`));

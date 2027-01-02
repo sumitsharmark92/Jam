@@ -6,18 +6,36 @@ import { $, el, setText } from '../../ui/dom.js';
 import { on } from '../../core/bus.js';
 import { S, can, gameRunning, people } from '../../core/state.js';
 import { reply, socket } from '../../core/socket.js';
+import { calm } from '../../ui/effects.js';
 import { face } from '../../ui/faces.js';
 import { changed } from '../../utils/changed.js';
 import { fmt } from '../../utils/format.js';
 import { amOut, isPlaying, jump, local, nowPlaying, position, seekTo, syncInfo } from '../../engine/index.js';
 
-const line = $('#line'), seek = $('#seek');
+const line = $('#line'), seek = $('#seek'), track = $('.line-track', line), knob = el('i', 'knob');
 let dragging = false;
+
+/** While a song plays, the browser moves the line by itself, in one go from the song's start to its end. Moving it a little on every
+ *  look would wake the whole page each time (see "At rest" in ARCHITECTURE.md). It's set anew only when the song is somewhere else. */
+let way = null;
+function glide(pos, dur) {
+  const from = performance.now() - pos * 1000, w = track.clientWidth;
+  if (!w) { if (way) stand(0); return; } // nobody can see it
+  if (way?.dur === dur && way.w === w && Math.abs(way.from - from) < 80) return;
+  stand(pos / dur);
+  const o = { duration: dur * 1000, fill: 'both' };
+  way = { from, dur, w, moves: [track.firstChild.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], o), knob.animate([{ transform: 'none' }, { transform: `translateX(${w - 14}px)` }], o)] };
+  for (const a of way.moves) a.startTime = from;
+}
+function stand(at) {
+  way?.moves.forEach(a => a.cancel()); way = null;
+  line.style.setProperty('--p', at.toFixed(5));
+}
 
 function drawLate(dur) {
   const late = dur ? people().filter(u => u.status === 'stopped' && u.stopped != null).slice(0, 6) : [];
   if (!changed('late', [late.map(u => [u.pid, u.face, u.stopped]), dur])) return;
-  $('#lineFaces').replaceChildren(el('i', 'knob'), ...late.map(u => { const l = el('span', 'late', face(u, 22)); l.style.setProperty('--at', Math.min(1, u.stopped / dur)); return l; }));
+  $('#lineFaces').replaceChildren(knob, ...late.map(u => { const l = el('span', 'late', face(u, 22)); l.style.setProperty('--at', Math.min(1, u.stopped / dur)); return l; }));
 }
 
 function draw() {
@@ -27,15 +45,13 @@ function draw() {
   const at = live ? 1 : dur && !hide ? Math.min(1, pos / dur) : 0;
   line.classList.toggle('live', live);
   line.hidden = !m || hide || gameRunning();
-  if (line.hidden) return;
+  if (line.hidden) { if (way) stand(0); return; }
   if (!dragging) {
-    // Smooth while playing; jumps (a seek, a new song) land at once.
-    const before = Number(line.style.getPropertyValue('--p')) || 0;
-    line.classList.toggle('smooth', isPlaying() && at >= before && (at - before) * dur < 1.5);
-    line.style.setProperty('--p', at.toFixed(5));
+    const now = live ? 'Live' : fmt(Math.min(pos, dur || pos));
+    if (isPlaying() && dur && !live && !calm()) glide(pos, dur); else stand(at);
     drawLate(dur);
-    seek.value = Math.round(at * 1000);
-    setText($('#timeNow'), live ? 'Live' : fmt(Math.min(pos, dur || pos)));
+    if ($('#timeNow').textContent !== now || !isPlaying() || document.activeElement === seek) seek.value = Math.round(at * 1000);
+    setText($('#timeNow'), now);
   }
   setText($('#timeEnd'), live ? '' : dur ? fmt(dur) : '');
   seek.disabled = !can('play') || live || !dur || gameRunning();
@@ -61,9 +77,8 @@ seek.addEventListener('input', () => {
   if (!m?.duration) return;
   dragging = true;
   line.classList.add('drag');
-  line.classList.remove('smooth');
   const at = seek.value / 1000;
-  line.style.setProperty('--p', at);
+  stand(at);
   setText($('#timeNow'), fmt(at * m.duration));
 });
 seek.addEventListener('change', () => {

@@ -4,7 +4,7 @@
 // Listens: app:ready, view:change, room:entered, room:left, room:error, live:waiting, me:change, account:change, account:gone,
 //          calm:change, rooms:news, friends:seen
 import './home.css';
-import { again, figure, hush, pills, toScene } from '../../front/index.js';
+import { again, figure, hush, pills, putAway, toScene } from '../../front/index.js';
 import { $, $$, btn, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
@@ -42,7 +42,7 @@ const arrived = () => { page.classList.remove('going'); pill.busy(false); };
 on('room:entered', () => { arrived(); hush(); pill.fill({ code: '' }); again(); setText(home, `Back to ${S.room.name}`); });
 let out = false; // just came out of a room
 on('room:left', () => { $('#frontBack').hidden = true; again(); out = currentView() === 'room'; });
-on('view:change', view => { if (out && view === 'home') toScene(0, { jump: true }); out = false; }); // back where the name and the code stand
+on('view:change', view => { putAway(view !== 'home'); if (out && view === 'home') toScene(0, { jump: true }); out = false; }); // back where the name and the code stand
 on('calm:change', again);
 on('live:waiting', () => page.classList.remove('going')); // the live server has to get up first: a song plays meanwhile, and they can look around
 const NO_NET = 'No internet?';

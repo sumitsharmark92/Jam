@@ -13,7 +13,7 @@ import { covers } from '../../ui/over.js';
 import { nowPlaying } from '../../engine/index.js';
 import { beat } from '../../engine/beat.js';
 import { inviteLink, qr } from '../invite/index.js';
-import { dance, dancer, MOVES, perform, spot } from './dancer.js';
+import { dance, dancer, MOVES, perform, spot, still } from './dancer.js';
 
 const view = $('#floorView'), crowd = $('#floorPeople');
 const MAX = 40, kick = follow();
@@ -36,7 +36,7 @@ async function show(yes = !open) {
   if (!yes) {
     lock?.release().catch(() => {}); lock = null;
     if (document.fullscreenElement === view) document.exitFullscreen().catch(() => {});
-    crowd.replaceChildren(); figures.clear(); seats.clear();
+    figures.forEach(still); crowd.replaceChildren(); figures.clear(); seats.clear();
     return;
   }
   if (S.isCtl && matchMedia('(min-width: 900px)').matches) view.requestFullscreen?.().catch(() => {});
@@ -63,14 +63,14 @@ function draw() {
   setText($('#floorTitle'), m ? (m.hidden ? 'Guess the song' : m.title) : S.room.name);
   setText($('#floorBy'), [m && !m.hidden ? m.author : '', all.length > MAX ? `${all.length - MAX} more here` : ''].filter(Boolean).join('. '));
   kick.take(beat());
-  for (const [pid, d] of figures) if (!list.some(u => u.pid === pid)) { d.remove(); figures.delete(pid); seats.delete(pid); }
+  for (const [pid, d] of figures) if (!list.some(u => u.pid === pid)) { still(d); d.remove(); figures.delete(pid); seats.delete(pid); }
   for (const u of [...list].sort((a, b) => a.joined - b.joined)) {
     const sig = `${u.name}|${u.face}|${u.photo}`;
     let d = figures.get(u.pid);
     if (!d || d.dataset.sig !== sig) {
       const fresh = dancer(u, u.pid === S.myPid);
       fresh.dataset.sig = sig;
-      if (d) d.replaceWith(fresh); else { crowd.append(fresh); fresh.classList.add('new'); }
+      if (d) { still(d); d.replaceWith(fresh); } else { crowd.append(fresh); fresh.classList.add('new'); }
       figures.set(u.pid, d = fresh);
     }
     d.classList.toggle('me', u.pid === S.myPid);

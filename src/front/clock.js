@@ -42,17 +42,36 @@ const pose = () => { if (still()) posed.forEach(draw => draw()); run(); };
 asked.addEventListener('change', pose);
 addEventListener('resize', pose);
 
+// ---------- who can be seen ----------
+// As long as anything in a page is being watched for coming into view, also something that's put away, Chrome wakes the whole page for
+// every picture a moving light makes. So nobody watches the first screen while a room, or another page, stands in its place.
+const watched = [];
+let away = false;
+/** Tells `then` which of `what` come into view and go out of it, as long as the first screen is there. */
+export function watch(what, then, options) {
+  const io = new IntersectionObserver(then, options);
+  watched.push([io, what]);
+  if (!away) for (const e of what) io.observe(e);
+}
+/** The app puts the first screen away, and takes it out again. */
+export function putAway(yes) {
+  if (yes === away) return;
+  away = yes;
+  for (const [io, what] of watched) { io.disconnect(); if (!away) for (const e of what) io.observe(e); }
+  if (away) for (const p of parts) { p.seen = false; p.where.classList.remove('seen'); }
+}
+
 // ---------- the frames ----------
 const parts = [];
 /** Calls `draw(t, stamp)` on every frame while `where` can be seen. (Then it has the class `seen`; what's drawn in the others is put away.) */
 export function each(where, draw) {
-  const part = { draw, seen: false };
+  const part = { where, draw, seen: false };
   parts.push(part);
-  new IntersectionObserver(all => {
-    part.seen = all.at(-1).isIntersecting;
+  watch([where], all => {
+    part.seen = !away && all.at(-1).isIntersecting;
     where.classList.toggle('seen', part.seen);
     pose();
-  }, { threshold: 0.01 }).observe(where);
+  }, { threshold: 0.01 });
 }
 let running = 0;
 function frame(stamp) {

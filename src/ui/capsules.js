@@ -4,6 +4,7 @@
 //   const row = capsules(box, { says, more, most, spare, tap, invite, widest, whole, side })
 //   row.draw(people, me)      everyone: you in the middle, the others to both sides; outlines for whoever may still come
 //   row.move({ bpm, at, going })   everybody's light feels the song's kick: hard on 1, softer on 3, 40 ms from one to the next
+//   row.rest()                while nobody can see them
 //   row.hop(pid)              the light flares up on the next beat        row.pop(pid, '😂')   and an emoji stands over it
 //   row.over(pid, text)       words over somebody's head                  row.talk(pids)       who speaks: their light stays up
 //   you: p => …               the word under your own
@@ -29,7 +30,7 @@ export function loneLight(u, mine = false, ...inside) {
 
 export function capsules(box, { says = null, more = null, most = () => 7, spare = () => 0, tap = null, invite = null, widest = () => 140, whole = () => false, side = 12, rise = () => null, note = () => '', sign = () => '', you = () => 'You' } = {}) {
   const all = new Map(), kick = follow(); // all: pid -> { node, who, x, w, h, i, felt }
-  let talking = [], people = [], me = '', seats = 0;
+  let talking = [], people = [], me = '', seats = 0, asleep = false;
 
   const quiet = (cls, ...inside) => { const e = el('span', cls, ...inside); e.setAttribute('aria-hidden', 'true'); return e; }; // the name says it all
   const picture = p => { const i = el('img'); i.alt = ''; i.decoding = 'async'; i.draggable = false; i.src = `/stage/${p.pid === me ? 'me' : 'who'}-${lookOf(p) + 1}.webp`; return i; };
@@ -117,9 +118,16 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
     setText(more, `+${rest}`);
     if (more.type) more.setAttribute('aria-label', `${rest} more ${rest === 1 ? 'person' : 'people'} here`);
   }
+  /** Something on top of the beat, once. Where two movements pull at the same thing the browser can't do the beat by itself and wakes
+   *  the page for every picture, also when the second is long over. So afterwards the beat begins anew, at the same place. */
+  function once(s, part, frames, o) {
+    const a = s.node.querySelector(part).animate(frames, o);
+    s.extra = (s.extra || 0) + 1;
+    a.onfinish = a.oncancel = () => { a.onfinish = a.oncancel = null; if (!--s.extra && all.get(s.who.pid) === s) { s.sig = null; feelIt(s); } };
+  }
   /** Somebody comes in: their light goes on. */
-  function lightUp({ node }, delay) {
-    for (const part of node.querySelectorAll('img, .spill')) part.animate([{ opacity: 0 }, {}], { duration: 200, delay, easing: EASE, fill: 'backwards' });
+  function lightUp(s, delay) {
+    for (const part of ['img', '.spill']) once(s, part, [{ opacity: 0 }, {}], { duration: 200, delay, easing: EASE, fill: 'backwards' });
   }
 
   // ---------- the beat ----------
@@ -136,7 +144,8 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
   /** By the clock, not by when this phone gets round to drawing. From one to the next 40 ms: a choir, not a metronome. */
   const keep = s => { const from = kick.began() + s.i * 40; s.felt?.forEach(a => { a.startTime = from; }); };
   function move(beat) {
-    if (!kick.take(beat)) return;
+    if (!kick.take(beat) && !asleep) return;
+    asleep = false;
     box.classList.toggle('going', kick.going);
     for (const s of all.values()) { feelIt(s); keep(s); }
   }
@@ -182,11 +191,12 @@ export function capsules(box, { says = null, more = null, most = () => 7, spare 
       if (!s || calm()) return;
       const o = { id: 'hop', duration: 640, delay: kick.wait(), easing: EASE };
       for (const [q, to] of [['.shade', 0], ['.spill', 0.7]]) {
-        const part = s.node.querySelector(q);
-        part.getAnimations().filter(a => a.id === 'hop').forEach(a => a.cancel());
-        part.animate([{ opacity: to, offset: 0.15 }, { opacity: to, offset: 0.4 }, {}], o);
+        s.node.querySelector(q).getAnimations().filter(a => a.id === 'hop').forEach(a => a.cancel());
+        once(s, q, [{ opacity: to, offset: 0.15 }, { opacity: to, offset: 0.4 }, {}], o);
       }
     },
+    /** Nobody can see them: then nothing moves, until the next `move`. */
+    rest() { if (asleep) return; asleep = true; for (const s of all.values()) { s.felt?.forEach(a => a.cancel()); s.felt = s.sig = null; } },
     talk(pids) { if (pids.join() === talking.join()) return; talking = pids; if (people.length) draw(); },
     clear() { for (const s of all.values()) s.felt?.forEach(a => a.cancel()); all.clear(); people = []; talking = []; seats = 0; box.querySelectorAll('.seat, .spare').forEach(x => x.remove()); says?.replaceChildren(); },
   };

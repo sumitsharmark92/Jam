@@ -16,7 +16,7 @@ import { beat } from '../../engine/beat.js';
 import { inviteLink, qr } from '../invite/index.js';
 
 const big = $('#big');
-let open = false, lock = null;
+let open = false, lock = null, times = 0;
 const wide = () => innerWidth > innerHeight;
 // Nobody is "You" on a television: everybody stands in the light their friends know.
 const row = capsules($('#bigFaces'), { says: $('#bigSays'), more: $('#bigFaces').appendChild(el('span', 'row-more')), most: () => (wide() ? 12 : 8), widest: () => Math.max(92, innerHeight * 0.17), whole: wide, side: 0 });
@@ -28,6 +28,7 @@ async function toggle(show = !open) {
   document.body.classList.toggle('big-on', show);
   emit('hall:move');
   if (show) {
+    times++;
     $('#bigQr').replaceChildren(qr(inviteLink({ guest: true })));
     setText($('#bigCode'), S.roomCode);
     draw();
@@ -36,13 +37,14 @@ async function toggle(show = !open) {
     try { lock = await navigator.wakeLock?.request('screen'); } catch { /* the display may sleep */ }
   } else {
     covers(big, false);
+    row.clear();
     lock?.release().catch(() => {}); lock = null;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
 }
 function draw() {
   if (!open || !S.room) return;
-  const m = nowPlaying(), size = [innerWidth, innerHeight, open];
+  const m = nowPlaying(), size = [innerWidth, innerHeight, times];
   covers(big, m?.type !== 'youtube'); // (a YouTube video stays in its own player, in the room)
   setText($('#bigTitle'), m ? (m.hidden ? 'Guess the song' : m.title) : S.room.name);
   setText($('#bigBy'), m ? (m.hidden ? '' : m.author) : 'Scan the code and add the first song');

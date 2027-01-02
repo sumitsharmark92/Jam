@@ -1,6 +1,6 @@
 # OneMeet: what we’re making and why
 
-31 December 2026
+1 January 2027
 
 ## What OneMeet is
 
@@ -42,22 +42,26 @@ The website has been live since 24 December 2026, until 6.4 with accounts. From 
 
 | Part | What it does | Status |
 | --- | --- | --- |
-| Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked | Live |
+| Same song, same second | The server keeps the time, so every device plays in step, also with the phone locked. A phone that's late says so, with the slider for it already open | Live |
 | Music | Independent songs from Audius, live radio, links, your own files, and YouTube videos with the screen on | Live |
-| The look | The song's cover fills the room and lights it. Everybody is a bar of light that dances to the beat; together they make the M of the sign. Flames and confetti for everyone at once | Live |
-| The homepage | A dark room with five people in it. It asks for a name, and Start or Join leads straight into a room. Who's been here before never sees it | Live |
-| Easy from the first tap | Your name, one button, and you're in a room. Every key has its word, everything rare is under *More*, and each song says whether it plays in the background | Live |
+| The look | The song owns the screen. Its cover colours the room, and everybody is a light that moves to the kick. Flames and confetti for everyone at once | Live |
+| The first screen | A dark room with five people in it. It asks for a name, and Start or Join leads straight into a room. The same for somebody new and for everybody else, with no menu and no cards | Live |
+| Easy from the first tap | Your name, one button, and you're in a room where a song is already playing. Every key has its word, everything rare is under *More*, and each song says whether it plays in the background | Live |
+| Two pauses | *Everyone* stops the room, *Just me* only this phone. The lock screen and earbuds stop only this phone while friends are there | Live |
 | Reels together | Shorts by topic and shared Instagram reels, one swipe for the whole room | Live |
-| Calling people back | A notification to people from the host's earlier rooms, if they want it | Live |
+| Calling people back | A notification with the song's title to people from the host's earlier rooms, if they want it | Live |
+| One picture at the end | Songs, names and how long it took, with one key to share it. No feed, no likes, no profile | Live |
 | Music while YouTube can't play | Other songs on this phone until you're back from another app | Live |
 | A video over other apps | In the Android app, the room's menu takes its YouTube video along in a small window | Live |
 | Playlists | Everyone's own playlists from Spotify's data file or any list, with the same names and order | Live |
 | The way to Spotify's app | A playlist or song opens in Spotify's own app, for yourself and outside the room. In a room, playing here comes first | Live |
-| YouTube only when asked | Playlists don't go to YouTube by themselves; a pasted link plays at once | Live |
-| No waiting | A tapped song plays while the free server wakes up; the room opens around it | Live |
+| An honest music picker | Audius and radio first, YouTube last and marked *Screen on* before it's added. A playlist's songs are looked for on Audius; without a match it says so, and *Swap* shows what comes closest | Live |
+| A Pocket room | Only music that plays with the phone locked. YouTube is refused | Live |
+| A song in the link | Friends who tap the invite land in music: the song the link was sent with, or what the host plays | Live |
+| No waiting | A song plays while the free server wakes up, and the room opens around it | Live |
 | Your data, all of it | A page with every single thing that's saved, here and on the live server, each with a button to delete it | Live |
 | Invite in any app | WhatsApp, Instagram, Telegram and others with one tap, right in the invite | Live |
-| Everyone runs the music | Whoever comes in with the link can play, pause and change songs. The host can keep that to themselves; in open rooms it starts that way | Live |
+| Everyone runs the music | Whoever comes in with the link can play, pause and change songs. The host can keep that to themselves | Live |
 | Hard to knock over | Strict checks on everything that comes in, limits for everyone, and calm when a music service fails | Live |
 | Choosing together | Shared queue, votes, co-hosts, and picks that fit everyone’s taste | Live |
 | Talking | Chat, reactions, voice for up to 8 people, radio shows | Live |
@@ -90,7 +94,7 @@ Two findings shape the plan most: chat must be moderated from the first day, and
 | --- | --- |
 | Spotify’s jam needs Premium and ends when the host leaves | Free to start and join. The room lives on our server, so the music goes on without the host. |
 | Google requires [terms, reporting and blocking](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en) wherever people post | All three are built, with a filter for abusive words on top. |
-| Rave was criticised for rooms full of strangers | Rooms are private unless their host opens them. Everyone can report and block, and hosts can remove people. |
+| Rave was criticised for rooms full of strangers | Every room is private, and there is no list of rooms. Everyone can report and block, and hosts can remove people. |
 | Phone browsers can’t share a screen, but an Android app can | The app gets screen sharing, always started by the person |
 | Android runs on about 95% of phones in India | The app is made for Android. Everyone else uses the website. |
 | From 2027 Android asks for [a verified developer](https://developer.android.com/blog/posts/android-developer-verification-2027) behind every app, also outside the Play Store | One Google developer account, with its ID check, covers the store and the file you send around |
@@ -137,10 +141,10 @@ These limits come from other companies’ rules, not from missing work.
 
 | Wish | Why not | What works instead |
 | --- | --- | --- |
-| One person’s Spotify for the whole room | [Spotify forbids](https://developer.spotify.com/policy) playing one source to several listeners | Your Spotify playlists come along as lists, and their songs play from Audius or YouTube |
+| One person’s Spotify for the whole room | [Spotify forbids](https://developer.spotify.com/policy) playing one source to several listeners | Your Spotify playlists come along as lists of names, and their songs play from Audius where artists have put them. For the others, *Swap* |
 | Reading a Spotify playlist from its link | Spotify shares it only with registered apps, and those may have five users until a company applies | Spotify’s own “Download your data” file, which holds all of them |
 | Netflix or Prime through one account | Their picture turns black when a screen is shared | Films you own, and YouTube videos |
 | Scrolling Instagram’s own Reels feed inside OneMeet | [Instagram closed this to ordinary accounts](https://developers.facebook.com/blog/post/2024/09/04/update-on-instagram-basic-display-api/) in December 2024, and its API for businesses shows only a business’s own posts | Reels together: YouTube Shorts by topic, plus single Instagram reels by their link. For the real feed: sharing the phone’s screen from the app |
 | YouTube with the phone locked | [YouTube forbids](https://developers.google.com/youtube/terms/developer-policies-guide) playing its videos in the background | Audius and radio go on with the phone locked, and other songs take over while a video can’t play |
-| Every film song in the background | Big labels ask for licences and fees | Their songs play as YouTube videos, with the screen on |
+| Every film song in the background | Big labels ask for licences and fees | Their songs play as YouTube videos, with the screen on, when somebody picks one |
 | A promise that the Play Store says yes | Google decides after its own review | Meeting its written rules before sending |

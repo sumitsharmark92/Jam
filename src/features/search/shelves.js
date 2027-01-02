@@ -2,6 +2,7 @@
 // Each loads when somebody comes close to it.
 import { el, setText } from '../../ui/dom.js';
 import { pageOf } from '../../core/views.js';
+import { nearly } from '../../core/near.js';
 import { changed } from '../../utils/changed.js';
 import { store } from '../../utils/storage.js';
 import { library } from '../library/store.js';
@@ -32,10 +33,10 @@ async function load(shelf) {
   if (first && items.length) store.set(KEPT, JSON.stringify({ ...store.json(KEPT, {}), [shelf]: items.slice(0, 12) }));
   return items;
 }
+const near = nearly({ root: () => pageOf('search'), margin: '400px' });
 function shelf([id, title, cls = '']) {
   const strip = el('ul', `strip ${cls}`.trim(), ...skeletonCards()), note = el('p', 'muted'), box = el('section', 'shelf', el('h2', null, title), strip, note);
   note.setAttribute('role', 'status');
-  const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); fill(); } }, { root: pageOf('search'), rootMargin: '400px' });
   async function fill() {
     setText(note, '');
     strip.classList.add('arriving');
@@ -45,9 +46,9 @@ function shelf([id, title, cls = '']) {
     if (items?.length) return strip.replaceChildren(...items.slice(0, 24).map(songCard));
     if (items || box !== first) return drop(box); // nothing there today. Only the first one goes on trying, as long as it's looked at
     setText(note, navigator.onLine === false ? 'You’re offline. Music comes back with your connection.' : 'Music is taking a moment…');
-    setTimeout(() => near.observe(box), 15000);
+    setTimeout(() => near(box, fill), 15000);
   }
-  near.observe(box);
+  near(box, fill);
   return box;
 }
 let first = null, rest = [];

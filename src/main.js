@@ -2,6 +2,7 @@
 import './utils/address.js';
 import './ui/base.css';
 import './ui/press.js';
+import './ui/rest.js';
 import { installErrorReporting } from './utils/report.js';
 import { store } from './utils/storage.js';
 import { emit } from './core/bus.js';

@@ -47,16 +47,9 @@ function want(name) {
 }
 on('room:left', () => { for (const w of wanted.values()) w.done(''); wanted.clear(); });
 
-// Pictures in a long list wait until they're nearly in view.
-const views = new WeakMap(); // image -> what to do once it's seen
-const watching = 'IntersectionObserver' in window ? new IntersectionObserver(list => {
-  for (const { isIntersecting, target } of list) if (isIntersecting) { watching.unobserve(target); views.get(target)?.(); }
-}, { rootMargin: '200px' }) : null;
-const nearlySeen = img => (img.loading === 'lazy' && watching ? new Promise(done => { views.set(img, done); watching.observe(img); }) : Promise.resolve());
-
 namedPictures({
   now: name => { if (!have.has(name)) want(name); return have.get(name) || ''; },
-  soon: (name, img) => (have.has(name) ? Promise.resolve(have.get(name)) : nearlySeen(img).then(() => want(name))),
+  soon: name => (have.has(name) ? Promise.resolve(have.get(name)) : want(name)),
 });
 
 // ---------- songs from this phone ----------

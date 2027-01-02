@@ -30,6 +30,7 @@ export function showTab(name, { open = true } = {}) {
 }
 on('tab:show', name => showTab(name));
 for (const [name, word] of Object.entries(WORDS)) word.onclick = () => showTab(name);
+$('#skip').onclick = () => $('#view').focus();
 $('#addBtn').onclick = () => (S.offline ? emit('files:pick') : go('search'));
 $('#sideClose').onclick = closeSheet;
 $('#tabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) showTab(t.dataset.tab); });

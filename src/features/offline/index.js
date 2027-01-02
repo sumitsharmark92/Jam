@@ -4,7 +4,7 @@
 // It takes three taps: "Jam without internet", "Start on this phone", "Now scan theirs". A friend needs two.
 // Listens: offline:open, offline:add, room:left. Sends: offline:lost, room:joining, room:create, room:join, room:leave
 import './offline.css';
-import { $, $$, dialogSetup, setText } from '../../ui/dom.js';
+import { $, $$, dialogSetup, el, setText } from '../../ui/dom.js';
 import { on, emit } from '../../core/bus.js';
 import { S } from '../../core/state.js';
 import { attachLine, fromLine, socket } from '../../core/socket.js';
@@ -12,7 +12,8 @@ import { toast } from '../../ui/toast.js';
 import { needName } from '../me/index.js';
 import { qr } from '../invite/index.js';
 
-const dialog = dialogSetup($('#offlineDialog')), video = $('#offVideo');
+const dialog = dialogSetup($('#offlineDialog')), video = el('video'); // (in the page only while the camera is on, see engine/video.js)
+video.playsInline = video.muted = true;
 let kit = null;                                    // src/offline, once it's loaded
 let line = null, camera = null, stopScan = null, link = null;
 
@@ -47,11 +48,12 @@ async function openCamera() {
     stuck(e.name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this page in your browser’s settings: the phones find each other by scanning codes.' : 'No camera here. The phones find each other by scanning codes.');
     return false;
   }
+  $('#offCamera').append(video);
   video.srcObject = camera;
   video.play().catch(() => {});
   return true;
 }
-function closeCamera() { stopScan?.(); stopScan = null; camera?.getTracks().forEach(t => t.stop()); camera = null; video.srcObject = null; }
+function closeCamera() { stopScan?.(); stopScan = null; camera?.getTracks().forEach(t => t.stop()); camera = null; video.srcObject = null; video.remove(); }
 /** Shows the camera until it sees a code that `read` can use. */
 function scan(read) {
   step('scan', { title: 'Scan your friend’s code' });

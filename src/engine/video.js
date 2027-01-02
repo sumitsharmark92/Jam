@@ -1,7 +1,7 @@
 // Things with a picture: YouTube's own player, and direct video links.
 // YouTube's rules: its player stays visible and uncovered, keeps its own click-to-pause, and stops when
 // the screen is off. OneMeet follows them, so clicks on the video are treated as play and pause here.
-import { $ } from '../ui/dom.js';
+import { el } from '../ui/dom.js';
 import { sourceFor } from './prefetch.js';
 
 const handlers = { pause: () => {}, play: () => {}, error: () => {}, duration: () => {}, blocked: () => {}, change: () => {}, starting: () => {} };
@@ -88,7 +88,10 @@ export const youtubeDeck = {
 export const warmYouTube = () => loadApi().catch(() => {});
 
 // ---------- direct video links ----------
-const v = $('#fileVideo');
+// It's only in the page while it's shown (features/stage): a video element in the page, even an empty and hidden one, makes Chrome
+// wake the whole page for every picture of whatever moves, 60 times a second.
+export const fileVideo = el('video'), v = fileVideo;
+v.id = 'fileVideo'; v.playsInline = true;
 let vItem = null, vWant = false;
 export const videoDeck = {
   kind: 'video', fine: true,

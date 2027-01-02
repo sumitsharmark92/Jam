@@ -1,7 +1,7 @@
 // The first screen: five scenes in one dark room. See front.html for what's in it, clock.js for what moves it, pill.js for the one
 // question it asks. The homepage (src/welcome) and the app's own first page (src/features/home) are both this.
 import './front.css';
-import { still } from './clock.js';
+import { still, watch } from './clock.js';
 import { $, $$ } from './dom.js';
 import { friendOf } from '../../shared/looks.js';
 import './room.js';
@@ -11,11 +11,10 @@ import './air.js';
 
 export { pills } from './pill.js';
 export { stop as hush } from './sound.js';
-export { again } from './clock.js';
+export { again, putAway } from './clock.js';
 
 const front = $('#front'), box = $('#f-scenes'), scenes = $$('.f-scene');
-const seen = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting) front.dataset.scene = e.target.id.slice(2); }, { root: box, threshold: 0.55 });
-scenes.forEach(s => seen.observe(s));
+watch(scenes, list => { for (const e of list) if (e.isIntersecting) front.dataset.scene = e.target.id.slice(2); }, { root: box, threshold: 0.55 });
 
 /** Goes to one of the five, 0 to 4. */
 export const toScene = (i, { jump = false } = {}) => box.scrollTo({ top: scenes[Math.min(scenes.length - 1, Math.max(0, i))].offsetTop, behavior: jump || still() ? 'instant' : 'smooth' });

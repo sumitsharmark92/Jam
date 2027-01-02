@@ -20,6 +20,7 @@ import { isPhone } from '../../utils/links.js';
 import { store } from '../../utils/storage.js';
 import { ownFile } from '../../utils/media.js';
 import { getCopy } from '../../engine/copies.js';
+import { fileVideo } from '../../engine/video.js';
 import { lacks, phonesOf } from '../../../shared/phones.js';
 import { again, amOut, canSetVolume, failed, goLive, heldBack, isPlaying, listening, local, needsTap, nowPlaying, pressEveryone, pressMe, pressNext, pressPrevious, setVolume, toggleMute } from '../../engine/index.js';
 import { fileProgress, getFile } from '../../engine/files.js';
@@ -40,7 +41,8 @@ function drawStage(m) {
   document.body.classList.toggle('watching', type === 'youtube');
   document.body.classList.toggle('gaming', type === 'game' && !screen);
   $('#ytHolder').hidden = type !== 'youtube';
-  $('#fileVideo').hidden = type !== 'video' || (m.src === 'copy' && !getCopy(m.ref));
+  const shown = type === 'video' && !(m.src === 'copy' && !getCopy(m.ref));
+  if (shown !== fileVideo.isConnected) { if (shown) $('#ytHolder').after(fileVideo); else fileVideo.remove(); }
   $('#gameStage').hidden = type !== 'game' || screen;
   $('#hall').classList.toggle('whole', whole);
   $('#stageCover').hidden = !whole && !(type === 'game' && S.room.game?.status === 'reveal' && !screen); // (a round is over: there's the song)
@@ -144,7 +146,13 @@ function draw() {
   if (changed('by', [m?.id, m?.author, m?.hidden, !!m, waiting(), S.room.hostName])) {
     if (!m && waiting()) by.replaceChildren(S.role === 'owner' ? 'Your party' : `Hosted by ${S.room.hostName || 'a friend'}`);
     else if (!m) by.replaceChildren(btn('btn primary', S.offline ? 'Pick songs from this phone' : 'Find music', () => (S.offline ? emit('files:pick') : go('search'))));
-    else if (S.room.media?.page && m.id === S.room.media.id && !m.hidden) { const a = el('a', null, m.author || 'Open the original'); a.href = S.room.media.page; a.target = '_blank'; a.rel = 'noopener noreferrer'; by.replaceChildren(a); } else by.replaceChildren(m.hidden ? 'Listen closely' : m.author || '');
+    else if (S.room.media?.page && m.id === S.room.media.id && !m.hidden) {
+      // A key, not a link: as long as a link can be seen, Chrome wakes the whole page for every picture the lights move (see ARCHITECTURE.md, "At rest").
+      const page = S.room.media.page, open = el('button', 'by-page', m.author || 'Open the original');
+      open.type = 'button'; open.setAttribute('role', 'link');
+      open.onclick = () => window.open(page, '_blank', 'noopener,noreferrer');
+      by.replaceChildren(open);
+    } else by.replaceChildren(m.hidden ? 'Listen closely' : m.author || '');
   }
   if (changed('tag', [m?.id, m?.hidden, m?.by, people().length, m?.auto, m?.want, can('play')])) drawTag(m);
   drawNotice(m);
@@ -178,7 +186,7 @@ on('library:change', draw);
 on('file:progress', () => S.room && drawNotice(nowPlaying()));
 on('view:change', draw);
 on('screen:placed', draw);
-on('room:left', () => { whole = false; coming = 0; meant.clear(); document.body.classList.remove('watching', 'gaming'); });
+on('room:left', () => { fileVideo.remove(); whole = false; coming = 0; meant.clear(); document.body.classList.remove('watching', 'gaming'); });
 
 // ---------- what I'm doing, for the faces on the line and the People list ----------
 let sent = '';

@@ -15,18 +15,20 @@ export function dancer(u, mine) {
 }
 /** Up on the kick and a little to one side, on 3 a smaller step to the other. Who begins to which side is always the same. */
 export function dance(d, kick) {
-  const sig = kick.going && !calm() ? `${kick.bar()}` : '';
+  const full = d.classList.contains('dj'), sig = kick.going && !calm() ? `${kick.bar()}|${full}` : ''; // whose song it is stands in full light all the time
   if (d.sig !== sig) {
     d.steps?.forEach(a => a.cancel());
     d.sig = sig; d.steps = null;
     if (!sig) return;
     const side = hash(d.dataset.pid) % 2 ? 3.4 : -3.4, bar = kick.bar(), o = { duration: bar, iterations: Infinity };
     d.steps = [d.querySelector('.fig').animate(feel(bar, (k, half) => ({ transform: `translateY(${(-9 * k).toFixed(2)}%) rotate(${((half ? -side : side) * k).toFixed(2)}deg)` })), o),
-      d.querySelector('.shade').animate(feel(bar, k => ({ opacity: (0.45 - 0.45 * k).toFixed(3) })), o)];
+      ...(full ? [] : [d.querySelector('.shade').animate(feel(bar, k => ({ opacity: (0.45 - 0.45 * k).toFixed(3) })), o)])];
   }
   const from = kick.began() + (hash(d.dataset.pid) % 5) * 40; // a choir, not a metronome
   d.steps?.forEach(a => { a.startTime = from; });
 }
+/** They leave the floor. */
+export function still(d) { d.steps?.forEach(a => a.cancel()); d.steps = null; d.sig = ''; }
 /** The moves: a pose for every half beat. */
 const again = (n, ...poses) => Array.from({ length: n }, () => poses).flat();
 export const MOVES = {
@@ -41,7 +43,9 @@ export function perform(d, move, kick) {
   const poses = MOVES[move][1], half = kick.bar() / 8, all = half * poses.length + 200, delay = kick.wait();
   if (calm()) return 1600;
   const frames = poses.flatMap((p, i) => [{ transform: p, offset: (i * half + 200) / all }, { transform: p, offset: Math.min(1, ((i + 1) * half) / all), easing: EASE }]);
-  d.querySelector('.fig').animate([{ transform: 'none', offset: 0, easing: EASE }, ...frames, { transform: 'none', offset: 1 }], { duration: all, delay });
+  d.steps?.[1]?.cancel(); // in full light while it lasts
+  const a = d.querySelector('.fig').animate([{ transform: 'none', offset: 0, easing: EASE }, ...frames, { transform: 'none', offset: 1 }], { duration: all, delay });
+  a.onfinish = () => { if (d.isConnected) { d.sig = null; dance(d, kick); } }; // (why the steps begin anew: see `once` in ui/capsules.js)
   return delay + all;
 }
 /** Where the nth person stands until they pick a spot: nobody before anybody else, and the middle at the back stays free for
